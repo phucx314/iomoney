@@ -6,6 +6,8 @@ import type { ColorScheme, ThemeDefinition, ThemeModePreference, ThemeTokens } f
 
 const THEME_ID_KEY = "themeId";
 const THEME_MODE_KEY = "themeMode";
+const BLUR_KEY = "blurEnabled";
+const AVATAR_KEY = "avatar";
 
 type ThemeController = {
   tokens: ThemeTokens;
@@ -15,6 +17,12 @@ type ThemeController = {
   themes: ThemeDefinition[];
   setThemeId: (id: string) => Promise<void>;
   setMode: (mode: ThemeModePreference) => Promise<void>;
+  /** Frosted-glass blur. Off on slow phones: frosted surfaces turn solid. */
+  blurEnabled: boolean;
+  setBlurEnabled: (enabled: boolean) => Promise<void>;
+  /** "" for the theme's avatar, "preset:<id>" or "file:<uri>". */
+  avatar: string;
+  setAvatar: (avatar: string) => Promise<void>;
   /** Loads the saved theme and mode. Call once the local database is ready. */
   loadPreferences: () => Promise<void>;
 };
@@ -25,6 +33,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
   const [themeId, setThemeIdState] = useState(DEFAULT_THEME_ID);
   const [mode, setModeState] = useState<ThemeModePreference>("system");
+  const [blurEnabled, setBlurEnabledState] = useState(true);
+  const [avatar, setAvatarState] = useState("");
   const scheme: ColorScheme = mode === "system" ? (systemScheme === "dark" ? "dark" : "light") : mode;
   const definition = findTheme(themeId);
   const tokens = resolveTheme(definition, scheme);
@@ -40,15 +50,45 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     await setSetting(THEME_MODE_KEY, next);
   }, []);
 
+  const setBlurEnabled = useCallback(async (enabled: boolean) => {
+    setBlurEnabledState(enabled);
+    await setSetting(BLUR_KEY, enabled ? "1" : "0");
+  }, []);
+
+  const setAvatar = useCallback(async (next: string) => {
+    setAvatarState(next);
+    await setSetting(AVATAR_KEY, next);
+  }, []);
+
   const loadPreferences = useCallback(async () => {
-    const [savedThemeId, savedMode] = await Promise.all([getSetting(THEME_ID_KEY), getSetting(THEME_MODE_KEY)]);
+    const [savedThemeId, savedMode, savedBlur, savedAvatar] = await Promise.all([
+      getSetting(THEME_ID_KEY),
+      getSetting(THEME_MODE_KEY),
+      getSetting(BLUR_KEY),
+      getSetting(AVATAR_KEY)
+    ]);
     setThemeIdState(findTheme(savedThemeId).id);
     setModeState(isThemeMode(savedMode) ? savedMode : "system");
+    setBlurEnabledState(savedBlur !== "0");
+    setAvatarState(savedAvatar ?? "");
   }, []);
 
   const value = useMemo<ThemeController>(
-    () => ({ tokens, themeId: definition.id, mode, scheme, themes, setThemeId, setMode, loadPreferences }),
-    [definition.id, loadPreferences, mode, scheme, setMode, setThemeId, tokens]
+    () => ({
+      tokens,
+      themeId: definition.id,
+      mode,
+      scheme,
+      themes,
+      setThemeId,
+      setMode,
+      blurEnabled,
+      setBlurEnabled,
+      avatar,
+      setAvatar,
+      loadPreferences
+    }),
+    [avatar, blurEnabled, definition.id, loadPreferences, mode, scheme, setAvatar, setBlurEnabled, setMode, setThemeId, tokens]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -63,6 +103,11 @@ export function useThemeController() {
 /** Current resolved theme tokens (colors, typography, spacing, art...). */
 export function useTheme(): ThemeTokens {
   return useThemeController().tokens;
+}
+
+/** Whether frosted surfaces should blur (true) or render solid (false). */
+export function useBlurEnabled() {
+  return useThemeController().blurEnabled;
 }
 
 /**

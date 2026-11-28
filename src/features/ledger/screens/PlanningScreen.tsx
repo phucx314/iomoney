@@ -19,7 +19,7 @@ import {
 } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, formatVnd, monthLabel } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 
 type PlanningScreenProps = {
   budgets: BudgetStatus[];
@@ -263,9 +263,9 @@ function PlanningRow({ children, last }: { children: ReactNode; last: boolean })
 
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
   const styles = useStyles();
-  const { dark } = useTheme();
+  const theme = useTheme();
   return (
-    <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, dark ? 0.2 : 0.12) }]}>
+    <View style={[styles.rowIcon, { backgroundColor: softTint(theme, color) }]}>
       <Icon name={icon} size={19} color={color} />
     </View>
   );

@@ -1,6 +1,6 @@
-export { paletteColor, withAlpha } from "./color";
+export { mixColor, opaqueColor, paletteColor, softTint, withAlpha } from "./color";
 export { allThemeFonts, DEFAULT_THEME_ID, findTheme, resolveTheme, themes } from "./registry";
-export { makeStyles, ThemeProvider, useTheme, useThemeController } from "./ThemeProvider";
+export { makeStyles, ThemeProvider, useBlurEnabled, useTheme, useThemeController } from "./ThemeProvider";
 export type {
   ColorScheme,
   EmptyArtVariant,

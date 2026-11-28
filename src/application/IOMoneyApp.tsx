@@ -96,7 +96,8 @@ import {
   TransactionsScreen,
   UndoScreen
 } from "../features/ledger/screens";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
+import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, SpeedDialCloseButton, TabBar, useSpeedDialStyles } from "../shared/components";
+import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
 import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
@@ -114,6 +115,7 @@ export function IOMoneyApp() {
   const [displayName, setDisplayName] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
+  const [avatarDraft, setAvatarDraft] = useState("");
   const [addChooserOpen, setAddChooserOpen] = useState(false);
   const [debtDraft, setDebtDraft] = useState<DebtDraft | null>(null);
   const [editingDebt, setEditingDebt] = useState<DebtSummary | null>(null);
@@ -314,7 +316,19 @@ export function IOMoneyApp() {
 
   const openProfile = () => {
     setProfileDraft(displayName);
+    setAvatarDraft(themeController.avatar);
     setProfileOpen(true);
+  };
+
+  const changeAvatarDraft = (next: string) => {
+    // A photo picked earlier in this session but replaced before saving is never used.
+    if (avatarDraft !== themeController.avatar) discardAvatarFile(avatarDraft);
+    setAvatarDraft(next);
+  };
+
+  const closeProfile = () => {
+    if (avatarDraft !== themeController.avatar) discardAvatarFile(avatarDraft);
+    setProfileOpen(false);
   };
 
   const saveProfile = async () => {
@@ -323,6 +337,11 @@ export function IOMoneyApp() {
     try {
       await setSetting("displayName", normalized);
       setDisplayName(normalized);
+      if (avatarDraft !== themeController.avatar) {
+        const previous = themeController.avatar;
+        await themeController.setAvatar(avatarDraft);
+        discardAvatarFile(previous);
+      }
       setProfileOpen(false);
       notify("Profile updated.");
     } catch (error) {
@@ -1474,7 +1493,7 @@ export function IOMoneyApp() {
         }}
         onSave={saveDebtDraft}
       />
-      <Modal visible={addChooserOpen} transparent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
+      <Modal visible={addChooserOpen} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
         <Pressable style={[speedDialStyles.speedOverlay, { backgroundColor: speedDialBackdrop }]} onPress={() => setAddChooserOpen(false)}>
           <Animated.View
             style={[
@@ -1503,14 +1522,16 @@ export function IOMoneyApp() {
             <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
             <SpeedDialAction icon="people" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
           </Animated.View>
+          <SpeedDialCloseButton bottomInset={insets.bottom} onPress={() => setAddChooserOpen(false)} />
         </Pressable>
       </Modal>
       <BottomSheetModal
         visible={profileOpen}
         title="Profile"
-        onClose={() => setProfileOpen(false)}
+        onClose={closeProfile}
         footer={<PrimaryButton icon="save" text="Save profile" onPress={saveProfile} disabled={busy} />}
       >
+        <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
         <Field label="Name" value={profileDraft} onChangeText={setProfileDraft} />
       </BottomSheetModal>
       <ConfirmDialog

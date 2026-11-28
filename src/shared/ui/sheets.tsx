@@ -1,11 +1,11 @@
 import { ComponentType, ReactNode, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { makeStyles, useTheme, withAlpha } from "../../theme";
+import { makeStyles, mixColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { useKeyboardBuffer } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
-import { ModalDepthProvider, useBackdropBlur, useModalBackdrop, useModalDepth } from "./frosted";
+import { ModalDepthProvider, useModalBackdrop } from "./frosted";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -38,7 +38,7 @@ const useStyles = makeStyles((t) => {
       justifyContent: "space-between",
       gap: space.sm
     },
-    title: { flex: 1, color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    title: { flex: 1, color: c.text, fontSize: type.size.heading, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     headerActions: { flexDirection: "row", alignItems: "center", gap: space.xs },
     body: { paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg },
     footer: {
@@ -185,13 +185,12 @@ export function ConfirmDialog({
   const styles = useStyles();
   const { colors } = useTheme();
   const tone = destructive ? colors.danger : colors.accent;
-  const nested = useModalDepth() > 0;
-  useBackdropBlur(visible && !nested);
+  const backdrop = useModalBackdrop(visible, colors.confirmOverlay);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={[styles.confirmOverlay, !nested && { backgroundColor: colors.blurBackdrop }]} onPress={onCancel}>
+      <Pressable style={[styles.confirmOverlay, { backgroundColor: backdrop === "transparent" ? colors.blurBackdrop : backdrop }]} onPress={onCancel}>
         <Pressable style={styles.confirmCard} onPress={(event) => event.stopPropagation()}>
-          <View style={[styles.confirmIcon, { backgroundColor: withAlpha(tone, 0.14) }]}>
+          <View style={[styles.confirmIcon, { backgroundColor: mixColor(tone, colors.surface, 0.14) }]}>
             <Icon name={confirmIcon ?? (destructive ? "warning" : "check")} size={22} color={tone} />
           </View>
           <Text style={styles.confirmTitle}>{title}</Text>

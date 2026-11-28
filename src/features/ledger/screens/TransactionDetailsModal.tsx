@@ -15,7 +15,7 @@ type TransactionDetailsModalProps = {
 
 const useStyles = makeStyles((t) => ({
   hero: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.xs },
-  title: { color: t.colors.text, fontSize: t.typography.size.title + 1, fontFamily: t.typography.fontFamily.extraBold },
+  title: { color: t.colors.text, fontSize: t.typography.size.title + 1, includeFontPadding: false, fontFamily: t.typography.fontFamily.extraBold },
   amount: { fontSize: t.typography.size.heading + 2, marginTop: 2 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: t.space.xs, marginTop: t.space.xs }
 }));

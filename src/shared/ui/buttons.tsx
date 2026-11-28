@@ -32,7 +32,7 @@ const useStyles = makeStyles((t) => {
     danger: { ...base, backgroundColor: c.danger },
     ghost: { ...base, backgroundColor: c.accentSoft },
     compact: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: "auto", alignSelf: "center", minHeight: 38, paddingHorizontal: space.md },
-    text: { fontSize: type.size.body, fontFamily: type.fontFamily.bold },
+    text: { fontSize: type.size.body, lineHeight: 18, includeFontPadding: false, fontFamily: type.fontFamily.bold },
     disabled: { opacity: 0.45 },
     iconButton: {
       width: sizing.iconButton,
@@ -57,7 +57,7 @@ const useStyles = makeStyles((t) => {
       gap: space.xs,
       backgroundColor: c.accentSoft
     },
-    pillText: { color: c.accent, fontSize: type.size.label, fontFamily: type.fontFamily.bold }
+    pillText: { color: c.accent, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: type.fontFamily.bold }
   };
 });
 

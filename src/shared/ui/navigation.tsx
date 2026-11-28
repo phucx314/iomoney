@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Tab } from "../../domain/types";
-import { makeStyles, useTheme } from "../../theme";
+import { makeStyles, opaqueColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
+import { UserAvatar } from "./avatar";
 import { FrostedFill } from "./frosted";
 
 const useStyles = makeStyles((t) => {
@@ -49,9 +50,17 @@ const useStyles = makeStyles((t) => {
     header: { height: sizing.appHeader, paddingHorizontal: space.lg, flexDirection: "row", alignItems: "center", gap: space.md, overflow: "hidden" },
     headerArt: { ...StyleSheet.absoluteFillObject },
     avatarButton: { width: 46, height: 46, borderRadius: radius.round, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-    greetingBox: { flex: 1 },
-    greetingSmall: { color: c.muted, fontSize: type.size.label, fontFamily: f.semiBold },
-    greetingName: { color: c.text, fontSize: type.size.title + 1, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    greetingBox: { flex: 1, justifyContent: "center" },
+    // Tight line boxes (no Android font padding) keep the greeting close to the name.
+    greetingSmall: { color: c.muted, fontSize: type.size.label, lineHeight: 15, includeFontPadding: false, fontFamily: f.semiBold },
+    greetingName: {
+      color: c.text,
+      fontSize: type.size.title + 1,
+      lineHeight: 22,
+      includeFontPadding: false,
+      fontFamily: f.extraBold,
+      letterSpacing: type.letterSpacing.tight
+    },
     headerActions: { flexDirection: "row", alignItems: "center", gap: space.sm },
     badge: {
       position: "absolute",
@@ -69,12 +78,13 @@ const useStyles = makeStyles((t) => {
     },
     badgeText: { color: c.onHighlight, fontSize: type.size.micro, fontFamily: f.extraBold },
     speedOverlay: { flex: 1, backgroundColor: c.overlay },
+    speedClose: { position: "absolute" },
     speedMenu: { position: "absolute", alignItems: "flex-end", gap: space.md },
     speedAction: { flexDirection: "row", alignItems: "center", gap: space.md },
     speedText: {
       maxWidth: 240,
       borderRadius: radius.lg,
-      backgroundColor: c.floatingSurface,
+      backgroundColor: opaqueColor(c.floatingSurface, c.surface),
       borderWidth: 1,
       borderColor: c.floatingBorder,
       paddingHorizontal: space.md + 2,
@@ -183,7 +193,7 @@ export function AppHeader({
         </View>
       ) : null}
       <Pressable accessibilityLabel="Edit profile" style={styles.avatarButton} onPress={onProfile}>
-        <art.Avatar size={46} />
+        <UserAvatar size={46} />
       </Pressable>
       <View style={styles.greetingBox}>
         <Text style={styles.greetingSmall} numberOfLines={1}>
@@ -228,6 +238,26 @@ export function SpeedDialAction({ icon, title, subtitle, onPress }: { icon: Icon
       <View style={styles.speedIcon}>
         <Icon name={icon} size={22} color={colors.onAccent} />
       </View>
+    </Pressable>
+  );
+}
+
+/**
+ * The add button again, drawn inside the speed-dial modal at the same spot as
+ * the tab bar's one (which the modal's backdrop covers), already turned into
+ * a close button.
+ */
+export function SpeedDialCloseButton({ bottomInset, onPress }: { bottomInset: number; onPress: () => void }) {
+  const styles = useStyles();
+  const { space } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close add menu"
+      style={[styles.addButton, styles.speedClose, { right: space.lg, bottom: Math.max(space.md, bottomInset) }]}
+      onPress={onPress}
+    >
+      <TabAddIcon open />
     </Pressable>
   );
 }

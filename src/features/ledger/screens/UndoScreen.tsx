@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Text, View } from "react-native";
 import { UndoItem } from "../../../domain/types";
 import { EmptyState, Icon, IconName, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, useCommonStyles } from "../../../shared/components";
-import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 import { useMaintenanceStyles } from "./CleanupScreen";
 
 type UndoScreenProps = {
@@ -23,7 +23,8 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
   const common = useCommonStyles();
   const rowStyles = useMaintenanceStyles();
   const styles = useStyles();
-  const { colors, dark } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
 
   useEffect(() => {
     onRefresh();
@@ -40,7 +41,7 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
             const tone = item.action === "delete" ? colors.danger : item.action === "create" ? colors.income : colors.sync;
             return (
               <View key={item.id} style={[rowStyles.row, index < items.length - 1 && rowStyles.rowDivider]}>
-                <View style={[styles.icon, { backgroundColor: withAlpha(tone, dark ? 0.2 : 0.12) }]}>
+                <View style={[styles.icon, { backgroundColor: softTint(theme, tone) }]}>
                   <Icon name={undoIcon(item.action)} size={18} color={tone} />
                 </View>
                 <View style={common.flex}>

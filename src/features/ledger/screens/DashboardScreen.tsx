@@ -7,6 +7,7 @@ import {
   BottomSheetModal,
   DateField,
   EmptyState,
+  FitText,
   Icon,
   IconButton,
   ListCard,
@@ -23,8 +24,8 @@ import {
 } from "../../../shared/components";
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { currentMonthRange } from "../../../shared/date";
-import { formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
-import { makeStyles, useTheme } from "../../../theme";
+import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { makeStyles, mixColor, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 
 type DashboardScreenProps = {
@@ -149,6 +150,7 @@ export function DashboardScreen({
     setPeriod(draftPeriod);
     setFiltersOpen(false);
   };
+  const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
@@ -172,7 +174,7 @@ export function DashboardScreen({
           ) : null}
           <View style={styles.heroTop}>
             <Pressable accessibilityLabel="Change period" style={styles.periodChip} onPress={openFilters}>
-              <FrostedFill tint={colors.heroFrosted} />
+              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
               <Icon name="calendar" size={15} color={colors.onHero} />
               <Text style={styles.periodText} numberOfLines={1}>
                 {periodSummary}
@@ -181,7 +183,7 @@ export function DashboardScreen({
             </Pressable>
             {periodIsFiltered ? (
               <Pressable accessibilityLabel="Reset period" style={styles.resetChip} onPress={resetPeriodNow}>
-                <FrostedFill tint={colors.heroFrosted} />
+                <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
                 <Icon name="refresh" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
@@ -200,13 +202,13 @@ export function DashboardScreen({
               </Text>
             </Pressable>
             <Pressable accessibilityLabel="Show net breakdown" style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
-              <FrostedFill tint={colors.heroFrosted} />
+              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
               <Icon name="help" size={16} color={colors.onHero} />
             </Pressable>
           </View>
           <View style={styles.heroFlows}>
             <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={() => setIncomeBreakdownOpen(true)}>
-              <FrostedFill tint={colors.heroFrosted} radius={theme.radius.lg} />
+              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>Income</Text>
@@ -214,19 +216,27 @@ export function DashboardScreen({
                   <Icon name="info" size={14} color={colors.onHeroMuted} />
                 </Pressable>
               </View>
-              <Text style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]} numberOfLines={1}>
-                {formatSignedNumber(summary?.totalInflow ?? 0)}
-              </Text>
+              <FitText
+                text={formatSignedNumber(summary?.totalInflow ?? 0)}
+                fallback={compactVnd(summary?.totalInflow ?? 0)}
+                size={theme.typography.size.bodyLarge}
+                minSize={12}
+                style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]}
+              />
             </Pressable>
             <Pressable style={styles.flowChip} onPress={onOpenExpense}>
-              <FrostedFill tint={colors.heroFrosted} radius={theme.radius.lg} />
+              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-up-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>Expense</Text>
               </View>
-              <Text style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]} numberOfLines={1}>
-                {formatSignedNumber(summary ? -summary.expense : 0)}
-              </Text>
+              <FitText
+                text={formatSignedNumber(summary ? -summary.expense : 0)}
+                fallback={compactVnd(summary ? -summary.expense : 0)}
+                size={theme.typography.size.bodyLarge}
+                minSize={12}
+                style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]}
+              />
             </Pressable>
           </View>
           <Text style={styles.records}>{summary?.count ?? 0} records in this period</Text>

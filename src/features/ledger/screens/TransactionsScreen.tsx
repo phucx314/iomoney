@@ -3,9 +3,9 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
-import { FilterButton, Icon, SearchBox, useCommonStyles } from "../../../shared/components";
-import { formatSignedVnd, monthLabel } from "../../../shared/format";
-import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { FilterButton, FitText, Icon, SearchBox, useCommonStyles } from "../../../shared/components";
+import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
 import { LedgerScopeSwitch } from "../components/LedgerScopeSwitch";
@@ -42,13 +42,14 @@ export const useLedgerHeaderStyles = makeStyles((t) => {
       minHeight: 58,
       borderRadius: radius.lg,
       paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.sm
+      paddingVertical: space.sm + 2,
+      justifyContent: "center",
+      gap: space.xs + 2
     },
-    summaryIcon: { width: 30, height: 30, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
-    summaryLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide }
+    summaryHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    summaryIcon: { width: 24, height: 24, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    summaryLabel: { flex: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    summaryValue: { fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight }
   };
 });
 
@@ -156,19 +157,20 @@ export function TransactionsScreen({
 
 export function SummaryTile({ label, value, color, icon }: { label: string; value: number; color: string; icon: "arrow-up-circle" | "arrow-down-circle" }) {
   const styles = useLedgerHeaderStyles();
-  const common = useCommonStyles();
-  const { dark } = useTheme();
+  const theme = useTheme();
+  // Solid tints: these tiles sit straight on the page, over the backdrop art.
+  const background = softTint(theme, color, theme.colors.background, 0.8);
   return (
-    <View style={[styles.summaryItem, { backgroundColor: withAlpha(color, dark ? 0.14 : 0.09) }]}>
-      <View style={[styles.summaryIcon, { backgroundColor: withAlpha(color, dark ? 0.22 : 0.15) }]}>
-        <Icon name={icon} size={17} color={color} />
-      </View>
-      <View style={common.flex}>
-        <Text style={styles.summaryLabel}>{label}</Text>
-        <Text style={[common.amountNeutral, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-          {formatSignedVnd(value)}
+    <View style={[styles.summaryItem, { backgroundColor: background }]}>
+      <View style={styles.summaryHeader}>
+        <View style={[styles.summaryIcon, { backgroundColor: softTint(theme, color, background, 1.2) }]}>
+          <Icon name={icon} size={15} color={color} />
+        </View>
+        <Text style={styles.summaryLabel} numberOfLines={1}>
+          {label}
         </Text>
       </View>
+      <FitText text={formatSignedVnd(value)} fallback={`${compactVnd(value)} VND`} size={16} minSize={12} style={[styles.summaryValue, { color }]} />
     </View>
   );
 }

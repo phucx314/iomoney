@@ -33,7 +33,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     cardHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, includeFontPadding: false, fontFamily: f.extraBold },
     cardAction: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     listTitle: { color: c.subtle, fontSize: type.size.label, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide, marginTop: space.xs },
     row: { flexDirection: "row", alignItems: "center", gap: space.md },

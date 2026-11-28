@@ -1,7 +1,25 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from "react-native";
 import { Card, Icon, IconName, NavRow, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
-import { makeStyles, ThemeDefinition, ThemeModePreference, useTheme, withAlpha } from "../../../theme";
+import { UserAvatar } from "../../../shared/ui/avatar";
+import { makeStyles, ThemeDefinition, ThemeModePreference, useTheme, useThemeController, withAlpha } from "../../../theme";
+
+/** Small preview of a theme: its hero gradient with three of its colors. */
+function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const { scheme } = useThemeController();
+  const palette = definition.palettes[scheme];
+  return (
+    <LinearGradient colors={[palette.colors.heroStart, palette.colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>
+      <View style={styles.swatchDots}>
+        {[palette.colors.accent, palette.art.flower, palette.colors.highlight].map((color, index) => (
+          <View key={index} style={[styles.swatchDot, { backgroundColor: color, borderColor: withAlpha(palette.colors.onHero, 0.7) }]} />
+        ))}
+      </View>
+    </LinearGradient>
+  );
+}
 
 const MODE_OPTIONS: { mode: ThemeModePreference; label: string; icon: IconName }[] = [
   { mode: "system", label: "System", icon: "contrast" },
@@ -36,7 +54,12 @@ const useStyles = makeStyles((t) => {
   return {
     profileRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     profileName: { color: c.text, fontSize: type.size.title + 1, fontFamily: f.extraBold },
-    themeList: { gap: space.md },
+    themeList: { gap: space.sm, marginTop: space.sm },
+    appearanceRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md },
+    appearanceDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider, paddingBottom: space.md, marginBottom: space.md },
+    rowLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    rowValue: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold, marginTop: 1 },
+    smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
     themeCard: {
       flexDirection: "row",
       alignItems: "center",
@@ -54,14 +77,15 @@ const useStyles = makeStyles((t) => {
     themeName: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
     themeDescription: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: 2 },
     check: { width: 26, height: 26, borderRadius: radius.round, alignItems: "center", justifyContent: "center", backgroundColor: c.accent },
-    modeRow: { flexDirection: "row", gap: space.sm },
+    modeRow: { flexDirection: "row", gap: space.sm, marginTop: space.sm },
     modeTile: {
       flex: 1,
-      minHeight: 76,
-      borderRadius: radius.lg,
+      minHeight: 42,
+      borderRadius: radius.round,
       borderWidth: 1.5,
       borderColor: c.border,
       backgroundColor: c.surface,
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: space.xs + 2
@@ -94,15 +118,17 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const theme = useTheme();
-  const { colors, artwork: art } = theme;
+  const { colors } = useTheme();
+  const { blurEnabled, setBlurEnabled } = useThemeController();
+  const [themesOpen, setThemesOpen] = useState(false);
+  const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
 
   return (
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
       <SectionHeader title="Settings" first />
       <Card>
         <View style={styles.profileRow}>
-          <art.Avatar size={52} />
+          <UserAvatar size={52} />
           <View style={common.flex}>
             <Text style={styles.profileName}>{displayName.trim() || "No name set"}</Text>
             <Text style={common.rowMeta}>Personal profile</Text>
@@ -111,43 +137,55 @@ export function SettingsScreen({
         </View>
       </Card>
 
-      <SectionHeader title="Appearance" subtitle="Pick a theme, then light, dark, or follow the system" />
+      <SectionHeader title="Appearance" />
       <Card>
-        <Text style={common.fieldLabel}>Theme</Text>
-        <View style={styles.themeList}>
-          {themes.map((item) => {
-            const active = item.id === themeId;
-            const palette = item.palettes[theme.scheme];
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                style={[styles.themeCard, active && styles.themeCardActive]}
-                onPress={() => onThemeChange(item.id)}
-              >
-                <LinearGradient colors={[palette.colors.heroStart, palette.colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.swatch}>
-                  <View style={styles.swatchDots}>
-                    {[palette.colors.accent, palette.art.flower, palette.colors.highlight].map((color, index) => (
-                      <View key={index} style={[styles.swatchDot, { backgroundColor: color, borderColor: withAlpha(palette.colors.onHero, 0.7) }]} />
-                    ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: themesOpen }}
+          style={[styles.appearanceRow, styles.appearanceDivider]}
+          onPress={() => setThemesOpen((open) => !open)}
+        >
+          <ThemeSwatch definition={currentTheme} style={styles.smallSwatch} />
+          <View style={common.flex}>
+            <Text style={styles.rowLabel}>Theme</Text>
+            <Text style={styles.rowValue} numberOfLines={1}>
+              {currentTheme.name}
+            </Text>
+          </View>
+          <Icon name={themesOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+        </Pressable>
+        {themesOpen ? (
+          <View style={[styles.themeList, styles.appearanceDivider]}>
+            {themes.map((item) => {
+              const active = item.id === themeId;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.themeCard, active && styles.themeCardActive]}
+                  onPress={() => {
+                    onThemeChange(item.id);
+                    setThemesOpen(false);
+                  }}
+                >
+                  <ThemeSwatch definition={item} style={styles.swatch} />
+                  <View style={common.flex}>
+                    <Text style={styles.themeName}>{item.name}</Text>
+                    <Text style={styles.themeDescription}>{item.description}</Text>
                   </View>
-                </LinearGradient>
-                <View style={common.flex}>
-                  <Text style={styles.themeName}>{item.name}</Text>
-                  <Text style={styles.themeDescription}>{item.description}</Text>
-                </View>
-                {active ? (
-                  <View style={styles.check}>
-                    <Icon name="check" size={16} strokeWidth={2.6} color={colors.onAccent} />
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text style={[common.fieldLabel, common.spaced]}>Mode</Text>
-        <View style={styles.modeRow}>
+                  {active ? (
+                    <View style={styles.check}>
+                      <Icon name="check" size={16} strokeWidth={2.6} color={colors.onAccent} />
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <Text style={styles.rowLabel}>Mode</Text>
+        <View style={[styles.modeRow, styles.appearanceDivider]}>
           {MODE_OPTIONS.map((option) => {
             const active = option.mode === themeMode;
             return (
@@ -158,11 +196,26 @@ export function SettingsScreen({
                 style={[styles.modeTile, active && styles.modeTileActive]}
                 onPress={() => onThemeModeChange(option.mode)}
               >
-                <Icon name={option.icon} size={22} color={active ? colors.accent : colors.subtle} />
+                <Icon name={option.icon} size={18} color={active ? colors.accent : colors.subtle} />
                 <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
               </Pressable>
             );
           })}
+        </View>
+        <View style={styles.appearanceRow}>
+          <View style={common.flex}>
+            <Text style={styles.rowValue}>Frosted blur</Text>
+            <Text style={common.rowMeta}>{blurEnabled ? "Glass effect on bars, chips and dialogs" : "Off: solid surfaces, lighter on slow phones"}</Text>
+          </View>
+          <Switch
+            value={blurEnabled}
+            onValueChange={(enabled) => {
+              setBlurEnabled(enabled).catch(() => undefined);
+            }}
+            trackColor={{ false: colors.controlStrong, true: colors.accent }}
+            thumbColor={colors.surfaceRaised}
+            ios_backgroundColor={colors.controlStrong}
+          />
         </View>
       </Card>
 

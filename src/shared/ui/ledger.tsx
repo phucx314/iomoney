@@ -3,7 +3,7 @@ import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
 import { isDebtPaymentReportGroup } from "../../domain/reportGroup";
 import { Transaction } from "../../domain/types";
-import { makeStyles, paletteColor, ThemeTokens, useTheme, withAlpha } from "../../theme";
+import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { formatSignedVnd } from "../format";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
@@ -104,7 +104,7 @@ export function CategoryIcon({
   const badgeColor = flowBadgeColor(theme, flow, flowTone);
   const glyphSize = Math.max(18, Math.round(size * 0.52));
   return (
-    <View style={[styles.iconBox, { width: size, height: size, backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.13) }]}>
+    <View style={[styles.iconBox, { width: size, height: size, backgroundColor: softTint(theme, color) }]}>
       <Icon name={icon ?? categoryIcon(category)} size={glyphSize} color={color} flourish />
       {flow ? (
         <View style={[styles.badge, { backgroundColor: badgeColor }]}>
@@ -135,7 +135,7 @@ export function CounterpartyIcon({
   const styles = useStyles();
   const theme = useTheme();
   return (
-    <View style={[styles.iconBox, { width: size, height: size, borderRadius: size / 2, backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.13) }]}>
+    <View style={[styles.iconBox, { width: size, height: size, borderRadius: size / 2, backgroundColor: softTint(theme, color) }]}>
       <Icon name={type === "organization" ? "organization" : "person"} size={Math.round(size * 0.5)} color={color} />
       {badge ? (
         <View style={[styles.badge, { backgroundColor: color }]}>
@@ -257,7 +257,7 @@ export function Metric({
   return (
     <Pressable style={({ pressed }) => [styles.metric, pressed && onPress && { opacity: 0.85 }]} onPress={onPress} disabled={!onPress}>
       <View style={styles.metricHeader}>
-        <View style={[styles.metricIcon, { backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.12) }]}>
+        <View style={[styles.metricIcon, { backgroundColor: softTint(theme, color) }]}>
           <Icon name={icon} size={18} color={color} />
         </View>
         <Text style={styles.metricLabel} numberOfLines={1}>

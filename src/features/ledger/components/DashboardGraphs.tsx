@@ -19,7 +19,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     cardHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, includeFontPadding: false, fontFamily: f.extraBold },
     cardAction: { flexDirection: "row", alignItems: "center", gap: 2 },
     cardActionText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     mixTrack: { height: 14, borderRadius: radius.round, overflow: "hidden", flexDirection: "row", gap: 3, backgroundColor: c.surfaceSoft },

@@ -30,7 +30,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     header: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm, flexDirection: "row", alignItems: "center", gap: space.md },
-    title: { flex: 1, color: c.text, fontSize: type.size.display, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
+    title: { flex: 1, color: c.text, fontSize: type.size.display, includeFontPadding: false, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
     list: { paddingHorizontal: space.lg, gap: space.sm },
     sectionTitle: {
       color: c.muted,

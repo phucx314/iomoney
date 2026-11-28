@@ -1,7 +1,7 @@
 import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
-import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 
 type BulkActionsToolbarProps = {
   selectedCount: number;
@@ -28,7 +28,7 @@ export const useSelectionStyles = makeStyles((t) => {
       alignItems: "center",
       gap: space.sm
     },
-    title: { flex: 1, color: c.accent, fontSize: type.size.body, fontFamily: f.extraBold },
+    title: { flex: 1, color: c.accent, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.extraBold },
     clear: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.round, justifyContent: "center" },
     clearText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     toolbarButton: { backgroundColor: c.surface },
@@ -169,7 +169,8 @@ export function ActionOption({
   onPress: () => void;
 }) {
   const styles = useSelectionStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const tint = iconColor ?? colors.accent;
   return (
     <Pressable
@@ -180,7 +181,7 @@ export function ActionOption({
       <View style={styles.optionLabel}>
         {leading ??
           (icon ? (
-            <View style={[styles.optionIcon, { backgroundColor: withAlpha(tint, 0.14) }]}>
+            <View style={[styles.optionIcon, { backgroundColor: softTint(theme, tint, active ? colors.selection : colors.surface) }]}>
               <Icon name={icon} size={19} color={tint} />
             </View>
           ) : null)}

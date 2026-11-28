@@ -12,7 +12,7 @@ import {
   ViewStyle
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EmptyArtVariant, makeStyles, useTheme, withAlpha } from "../../theme";
+import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { useCommonStyles } from "./common";
@@ -30,7 +30,9 @@ const useStyles = makeStyles((t) => {
       marginBottom: space.md
     },
     sectionHeaderFirst: { marginTop: space.sm },
-    sectionTitle: { flex: 1, color: c.text, fontSize: type.size.title + 1, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    // No font padding + a fixed line height: Android then centers the glyphs in the box,
+    // so the title lines up with the action pill next to it.
+    sectionTitle: { color: c.text, fontSize: type.size.title + 1, lineHeight: 24, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     sectionSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
     screenHeader: {
       height: sizing.secondaryHeader,
@@ -42,7 +44,7 @@ const useStyles = makeStyles((t) => {
     },
     screenHeaderArt: { ...StyleSheet.absoluteFillObject },
     screenHeaderTitleBox: { flex: 1 },
-    screenHeaderTitle: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    screenHeaderTitle: { color: c.text, fontSize: type.size.heading, lineHeight: 26, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     screenHeaderSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: 1 },
     backButton: {
       width: sizing.iconButton,
@@ -286,7 +288,8 @@ export function NavRow({
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const color = tint ?? colors.accent;
   return (
     <Pressable
@@ -294,7 +297,7 @@ export function NavRow({
       onPress={onPress}
       disabled={!onPress}
     >
-      <View style={[styles.navIcon, { backgroundColor: withAlpha(color, 0.13) }]}>
+      <View style={[styles.navIcon, { backgroundColor: softTint(theme, color) }]}>
         <Icon name={icon} size={20} color={color} />
       </View>
       <View style={common.flex}>
@@ -378,9 +381,12 @@ export function SelectionMark({ selected }: { selected: boolean }) {
 /** Tinted insight card with an icon, used for spending signals and tips. */
 export function SignalCard({ icon, color, title, text, style }: { icon: IconName; color: string; title: string; text: string; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
+  const theme = useTheme();
+  // Solid colors: a translucent card would let the backdrop art show through.
+  const background = softTint(theme, color, theme.colors.surface, 0.75);
   return (
-    <View style={[styles.signal, { backgroundColor: withAlpha(color, 0.09), borderColor: withAlpha(color, 0.22) }, style]}>
-      <View style={[styles.signalIcon, { backgroundColor: withAlpha(color, 0.16) }]}>
+    <View style={[styles.signal, { backgroundColor: background, borderColor: softTint(theme, color, theme.colors.surface, 2) }, style]}>
+      <View style={[styles.signalIcon, { backgroundColor: softTint(theme, color, background, 1.4) }]}>
         <Icon name={icon} size={20} color={color} />
       </View>
       <View style={{ flex: 1 }}>
