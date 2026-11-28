@@ -17,6 +17,14 @@ export function formatSignedVnd(value: number) {
   return formatVnd(value);
 }
 
+/** Signed amount without the currency suffix, for places that label the currency once. */
+export function formatSignedNumber(value: number) {
+  const formatted = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(Math.abs(value));
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `-${formatted}`;
+  return formatted;
+}
+
 export function compactVnd(value: number) {
   const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);

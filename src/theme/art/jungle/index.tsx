@@ -8,20 +8,20 @@ function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G transform={place(width + 18, -26, 128, 0.78)}>
-        <PalmFrond color={art.frond} ribColor={art.leafDeep} opacity={0.9} />
+      <G transform={place(width + 30, -8, 112, 0.72)}>
+        <PalmFrond color={art.frond} ribColor={art.leafDeep} opacity={0.55} />
       </G>
-      <G transform={place(width - 6, -34, 208, 0.52)}>
-        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} />
+      <G transform={place(width - 130, -30, 196, 0.34)}>
+        <FernFrond color={art.fern} opacity={0.4} />
       </G>
-      <G transform={place(width - 148, -10, 170, 0.42)}>
-        <FernFrond color={art.fern} opacity={0.55} />
+      <G transform={place(width - 128, height + 6, 150, 0.36)}>
+        <FernFrond color={art.fern} opacity={0.35} />
       </G>
-      <G transform={place(width - 102, height - 18, 0, 0.36)}>
-        <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      <G transform={place(width + 4, -40, 222, 0.5)}>
+        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} opacity={0.9} />
       </G>
-      <G transform={place(-14, -18, 150, 0.32)}>
-        <FernFrond color={art.fern} opacity={0.5} />
+      <G transform={place(width - 136, 15, 0, 0.24)}>
+        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} opacity={0.9} />
       </G>
     </Svg>
   );
@@ -209,14 +209,12 @@ function SectionOrnament({ size }: { size: number }) {
   const { art } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
-      <Path d="M5,21 C9,16 12,12 19,4" stroke={art.stem} strokeWidth={1.4} strokeLinecap="round" fill="none" />
-      <G transform={place(10, 15, -62, 0.24)}>
-        <SimpleLeaf color={art.leaf} />
+      <G transform={place(11, 22, -34, 0.4)}>
+        <SimpleLeaf color={art.leaf} veinColor={art.vein} />
       </G>
-      <G transform={place(14, 10, 38, 0.22)}>
-        <SimpleLeaf color={art.leafLight} />
+      <G transform={place(12, 22, 30, 0.32)}>
+        <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
       </G>
-      <Circle cx={19} cy={4} r={2.2} fill={art.flower} />
     </Svg>
   );
 }

@@ -30,7 +30,7 @@ const useStyles = makeStyles((t) => {
     secondary: { ...base, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },
     danger: { ...base, backgroundColor: c.danger },
     ghost: { ...base, backgroundColor: c.accentSoft },
-    compact: { flex: 0, minHeight: 38, paddingHorizontal: space.md },
+    compact: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: "auto", alignSelf: "center", minHeight: 38, paddingHorizontal: space.md },
     text: { fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     disabled: { opacity: 0.45 },
     iconButton: {

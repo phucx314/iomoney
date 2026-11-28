@@ -128,8 +128,8 @@ export function SettingsScreen({
               >
                 <LinearGradient colors={[palette.colors.heroStart, palette.colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.swatch}>
                   <View style={styles.swatchDots}>
-                    {[palette.colors.accent, palette.art.flower, palette.colors.highlight].map((color) => (
-                      <View key={color} style={[styles.swatchDot, { backgroundColor: color, borderColor: withAlpha(palette.colors.onHero, 0.7) }]} />
+                    {[palette.colors.accent, palette.art.flower, palette.colors.highlight].map((color, index) => (
+                      <View key={index} style={[styles.swatchDot, { backgroundColor: color, borderColor: withAlpha(palette.colors.onHero, 0.7) }]} />
                     ))}
                   </View>
                 </LinearGradient>

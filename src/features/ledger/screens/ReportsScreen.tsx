@@ -58,7 +58,7 @@ export function ReportsScreen({ overview, trend, categories, onBack, onOpenCashf
           <Metric label="Cash in" value={overview?.totalCashIn ?? 0} icon="arrow-down-circle" tone="income" />
           <Metric label="Cash out" value={-(overview?.totalCashOut ?? 0)} icon="arrow-up-circle" tone="expense" />
           <Metric label="Net" value={net} icon="pulse" tone={net >= 0 ? "income" : "expense"} />
-          <Metric label="Avg. net / month" value={averageNet} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
+          <Metric label="Avg. net / month" value={Math.round(averageNet)} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
         </MetricGrid>
 
         <SectionHeader title="Cashflow" />

@@ -22,7 +22,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
-import { formatSignedVnd, monthLabel } from "../../../shared/format";
+import { formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 
@@ -69,10 +69,11 @@ const useStyles = makeStyles((t) => {
     periodText: { color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
     resetChip: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
     heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
-    heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "78%" },
+    heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "84%" },
+    heroValuePress: { flexShrink: 1 },
     heroValue: { flexShrink: 1, color: c.onHero, fontSize: type.size.hero, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
     heroHelp: { width: 28, height: 28, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
-    heroFlows: { flexDirection: "row", gap: space.sm, marginTop: space.xs, maxWidth: "86%" },
+    heroFlows: { flexDirection: "row", gap: space.sm, marginTop: space.xs, maxWidth: "88%" },
     flowChip: { flex: 1, borderRadius: radius.lg, backgroundColor: c.heroChip, padding: space.md, gap: 2 },
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
@@ -181,11 +182,11 @@ export function DashboardScreen({
               </Pressable>
             ) : null}
           </View>
-          <Text style={styles.heroLabel}>Net cashflow</Text>
+          <Text style={styles.heroLabel}>Net cashflow / VND</Text>
           <View style={styles.heroValueRow}>
-            <Pressable onPress={onOpenNet} style={{ flexShrink: 1 }}>
-              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatSignedVnd(net)}
+            <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
+              <Text style={[styles.heroValue, { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12) }]} numberOfLines={1}>
+                {formatSignedNumber(net)}
               </Text>
             </Pressable>
             <Pressable accessibilityLabel="Show net breakdown" style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
@@ -201,8 +202,8 @@ export function DashboardScreen({
                   <Icon name="info" size={14} color={colors.onHeroMuted} />
                 </Pressable>
               </View>
-              <Text style={styles.flowValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatSignedVnd(summary?.totalInflow ?? 0)}
+              <Text style={styles.flowValue} numberOfLines={1}>
+                {formatSignedNumber(summary?.totalInflow ?? 0)}
               </Text>
             </Pressable>
             <Pressable style={styles.flowChip} onPress={onOpenExpense}>
@@ -210,8 +211,8 @@ export function DashboardScreen({
                 <Icon name="arrow-up-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>Expense</Text>
               </View>
-              <Text style={styles.flowValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatSignedVnd(summary ? -summary.expense : 0)}
+              <Text style={styles.flowValue} numberOfLines={1}>
+                {formatSignedNumber(summary ? -summary.expense : 0)}
               </Text>
             </Pressable>
           </View>
@@ -315,6 +316,12 @@ export function DashboardScreen({
       </BottomSheetModal>
     </ScrollScreen>
   );
+}
+
+/** Shrinks big numbers so they stay on one line (adjustsFontSizeToFit is native-only). */
+function fitFontSize(text: string, base: number, comfortableLength: number) {
+  if (text.length <= comfortableLength) return base;
+  return Math.max(Math.round(base * 0.62), Math.round((base * comfortableLength) / text.length));
 }
 
 function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mode: "range" }>; onChange: (period: PeriodFilter) => void }) {

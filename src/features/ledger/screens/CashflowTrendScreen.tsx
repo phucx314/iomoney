@@ -67,7 +67,7 @@ export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scro
             <Metric label="Cash in" value={totals.cashIn} icon="arrow-down-circle" tone="income" />
             <Metric label="Cash out" value={-totals.cashOut} icon="arrow-up-circle" tone="expense" />
             <Metric label="Net" value={totals.net} icon="pulse" tone={totals.net >= 0 ? "income" : "expense"} />
-            <Metric label="Avg. net" value={totals.averageNet} icon="chart-bar" tone={totals.averageNet >= 0 ? "income" : "expense"} />
+            <Metric label="Avg. net" value={Math.round(totals.averageNet)} icon="chart-bar" tone={totals.averageNet >= 0 ? "income" : "expense"} />
           </MetricGrid>
         </View>
 

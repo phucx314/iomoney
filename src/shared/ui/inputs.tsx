@@ -38,7 +38,7 @@ const useStyles = makeStyles((t) => {
       gap: space.sm,
       ...t.shadow.card
     },
-    searchInput: { flex: 1, minHeight: sizing.search, color: c.text, fontSize: type.size.body, fontFamily: f.medium },
+    searchInput: { flex: 1, minWidth: 0, minHeight: sizing.search, color: c.text, fontSize: type.size.body, fontFamily: f.medium },
     segmented: { gap: space.xs + 2 },
     segmentTrack: {
       flexDirection: "row",
@@ -140,6 +140,7 @@ const useStyles = makeStyles((t) => {
     },
     amountInput: {
       flex: 1,
+      minWidth: 0,
       minHeight: sizing.control + 6,
       paddingHorizontal: space.md,
       color: c.text,

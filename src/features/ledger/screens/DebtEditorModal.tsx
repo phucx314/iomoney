@@ -47,7 +47,7 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       paddingRight: space.xs
     },
-    nameInput: { flex: 1, minHeight: sizing.control, paddingHorizontal: space.md + 2, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.medium },
+    nameInput: { flex: 1, minWidth: 0, minHeight: sizing.control, paddingHorizontal: space.md + 2, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.medium },
     typeButton: {
       minHeight: 38,
       paddingHorizontal: space.md,
