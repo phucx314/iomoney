@@ -52,6 +52,27 @@ date + amount + note + category + account
 The IOMoney native importer syncs rows by stable `uid` and keeps deleted rows
 as `deleted_at` tombstones so deletions can be carried across CSV sync.
 
+## Themes
+
+All colors, typography, spacing, radius, shadows, and decorative art come from
+theme tokens in `src/theme`. Screens never hard-code colors; they read tokens
+through `useTheme()` or `makeStyles()`.
+
+- Settings > Appearance picks the theme and the mode (System / Light / Dark).
+  Both choices are saved in the local `settings` table.
+- Themes ship with SVG art (`react-native-svg`) for the header, page headers,
+  backdrop, dashboard card, empty states, avatar, and section titles.
+- Icons are an in-house SVG set in `src/shared/icons`; no emoji are used in the UI.
+
+To add a theme, create one file `src/theme/themes/<id>.theme.tsx` that
+default-exports a `ThemeDefinition` (see `jungle.theme.tsx`). It is discovered
+automatically and appears in Settings. Fill `palettes.light` and
+`palettes.dark`, and point `artwork` at your own art components or reuse
+`jungleArtwork` / `classicArtwork`.
+
+Because `react-native-svg` is a native module, rebuild the Android app once
+(`gradlew assembleRelease` or EAS) after pulling this change.
+
 ## Build
 
 Use EAS when ready. `preview` creates an APK you can install directly on Android. `production` creates an AAB for Google Play.
