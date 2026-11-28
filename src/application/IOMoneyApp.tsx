@@ -3,7 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, BackHandler, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, BackHandler, Linking, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
 import {
@@ -98,6 +98,7 @@ import {
 } from "../features/ledger/screens";
 import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
+import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
 import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
@@ -546,6 +547,24 @@ export function IOMoneyApp() {
     setPendingSmartDraftId(null);
     openCreate();
   };
+
+  // The widgets' + button opens iomoney://add: start a new transaction.
+  const openTransactionCreateRef = useRef(openTransactionCreate);
+  openTransactionCreateRef.current = openTransactionCreate;
+  useEffect(() => {
+    if (!ready) return;
+    const handle = (url: string | null) => {
+      if (url && url.startsWith(ADD_URI)) openTransactionCreateRef.current();
+    };
+    Linking.getInitialURL().then(handle).catch(() => undefined);
+    const subscription = Linking.addEventListener("url", (event) => handle(event.url));
+    return () => subscription.remove();
+  }, [ready]);
+
+  // Widgets use the theme's colors: redraw them when the theme or mode changes.
+  useEffect(() => {
+    if (ready) refreshWidgets();
+  }, [ready, themeController.themeId, themeController.mode]);
 
   const openDebtCreate = () => {
     const today = todayCsvDate();

@@ -1,0 +1,66 @@
+import { glyphs } from "../shared/icons/glyphs";
+import type { MascotOutfit } from "../theme/types";
+
+/**
+ * SVG markup for home-screen widgets. Widgets are drawn by the launcher from
+ * plain views, so pictures go in as SVG strings rather than React components.
+ */
+
+/** One of the app's line icons as an SVG string. */
+export function iconSvg(name: keyof typeof glyphs, color: string, strokeWidth = 2) {
+  const glyph = glyphs[name] as { d?: string; circles?: [number, number, number][] };
+  const path = glyph.d
+    ? `<path d="${glyph.d}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+    : "";
+  const circles = (glyph.circles ?? [])
+    .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${color}" stroke-width="${strokeWidth}" fill="none"/>`)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${path}${circles}</svg>`;
+}
+
+const HEADWEAR: Record<MascotOutfit, string> = {
+  classic: `<g transform="translate(80 33) rotate(22)">
+    <path d="M-13 4 L13 4 L14 -2 L8 -12 L4 -4 L0 -14 L-4 -4 L-8 -12 L-14 -2 Z" fill="#4FAE57" stroke="#2D7A37" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="-8" cy="-12" r="1.6" fill="#D9A92E"/><circle cx="0" cy="-14" r="1.6" fill="#D9A92E"/><circle cx="8" cy="-12" r="1.6" fill="#D9A92E"/>
+    <circle cx="0" cy="-1" r="4.4" fill="#D9A92E" stroke="#A97E14" stroke-width="1"/></g>`,
+  jungle: `<g transform="translate(80 34) rotate(20)">
+    <path d="M-2 0 Q-15 -7 -19 3 Q-8 7 -2 0 Z" fill="#4FAE57"/><path d="M2 0 Q15 -10 19 -2 Q8 5 2 0 Z" fill="#79CB7F"/>
+    <path d="M0 -2 Q-4 -15 4 -19 Q7 -8 0 -2 Z" fill="#3E9A49"/>
+    ${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-6" rx="3.4" ry="5" fill="#F25C78" transform="rotate(${a} 0 -1)"/>`).join("")}
+    <circle cx="0" cy="-1" r="2.2" fill="#FFD166"/></g>`,
+  desert: `<g transform="translate(62 33) rotate(-10)">
+    <ellipse cx="0" cy="0" rx="27" ry="5.5" fill="#B98249"/>
+    <path d="M-14 -1 Q-15 -17 -5 -18 Q0 -14 5 -18 Q15 -17 14 -1 Z" fill="#D9A86A"/>
+    <path d="M-14 -6 Q0 -3 14 -6 L14 -1 Q0 2 -14 -1 Z" fill="#9C4A2A"/><circle cx="8" cy="-3.5" r="2.2" fill="#F06C9B"/></g>`,
+  christmas: `<g transform="translate(60 34) rotate(-4)">
+    <path d="M-19 2 Q-15 -20 3 -25 Q18 -28 26 -14 Q15 -18 11 -10 Q8 -3 19 2 Z" fill="#D7263D"/>
+    <rect x="-21" y="-2" width="42" height="9" rx="4.5" fill="#FFFFFF"/><circle cx="26" cy="-14" r="5" fill="#FFFFFF"/></g>`,
+  tet: `<g transform="translate(82 33) rotate(24)">
+    <path d="M-14 4 Q-4 -2 4 -6 Q10 -9 16 -16" stroke="#6B3E26" stroke-width="2" stroke-linecap="round" fill="none"/>
+    ${[
+      [-9, 0, 4.2],
+      [6, -7, 3.6],
+      [14, -15, 3]
+    ]
+      .map(
+        ([x, y, r]) =>
+          [0, 72, 144, 216, 288]
+            .map((a) => `<ellipse cx="${x}" cy="${y - r * 0.8}" rx="${r * 0.55}" ry="${r * 0.8}" fill="#F4B400" transform="rotate(${a} ${x} ${y})"/>`)
+            .join("") + `<circle cx="${x}" cy="${y}" r="${r * 0.35}" fill="#C1440E"/>`
+      )
+      .join("")}</g>`
+};
+
+/** Coine's head and shoulders (no limbs), dressed for the theme. */
+export function mascotSvg(outfit: MascotOutfit) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 6 84 98">
+  <circle cx="60" cy="66" r="36" fill="#D9A92E" stroke="#A97E14" stroke-width="1"/>
+  <path d="M29.6 51.8 A33.5 33.5 0 0 1 48.5 34.5" stroke="#F6D978" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+  <circle cx="60" cy="66" r="31" fill="#3E9A49"/>
+  <ellipse cx="47" cy="50" rx="13" ry="8" fill="#79CB7F" opacity="0.35" transform="rotate(-32 47 50)"/>
+  <ellipse cx="47" cy="68" rx="5.6" ry="6.6" fill="#151515"/><ellipse cx="73" cy="68" rx="5.6" ry="6.6" fill="#151515"/>
+  <ellipse cx="45.2" cy="65.6" rx="1.8" ry="2.2" fill="#FFFFFF"/><ellipse cx="71.2" cy="65.6" rx="1.8" ry="2.2" fill="#FFFFFF"/>
+  <path d="M55 78 Q60 83 65 78" stroke="#D9A92E" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  ${HEADWEAR[outfit]}
+</svg>`;
+}

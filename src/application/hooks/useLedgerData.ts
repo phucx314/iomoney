@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { refreshWidgets } from "../../widgets";
 import {
   getCashflowTrend,
   getFullCategorySummaryForPeriod,
@@ -143,6 +144,8 @@ export function useLedgerData(notify: (message: string) => void) {
     setBackupSnapshots(backups);
     setDebtReminders(reminders);
     setReportOverview(overview);
+    // Home-screen widgets show this month's numbers: redraw them after every data change.
+    refreshWidgets();
   }, [categoryPeriod, dashboardPeriod, filter]);
 
   useEffect(() => {

@@ -87,6 +87,24 @@ them with suggested uses, e.g. onboarding tips). It wears the active theme's
 outfit unless `outfit` is passed. Every pose is also a profile avatar, next to
 20 built-in drawings and the option to pick a photo from the phone.
 
+## Home-screen widgets
+
+Widgets show this month's net cashflow, income and expense in the active
+theme's colors, with a + button that opens a new transaction
+(`iomoney://add`). The app redraws them after every data or theme change
+(`refreshWidgets()` in `src/widgets`).
+
+- Android (`react-native-android-widget`): 2x1, 2x2, 4x1 and 4x2, declared in
+  the plugin block of `app.json` and drawn by `src/widgets/IOMoneyWidget.tsx`.
+  A background task registered in `index.ts` renders them from the local
+  database, even when the app is closed. Run `npx expo prebuild -p android`
+  after changing the widget list.
+- iOS (`@bacons/apple-targets`, SwiftUI in `targets/widget`): Small (2x2),
+  Medium (4x2), and Lock Screen rectangular / inline. iOS has no 2x1 or 4x1
+  home-screen size. The app shares data through the App Group
+  `group.com.local.iomoney`. Set `ios.appleTeamId` in `app.json`, then build
+  on macOS or with EAS.
+
 Because `react-native-svg` is a native module, rebuild the Android app once
 (`gradlew assembleRelease` or EAS) after pulling this change.
 
