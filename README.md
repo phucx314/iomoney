@@ -58,6 +58,8 @@ All colors, typography, spacing, radius, shadows, and decorative art come from
 theme tokens in `src/theme`. Screens never hard-code colors; they read tokens
 through `useTheme()` or `makeStyles()`.
 
+- Bundled themes: Tropical Jungle (default), Classic Slate, Desert Dunes,
+  Christmas Eve, and Tet 2027 (Year of the Goat).
 - Settings > Appearance picks the theme and the mode (System / Light / Dark).
   Both choices are saved in the local `settings` table.
 - Themes ship with SVG art (`react-native-svg`) for the header, page headers,
