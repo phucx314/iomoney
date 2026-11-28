@@ -147,7 +147,7 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
       title: "Delete transaction",
       message: tx.note,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteTransaction(tx.id);

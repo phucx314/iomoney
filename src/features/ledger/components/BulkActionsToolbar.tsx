@@ -1,8 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BottomSheetModal, IconButton, SelectButton } from "../../../shared/components";
-import { styles, theme } from "../../../shared/styles";
+import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
+import { makeStyles, useTheme, withAlpha } from "../../../theme";
 
 type BulkActionsToolbarProps = {
   selectedCount: number;
@@ -15,6 +14,57 @@ type BulkActionsToolbarProps = {
   onDeleteSelected: () => void;
 };
 
+export const useSelectionStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    toolbar: {
+      minHeight: 52,
+      borderRadius: radius.round,
+      backgroundColor: c.accentSoft,
+      paddingLeft: space.lg,
+      paddingRight: space.xs,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm
+    },
+    title: { flex: 1, color: c.accent, fontSize: type.size.body, fontFamily: f.extraBold },
+    clear: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.round, justifyContent: "center" },
+    clearText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
+    toolbarButton: { backgroundColor: c.surface },
+    option: {
+      minHeight: 56,
+      borderRadius: radius.lg,
+      paddingHorizontal: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: space.md,
+      backgroundColor: c.surfaceSoft
+    },
+    optionDanger: { backgroundColor: c.dangerSoft },
+    optionLabel: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
+    optionIcon: { width: 36, height: 36, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    optionText: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: f.bold },
+    optionTextDanger: { color: c.dangerText },
+    disabled: { opacity: 0.45 }
+  };
+});
+
+/** Pill bar shown while list items are selected. */
+export function SelectionToolbar({ count, onClear, children }: { count: number; onClear: () => void; children?: ReactNode }) {
+  const styles = useSelectionStyles();
+  return (
+    <View style={styles.toolbar}>
+      <Text style={styles.title}>{count} selected</Text>
+      <Pressable style={styles.clear} onPress={onClear}>
+        <Text style={styles.clearText}>Clear</Text>
+      </Pressable>
+      {children}
+    </View>
+  );
+}
+
 export function BulkActionsToolbar({
   selectedCount,
   selectedTransactionCount = selectedCount,
@@ -25,6 +75,8 @@ export function BulkActionsToolbar({
   onUnmarkSelectedImportant,
   onDeleteSelected
 }: BulkActionsToolbarProps) {
+  const styles = useSelectionStyles();
+  const { colors } = useTheme();
   const [actionsOpen, setActionsOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const moveCategories = categoryOptions.filter((category) => category !== "all");
@@ -33,15 +85,13 @@ export function BulkActionsToolbar({
   if (selectedCount === 0) return null;
 
   return (
-    <View style={styles.selectionToolbar}>
-      <Text style={styles.bulkTitle}>{selectedCount} selected</Text>
-      <Pressable style={styles.bulkCancelButton} onPress={onClearSelection}>
-        <Text style={styles.bulkCancel}>Clear</Text>
-      </Pressable>
-      <IconButton icon="ellipsis-horizontal" onPress={() => setActionsOpen(true)} label="Bulk actions" />
+    <>
+      <SelectionToolbar count={selectedCount} onClear={onClearSelection}>
+        <IconButton icon="more" onPress={() => setActionsOpen(true)} label="Bulk actions" style={styles.toolbarButton} />
+      </SelectionToolbar>
       <BottomSheetModal visible={actionsOpen} title="Bulk actions" onClose={() => setActionsOpen(false)}>
         <ActionOption
-          icon="folder-open"
+          icon="folder"
           text="Move transaction category"
           trailing
           disabled={!hasSelectedTransactions}
@@ -51,9 +101,9 @@ export function BulkActionsToolbar({
           }}
         />
         <ActionOption
-          icon="star"
+          icon="star-filled"
           text="Mark important"
-          iconColor={theme.colors.warning}
+          iconColor={colors.warning}
           disabled={!hasSelectedTransactions}
           onPress={() => {
             setActionsOpen(false);
@@ -61,9 +111,9 @@ export function BulkActionsToolbar({
           }}
         />
         <ActionOption
-          icon="star-outline"
+          icon="star"
           text="Remove important"
-          iconColor={theme.colors.muted}
+          iconColor={colors.muted}
           disabled={!hasSelectedTransactions}
           onPress={() => {
             setActionsOpen(false);
@@ -73,7 +123,7 @@ export function BulkActionsToolbar({
         <ActionOption
           icon="trash"
           text="Delete selected records"
-          iconColor={theme.colors.expense}
+          iconColor={colors.danger}
           destructive
           onPress={() => {
             setActionsOpen(false);
@@ -93,34 +143,53 @@ export function BulkActionsToolbar({
           label={(category) => category || "Choose category"}
         />
       </BottomSheetModal>
-    </View>
+    </>
   );
 }
 
-function ActionOption({
+export function ActionOption({
   icon,
   text,
-  iconColor = theme.colors.text,
+  iconColor,
   trailing,
   destructive,
   disabled,
+  active,
+  leading,
   onPress
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   text: string;
   iconColor?: string;
   trailing?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  active?: boolean;
+  leading?: ReactNode;
   onPress: () => void;
 }) {
+  const styles = useSelectionStyles();
+  const { colors } = useTheme();
+  const tint = iconColor ?? colors.accent;
   return (
-    <Pressable style={[styles.actionOption, destructive && styles.actionOptionDanger, disabled && styles.disabled]} onPress={onPress} disabled={disabled}>
-      <View style={styles.actionOptionLabel}>
-        <Ionicons name={icon} size={20} color={iconColor} />
-        <Text style={[styles.actionOptionText, destructive && styles.actionOptionTextDanger]}>{text}</Text>
+    <Pressable
+      style={[styles.option, destructive && styles.optionDanger, active && { backgroundColor: colors.selection }, disabled && styles.disabled]}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <View style={styles.optionLabel}>
+        {leading ??
+          (icon ? (
+            <View style={[styles.optionIcon, { backgroundColor: withAlpha(tint, 0.14) }]}>
+              <Icon name={icon} size={19} color={tint} />
+            </View>
+          ) : null)}
+        <Text style={[styles.optionText, destructive && styles.optionTextDanger]} numberOfLines={1}>
+          {text}
+        </Text>
       </View>
-      {trailing ? <Ionicons name="chevron-forward" size={18} color={theme.colors.muted} /> : null}
+      {trailing ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null}
+      {active ? <Icon name="check" size={20} color={colors.accent} /> : null}
     </Pressable>
   );
 }

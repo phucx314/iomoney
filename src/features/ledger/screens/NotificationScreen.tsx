@@ -1,11 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, SectionList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppNotification } from "../../../domain/types";
-import { AppIcon } from "../../../domain/category";
-import { SecondaryButton } from "../../../shared/components";
-import { space, styles, theme } from "../../../shared/styles";
+import { EmptyState, Icon, IconName, SecondaryButton, useCommonStyles } from "../../../shared/components";
+import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 
 type NotificationScreenProps = {
   notifications: AppNotification[];
@@ -15,20 +13,59 @@ type NotificationScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
-function notificationMeta(type: AppNotification["type"]): { icon: AppIcon; color: string; backgroundColor: string } {
-  const colors = theme.colors;
-  const meta: Record<AppNotification["type"], { icon: AppIcon; color: string; backgroundColor: string }> = {
-    success: { icon: "checkmark-circle", color: colors.income, backgroundColor: colors.accentSoft },
-    warning: { icon: "warning", color: colors.warning, backgroundColor: colors.warningSoft },
-    danger: { icon: "trash", color: colors.danger, backgroundColor: colors.dangerSoft },
-    sync: { icon: "swap-horizontal", color: colors.sync, backgroundColor: colors.syncSoft },
-    system: { icon: "information-circle", color: colors.subtle, backgroundColor: colors.control }
+function notificationMeta(theme: ThemeTokens, type: AppNotification["type"]): { icon: IconName; color: string; backgroundColor: string } {
+  const c = theme.colors;
+  const meta: Record<AppNotification["type"], { icon: IconName; color: string; backgroundColor: string }> = {
+    success: { icon: "check-circle", color: c.income, backgroundColor: c.incomeSoft },
+    warning: { icon: "warning", color: c.warning, backgroundColor: c.warningSoft },
+    danger: { icon: "trash", color: c.danger, backgroundColor: c.dangerSoft },
+    sync: { icon: "swap", color: c.sync, backgroundColor: c.syncSoft },
+    system: { icon: "info", color: c.subtle, backgroundColor: c.neutralSoft }
   };
   return meta[type];
 }
 
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    header: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm, flexDirection: "row", alignItems: "center", gap: space.md },
+    title: { flex: 1, color: c.text, fontSize: type.size.display, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
+    list: { paddingHorizontal: space.lg, gap: space.sm },
+    sectionTitle: {
+      color: c.muted,
+      fontSize: type.size.caption,
+      fontFamily: f.bold,
+      textTransform: "uppercase",
+      letterSpacing: type.letterSpacing.wide,
+      marginTop: space.lg,
+      marginBottom: space.xs
+    },
+    item: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: space.md,
+      padding: space.md + 2,
+      borderRadius: radius.lg,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      ...t.shadow.card
+    },
+    unread: { borderColor: c.accent, backgroundColor: c.selection },
+    icon: { width: 40, height: 40, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    message: { color: c.text, fontSize: type.size.body, fontFamily: f.semiBold, lineHeight: 20 },
+    time: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: space.xs },
+    cta: { minHeight: 30, paddingHorizontal: space.sm + 2, borderRadius: radius.round, backgroundColor: c.accentSoft, flexDirection: "row", alignItems: "center", gap: space.xs },
+    ctaText: { color: c.accent, fontSize: type.size.label, fontFamily: f.bold }
+  };
+});
+
 export function NotificationScreen({ notifications, onClear, onOpenNotification, scrollOffset, onScrollOffsetChange }: NotificationScreenProps) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
   const listRef = useRef<SectionList<AppNotification>>(null);
   const sections = notificationSections(notifications);
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -42,40 +79,41 @@ export function NotificationScreen({ notifications, onClear, onOpenNotification,
   }, [scrollOffset, sections.length]);
 
   return (
-    <View style={styles.content}>
-      <View style={styles.notificationHeader}>
-        <Text style={styles.sectionTitle}>Notifications</Text>
-        {notifications.length ? <SecondaryButton icon="trash-outline" text="Clear" onPress={onClear} /> : null}
+    <View style={common.content}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Notifications</Text>
+        {notifications.length ? <SecondaryButton icon="trash" text="Clear" onPress={onClear} compact /> : null}
       </View>
       <SectionList
         ref={listRef}
         sections={sections}
         keyExtractor={(item, index) => `${item.id}:${item.createdAt}:${index}`}
-        contentContainerStyle={[styles.listPad, { paddingBottom: space.pageBottom + insets.bottom }]}
+        contentContainerStyle={[styles.list, { paddingBottom: theme.space.pageBottom + insets.bottom }]}
         onScroll={handleScroll}
         scrollEventThrottle={100}
-        renderSectionHeader={({ section }) => <Text style={styles.notificationSectionTitle}>{section.title}</Text>}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
         renderItem={({ item }) => {
-          const meta = notificationMeta(item.type);
+          const meta = notificationMeta(theme, item.type);
           return (
-            <Pressable style={[styles.notificationItem, !item.readAt && styles.notificationUnread]} onPress={() => item.targetType && onOpenNotification(item)}>
-              <View style={[styles.notificationIcon, { backgroundColor: meta.backgroundColor }]}>
-                <Ionicons name={meta.icon} size={20} color={meta.color} />
+            <Pressable style={[styles.item, !item.readAt && styles.unread]} onPress={() => item.targetType && onOpenNotification(item)}>
+              <View style={[styles.icon, { backgroundColor: meta.backgroundColor }]}>
+                <Icon name={meta.icon} size={20} color={meta.color} />
               </View>
-              <View style={styles.flex}>
-                <Text style={styles.notificationMessage}>{item.message}</Text>
-                <Text style={styles.notificationTime}>{formatNotificationTime(item.createdAt)}</Text>
+              <View style={common.flex}>
+                <Text style={styles.message}>{item.message}</Text>
+                <Text style={styles.time}>{formatNotificationTime(item.createdAt)}</Text>
               </View>
               {item.targetType ? (
-                <Pressable style={styles.notificationCta} onPress={() => onOpenNotification(item)}>
-                  <Ionicons name="open-outline" size={14} color={theme.colors.accent} />
-                  <Text style={styles.notificationCtaText}>Open</Text>
+                <Pressable style={styles.cta} onPress={() => onOpenNotification(item)}>
+                  <Icon name="open" size={13} color={theme.colors.accent} />
+                  <Text style={styles.ctaText}>Open</Text>
                 </Pressable>
               ) : null}
             </Pressable>
           );
         }}
-        ListEmptyComponent={<Text style={styles.empty}>No notifications.</Text>}
+        ListEmptyComponent={<EmptyState variant="notifications" title="All quiet in the canopy" text="Reminders, imports and budget warnings will bloom here." />}
       />
     </View>
   );

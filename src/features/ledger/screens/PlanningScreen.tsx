@@ -1,23 +1,25 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  AccountBalance,
-  BackupSnapshot,
-  BudgetStatus,
-  DebtReminder,
-  RecurringRule
-} from "../../../domain/types";
+import { ReactNode, useState } from "react";
+import { Text, View } from "react-native";
+import { AccountBalance, BackupSnapshot, BudgetStatus, DebtReminder, RecurringRule } from "../../../domain/types";
 import {
   BottomSheetModal,
+  Card,
+  EmptyState,
   Field,
+  Icon,
+  IconButton,
+  IconName,
   PrimaryButton,
-  SelectButton
+  ProgressBar,
+  ScreenHeader,
+  ScrollScreen,
+  SectionHeader,
+  SelectButton,
+  useCommonStyles
 } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, formatVnd, monthLabel } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { space, styles, theme } from "../../../shared/styles";
+import { makeStyles, useTheme, withAlpha } from "../../../theme";
 
 type PlanningScreenProps = {
   budgets: BudgetStatus[];
@@ -43,6 +45,19 @@ type PlanningScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius } = t;
+  return {
+    card: { paddingVertical: space.xs, gap: 0 },
+    row: { minHeight: t.sizing.row, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
+    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    rowIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+    actions: { flexDirection: "row", gap: space.xs },
+    smallButton: { width: 34, height: 34 },
+    emptyText: { paddingVertical: space.lg }
+  };
+});
+
 export function PlanningScreen({
   budgets,
   accounts,
@@ -66,8 +81,9 @@ export function PlanningScreen({
   scrollOffset,
   onScrollOffsetChange
 }: PlanningScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [budgetCategory, setBudgetCategory] = useState(categoryOptions.find((item) => item !== "all") ?? "");
   const [budgetMonth, setBudgetMonth] = useState(monthOptions.find((item) => item !== "all") ?? "");
@@ -77,14 +93,6 @@ export function PlanningScreen({
   const [openingBalance, setOpeningBalance] = useState("");
   const selectableCategories = categoryOptions.filter((item) => item !== "all");
   const selectableMonths = monthOptions.filter((item) => item !== "all");
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
 
   const saveBudget = () => {
     onSaveBudget(budgetCategory, budgetMonth, Math.abs(parseMoneyInput(budgetAmount)));
@@ -99,140 +107,124 @@ export function PlanningScreen({
   };
 
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle} numberOfLines={1}>
-          Planning
-        </Text>
-        <View style={styles.secondaryHeaderSpacer} />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.content}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <SectionTitle title="Budgets" action="Add" onPress={() => setBudgetOpen(true)} first />
-        <View style={styles.planningPanel}>
-          {budgets.length === 0 ? <Text style={styles.muted}>No budget limits for this month.</Text> : null}
+    <View style={common.content}>
+      <ScreenHeader title="Planning" subtitle="Budgets, accounts and routines" onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SectionHeader title="Budgets" actionText="Add" onAction={() => setBudgetOpen(true)} first />
+        <Card style={styles.card}>
+          {budgets.length === 0 ? <EmptyState variant="planning" size={96} title="No budget limits" text="Set a monthly limit for a category to watch it grow." /> : null}
           {budgets.map((budget, index) => (
-            <View key={budget.id} style={[styles.planningRow, index === budgets.length - 1 && styles.planningRowLast]}>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{budget.category}</Text>
-                <Text style={styles.rowMeta}>
+            <PlanningRow key={budget.id} last={index === budgets.length - 1}>
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{budget.category}</Text>
+                <Text style={common.rowMeta}>
                   {monthLabel(budget.month)} / {compactVnd(budget.spentAmount)} of {compactVnd(budget.limitAmount)}
                 </Text>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        backgroundColor: budget.usageRatio >= 1 ? theme.colors.expense : theme.colors.accent,
-                        width: `${Math.min(100, Math.round(budget.usageRatio * 100))}%`
-                      }
-                    ]}
-                  />
-                </View>
+                <ProgressBar
+                  ratio={budget.usageRatio}
+                  color={budget.usageRatio >= 1 ? colors.expense : budget.usageRatio >= 0.8 ? colors.warning : colors.accent}
+                />
               </View>
-              <Text style={budget.remainingAmount >= 0 ? styles.amountIncome : styles.amountExpense}>{compactVnd(budget.remainingAmount)}</Text>
-              <Pressable style={styles.debtExpandButton} onPress={() => onDeleteBudget(budget)}>
-                <Ionicons name="trash-outline" size={18} color={theme.colors.expense} />
-              </Pressable>
-            </View>
+              <Text style={budget.remainingAmount >= 0 ? common.amountIncome : common.amountExpense}>{compactVnd(budget.remainingAmount)}</Text>
+              <IconButton icon="trash" label="Delete budget" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteBudget(budget)} />
+            </PlanningRow>
           ))}
-        </View>
+        </Card>
 
-        <SectionTitle title="Accounts" action="Add" onPress={() => setAccountOpen(true)} />
-        <View style={[styles.planningPanel, styles.planningPanelAccount]}>
-          {accounts.length === 0 ? <Text style={styles.muted}>No accounts yet.</Text> : null}
+        <SectionHeader title="Accounts" actionText="Add" onAction={() => setAccountOpen(true)} />
+        <Card style={styles.card}>
+          {accounts.length === 0 ? <Text style={[common.muted, styles.emptyText]}>No accounts yet.</Text> : null}
           {accounts.map((account, index) => (
-            <View key={account.id} style={[styles.planningRow, index === accounts.length - 1 && styles.planningRowLast]}>
-              <View style={styles.settingsNavIcon}>
-                <Ionicons name="wallet-outline" size={20} color={theme.colors.accent} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{account.name}</Text>
-                <Text style={styles.rowMeta}>
+            <PlanningRow key={account.id} last={index === accounts.length - 1}>
+              <RowIcon icon="wallet" color={colors.accent} />
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{account.name}</Text>
+                <Text style={common.rowMeta}>
                   Opening {compactVnd(account.openingBalance)} / {account.transactionCount} records
                 </Text>
               </View>
-              <Text style={account.currentBalance >= 0 ? styles.amountIncome : styles.amountExpense}>{formatSignedVnd(account.currentBalance)}</Text>
-              <Pressable style={styles.debtExpandButton} onPress={() => onDeleteAccount(account)}>
-                <Ionicons name="trash-outline" size={18} color={theme.colors.expense} />
-              </Pressable>
-            </View>
+              <Text style={account.currentBalance >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(account.currentBalance)}</Text>
+              <IconButton icon="trash" label="Delete account" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteAccount(account)} />
+            </PlanningRow>
           ))}
-        </View>
+        </Card>
 
-        <SectionTitle title="Recurring rules" />
-        <View style={styles.planningPanel}>
-          {recurringRules.length === 0 ? <Text style={styles.muted}>Create a repeated transaction to save a rule here.</Text> : null}
+        <SectionHeader title="Recurring rules" />
+        <Card style={styles.card}>
+          {recurringRules.length === 0 ? <Text style={[common.muted, styles.emptyText]}>Create a repeated transaction to save a rule here.</Text> : null}
           {recurringRules.map((rule, index) => (
-            <View key={rule.id} style={[styles.planningRow, index === recurringRules.length - 1 && styles.planningRowLast]}>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{rule.note}</Text>
-                <Text style={styles.rowMeta}>
+            <PlanningRow key={rule.id} last={index === recurringRules.length - 1}>
+              <RowIcon icon="refresh" color={rule.active ? colors.sync : colors.muted} />
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{rule.note}</Text>
+                <Text style={common.rowMeta}>
                   {rule.frequency} / next {rule.nextDate} / {rule.account}
                 </Text>
               </View>
-              <Text style={rule.amount >= 0 ? styles.amountIncome : styles.amountExpense}>{formatSignedVnd(rule.amount)}</Text>
-              <Pressable style={styles.debtExpandButton} onPress={() => onToggleRecurring(rule)}>
-                <Ionicons name={rule.active ? "pause-outline" : "play-outline"} size={18} color={theme.colors.accent} />
-              </Pressable>
-              <Pressable style={styles.debtExpandButton} onPress={() => onDeleteRecurring(rule)}>
-                <Ionicons name="trash-outline" size={18} color={theme.colors.expense} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-
-        <SectionTitle title="Debt reminders" action="Notify" onPress={onGenerateDebtReminders} />
-        <View style={styles.planningPanel}>
-          {reminders.length === 0 ? <Text style={styles.muted}>No overdue or upcoming debts in the next 7 days.</Text> : null}
-          {reminders.map((reminder, index) => (
-            <View key={reminder.debtId} style={[styles.planningRow, index === reminders.length - 1 && styles.planningRowLast]}>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{reminder.counterpartyName}</Text>
-                <Text style={styles.rowMeta}>
-                  {reminder.daysUntilDue < 0 ? `${Math.abs(reminder.daysUntilDue)} days overdue` : `Due in ${reminder.daysUntilDue} days`} / {reminder.dueDate}
-                </Text>
+              <Text style={rule.amount >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(rule.amount)}</Text>
+              <View style={styles.actions}>
+                <IconButton
+                  icon={rule.active ? "pause" : "play"}
+                  label={rule.active ? "Pause rule" : "Resume rule"}
+                  color={colors.accent}
+                  size={16}
+                  style={styles.smallButton}
+                  onPress={() => onToggleRecurring(rule)}
+                />
+                <IconButton icon="trash" label="Delete rule" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteRecurring(rule)} />
               </View>
-              <Text style={reminder.direction === "lent" ? styles.amountDebtReceivable : styles.amountDebtPayable}>{formatVnd(reminder.remainingAmount)}</Text>
-            </View>
+            </PlanningRow>
           ))}
-        </View>
+        </Card>
 
-        <SectionTitle title="Backup snapshots" action="Backup now" onPress={onCreateBackup} />
-        <View style={styles.planningPanel}>
-          {backups.length === 0 ? <Text style={styles.muted}>No local snapshots yet.</Text> : null}
+        <SectionHeader title="Debt reminders" actionText="Notify" actionIcon="bell" onAction={onGenerateDebtReminders} />
+        <Card style={styles.card}>
+          {reminders.length === 0 ? <Text style={[common.muted, styles.emptyText]}>No overdue or upcoming debts in the next 7 days.</Text> : null}
+          {reminders.map((reminder, index) => {
+            const overdue = reminder.daysUntilDue < 0;
+            return (
+              <PlanningRow key={reminder.debtId} last={index === reminders.length - 1}>
+                <RowIcon icon={overdue ? "alert" : "calendar"} color={overdue ? colors.danger : colors.warning} />
+                <View style={common.flex}>
+                  <Text style={common.rowTitle}>{reminder.counterpartyName}</Text>
+                  <Text style={common.rowMeta}>
+                    {overdue ? `${Math.abs(reminder.daysUntilDue)} days overdue` : `Due in ${reminder.daysUntilDue} days`} / {reminder.dueDate}
+                  </Text>
+                </View>
+                <Text style={reminder.direction === "lent" ? common.amountDebtReceivable : common.amountDebtPayable}>{formatVnd(reminder.remainingAmount)}</Text>
+              </PlanningRow>
+            );
+          })}
+        </Card>
+
+        <SectionHeader title="Backup snapshots" actionText="Backup now" actionIcon="save" onAction={onCreateBackup} />
+        <Card style={styles.card}>
+          {backups.length === 0 ? <Text style={[common.muted, styles.emptyText]}>No local snapshots yet.</Text> : null}
           {backups.map((backup, index) => (
-            <View key={backup.id} style={[styles.planningRow, index === backups.length - 1 && styles.planningRowLast]}>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{backup.filename}</Text>
-                <Text style={styles.rowMeta}>
+            <PlanningRow key={backup.id} last={index === backups.length - 1}>
+              <RowIcon icon="document" color={colors.subtle} />
+              <View style={common.flex}>
+                <Text style={common.rowTitle} numberOfLines={1}>
+                  {backup.filename}
+                </Text>
+                <Text style={common.rowMeta}>
                   {backup.recordCount} records / {new Date(backup.createdAt).toLocaleString()}
                 </Text>
               </View>
-              <Pressable style={styles.debtExpandButton} onPress={() => onShareBackup(backup)}>
-                <Ionicons name="share-outline" size={18} color={theme.colors.accent} />
-              </Pressable>
-              <Pressable style={styles.debtExpandButton} onPress={() => onDeleteBackup(backup)}>
-                <Ionicons name="trash-outline" size={18} color={theme.colors.expense} />
-              </Pressable>
-            </View>
+              <View style={styles.actions}>
+                <IconButton icon="share" label="Share backup" color={colors.accent} size={16} style={styles.smallButton} onPress={() => onShareBackup(backup)} />
+                <IconButton icon="trash" label="Delete backup" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteBackup(backup)} />
+              </View>
+            </PlanningRow>
           ))}
-        </View>
-      </ScrollView>
+        </Card>
+      </ScrollScreen>
 
       <BottomSheetModal
         visible={budgetOpen}
         title="Budget limit"
         onClose={() => setBudgetOpen(false)}
-        footer={<PrimaryButton icon="save-outline" text="Save budget" onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
+        footer={<PrimaryButton icon="save" text="Save budget" onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
       >
         <SelectButton title="Month" options={selectableMonths} value={budgetMonth} onChange={setBudgetMonth} label={monthLabel} />
         <SelectButton title="Category" options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={(category) => category} />
@@ -249,7 +241,7 @@ export function PlanningScreen({
         visible={accountOpen}
         title="Account"
         onClose={() => setAccountOpen(false)}
-        footer={<PrimaryButton icon="save-outline" text="Save account" onPress={saveAccount} disabled={busy || !accountName.trim()} />}
+        footer={<PrimaryButton icon="save" text="Save account" onPress={saveAccount} disabled={busy || !accountName.trim()} />}
       >
         <Field label="Name" value={accountName} onChangeText={setAccountName} />
         <Field
@@ -264,16 +256,17 @@ export function PlanningScreen({
   );
 }
 
-function SectionTitle({ title, action, onPress, first }: { title: string; action?: string; onPress?: () => void; first?: boolean }) {
+function PlanningRow({ children, last }: { children: ReactNode; last: boolean }) {
+  const styles = useStyles();
+  return <View style={[styles.row, !last && styles.rowDivider]}>{children}</View>;
+}
+
+function RowIcon({ icon, color }: { icon: IconName; color: string }) {
+  const styles = useStyles();
+  const { dark } = useTheme();
   return (
-    <View style={[styles.planningSectionHeader, first && styles.planningSectionHeaderFirst]}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {action && onPress ? (
-        <Pressable style={styles.planningSectionAction} onPress={onPress}>
-          <Ionicons name="add" size={16} color={theme.colors.accent} />
-          <Text style={styles.planningSectionActionText}>{action}</Text>
-        </Pressable>
-      ) : null}
+    <View style={[styles.rowIcon, { backgroundColor: withAlpha(color, dark ? 0.2 : 0.12) }]}>
+      <Icon name={icon} size={19} color={color} />
     </View>
   );
 }

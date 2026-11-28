@@ -1,0 +1,273 @@
+import { ComponentType, ReactNode, useMemo, useRef, useState } from "react";
+import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { makeStyles, useTheme, withAlpha } from "../../theme";
+import { Icon, IconName } from "../icons/Icon";
+import { useKeyboardBuffer } from "../keyboard";
+import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, sizing, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    root: { flex: 1 },
+    overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: c.overlay },
+    sheet: {
+      maxHeight: "90%",
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      backgroundColor: c.surface,
+      overflow: "hidden",
+      ...t.shadow.floating
+    },
+    handle: {
+      width: 44,
+      height: 5,
+      borderRadius: radius.round,
+      backgroundColor: c.controlStrong,
+      alignSelf: "center",
+      marginTop: space.sm + 2
+    },
+    header: {
+      minHeight: sizing.sheetHeader,
+      paddingLeft: space.xl,
+      paddingRight: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: space.sm
+    },
+    title: { flex: 1, color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    headerActions: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    body: { paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg },
+    footer: {
+      paddingHorizontal: space.xl,
+      paddingTop: space.md,
+      flexDirection: "row",
+      gap: space.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.divider,
+      backgroundColor: c.surface
+    },
+    confirmOverlay: { flex: 1, justifyContent: "center", padding: space.xl, backgroundColor: c.confirmOverlay },
+    confirmCard: {
+      borderRadius: radius.xl,
+      backgroundColor: c.surface,
+      padding: space.xl,
+      gap: space.md,
+      ...t.shadow.floating
+    },
+    confirmIcon: { width: 48, height: 48, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    confirmTitle: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold },
+    confirmMessage: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20 },
+    confirmActions: { flexDirection: "row", gap: space.md, marginTop: space.sm },
+    pageShell: { flex: 1, backgroundColor: c.background },
+    pageHeader: {
+      height: sizing.secondaryHeader + 4,
+      paddingLeft: space.xl,
+      paddingRight: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      overflow: "hidden"
+    },
+    pageHeaderArt: { ...StyleSheet.absoluteFillObject },
+    pageTitle: { color: c.text, fontSize: type.size.display - 2, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    pageContent: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
+    pageFooter: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      paddingHorizontal: space.lg,
+      paddingTop: space.md,
+      backgroundColor: c.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.divider,
+      flexDirection: "row",
+      gap: space.md
+    }
+  };
+});
+
+type BottomSheetModalProps = {
+  visible: boolean;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  headerAction?: ReactNode;
+  onClose: () => void;
+};
+
+export function BottomSheetModal({ visible, title, children, footer, headerAction, onClose }: BottomSheetModalProps) {
+  const styles = useStyles();
+  const { space } = useTheme();
+  const insets = useSafeAreaInsets();
+  const keyboardBottomBuffer = useKeyboardBuffer();
+  const sheetScrollY = useRef(0);
+  const shouldHandleSheetSwipe = (gesture: { dx: number; dy: number }) =>
+    sheetScrollY.current <= 0 && gesture.dy > 12 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) => shouldHandleSheetSwipe(gesture),
+        onMoveShouldSetPanResponderCapture: (_event, gesture) => shouldHandleSheetSwipe(gesture),
+        onPanResponderRelease: (_event, gesture) => {
+          if (gesture.dy > 70) onClose();
+        }
+      }),
+    [onClose]
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
+        <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
+          <View style={styles.sheet} {...panResponder.panHandlers}>
+            <View style={styles.handle} />
+            <View style={styles.header}>
+              <Text style={styles.title} numberOfLines={1}>
+                {title}
+              </Text>
+              <View style={styles.headerActions}>
+                {headerAction}
+                <IconButton icon="close" onPress={onClose} label="Close sheet" />
+              </View>
+            </View>
+            <ScrollView
+              contentContainerStyle={[styles.body, !footer && { paddingBottom: space.xl + insets.bottom }]}
+              keyboardShouldPersistTaps="handled"
+              onScroll={(event) => {
+                sheetScrollY.current = Math.max(0, event.nativeEvent.contentOffset.y);
+              }}
+              scrollEventThrottle={16}
+            >
+              {children}
+            </ScrollView>
+            {footer ? (
+              <View style={[styles.footer, { paddingBottom: space.lg + Math.max(insets.bottom, keyboardBottomBuffer) }]}>{footer}</View>
+            ) : null}
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+type ConfirmDialogProps = {
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText?: string;
+  confirmIcon?: IconName;
+  destructive?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};
+
+export function ConfirmDialog({
+  visible,
+  title,
+  message,
+  confirmText,
+  cancelText = "Cancel",
+  confirmIcon,
+  destructive,
+  onCancel,
+  onConfirm
+}: ConfirmDialogProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const tone = destructive ? colors.danger : colors.accent;
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable style={styles.confirmOverlay} onPress={onCancel}>
+        <Pressable style={styles.confirmCard} onPress={(event) => event.stopPropagation()}>
+          <View style={[styles.confirmIcon, { backgroundColor: withAlpha(tone, 0.14) }]}>
+            <Icon name={confirmIcon ?? (destructive ? "warning" : "check")} size={22} color={tone} />
+          </View>
+          <Text style={styles.confirmTitle}>{title}</Text>
+          {message ? <Text style={styles.confirmMessage}>{message}</Text> : null}
+          <View style={styles.confirmActions}>
+            <SecondaryButton icon="close" text={cancelText} onPress={onCancel} />
+            {destructive ? (
+              <DangerButton icon={confirmIcon ?? "warning"} text={confirmText} onPress={onConfirm} />
+            ) : (
+              <PrimaryButton icon={confirmIcon ?? "check"} text={confirmText} onPress={onConfirm} />
+            )}
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** Full-screen editor page with a decorated header and a sticky footer. */
+export function PageModal({
+  visible,
+  title,
+  onClose,
+  closeLabel,
+  footer,
+  children
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  closeLabel: string;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  const { space, artwork: art, sizing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const keyboardBottomBuffer = useKeyboardBuffer();
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView edges={["top", "left", "right"]} style={styles.pageShell}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.root} keyboardVerticalOffset={0}>
+          <PageHeader title={title} onClose={onClose} closeLabel={closeLabel} height={sizing.secondaryHeader + 4} Art={art.PageHeaderArt} />
+          <ScrollView
+            contentContainerStyle={[styles.pageContent, { paddingBottom: space.modalBottom + insets.bottom + keyboardBottomBuffer }]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+          <View style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom + keyboardBottomBuffer }]}>{footer}</View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function PageHeader({
+  title,
+  onClose,
+  closeLabel,
+  height,
+  Art
+}: {
+  title: string;
+  onClose: () => void;
+  closeLabel: string;
+  height: number;
+  Art: ComponentType<{ width: number; height: number }>;
+}) {
+  const styles = useStyles();
+  const [width, setWidth] = useState(0);
+  return (
+    <View style={styles.pageHeader} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width > 0 ? (
+        <View style={styles.pageHeaderArt} pointerEvents="none">
+          <Art width={width} height={height} />
+        </View>
+      ) : null}
+      <Text style={styles.pageTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <IconButton icon="close" onPress={onClose} label={closeLabel} bordered />
+    </View>
+  );
+}

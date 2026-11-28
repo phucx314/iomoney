@@ -1,24 +1,38 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
 import { DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
+  AmountField,
   BottomSheetModal,
-  AmountCalculatorButton,
+  CheckboxRow,
+  CounterpartyIcon,
   DateField,
+  DetailRow,
+  EmptyState,
   Field,
   FilterButton,
+  Icon,
+  IconButton,
+  ListCard,
   PrimaryButton,
+  ProgressBar,
+  SearchBox,
   SecondaryButton,
+  SectionHeader,
   SegmentedControl,
-  SelectButton
+  SelectButton,
+  SelectionMark,
+  SuggestionChips,
+  useCommonStyles
 } from "../../../shared/components";
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { space, styles, theme } from "../../../shared/styles";
+import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { SelectionToolbar } from "../components/BulkActionsToolbar";
+import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 
 type DebtStatusFilter = "active" | "completed" | "all";
 type DebtDirectionFilter = "all" | DebtDirection;
@@ -73,6 +87,11 @@ export function DebtsScreen({
   onScrollOffsetChange
 }: DebtsScreenProps) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const headerStyles = useLedgerHeaderStyles();
+  const theme = useTheme();
+  const { colors, space } = theme;
   const scrollRef = useRef<ScrollView>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<DebtFilters>({ ...DEFAULT_DEBT_FILTERS, direction: directionFilter });
@@ -213,70 +232,57 @@ export function DebtsScreen({
   };
 
   return (
-    <View style={styles.content}>
-      <View style={styles.filterPanel}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={18} color={theme.colors.muted} />
-          <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="Search counterparty or note"
-            style={styles.searchInput}
-            placeholderTextColor={theme.colors.placeholder}
-          />
-        </View>
+    <View style={common.content}>
+      <View style={headerStyles.panel}>
+        <SearchBox value={searchText} onChangeText={setSearchText} placeholder="Search counterparty or note" />
         <FilterButton label="Filter" value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
         {selectionMode ? (
-          <View style={styles.selectionToolbar}>
-            <Text style={styles.bulkTitle}>{selectedDebtIds.length} selected</Text>
-            <Pressable style={styles.bulkCancelButton} onPress={() => setSelectedDebtIds([])}>
-              <Text style={styles.bulkCancel}>Clear</Text>
-            </Pressable>
+          <SelectionToolbar count={selectedDebtIds.length} onClear={() => setSelectedDebtIds([])}>
             {selectedDebts.length === 1 ? (
-              <Pressable
-                style={styles.debtToolbarButton}
+              <IconButton
+                icon="edit"
+                label="Edit debt"
+                color={colors.accent}
+                style={styles.toolbarButton}
                 onPress={() => {
                   setSelectedDebtIds([]);
                   onEditDebt(selectedDebts[0]);
                 }}
-              >
-                <Ionicons name="create-outline" size={18} color={theme.colors.accent} />
-              </Pressable>
+              />
             ) : null}
-            <Pressable
-              style={styles.debtToolbarButton}
+            <IconButton
+              icon="trash"
+              label="Delete selected debts"
+              color={colors.danger}
+              style={styles.toolbarButton}
               onPress={() => {
                 onDeleteDebts(selectedDebts);
                 setSelectedDebtIds([]);
               }}
-            >
-              <Ionicons name="trash-outline" size={18} color={theme.colors.expense} />
-            </Pressable>
-          </View>
+            />
+          </SelectionToolbar>
         ) : null}
       </View>
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.contentPad, { paddingTop: space.lg, paddingBottom: space.pageBottom + insets.bottom }]}
+        contentContainerStyle={[common.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
         onScroll={handleScroll}
         scrollEventThrottle={100}
       >
-        <Text style={styles.sectionTitle}>Debts</Text>
-
-        <View style={[styles.ledgerSummaryRow, styles.debtSummaryRow]}>
-          <View style={styles.ledgerSummaryItem}>
-            <Text style={styles.ledgerSummaryLabel}>People owe me</Text>
-            <Text style={styles.amountDebtReceivable}>{formatVnd(totals.owedToMe)}</Text>
-          </View>
-          <View style={styles.ledgerSummaryItem}>
-            <Text style={styles.ledgerSummaryLabel}>I owe them</Text>
-            <Text style={styles.amountDebtPayable}>{formatVnd(totals.iOwe)}</Text>
-          </View>
+        <View style={headerStyles.summaryRow}>
+          <SummaryTile label="People owe me" value={totals.owedToMe} color={colors.debtReceivable} icon="arrow-up-circle" />
+          <SummaryTile label="I owe them" value={-totals.iOwe} color={colors.debtPayable} icon="arrow-down-circle" />
         </View>
 
-        <View style={[styles.panel, styles.listPanel]}>
-          {visibleDebts.length === 0 ? <Text style={[styles.empty, styles.listEmptyText]}>No matching debts.</Text> : null}
+        <SectionHeader
+          title={filters.viewMode === "person" ? "By person" : "Debts and loans"}
+          subtitle={`${visibleDebts.length} ${visibleDebts.length === 1 ? "record" : "records"} / ${statusLabel(filters.status).toLowerCase()}`}
+        />
+        <ListCard>
+          {visibleDebts.length === 0 ? (
+            <EmptyState variant="debts" title="No matching debts" text="Lend or borrow from the add button, or change the filters." />
+          ) : null}
           {filters.viewMode === "person"
             ? visibleGroups.map((group, index) => (
                 <CounterpartyDebtGroupRow
@@ -314,16 +320,10 @@ export function DebtsScreen({
                   }}
                 />
               ))}
-        </View>
+        </ListCard>
       </ScrollView>
 
-      <DebtFilterSheet
-        visible={filtersOpen}
-        filters={draftFilters}
-        onChange={setDraftFilters}
-        onClose={() => setFiltersOpen(false)}
-        onApply={applyFilters}
-      />
+      <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
 
       <BottomSheetModal
         visible={Boolean(paymentDraft)}
@@ -331,11 +331,11 @@ export function DebtsScreen({
         onClose={onClosePayment}
         footer={
           selectedPaymentDebt?.status === "settled" && !paymentDraft?.id ? (
-            <SecondaryButton icon="close-outline" text="Close" onPress={onClosePayment} />
+            <SecondaryButton icon="close" text="Close" onPress={onClosePayment} />
           ) : (
             <>
-              <SecondaryButton icon="close-outline" text="Cancel" onPress={onClosePayment} />
-              <PrimaryButton icon="checkmark" text="Save payment" onPress={onSavePayment} disabled={busy || !paymentDraft?.amount} />
+              <SecondaryButton icon="close" text="Cancel" onPress={onClosePayment} />
+              <PrimaryButton icon="check" text="Save payment" onPress={onSavePayment} disabled={busy || !paymentDraft?.amount} />
             </>
           )
         }
@@ -343,88 +343,57 @@ export function DebtsScreen({
         {paymentDraft && selectedPaymentDebt ? (
           <>
             <View style={styles.detailHero}>
-              <View style={[styles.categoryIconBox, { width: 50, height: 50, backgroundColor: `${debtTone(selectedPaymentDebt)}18` }]}>
-                <Ionicons
-                  name={selectedPaymentDebt.counterpartyType === "organization" ? "business-outline" : "person-outline"}
-                  size={23}
-                  color={debtTone(selectedPaymentDebt)}
-                />
-                <View style={[styles.flowBadge, { backgroundColor: debtTone(selectedPaymentDebt) }]}>
-                  <Ionicons
-                    name={debtArrowIcon(selectedPaymentDebt)}
-                    size={10}
-                    color={theme.colors.onSignal}
-                    style={styles.flowBadgeIcon}
-                  />
-                </View>
-              </View>
-              <View style={styles.flex}>
+              <CounterpartyIcon
+                type={selectedPaymentDebt.counterpartyType}
+                color={debtTone(theme, selectedPaymentDebt)}
+                badge={debtArrowIcon(selectedPaymentDebt)}
+                size={54}
+              />
+              <View style={common.flex}>
                 <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
-                <Text style={styles.rowMeta}>{selectedPaymentDebt.direction === "lent" ? "They owe you" : "You owe them"}</Text>
+                <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "lent" ? "They owe you" : "You owe them"}</Text>
               </View>
             </View>
-            <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principalAmount)} />
-            <DetailRow label="Paid" value={formatVnd(selectedPaymentDebt.paidAmount)} />
-            <DetailRow
-              label="Remaining"
-              value={formatVnd(selectedPaymentDebt.remainingAmount)}
-              tone={selectedPaymentDebt.direction === "lent" ? "receivable" : "payable"}
-            />
-            <DetailRow label="Status" value={statusLabelFromDebt(selectedPaymentDebt.status)} />
-            <DetailRow label="Start date" value={selectedPaymentDebt.startDate} />
-            <DetailRow label="Due date" value={selectedPaymentDebt.dueDate || "-"} />
-            <DetailRow label="Note" value={selectedPaymentDebt.note || "-"} />
+            <View>
+              <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principalAmount)} />
+              <DetailRow label="Paid" value={formatVnd(selectedPaymentDebt.paidAmount)} />
+              <DetailRow
+                label="Remaining"
+                value={formatVnd(selectedPaymentDebt.remainingAmount)}
+                valueStyle={selectedPaymentDebt.direction === "lent" ? common.amountDebtReceivable : common.amountDebtPayable}
+              />
+              <DetailRow label="Status" value={statusLabelFromDebt(selectedPaymentDebt.status)} />
+              <DetailRow label="Start date" value={selectedPaymentDebt.startDate} />
+              <DetailRow label="Due date" value={selectedPaymentDebt.dueDate || "-"} />
+              <DetailRow label="Note" value={selectedPaymentDebt.note || "-"} />
+            </View>
             {selectedPaymentDebt.status !== "settled" || paymentDraft.id ? (
               <>
-                <View style={[styles.field, styles.panelSpaced]}>
-                  <Text style={styles.fieldLabel}>Payment amount</Text>
-                  <View style={styles.amountInputRow}>
-                    <View style={styles.amountSignButton}>
-                      <Ionicons name={debtPaymentArrowIcon(selectedPaymentDebt)} size={18} color={theme.colors.text} />
-                    </View>
-                    <TextInput
-                      value={paymentAmountText}
-                      keyboardType="decimal-pad"
-                      onChangeText={(value) => {
-                        setPaymentAmountText(value);
-                        onPaymentChange({ ...paymentDraft, amount: Math.abs(parseMoneyInput(value)) });
-                      }}
-                      onBlur={() => setPaymentAmountText(formatMoneyInput(paymentDraft.amount))}
-                      style={styles.amountInput}
-                      placeholder="0"
-                      placeholderTextColor={theme.colors.placeholder}
-                    />
-                    <AmountCalculatorButton
-                      value={paymentDraft.amount}
-                      onApply={(amount) => {
-                        const nextAmount = formatMoneyInput(amount);
-                        setPaymentAmountText(nextAmount);
-                        onPaymentChange({ ...paymentDraft, amount });
-                      }}
-                    />
-                  </View>
-                </View>
+                <AmountField
+                  label="Payment amount"
+                  value={paymentAmountText}
+                  sign={<Icon name={debtPaymentArrowIcon(selectedPaymentDebt)} size={18} color={debtTone(theme, selectedPaymentDebt)} />}
+                  onChangeText={(value) => {
+                    setPaymentAmountText(value);
+                    onPaymentChange({ ...paymentDraft, amount: Math.abs(parseMoneyInput(value)) });
+                  }}
+                  onBlur={() => setPaymentAmountText(formatMoneyInput(paymentDraft.amount))}
+                  calculatorValue={paymentDraft.amount}
+                  onCalculatorApply={(amount) => {
+                    setPaymentAmountText(formatMoneyInput(amount));
+                    onPaymentChange({ ...paymentDraft, amount });
+                  }}
+                />
                 <DateField label="Date" value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
                 <Field label="Note" value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
-                {paymentNoteSuggestions.length > 0 ? (
-                  <View style={styles.suggestionWrap}>
-                    {paymentNoteSuggestions.map((note) => (
-                      <Pressable key={note} style={styles.suggestionChip} onPress={() => onPaymentChange({ ...paymentDraft, note })}>
-                        <Text style={styles.suggestionText} numberOfLines={1}>
-                          {note}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
+                <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <Field label="Account" value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
-                <Pressable style={styles.checkboxRow} onPress={() => onPaymentChange({ ...paymentDraft, recordCashFlow: !paymentDraft.recordCashFlow })}>
-                  <Ionicons name={paymentDraft.recordCashFlow ? "checkbox" : "square-outline"} size={22} color={theme.colors.accent} />
-                  <View style={styles.flex}>
-                    <Text style={styles.checkboxLabel}>Record cash flow in Ledger</Text>
-                    <Text style={styles.hint}>Turn off if this payment was already entered as a transaction.</Text>
-                  </View>
-                </Pressable>
+                <CheckboxRow
+                  checked={paymentDraft.recordCashFlow}
+                  label="Record cash flow in Ledger"
+                  hint="Turn off if this payment was already entered as a transaction."
+                  onPress={() => onPaymentChange({ ...paymentDraft, recordCashFlow: !paymentDraft.recordCashFlow })}
+                />
               </>
             ) : null}
           </>
@@ -459,59 +428,43 @@ function DebtRow({
   expanded: boolean;
   nested?: boolean;
 }) {
-  const tone = debtTone(debt);
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const tone = debtTone(theme, debt);
   const progress = debt.principalAmount > 0 ? Math.min(1, debt.paidAmount / debt.principalAmount) : 0;
-  const metaParts = [
-    debt.note || null,
-    debt.direction === "lent" ? "Owes me" : "I owe them",
-    statusLabelFromDebt(debt.status),
-    debt.dueDate || "No due date"
-  ].filter(Boolean);
+  const metaParts = [debt.note || null, debt.direction === "lent" ? "Owes me" : "I owe them", statusLabelFromDebt(debt.status), debt.dueDate || "No due date"].filter(Boolean);
   return (
-    <View style={last && styles.txListItemLast}>
+    <View style={[!last && !nested && styles.rowDivider, nested && !last && styles.nestedDivider]}>
       <Pressable
-        style={[styles.debtRow, nested && styles.debtRowNested, selected && styles.txListItemSelected, last && !expanded && styles.txListItemLast]}
+        style={({ pressed }) => [styles.debtRow, nested && styles.debtRowNested, selected && styles.selected, pressed && !selected && styles.pressed]}
         onPress={onPress}
         onLongPress={onLongPress}
       >
-        {selectionMode ? (
-          <View style={[styles.listSelectionMark, selected && styles.listSelectionMarkActive]}>
-            {selected ? <Ionicons name="checkmark" size={14} color={theme.colors.onAccent} /> : null}
-          </View>
-        ) : null}
-        <View style={[styles.categoryIconBox, { width: 40, height: 40, backgroundColor: `${tone}18` }]}>
-          <Ionicons name={debt.counterpartyType === "organization" ? "business-outline" : "person-outline"} size={19} color={tone} />
-          <View style={[styles.flowBadge, { backgroundColor: tone }]}>
-            <Ionicons
-              name={debtArrowIcon(debt)}
-              size={10}
-              color={theme.colors.onSignal}
-              style={styles.flowBadgeIcon}
-            />
-          </View>
-        </View>
-        <View style={styles.flex}>
-          <View style={styles.debtRowHeader}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
+        {selectionMode ? <SelectionMark selected={selected} /> : null}
+        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} />
+        <View style={common.flex}>
+          <View style={styles.rowHeader}>
+            <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
               {debt.counterpartyName}
             </Text>
-            <Text style={[styles.amountExpense, { color: tone }]}>{formatVnd(debt.remainingAmount)}</Text>
+            <Text style={[common.amountNeutral, { color: tone }]}>{formatVnd(debt.remainingAmount)}</Text>
           </View>
-          <Text style={styles.rowMeta} numberOfLines={1}>
+          <Text style={common.rowMeta} numberOfLines={1}>
             {metaParts.join(" / ")}
           </Text>
-          <View style={styles.debtBarTrack}>
-            <View style={[styles.debtBarFill, { width: `${progress * 100}%`, backgroundColor: tone }]} />
-          </View>
+          <ProgressBar ratio={progress} color={tone} style={styles.progress} />
         </View>
         <Pressable
-          style={styles.debtExpandButton}
+          accessibilityLabel={expanded ? "Hide payment history" : "Show payment history"}
+          hitSlop={6}
+          style={styles.expandButton}
           onPress={(event) => {
             event.stopPropagation();
             onToggleHistory();
           }}
         >
-          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.colors.subtle} />
+          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={theme.colors.subtle} />
         </Pressable>
       </Pressable>
       {expanded ? <DebtPaymentHistoryList payments={payments} debt={debt} nested={nested} onOpenPaymentEdit={onOpenPaymentEdit} /> : null}
@@ -548,52 +501,50 @@ function CounterpartyDebtGroupRow({
   onToggleDebtHistory: (debtId: number) => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
 }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
   const allSelected = group.debts.every((debt) => selectedDebtSet.has(debt.id));
   const someSelected = group.debts.some((debt) => selectedDebtSet.has(debt.id));
-  const netTone = group.net >= 0 ? theme.colors.debtReceivable : theme.colors.debtPayable;
+  const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
   const metaParts = hasBothDirections
     ? [`Owed ${compactVnd(group.receivable)}`, `I owe ${compactVnd(group.payable)}`, `${group.activeCount} active`]
     : [`${group.debts.length} debts`, `${group.activeCount} active`, group.completedCount > 0 ? `${group.completedCount} completed` : null].filter(Boolean);
 
   return (
-    <View style={last && styles.txListItemLast}>
+    <View style={!last && styles.rowDivider}>
       <Pressable
-        style={[styles.debtGroupRow, someSelected && styles.txListItemSelected, last && !expanded && styles.txListItemLast]}
+        style={({ pressed }) => [styles.debtRow, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
         onPress={onPress}
         onLongPress={onLongPress}
       >
-        {selectionMode ? (
-          <View style={[styles.listSelectionMark, allSelected && styles.listSelectionMarkActive]}>
-            {allSelected ? <Ionicons name="checkmark" size={14} color={theme.colors.onAccent} /> : null}
-          </View>
-        ) : null}
-        <View style={[styles.categoryIconBox, { width: 40, height: 40, backgroundColor: `${netTone}18` }]}>
-          <Ionicons name={group.counterpartyType === "organization" ? "business-outline" : "person-outline"} size={19} color={netTone} />
-        </View>
-        <View style={styles.flex}>
-          <View style={styles.debtRowHeader}>
-            <Text style={styles.rowTitle} numberOfLines={1}>
+        {selectionMode ? <SelectionMark selected={allSelected} /> : null}
+        <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} />
+        <View style={common.flex}>
+          <View style={styles.rowHeader}>
+            <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
               {group.counterpartyName}
             </Text>
-            <Text style={[styles.amountExpense, { color: netTone }]}>{formatVnd(group.net)}</Text>
+            <Text style={[common.amountNeutral, { color: netTone }]}>{formatVnd(group.net)}</Text>
           </View>
-          <Text style={styles.rowMeta} numberOfLines={1}>
+          <Text style={common.rowMeta} numberOfLines={1}>
             {metaParts.join(" / ")}
           </Text>
         </View>
         <Pressable
-          style={styles.debtExpandButton}
+          hitSlop={6}
+          style={styles.expandButton}
           onPress={(event) => {
             event.stopPropagation();
             onPress();
           }}
         >
-          <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.colors.subtle} />
+          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
         </Pressable>
       </Pressable>
       {expanded ? (
-        <View style={styles.debtGroupChildren}>
+        <View style={styles.groupChildren}>
           {group.debts.map((debt, index) => (
             <DebtRow
               key={debt.id}
@@ -630,30 +581,31 @@ function DebtPaymentHistoryList({
   nested?: boolean;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
 }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
   if (payments.length === 0) {
-    return <Text style={[styles.debtHistoryEmpty, nested && styles.debtHistoryNested]}>No payment history.</Text>;
+    return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>No payment history.</Text>;
   }
+  const color = colors.debtReceivable;
   return (
-    <View style={[styles.debtHistoryPanel, nested && styles.debtHistoryNested]}>
-      {payments.map((payment) => {
-        const color = theme.colors.debtReceivable;
-        return (
-          <Pressable key={payment.id} style={styles.debtHistoryRow} onPress={() => onOpenPaymentEdit(payment)}>
-            <View style={[styles.debtHistoryIcon, { backgroundColor: `${color}18` }]}>
-              <Ionicons name={debt.direction === "lent" ? "arrow-down" : "arrow-up"} size={14} color={color} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.rowTitle} numberOfLines={1}>
-                {payment.note || "Payment"}
-              </Text>
-              <Text style={styles.rowMeta} numberOfLines={1}>
-                {payment.date} / {payment.account} / {payment.recordCashFlow ? "Ledger" : "Debt only"}
-              </Text>
-            </View>
-            <Text style={[styles.amountExpense, { color }]}>{formatVnd(payment.amount)}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={[styles.historyPanel, nested && styles.historyNested]}>
+      {payments.map((payment) => (
+        <Pressable key={payment.id} style={styles.historyRow} onPress={() => onOpenPaymentEdit(payment)}>
+          <View style={[styles.historyIcon, { backgroundColor: colors.debtReceivableSoft }]}>
+            <Icon name={debt.direction === "lent" ? "arrow-down" : "arrow-up"} size={14} color={color} />
+          </View>
+          <View style={common.flex}>
+            <Text style={common.rowTitle} numberOfLines={1}>
+              {payment.note || "Payment"}
+            </Text>
+            <Text style={common.rowMeta} numberOfLines={1}>
+              {payment.date} / {payment.account} / {payment.recordCashFlow ? "Ledger" : "Debt only"}
+            </Text>
+          </View>
+          <Text style={[common.amountNeutral, { color }]}>{formatVnd(payment.amount)}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -678,8 +630,8 @@ function DebtFilterSheet({
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="refresh-outline" text="Reset" onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
-          <PrimaryButton icon="checkmark" text="Apply filters" onPress={onApply} />
+          <SecondaryButton icon="refresh" text="Reset" onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
+          <PrimaryButton icon="check" text="Apply filters" onPress={onApply} />
         </>
       }
     >
@@ -709,26 +661,15 @@ function DebtFilterSheet({
   );
 }
 
-function DetailRow({ label, value, tone }: { label: string; value: string; tone?: "receivable" | "payable" }) {
-  return (
-    <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={[styles.detailValue, tone === "receivable" && styles.amountDebtReceivable, tone === "payable" && styles.amountDebtPayable]}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function debtTone(debt: DebtSummary) {
+function debtTone(theme: ThemeTokens, debt: DebtSummary) {
   return debt.direction === "lent" ? theme.colors.debtReceivable : theme.colors.debtPayable;
 }
 
-function debtArrowIcon(debt: Pick<DebtSummary, "direction">) {
+function debtArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" | "arrow-down" {
   return debt.direction === "lent" ? "arrow-up" : "arrow-down";
 }
 
-function debtPaymentArrowIcon(debt: Pick<DebtSummary, "direction">) {
+function debtPaymentArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" | "arrow-down" {
   return debt.direction === "lent" ? "arrow-down" : "arrow-up";
 }
 
@@ -761,3 +702,44 @@ function sortLabel(sort: DebtSort) {
   if (sort === "dueAsc") return "Due date nearest";
   return "Updated newest";
 }
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    toolbarButton: { backgroundColor: c.surface },
+    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    nestedDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    debtRow: {
+      minHeight: t.sizing.row + 12,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md
+    },
+    debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
+    selected: { backgroundColor: c.selection },
+    pressed: { backgroundColor: c.surfaceSoft },
+    rowHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    progress: { marginTop: space.sm, height: 6 },
+    expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
+    groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
+    historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
+    historyNested: { marginLeft: space.xl + space.sm, backgroundColor: c.surface },
+    historyEmpty: {
+      marginHorizontal: space.lg,
+      marginBottom: space.md,
+      padding: space.md,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceSoft,
+      color: c.muted,
+      fontSize: type.size.label + 1,
+      fontFamily: f.medium
+    },
+    historyRow: { minHeight: 56, paddingHorizontal: space.md, flexDirection: "row", alignItems: "center", gap: space.md },
+    historyIcon: { width: 30, height: 30, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    detailHero: { flexDirection: "row", alignItems: "center", gap: space.md },
+    detailTitle: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold }
+  };
+});

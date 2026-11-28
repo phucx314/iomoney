@@ -1,10 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { CleanupItem } from "../../../domain/types";
-import { DangerButton, SecondaryButton } from "../../../shared/components";
-import { space, styles, theme } from "../../../shared/styles";
+import { DangerButton, EmptyState, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, SelectionMark, useCommonStyles } from "../../../shared/components";
+import { makeStyles } from "../../../theme";
 
 type CleanupScreenProps = {
   items: CleanupItem[];
@@ -16,9 +14,16 @@ type CleanupScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
+export const useMaintenanceStyles = makeStyles((t) => ({
+  row: { minHeight: t.sizing.row, paddingHorizontal: t.space.lg, paddingVertical: t.space.md, flexDirection: "row", alignItems: "center", gap: t.space.md },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  selected: { backgroundColor: t.colors.selection },
+  time: { color: t.colors.muted, fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.semiBold }
+}));
+
 export function CleanupScreen({ items, busy, onBack, onRefresh, onPurge, scrollOffset, onScrollOffsetChange }: CleanupScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const common = useCommonStyles();
+  const styles = useMaintenanceStyles();
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const selectedItems = useMemo(() => items.filter((item) => selectedKeys.includes(item.key)), [items, selectedKeys]);
 
@@ -26,66 +31,40 @@ export function CleanupScreen({ items, busy, onBack, onRefresh, onPurge, scrollO
     onRefresh();
   }, [onRefresh]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
   const toggle = (key: string) => {
     setSelectedKeys((selected) => (selected.includes(key) ? selected.filter((item) => item !== key) : [...selected, key]));
   };
 
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle}>Deleted items</Text>
-        <View style={styles.secondaryHeaderSpacer} />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <Text style={[styles.sectionTitle, styles.sectionTitleBlock]}>Soft-deleted records</Text>
-        <View style={[styles.panel, styles.listPanel]}>
-          {items.length === 0 ? <Text style={[styles.empty, styles.listEmptyText]}>No deleted items.</Text> : null}
+    <View style={common.content}>
+      <ScreenHeader title="Deleted items" subtitle="Soft-deleted records you can purge" onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SectionHeader title="Soft-deleted records" subtitle={`${items.length} items / ${selectedItems.length} selected`} first />
+        <ListCard>
+          {items.length === 0 ? <EmptyState variant="generic" title="Nothing to clean up" text="Deleted records show up here before they are purged." /> : null}
           {items.map((item, index) => {
             const selected = selectedKeys.includes(item.key);
             return (
-              <Pressable
-                key={item.key}
-                style={[styles.txListItem, selected && styles.txListItemSelected, index === items.length - 1 && styles.txListItemLast]}
-                onPress={() => toggle(item.key)}
-              >
-                <View style={[styles.listSelectionMark, selected && styles.listSelectionMarkActive]}>
-                  {selected ? <Ionicons name="checkmark" size={14} color={theme.colors.onAccent} /> : null}
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
+              <Pressable key={item.key} style={[styles.row, index < items.length - 1 && styles.rowDivider, selected && styles.selected]} onPress={() => toggle(item.key)}>
+                <SelectionMark selected={selected} />
+                <View style={common.flex}>
+                  <Text style={common.rowTitle} numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <Text style={styles.rowMeta} numberOfLines={1}>
+                  <Text style={common.rowMeta} numberOfLines={1}>
                     {recordTypeLabel(item.type)} / {item.subtitle}
                   </Text>
                 </View>
-                <Text style={styles.rowMeta}>{shortTime(item.deletedAt)}</Text>
+                <Text style={styles.time}>{shortTime(item.deletedAt)}</Text>
               </Pressable>
             );
           })}
-        </View>
-        <View style={[styles.buttonStack, styles.panelSpaced]}>
+        </ListCard>
+        <View style={[common.buttonStack, common.spacedLarge]}>
           <SecondaryButton icon="refresh" text="Refresh preview" onPress={onRefresh} disabled={busy} />
-          <DangerButton icon="trash-outline" text={`Purge selected (${selectedItems.length})`} onPress={() => onPurge(selectedItems)} disabled={busy || selectedItems.length === 0} />
+          <DangerButton icon="trash-forever" text={`Purge selected (${selectedItems.length})`} onPress={() => onPurge(selectedItems)} disabled={busy || selectedItems.length === 0} />
         </View>
-      </ScrollView>
+      </ScrollScreen>
     </View>
   );
 }

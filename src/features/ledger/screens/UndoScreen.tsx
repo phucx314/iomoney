@@ -1,10 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect } from "react";
+import { Text, View } from "react-native";
 import { UndoItem } from "../../../domain/types";
-import { SecondaryButton } from "../../../shared/components";
-import { space, styles, theme } from "../../../shared/styles";
+import { EmptyState, Icon, IconName, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, useCommonStyles } from "../../../shared/components";
+import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { useMaintenanceStyles } from "./CleanupScreen";
 
 type UndoScreenProps = {
   items: UndoItem[];
@@ -16,70 +15,59 @@ type UndoScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
+const useStyles = makeStyles((t) => ({
+  icon: { width: 38, height: 38, borderRadius: t.radius.md, alignItems: "center", justifyContent: "center" }
+}));
+
 export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffset, onScrollOffsetChange }: UndoScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const common = useCommonStyles();
+  const rowStyles = useMaintenanceStyles();
+  const styles = useStyles();
+  const { colors, dark } = useTheme();
 
   useEffect(() => {
     onRefresh();
   }, [onRefresh]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle}>Undo history</Text>
-        <View style={styles.secondaryHeaderSpacer} />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <Text style={[styles.sectionTitle, styles.sectionTitleBlock]}>Recent reversible actions</Text>
-        <View style={[styles.panel, styles.listPanel]}>
-          {items.length === 0 ? <Text style={[styles.empty, styles.listEmptyText]}>No undo items.</Text> : null}
-          {items.map((item, index) => (
-            <View key={item.id} style={[styles.txListItem, index === items.length - 1 && styles.txListItemLast]}>
-              <View style={[styles.categoryIconBox, styles.undoIconBox]}>
-                <Ionicons name={undoIcon(item.action)} size={18} color={theme.colors.accent} />
+    <View style={common.content}>
+      <ScreenHeader title="Undo history" subtitle="Restore recent changes" onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SectionHeader title="Recent reversible actions" first />
+        <ListCard>
+          {items.length === 0 ? <EmptyState variant="generic" title="No undo items" text="Create, edit, or delete something and it can be restored here." /> : null}
+          {items.map((item, index) => {
+            const tone = item.action === "delete" ? colors.danger : item.action === "create" ? colors.income : colors.sync;
+            return (
+              <View key={item.id} style={[rowStyles.row, index < items.length - 1 && rowStyles.rowDivider]}>
+                <View style={[styles.icon, { backgroundColor: withAlpha(tone, dark ? 0.2 : 0.12) }]}>
+                  <Icon name={undoIcon(item.action)} size={18} color={tone} />
+                </View>
+                <View style={common.flex}>
+                  <Text style={common.rowTitle} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                  <Text style={common.rowMeta} numberOfLines={1}>
+                    {actionLabel(item.action)} / {targetLabel(item.targetType)} / {item.createdAt.slice(0, 19)}
+                  </Text>
+                </View>
+                <SecondaryButton icon="undo" text="Undo" onPress={() => onUndo(item)} disabled={busy} compact />
               </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle} numberOfLines={1}>
-                  {item.label}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {actionLabel(item.action)} / {targetLabel(item.targetType)} / {item.createdAt.slice(0, 19)}
-                </Text>
-              </View>
-              <SecondaryButton icon="arrow-undo-outline" text="Undo" onPress={() => onUndo(item)} disabled={busy} />
-            </View>
-          ))}
-        </View>
-        <View style={[styles.buttonStack, styles.panelSpaced]}>
+            );
+          })}
+        </ListCard>
+        <View style={[common.buttonStack, common.spacedLarge]}>
           <SecondaryButton icon="refresh" text="Refresh history" onPress={onRefresh} disabled={busy} />
         </View>
-      </ScrollView>
+      </ScrollScreen>
     </View>
   );
 }
 
-function undoIcon(action: UndoItem["action"]) {
-  if (action === "delete") return "trash-outline";
-  if (action === "create") return "add-circle-outline";
-  return "create-outline";
+function undoIcon(action: UndoItem["action"]): IconName {
+  if (action === "delete") return "trash";
+  if (action === "create") return "add-circle";
+  return "edit";
 }
 
 function actionLabel(action: UndoItem["action"]) {

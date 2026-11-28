@@ -1,11 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text, View } from "react-native";
 import { CategorySummary, PeriodFilter } from "../../../domain/types";
-import { CategoryIcon } from "../../../shared/components";
-import { categoryColor, formatSignedVnd } from "../../../shared/format";
-import { space, styles, theme } from "../../../shared/styles";
+import { Card, CategoryIcon, EmptyState, ProgressBar, ScreenHeader, ScrollScreen, SectionHeader, useCategoryColor, useCommonStyles } from "../../../shared/components";
+import { formatSignedVnd } from "../../../shared/format";
+import { makeStyles } from "../../../theme";
 
 type CategoriesScreenProps = {
   period: PeriodFilter;
@@ -15,87 +12,65 @@ type CategoriesScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
+const useStyles = makeStyles((t) => ({
+  card: { paddingVertical: t.space.xs, gap: 0 },
+  row: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.md },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  rowHeader: { flexDirection: "row", alignItems: "center", gap: t.space.sm }
+}));
+
 export function CategoriesScreen({ period, categories, onBack, scrollOffset, onScrollOffsetChange }: CategoriesScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const common = useCommonStyles();
   const expenseCategories = categories.filter((item) => item.flow === "expense");
   const incomeCategories = categories.filter((item) => item.flow === "income");
-  const periodNote = categoryPeriodNote(period);
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
 
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle} numberOfLines={1}>
-          Categories
-        </Text>
-        <View style={styles.secondaryHeaderSpacer} />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.content}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <Text style={[styles.rowMeta, styles.pageMetaTight]}>{periodNote}</Text>
-        <CategorySection title="Outcome" items={expenseCategories} flow="expense" />
+    <View style={common.content}>
+      <ScreenHeader title="Categories" subtitle={categoryPeriodNote(period)} onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <CategorySection title="Outcome" items={expenseCategories} flow="expense" first />
         <CategorySection title="Income" items={incomeCategories} flow="income" />
-      </ScrollView>
+      </ScrollScreen>
     </View>
   );
 }
 
 function categoryPeriodNote(period: PeriodFilter) {
-  if (period.mode === "range") return `Showing category activity from ${period.startDate} to ${period.endDate}.`;
-  if (period.month === "all") return "Showing category activity across all transactions.";
+  if (period.mode === "range") return `${period.startDate} to ${period.endDate}`;
+  if (period.month === "all") return "Across all transactions";
   const [year, month] = period.month.split("-");
-  return `Showing category activity for ${month}/${year}.`;
+  return `Activity for ${month}/${year}`;
 }
 
-function CategorySection({ title, items, flow }: { title: string; items: CategorySummary[]; flow: "income" | "expense" }) {
+function CategorySection({ title, items, flow, first }: { title: string; items: CategorySummary[]; flow: "income" | "expense"; first?: boolean }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const categoryColor = useCategoryColor();
   const maxAmount = Math.max(...items.map((item) => item.amount), 0);
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
   return (
     <>
-      <Text style={[styles.sectionTitle, styles.sectionTitleBlock, styles.sectionTitleSpaced]}>{title}</Text>
-      <View style={[styles.panel, styles.categoryPanel]}>
+      <SectionHeader title={title} subtitle={items.length > 0 ? `${items.length} categories / ${formatSignedVnd(flow === "income" ? total : -total)}` : undefined} first={first} />
+      <Card style={styles.card}>
         {items.length === 0 ? (
-          <Text style={styles.muted}>No category data in this period.</Text>
+          <EmptyState variant="generic" size={92} title="No category data" text="Nothing recorded in this period." />
         ) : (
-          items.map((item) => (
-            <View key={`${flow}-${item.category}`} style={styles.categoryRow}>
-              <CategoryIcon category={item.category} flow={flow} size={32} />
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{item.category}</Text>
-                <View style={styles.barTrack}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        backgroundColor: categoryColor(item.category),
-                        width: `${maxAmount > 0 ? Math.max(space.sm, (item.amount / maxAmount) * 100) : 0}%`
-                      }
-                    ]}
-                  />
+          items.map((item, index) => (
+            <View key={`${flow}-${item.category}`} style={[styles.row, index < items.length - 1 && styles.rowDivider]}>
+              <CategoryIcon category={item.category} flow={flow} size={38} />
+              <View style={common.flex}>
+                <View style={styles.rowHeader}>
+                  <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
+                    {item.category}
+                  </Text>
+                  <Text style={flow === "income" ? common.amountIncome : common.amountExpense}>{formatSignedVnd(flow === "income" ? item.amount : -item.amount)}</Text>
                 </View>
+                <ProgressBar ratio={maxAmount > 0 ? Math.max(0.04, item.amount / maxAmount) : 0} color={categoryColor(item.category)} />
               </View>
-              <Text style={flow === "income" ? styles.amountIncome : styles.amountExpense}>
-                {formatSignedVnd(flow === "income" ? item.amount : -item.amount)}
-              </Text>
             </View>
           ))
         )}
-      </View>
+      </Card>
     </>
   );
 }

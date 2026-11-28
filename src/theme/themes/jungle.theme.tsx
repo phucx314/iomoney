@@ -1,0 +1,212 @@
+import { jungleArtwork } from "../art/jungle";
+import { baseRadius, baseSizing, baseSpace, baseTypography, bricolageFonts, softShadows } from "../base";
+import type { ThemeDefinition } from "../types";
+
+/**
+ * Tropical Jungle: deep canopy greens, moss, and tropical flower accents
+ * (hibiscus pink, bird-of-paradise orange).
+ */
+const jungleTheme: ThemeDefinition = {
+  id: "jungle",
+  name: "Tropical Jungle",
+  description: "Deep canopy greens, moss, and hibiscus blooms.",
+  order: 0,
+  fonts: bricolageFonts,
+  typography: baseTypography,
+  space: baseSpace,
+  radius: baseRadius,
+  sizing: baseSizing,
+  shadows: softShadows,
+  icon: { strokeWidth: 1.8, leafAccent: true },
+  artwork: jungleArtwork,
+  palettes: {
+    light: {
+      colors: {
+        shell: "#F2F5EC",
+        background: "#F2F5EC",
+        surface: "#FFFFFC",
+        surfaceRaised: "#FFFFFF",
+        surfaceSoft: "#EBF1E3",
+        surfaceSunken: "#E4ECDA",
+        control: "#E3EBD8",
+        controlStrong: "#CFDCC1",
+        border: "#DDE6D2",
+        borderStrong: "#C2D1B3",
+        divider: "#E7EEDF",
+
+        text: "#142A1E",
+        muted: "#5E7466",
+        subtle: "#3D5546",
+        placeholder: "#94A69A",
+
+        accent: "#1E6B45",
+        accentStrong: "#134F31",
+        accentSoft: "#DCEEDF",
+        onAccent: "#F6FFF8",
+        highlight: "#E4572E",
+        highlightSoft: "#FCE5DA",
+        onHighlight: "#FFFFFF",
+
+        income: "#1C7A4A",
+        incomeSoft: "#DCF0E2",
+        expense: "#C2364E",
+        expenseSoft: "#FBE3E7",
+        neutral: "#3D5546",
+        neutralSoft: "#E3EBD8",
+        warning: "#B26B0B",
+        warningSoft: "#FBEBCD",
+        debtReceivable: "#B26B0B",
+        debtReceivableSoft: "#FBEBCD",
+        debtPayable: "#7D4AA8",
+        debtPayableSoft: "#EEE3F7",
+        danger: "#C2364E",
+        dangerSoft: "#FBE3E7",
+        dangerText: "#94233A",
+        sync: "#0D7A80",
+        syncSoft: "#D8F0EF",
+        onSignal: "#FFFFFF",
+
+        selection: "#DCEEDF",
+        segmentTrack: "#E3EBD8",
+        segmentActive: "#1E6B45",
+        onSegmentActive: "#F6FFF8",
+
+        heroStart: "#1B5E3C",
+        heroEnd: "#2F8455",
+        onHero: "#F5FCF4",
+        onHeroMuted: "rgba(245, 252, 244, 0.74)",
+        heroChip: "rgba(245, 252, 244, 0.14)",
+
+        tabBar: "rgba(255, 255, 252, 0.97)",
+        tabBarBorder: "#D6E1CA",
+        tabActive: "#1E6B45",
+        tabActiveBackground: "#DCEEDF",
+        tabInactive: "#6F8476",
+
+        overlay: "rgba(14, 33, 22, 0.38)",
+        confirmOverlay: "rgba(14, 33, 22, 0.46)",
+        floatingSurface: "rgba(255, 255, 252, 0.97)",
+        floatingBorder: "rgba(160, 182, 148, 0.5)",
+        bottomCueStart: "rgba(255, 255, 252, 0)",
+        bottomCueEnd: "#FFFFFC",
+        categoryStroke: "#FFFFFC",
+        shadow: "#1A3A26"
+      },
+      categoryPalette: ["#1E6B45", "#C2364E", "#B26B0B", "#7D4AA8", "#0D7A80", "#E4572E", "#4F7D2A", "#A33E7A", "#2F6F9E", "#8A6A1F"],
+      art: {
+        leafDeep: "#174E33",
+        leaf: "#2D7A4E",
+        leafLight: "#69AE79",
+        leafPale: "#C9DFC4",
+        vein: "#9FD0A8",
+        frond: "#3F8A55",
+        fern: "#5C9A4C",
+        moss: "#8FA866",
+        flower: "#E2477A",
+        flowerAlt: "#F2973A",
+        flowerCenter: "#FFD15C",
+        stem: "#5E4A33",
+        pot: "#C7764A",
+        potShade: "#8E4E2C",
+        ground: "#B9C9A8",
+        backdropOpacity: 0.55,
+        heroOpacity: 0.55
+      }
+    },
+    dark: {
+      colors: {
+        shell: "#0B1611",
+        background: "#0B1611",
+        surface: "#122219",
+        surfaceRaised: "#16291F",
+        surfaceSoft: "#183024",
+        surfaceSunken: "#0E1C15",
+        control: "#1B3428",
+        controlStrong: "#28473A",
+        border: "#203C2E",
+        borderStrong: "#30573F",
+        divider: "#1A3226",
+
+        text: "#E6F2E8",
+        muted: "#90AA98",
+        subtle: "#BFD4C4",
+        placeholder: "#5C7A66",
+
+        accent: "#63D394",
+        accentStrong: "#8EE6B2",
+        accentSoft: "#173C29",
+        onAccent: "#05200F",
+        highlight: "#FF9A5C",
+        highlightSoft: "#3E2416",
+        onHighlight: "#2A1206",
+
+        income: "#63D394",
+        incomeSoft: "#173C29",
+        expense: "#FF7D91",
+        expenseSoft: "#3D1A22",
+        neutral: "#BFD4C4",
+        neutralSoft: "#1B3428",
+        warning: "#F2C14E",
+        warningSoft: "#3A2F12",
+        debtReceivable: "#F2C14E",
+        debtReceivableSoft: "#3A2F12",
+        debtPayable: "#C9A2F0",
+        debtPayableSoft: "#2E2140",
+        danger: "#FF7D91",
+        dangerSoft: "#3D1A22",
+        dangerText: "#FFB5C1",
+        sync: "#55D2CB",
+        syncSoft: "#0F3634",
+        onSignal: "#FFFFFF",
+
+        selection: "#173C29",
+        segmentTrack: "#183024",
+        segmentActive: "#63D394",
+        onSegmentActive: "#05200F",
+
+        heroStart: "#123A27",
+        heroEnd: "#1D5A3B",
+        onHero: "#EEFBF1",
+        onHeroMuted: "rgba(238, 251, 241, 0.7)",
+        heroChip: "rgba(238, 251, 241, 0.1)",
+
+        tabBar: "rgba(18, 34, 25, 0.97)",
+        tabBarBorder: "#24432F",
+        tabActive: "#63D394",
+        tabActiveBackground: "#173C29",
+        tabInactive: "#7F9A88",
+
+        overlay: "rgba(2, 10, 6, 0.66)",
+        confirmOverlay: "rgba(2, 10, 6, 0.72)",
+        floatingSurface: "rgba(22, 41, 31, 0.97)",
+        floatingBorder: "rgba(70, 110, 85, 0.5)",
+        bottomCueStart: "rgba(18, 34, 25, 0)",
+        bottomCueEnd: "#122219",
+        categoryStroke: "#122219",
+        shadow: "#000000"
+      },
+      categoryPalette: ["#63D394", "#FF7D91", "#F2C14E", "#C9A2F0", "#55D2CB", "#FF9A5C", "#A8D86A", "#F08BC8", "#7DB8F0", "#E0BE6A"],
+      art: {
+        leafDeep: "#0C2A1B",
+        leaf: "#1F5A3A",
+        leafLight: "#3E8A5C",
+        leafPale: "#163223",
+        vein: "#3F8F60",
+        frond: "#235F3E",
+        fern: "#2F6D3E",
+        moss: "#4E6A34",
+        flower: "#E2557F",
+        flowerAlt: "#E8913A",
+        flowerCenter: "#F5C451",
+        stem: "#6A5238",
+        pot: "#9A5A38",
+        potShade: "#5E331D",
+        ground: "#1E3A2A",
+        backdropOpacity: 0.9,
+        heroOpacity: 0.6
+      }
+    }
+  }
+};
+
+export default jungleTheme;

@@ -1,7 +1,40 @@
-import { Ionicons } from "@expo/vector-icons";
+import { IconName, isIconName } from "../shared/icons/glyphs";
 import { ReportGroup, Transaction, TransactionFilter } from "./types";
 
-export type AppIcon = keyof typeof Ionicons.glyphMap;
+export type AppIcon = IconName;
+
+/** Older builds stored Ionicons names; map the ones that differ to our own glyphs. */
+const LEGACY_ICON_ALIASES: Record<string, AppIcon> = {
+  "restaurant-outline": "restaurant",
+  "fast-food": "restaurant",
+  "fast-food-outline": "restaurant",
+  pizza: "restaurant",
+  "cafe-outline": "cafe",
+  beer: "cafe",
+  "car-outline": "car",
+  bus: "car",
+  bicycle: "car",
+  "home-outline": "home",
+  "flash-outline": "flash",
+  "cart-outline": "cart",
+  bag: "cart",
+  "bag-handle": "cart",
+  "medical-outline": "medical",
+  medkit: "medical",
+  "school-outline": "school",
+  book: "school",
+  "cash-outline": "cash",
+  "gift-outline": "gift",
+  "game-controller-outline": "game-controller",
+  "airplane-outline": "airplane",
+  "card-outline": "card",
+  "briefcase-outline": "briefcase",
+  "pricetag-outline": "pricetag",
+  pricetags: "pricetag",
+  "people-outline": "people",
+  "wallet-outline": "wallet",
+  "refresh-circle-outline": "refresh-circle"
+};
 
 let categoryIconOverrides: Record<string, AppIcon> = {};
 
@@ -89,7 +122,8 @@ export function categoryIcon(category: string): AppIcon {
 }
 
 export function normalizeAppIcon(icon: string): AppIcon {
-  return Object.prototype.hasOwnProperty.call(Ionicons.glyphMap, icon) ? (icon as AppIcon) : "pricetag";
+  if (isIconName(icon)) return icon;
+  return LEGACY_ICON_ALIASES[icon] ?? "pricetag";
 }
 
 export function setCategoryIconOverrides(overrides: Record<string, string>) {

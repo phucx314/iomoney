@@ -1,10 +1,21 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { CashflowTrendPoint } from "../../../domain/types";
+import {
+  Card,
+  EmptyState,
+  Icon,
+  Metric,
+  MetricGrid,
+  ScreenHeader,
+  ScrollScreen,
+  SectionHeader,
+  SegmentedControl,
+  SignalCard,
+  useCommonStyles
+} from "../../../shared/components";
 import { compactVnd, formatSignedVnd } from "../../../shared/format";
-import { space, styles, theme } from "../../../shared/styles";
+import { makeStyles, useTheme } from "../../../theme";
 
 type CashflowRange = "6" | "12" | "all";
 
@@ -18,9 +29,26 @@ type CashflowTrendScreenProps = {
 
 const RANGE_OPTIONS: CashflowRange[] = ["6", "12", "all"];
 
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  return {
+    card: { paddingVertical: space.xs, gap: 0 },
+    row: { paddingVertical: space.md, gap: space.sm },
+    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    rowHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    rowNet: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    bars: { gap: 5 },
+    track: { height: 9, borderRadius: radius.round, backgroundColor: c.surfaceSoft, overflow: "hidden" },
+    bar: { height: "100%", borderRadius: radius.round },
+    meta: { flexDirection: "row", justifyContent: "space-between" },
+    metaText: { color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold }
+  };
+});
+
 export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scrollOffset, onScrollOffsetChange }: CashflowTrendScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [range, setRange] = useState<CashflowRange>("12");
   const visibleTrend = useMemo(() => {
     const rows = range === "all" ? trend : trend.slice(-Number(range));
@@ -28,109 +56,66 @@ export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scro
   }, [range, trend]);
   const totals = useMemo(() => summarizeTrend(visibleTrend), [visibleTrend]);
   const maxFlow = Math.max(1, ...visibleTrend.flatMap((point) => [point.cashIn, point.cashOut]));
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
 
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle} numberOfLines={1}>
-          Cashflow trend
-        </Text>
-        <View style={styles.secondaryHeaderSpacer} />
-      </View>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.content}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <View style={styles.debtFilterRow}>
-          {RANGE_OPTIONS.map((option) => {
-            const active = option === range;
-            return (
-              <Pressable key={option} style={[styles.debtFilterChip, active && styles.debtFilterChipActive]} onPress={() => setRange(option)}>
-                <Text style={[styles.debtFilterText, active && styles.debtFilterTextActive]}>{rangeLabel(option)}</Text>
-              </Pressable>
-            );
-          })}
+    <View style={common.content}>
+      <ScreenHeader title="Cashflow trend" subtitle="Tap a month to see its categories" onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={setRange} label={rangeLabel} />
+        <View style={common.spaced}>
+          <MetricGrid>
+            <Metric label="Cash in" value={totals.cashIn} icon="arrow-down-circle" tone="income" />
+            <Metric label="Cash out" value={-totals.cashOut} icon="arrow-up-circle" tone="expense" />
+            <Metric label="Net" value={totals.net} icon="pulse" tone={totals.net >= 0 ? "income" : "expense"} />
+            <Metric label="Avg. net" value={totals.averageNet} icon="chart-bar" tone={totals.averageNet >= 0 ? "income" : "expense"} />
+          </MetricGrid>
         </View>
 
-        <View style={styles.metricGrid}>
-          <TrendStat label="Cash in" value={totals.cashIn} tone="income" />
-          <TrendStat label="Cash out" value={-totals.cashOut} tone="expense" />
-          <TrendStat label="Net" value={totals.net} tone={totals.net >= 0 ? "income" : "expense"} />
-          <TrendStat label="Avg. net" value={totals.averageNet} tone={totals.averageNet >= 0 ? "income" : "expense"} />
-        </View>
-
-        <Text style={[styles.sectionTitle, styles.sectionTitleBlock, styles.sectionTitleSpaced]}>Monthly comparison</Text>
-        <View style={styles.graphPanel}>
+        <SectionHeader title="Monthly comparison" />
+        <Card style={styles.card}>
           {visibleTrend.length === 0 ? (
-            <Text style={styles.muted}>No cashflow data yet.</Text>
+            <EmptyState variant="planning" size={96} title="No cashflow data yet" text="Add or import records to compare months." />
           ) : (
-            visibleTrend.map((point) => (
-              <CashflowMonthRow key={point.month} point={point} maxFlow={maxFlow} onPress={() => onOpenMonthCategories(point.month)} />
+            visibleTrend.map((point, index) => (
+              <Pressable
+                key={point.month}
+                style={({ pressed }) => [styles.row, index < visibleTrend.length - 1 && styles.rowDivider, pressed && { opacity: 0.7 }]}
+                onPress={() => onOpenMonthCategories(point.month)}
+              >
+                <View style={styles.rowHeader}>
+                  <Text style={[common.rowTitle, common.flex]}>{monthLabel(point.month)}</Text>
+                  <View style={styles.rowNet}>
+                    <Text style={point.net >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(point.net)}</Text>
+                    <Icon name="chevron-right" size={16} color={colors.muted} />
+                  </View>
+                </View>
+                <View style={styles.bars}>
+                  <View style={styles.track}>
+                    <View style={[styles.bar, { backgroundColor: colors.income, width: `${percent(point.cashIn, maxFlow)}%` }]} />
+                  </View>
+                  <View style={styles.track}>
+                    <View style={[styles.bar, { backgroundColor: colors.expense, width: `${percent(point.cashOut, maxFlow)}%` }]} />
+                  </View>
+                </View>
+                <View style={styles.meta}>
+                  <Text style={styles.metaText}>In {compactVnd(point.cashIn)}</Text>
+                  <Text style={styles.metaText}>Out {compactVnd(point.cashOut)}</Text>
+                  <Text style={styles.metaText}>{point.count} records</Text>
+                </View>
+              </Pressable>
             ))
           )}
-        </View>
+        </Card>
 
-        <View style={[styles.graphSignalPanel, styles.panelSpaced]}>
-          <Ionicons name="sparkles-outline" size={20} color={theme.colors.accent} />
-          <View style={styles.flex}>
-            <Text style={styles.graphSignalTitle}>{totals.signalTitle}</Text>
-            <Text style={styles.graphSignalText}>{totals.signalText}</Text>
-          </View>
-        </View>
-      </ScrollView>
+        <SignalCard
+          icon={totals.net >= 0 ? "leaf" : "alert"}
+          color={totals.net >= 0 ? colors.income : colors.expense}
+          title={totals.signalTitle}
+          text={totals.signalText}
+          style={common.spacedLarge}
+        />
+      </ScrollScreen>
     </View>
-  );
-}
-
-function TrendStat({ label, value, tone }: { label: string; value: number; tone: "income" | "expense" }) {
-  return (
-    <View style={styles.trendStatCard}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, tone === "income" ? styles.amountIncome : styles.amountExpense]} numberOfLines={1}>
-        {formatSignedVnd(value)}
-      </Text>
-    </View>
-  );
-}
-
-function CashflowMonthRow({ point, maxFlow, onPress }: { point: CashflowTrendPoint; maxFlow: number; onPress: () => void }) {
-  return (
-    <Pressable style={styles.cashflowDetailRow} onPress={onPress}>
-      <View style={styles.cashflowDetailHeader}>
-        <Text style={styles.rowTitle}>{monthLabel(point.month)}</Text>
-        <View style={styles.cashflowDetailAmountRow}>
-          <Text style={[styles.graphCategoryValue, point.net >= 0 ? styles.amountIncome : styles.amountExpense]}>{formatSignedVnd(point.net)}</Text>
-          <Ionicons name="chevron-forward" size={17} color={theme.colors.muted} />
-        </View>
-      </View>
-      <View style={styles.cashflowDetailBars}>
-        <View style={styles.cashflowDetailTrack}>
-          <View style={[styles.cashflowDetailBar, styles.cashflowBarIncome, { width: `${percent(point.cashIn, maxFlow)}%` }]} />
-        </View>
-        <View style={styles.cashflowDetailTrack}>
-          <View style={[styles.cashflowDetailBar, styles.cashflowBarExpense, { width: `${percent(point.cashOut, maxFlow)}%` }]} />
-        </View>
-      </View>
-      <View style={styles.cashflowDetailMetaRow}>
-        <Text style={styles.rowMeta}>In {compactVnd(point.cashIn)}</Text>
-        <Text style={styles.rowMeta}>Out {compactVnd(point.cashOut)}</Text>
-        <Text style={styles.rowMeta}>{point.count} records</Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -143,14 +128,7 @@ function summarizeTrend(trend: CashflowTrendPoint[]) {
   const worst = [...trend].sort((a, b) => a.net - b.net)[0];
 
   if (!best || !worst) {
-    return {
-      cashIn,
-      cashOut,
-      net,
-      averageNet,
-      signalTitle: "Waiting for data",
-      signalText: "Add or import records to compare monthly cashflow."
-    };
+    return { cashIn, cashOut, net, averageNet, signalTitle: "Waiting for data", signalText: "Add or import records to compare monthly cashflow." };
   }
 
   return {
@@ -164,8 +142,8 @@ function summarizeTrend(trend: CashflowTrendPoint[]) {
 }
 
 function rangeLabel(range: CashflowRange) {
-  if (range === "all") return "All";
-  return `${range}M`;
+  if (range === "all") return "All time";
+  return `${range} months`;
 }
 
 function monthLabel(month: string) {

@@ -1,8 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
-import { categoryColor, compactVnd } from "../../../shared/format";
-import { styles, theme } from "../../../shared/styles";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary } from "../../../domain/types";
+import { Card, CategoryIcon, Icon, IconName, SectionHeader, SignalCard, useCategoryColor, useCommonStyles } from "../../../shared/components";
+import { compactVnd } from "../../../shared/format";
+import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { CashflowBars, ChartLegend } from "./CashflowBars";
 
 type DashboardGraphsProps = {
   trend: CashflowTrendPoint[];
@@ -13,135 +14,100 @@ type DashboardGraphsProps = {
   onOpenCategories: () => void;
 };
 
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    cardHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    cardAction: { flexDirection: "row", alignItems: "center", gap: 2 },
+    cardActionText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
+    mixTrack: { height: 14, borderRadius: radius.round, overflow: "hidden", flexDirection: "row", gap: 3, backgroundColor: c.surfaceSoft },
+    mixSegment: { height: "100%", borderRadius: radius.round },
+    mixRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+    mixLabel: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: f.semiBold },
+    mixValue: { color: c.text, fontSize: type.size.body, fontFamily: f.extraBold },
+    mixShare: { minWidth: 40, textAlign: "right", color: c.muted, fontSize: type.size.label, fontFamily: f.bold }
+  };
+});
+
 export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashflow, onOpenCategories }: DashboardGraphsProps) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const { colors } = theme;
+  const categoryColor = useCategoryColor();
   const debt = debtTotals(debts);
   const dashboardTrend = trend.slice(-6);
   const expenseCategories = categories.filter((item) => item.flow === "expense").slice(0, 4);
-  const maxFlow = Math.max(1, ...dashboardTrend.flatMap((point) => [point.cashIn, point.cashOut]));
   const totalExpenseMix = expenseCategories.reduce((sum, item) => sum + item.amount, 0);
-  const signal = buildSignal(summary, debt, expenseCategories);
+  const signal = buildSignal(theme, summary, debt, expenseCategories);
 
   return (
     <>
-      <Text style={[styles.sectionTitle, styles.sectionTitleBlock, styles.sectionTitleSpaced]}>Insights</Text>
-      <Pressable style={styles.graphPanel} onPress={onOpenCashflow}>
-        <View style={styles.graphHeader}>
-          <View style={styles.graphTitleRow}>
-            <Ionicons name="analytics-outline" size={18} color={theme.colors.accent} />
-            <Text style={styles.graphTitle}>Cashflow trend</Text>
-          </View>
-          <Text style={styles.graphActionText}>View details</Text>
-        </View>
-        {dashboardTrend.length === 0 ? (
-          <Text style={styles.muted}>No trend data yet.</Text>
-        ) : (
-          <View style={styles.cashflowChart}>
-            {dashboardTrend.map((point) => (
-              <View key={point.month} style={styles.cashflowColumn}>
-                <View style={styles.cashflowBars}>
-                  <View style={styles.cashflowTrack}>
-                    <View
-                      style={[
-                        styles.cashflowBar,
-                        styles.cashflowBarIncome,
-                        { height: barHeight(point.cashIn, maxFlow) }
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.cashflowTrack}>
-                    <View
-                      style={[
-                        styles.cashflowBar,
-                        styles.cashflowBarExpense,
-                        { height: barHeight(point.cashOut, maxFlow) }
-                      ]}
-                    />
-                  </View>
-                </View>
-                <Text style={styles.cashflowMonth}>{shortMonthLabel(point.month)}</Text>
-                <Text style={[styles.cashflowNet, point.net >= 0 ? styles.amountIncome : styles.amountExpense]} numberOfLines={1}>
-                  {compactVnd(point.net)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-        <View style={styles.graphLegendRow}>
-          <LegendDot color={theme.colors.income} label="Cash in" />
-          <LegendDot color={theme.colors.expense} label="Cash out" />
-          <LegendDot color={theme.colors.neutral} label="Net" />
-        </View>
+      <SectionHeader title="Insights" />
+      <Pressable onPress={onOpenCashflow}>
+        <Card>
+          <CardHeader icon="analytics" color={colors.accent} title="Cashflow trend" action="Details" />
+          {dashboardTrend.length === 0 ? (
+            <Text style={common.muted}>No trend data yet.</Text>
+          ) : (
+            <CashflowBars points={dashboardTrend} showNet />
+          )}
+          <ChartLegend
+            items={[
+              { color: colors.income, label: "Cash in" },
+              { color: colors.expense, label: "Cash out" }
+            ]}
+          />
+        </Card>
       </Pressable>
 
-      <Pressable style={[styles.graphPanel, styles.panelSpaced]} onPress={onOpenCategories}>
-        <View style={styles.graphHeader}>
-          <View style={styles.graphTitleRow}>
-            <Ionicons name="pie-chart-outline" size={18} color={theme.colors.warning} />
-            <Text style={styles.graphTitle}>Spending mix</Text>
-          </View>
-          <Text style={styles.graphActionText}>View all</Text>
-        </View>
-        {expenseCategories.length === 0 ? (
-          <Text style={styles.muted}>No spending mix in this period.</Text>
-        ) : (
-          <>
-            <View style={styles.categoryMixTrack}>
+      <Pressable onPress={onOpenCategories} style={common.spaced}>
+        <Card>
+          <CardHeader icon="chart-pie" color={colors.highlight} title="Spending mix" action="View all" />
+          {expenseCategories.length === 0 ? (
+            <Text style={common.muted}>No spending mix in this period.</Text>
+          ) : (
+            <>
+              <View style={styles.mixTrack}>
+                {expenseCategories.map((item) => (
+                  <View key={item.category} style={[styles.mixSegment, { backgroundColor: categoryColor(item.category), flex: Math.max(1, item.amount) }]} />
+                ))}
+              </View>
               {expenseCategories.map((item) => (
-                <View
-                  key={item.category}
-                  style={[
-                    styles.categoryMixSegment,
-                    {
-                      backgroundColor: categoryColor(item.category),
-                      flex: Math.max(1, item.amount)
-                    }
-                  ]}
-                />
+                <View key={item.category} style={styles.mixRow}>
+                  <CategoryIcon category={item.category} size={32} />
+                  <Text style={styles.mixLabel} numberOfLines={1}>
+                    {item.category}
+                  </Text>
+                  <Text style={styles.mixValue}>{compactVnd(item.amount)}</Text>
+                  <Text style={styles.mixShare}>{Math.round((item.amount / Math.max(1, totalExpenseMix)) * 100)}%</Text>
+                </View>
               ))}
-            </View>
-            {expenseCategories.map((item) => (
-              <View key={item.category} style={styles.graphCategoryRow}>
-                <View style={[styles.legendDot, { backgroundColor: categoryColor(item.category) }]} />
-                <Text style={styles.graphCategoryLabel} numberOfLines={1}>
-                  {item.category}
-                </Text>
-                <Text style={styles.graphCategoryValue}>{compactVnd(item.amount)}</Text>
-                <Text style={styles.graphCategoryShare}>{Math.round((item.amount / Math.max(1, totalExpenseMix)) * 100)}%</Text>
-              </View>
-            ))}
-          </>
-        )}
+            </>
+          )}
+        </Card>
       </Pressable>
 
-      <View style={[styles.graphSignalPanel, styles.panelSpaced]}>
-        <Ionicons name={signal.icon} size={20} color={signal.color} />
-        <View style={styles.flex}>
-          <Text style={styles.graphSignalTitle}>{signal.title}</Text>
-          <Text style={styles.graphSignalText}>{signal.text}</Text>
-        </View>
-      </View>
+      <SignalCard icon={signal.icon} color={signal.color} title={signal.title} text={signal.text} style={common.spaced} />
     </>
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function CardHeader({ icon, color, title, action }: { icon: IconName; color: string; title: string; action: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
-    <View style={styles.graphLegendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
-      <Text style={styles.graphLegendText}>{label}</Text>
+    <View style={styles.cardHeader}>
+      <Icon name={icon} size={18} color={color} />
+      <Text style={styles.cardTitle}>{title}</Text>
+      <View style={styles.cardAction}>
+        <Text style={styles.cardActionText}>{action}</Text>
+        <Icon name="chevron-right" size={15} color={colors.accent} />
+      </View>
     </View>
   );
-}
-
-function barHeight(value: number, max: number) {
-  if (value <= 0) return 0;
-  return Math.max(8, Math.round((value / max) * 86));
-}
-
-function shortMonthLabel(month: string) {
-  if (month === "all") return "All";
-  const [year, mm] = month.split("-");
-  return `${Number(mm)}/${year.slice(2)}`;
 }
 
 function debtTotals(debts: DebtSummary[]) {
@@ -155,44 +121,49 @@ function debtTotals(debts: DebtSummary[]) {
   );
 }
 
-function buildSignal(summary: MonthlySummary | null, debt: { receivable: number; payable: number }, categories: CategorySummary[]) {
+function buildSignal(
+  theme: ThemeTokens,
+  summary: MonthlySummary | null,
+  debt: { receivable: number; payable: number },
+  categories: CategorySummary[]
+): { icon: IconName; color: string; title: string; text: string } {
+  const c = theme.colors;
   if (!summary || summary.count === 0) {
     return {
-      icon: "sparkles-outline" as const,
-      color: theme.colors.accent,
+      icon: "sprout",
+      color: c.accent,
       title: "Ready for data",
       text: "Import or add records to unlock spending signals and cashflow comparisons."
     };
   }
-
   const burnRate = summary.totalInflow > 0 ? summary.expense / summary.totalInflow : 0;
   if (summary.net < 0) {
     return {
-      icon: "alert-circle-outline" as const,
-      color: theme.colors.expense,
+      icon: "alert",
+      color: c.expense,
       title: "Cash out is ahead",
       text: `This period is ${compactVnd(Math.abs(summary.net))} below break-even. Top pressure: ${categories[0]?.category ?? "spending"}.`
     };
   }
   if (burnRate > 0.75) {
     return {
-      icon: "speedometer-outline" as const,
-      color: theme.colors.warning,
+      icon: "speedometer",
+      color: c.warning,
       title: "Tight margin",
       text: `Cash out is about ${Math.round(burnRate * 100)}% of cash in. Keeping it under 70% gives more room.`
     };
   }
   if (debt.payable > debt.receivable && debt.payable > 0) {
     return {
-      icon: "trending-down-outline" as const,
-      color: theme.colors.debtPayable,
+      icon: "trending-down",
+      color: c.debtPayable,
       title: "Debt pressure",
       text: `You owe ${compactVnd(debt.payable - debt.receivable)} more than people owe you.`
     };
   }
   return {
-    icon: "checkmark-circle-outline" as const,
-    color: theme.colors.income,
+    icon: "leaf",
+    color: c.income,
     title: "Positive position",
     text: `Net cashflow is ${compactVnd(summary.net)} for this period. Keep watching the spending mix.`
   };

@@ -1,9 +1,6 @@
-import { useEffect, useRef } from "react";
-import { ActivityIndicator, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { DangerButton, MiniStat, PrimaryButton, SecondaryButton } from "../../../shared/components";
-import { space, styles, theme } from "../../../shared/styles";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Card, DangerButton, Icon, IconName, PrimaryButton, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
+import { makeStyles, useTheme, withAlpha } from "../../../theme";
 
 type SyncScreenProps = {
   busy: boolean;
@@ -20,6 +17,12 @@ type SyncScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
+const useStyles = makeStyles((t) => ({
+  header: { flexDirection: "row", alignItems: "center", gap: t.space.md },
+  icon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: "center", justifyContent: "center" },
+  title: { color: t.colors.text, fontSize: t.typography.size.bodyLarge + 1, fontFamily: t.typography.fontFamily.extraBold }
+}));
+
 export function SyncScreen({
   busy,
   total,
@@ -34,62 +37,58 @@ export function SyncScreen({
   scrollOffset,
   onScrollOffsetChange
 }: SyncScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
+  const common = useCommonStyles();
+  const { colors } = useTheme();
 
   return (
-    <View style={styles.content}>
-      <View style={styles.secondaryHeader}>
-        <Pressable accessibilityLabel="Back" style={styles.pageBackButton} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
-        </Pressable>
-        <Text style={styles.secondaryHeaderTitle}>CSV sync</Text>
-        <View style={styles.secondaryHeaderSpacer} />
+    <View style={common.content}>
+      <ScreenHeader title="CSV sync" subtitle="Import, export and reset" onBack={onBack} right={busy ? <ActivityIndicator color={colors.accent} /> : null} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SectionHeader title="IOMoney native" first />
+        <Card>
+          <SyncHeader icon="leaf" color={colors.accent} title="IOMoney native schema" />
+          <Text style={common.body}>Ledger backup with uid, report group, category icons, debts, counterparties, timestamps, and deleted rows.</Text>
+          <StatRow>
+            <StatTile label="Records" value={String(total)} />
+            <StatTile label="Categories" value={String(categories)} />
+            <StatTile label="Months" value={String(months)} />
+          </StatRow>
+          <View style={common.buttonStack}>
+            <PrimaryButton icon="download" text="Import IOMoney CSV" onPress={onImportIOMoney} disabled={busy} />
+            <SecondaryButton icon="upload" text="Export IOMoney CSV" onPress={onExportIOMoney} disabled={busy} />
+          </View>
+        </Card>
+
+        <SectionHeader title="Money Lover" />
+        <Card>
+          <SyncHeader icon="swap" color={colors.sync} title="Money Lover compatible schema" />
+          <Text style={common.body}>ID, Note, Amount, Category, Account, Currency, Date, Event, Exclude Report</Text>
+          <View style={common.buttonStack}>
+            <PrimaryButton icon="download" text="Import Money Lover CSV" onPress={onImportMoneyLover} disabled={busy} />
+            <SecondaryButton icon="upload" text="Export Money Lover CSV" onPress={onExportMoneyLover} disabled={busy} />
+          </View>
+        </Card>
+
+        <SectionHeader title="Danger zone" />
+        <Card>
+          <SyncHeader icon="trash-forever" color={colors.danger} title="Local database" />
+          <Text style={common.body}>Clear app data stored on this device. Your exported CSV files are not touched.</Text>
+          <DangerButton icon="trash" text="Clear local database" onPress={onClear} disabled={busy} />
+        </Card>
+      </ScrollScreen>
+    </View>
+  );
+}
+
+function SyncHeader({ icon, color, title }: { icon: IconName; color: string; title: string }) {
+  const styles = useStyles();
+  const { dark } = useTheme();
+  return (
+    <View style={styles.header}>
+      <View style={[styles.icon, { backgroundColor: withAlpha(color, dark ? 0.2 : 0.12) }]}>
+        <Icon name={icon} size={22} color={color} />
       </View>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-        onScroll={handleScroll}
-        scrollEventThrottle={100}
-      >
-        <View style={styles.panel}>
-          <Text style={styles.syncText}>IOMoney native schema</Text>
-          <Text style={styles.syncHint}>Ledger backup with uid, report group, category icons, debts, counterparties, timestamps, and deleted rows.</Text>
-          <View style={styles.syncStats}>
-            <MiniStat label="Current filter records" value={String(total)} />
-            <MiniStat label="Categories" value={String(categories)} />
-            <MiniStat label="Months" value={String(months)} />
-          </View>
-          <View style={styles.buttonStack}>
-            <PrimaryButton icon="download-outline" text="Import IOMoney CSV" onPress={onImportIOMoney} disabled={busy} />
-            <SecondaryButton icon="cloud-upload-outline" text="Export IOMoney CSV" onPress={onExportIOMoney} disabled={busy} />
-          </View>
-        </View>
-        <View style={[styles.panel, styles.panelSpaced]}>
-          <Text style={styles.syncText}>Money Lover compatible schema</Text>
-          <Text style={styles.syncHint}>ID, Note, Amount, Category, Account, Currency, Date, Event, Exclude Report</Text>
-          <View style={[styles.buttonStack, styles.syncActionStack]}>
-            <PrimaryButton icon="download-outline" text="Import Money Lover CSV" onPress={onImportMoneyLover} disabled={busy} />
-            <SecondaryButton icon="cloud-upload-outline" text="Export Money Lover CSV" onPress={onExportMoneyLover} disabled={busy} />
-          </View>
-        </View>
-        <View style={[styles.panel, styles.panelSpaced]}>
-          <Text style={styles.syncText}>Local database</Text>
-          <Text style={styles.syncHint}>Clear app data stored on this device. Your exported CSV files are not touched.</Text>
-          <View style={[styles.buttonStack, styles.syncActionStack]}>
-            <DangerButton icon="trash-outline" text="Clear local database" onPress={onClear} disabled={busy} />
-          </View>
-          {busy ? <ActivityIndicator color={theme.colors.accent} /> : null}
-        </View>
-      </ScrollView>
+      <Text style={styles.title}>{title}</Text>
     </View>
   );
 }

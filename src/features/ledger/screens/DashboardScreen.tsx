@@ -1,24 +1,30 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
+import { LinearGradient } from "expo-linear-gradient";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
-import { DashboardGraphs } from "../components/DashboardGraphs";
+import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
   BottomSheetModal,
   DateField,
-  FilterButton,
+  EmptyState,
+  Icon,
+  IconButton,
+  ListCard,
   Metric,
+  MetricGrid,
   PrimaryButton,
+  ScrollScreen,
   SecondaryButton,
+  SectionHeader,
   SegmentedControl,
   SelectButton,
-  TransactionListItem
+  TransactionListItem,
+  useCommonStyles
 } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
 import { formatSignedVnd, monthLabel } from "../../../shared/format";
-import { space, styles, theme } from "../../../shared/styles";
+import { makeStyles, useTheme } from "../../../theme";
+import { DashboardGraphs } from "../components/DashboardGraphs";
 
 type DashboardScreenProps = {
   period: PeriodFilter;
@@ -43,6 +49,51 @@ type DashboardScreenProps = {
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
 
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    hero: { borderRadius: radius.xl, overflow: "hidden", marginTop: space.xs, ...t.shadow.raised },
+    heroGradient: { padding: space.xl, gap: space.md, minHeight: 210 },
+    heroArt: { ...StyleSheet.absoluteFillObject },
+    heroTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    periodChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs + 2,
+      minHeight: 32,
+      paddingHorizontal: space.md,
+      borderRadius: radius.round,
+      backgroundColor: c.heroChip
+    },
+    periodText: { color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
+    resetChip: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
+    heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
+    heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "78%" },
+    heroValue: { flexShrink: 1, color: c.onHero, fontSize: type.size.hero, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
+    heroHelp: { width: 28, height: 28, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
+    heroFlows: { flexDirection: "row", gap: space.sm, marginTop: space.xs, maxWidth: "86%" },
+    flowChip: { flex: 1, borderRadius: radius.lg, backgroundColor: c.heroChip, padding: space.md, gap: 2 },
+    flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    flowValue: { color: c.onHero, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
+    viewAll: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: space.xs
+    },
+    viewAllText: { color: c.accent, fontSize: type.size.body, fontFamily: f.bold },
+    formulaPanel: { borderRadius: radius.lg, backgroundColor: c.surfaceSoft, padding: space.md, gap: space.xs },
+    formulaText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.medium, lineHeight: 18 },
+    breakdownTotal: { borderBottomWidth: 0, marginTop: space.xs },
+    breakdownTotalLabel: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    breakdownTotalValue: { fontSize: type.size.title }
+  };
+});
+
 export function DashboardScreen({
   period,
   setPeriod,
@@ -63,8 +114,10 @@ export function DashboardScreen({
   scrollOffset,
   onScrollOffsetChange
 }: DashboardScreenProps) {
-  const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollView>(null);
+  const styles = useStyles();
+  const theme = useTheme();
+  const { colors, artwork: art } = theme;
+  const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [incomeBreakdownOpen, setIncomeBreakdownOpen] = useState(false);
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
@@ -74,16 +127,17 @@ export function DashboardScreen({
   const periodSummary = period.mode === "month" ? monthLabel(period.month) : `${period.startDate} - ${period.endDate}`;
   const periodIsFiltered = period.mode !== "month" || period.month !== "all";
   const draftRangePeriod = draftPeriod.mode === "range" ? draftPeriod : null;
+  const net = summary?.net ?? 0;
   const debtTotals = useMemo(() => {
     const filteredDebts = debts.filter((debt) => debtMatchesPeriod(debt, period));
     return filteredDebts.reduce(
-        (acc, debt) => {
-          if (debt.direction === "lent") acc.owedToMe += debt.remainingAmount;
-          else acc.iOwe += debt.remainingAmount;
-          return acc;
-        },
-        { owedToMe: 0, iOwe: 0 }
-      );
+      (acc, debt) => {
+        if (debt.direction === "lent") acc.owedToMe += debt.remainingAmount;
+        else acc.iOwe += debt.remainingAmount;
+        return acc;
+      },
+      { owedToMe: 0, iOwe: 0 }
+    );
   }, [debts, period]);
   const openFilters = () => {
     setDraftPeriod(period);
@@ -93,40 +147,115 @@ export function DashboardScreen({
     setPeriod(draftPeriod);
     setFiltersOpen(false);
   };
-  const resetFilters = () => {
-    setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
-  };
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
     setPeriod(DEFAULT_DASHBOARD_PERIOD);
   };
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onScrollOffsetChange(event.nativeEvent.contentOffset.y);
-  };
-
-  useEffect(() => {
-    const timeout = setTimeout(() => scrollRef.current?.scrollTo({ y: scrollOffset, animated: false }), 0);
-    return () => clearTimeout(timeout);
-  }, [scrollOffset]);
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.content}
-      contentContainerStyle={[styles.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
-      onScroll={handleScroll}
-      scrollEventThrottle={100}
-    >
-      <Text style={[styles.sectionTitle, styles.sectionTitleBlock]}>Overview</Text>
-      <FilterButton label="Period" value={periodSummary} onPress={openFilters} onReset={resetPeriodNow} resetVisible={periodIsFiltered} />
+    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+      <View style={styles.hero}>
+        <LinearGradient
+          colors={[colors.heroStart, colors.heroEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroGradient}
+          onLayout={(event) => setHeroSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+        >
+          {heroSize.width > 0 ? (
+            <View style={styles.heroArt} pointerEvents="none">
+              <art.HeroArt width={heroSize.width} height={heroSize.height} />
+            </View>
+          ) : null}
+          <View style={styles.heroTop}>
+            <Pressable accessibilityLabel="Change period" style={styles.periodChip} onPress={openFilters}>
+              <Icon name="calendar" size={15} color={colors.onHero} />
+              <Text style={styles.periodText} numberOfLines={1}>
+                {periodSummary}
+              </Text>
+              <Icon name="chevron-down" size={14} color={colors.onHero} />
+            </Pressable>
+            {periodIsFiltered ? (
+              <Pressable accessibilityLabel="Reset period" style={styles.resetChip} onPress={resetPeriodNow}>
+                <Icon name="refresh" size={15} color={colors.onHero} />
+              </Pressable>
+            ) : null}
+          </View>
+          <Text style={styles.heroLabel}>Net cashflow</Text>
+          <View style={styles.heroValueRow}>
+            <Pressable onPress={onOpenNet} style={{ flexShrink: 1 }}>
+              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatSignedVnd(net)}
+              </Text>
+            </Pressable>
+            <Pressable accessibilityLabel="Show net breakdown" style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
+              <Icon name="help" size={16} color={colors.onHero} />
+            </Pressable>
+          </View>
+          <View style={styles.heroFlows}>
+            <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={() => setIncomeBreakdownOpen(true)}>
+              <View style={styles.flowChipHeader}>
+                <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
+                <Text style={styles.flowLabel}>Income</Text>
+                <Pressable accessibilityLabel="Show income breakdown" hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
+                  <Icon name="info" size={14} color={colors.onHeroMuted} />
+                </Pressable>
+              </View>
+              <Text style={styles.flowValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatSignedVnd(summary?.totalInflow ?? 0)}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.flowChip} onPress={onOpenExpense}>
+              <View style={styles.flowChipHeader}>
+                <Icon name="arrow-up-circle" size={15} color={colors.onHero} />
+                <Text style={styles.flowLabel}>Expense</Text>
+              </View>
+              <Text style={styles.flowValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatSignedVnd(summary ? -summary.expense : 0)}
+              </Text>
+            </Pressable>
+          </View>
+          <Text style={styles.records}>{summary?.count ?? 0} records in this period</Text>
+        </LinearGradient>
+      </View>
+
+      <SectionHeader title="Debts" actionText="Open" actionIcon="chevron-right" onAction={() => onOpenDebts()} />
+      <MetricGrid>
+        <Metric label="People owe me" value={debtTotals.owedToMe} icon="arrow-up-circle" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
+        <Metric label="I owe them" value={-debtTotals.iOwe} icon="arrow-down-circle" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
+      </MetricGrid>
+
+      <DashboardGraphs
+        trend={cashflowTrend}
+        debts={debts}
+        categories={fullCategorySummary}
+        summary={summary}
+        onOpenCashflow={onOpenCashflow}
+        onOpenCategories={onOpenCategories}
+      />
+
+      <SectionHeader title="Recent" actionText="All" actionIcon="list" onAction={onOpenTransactions} />
+      <ListCard>
+        {recent.map((tx) => (
+          <TransactionListItem key={tx.id} tx={tx} onPress={() => onOpenTransaction(tx)} />
+        ))}
+        {recent.length === 0 ? (
+          <EmptyState variant="ledger" title="Nothing growing yet" text="Import a CSV or add your first transaction to plant the ledger." />
+        ) : null}
+        <Pressable style={styles.viewAll} onPress={onOpenTransactions}>
+          <Text style={styles.viewAllText}>View all transactions</Text>
+          <Icon name="chevron-right" size={16} color={colors.accent} />
+        </Pressable>
+      </ListCard>
+
       <BottomSheetModal
         visible={filtersOpen}
-        title="Dashboard filters"
+        title="Dashboard period"
         onClose={() => setFiltersOpen(false)}
         footer={
           <>
-            <SecondaryButton icon="refresh-outline" text="Reset" onPress={resetFilters} />
-            <PrimaryButton icon="checkmark" text="Apply filters" onPress={applyFilters} />
+            <SecondaryButton icon="refresh" text="Reset" onPress={() => setDraftPeriod(DEFAULT_DASHBOARD_PERIOD)} />
+            <PrimaryButton icon="check" text="Apply" onPress={applyFilters} />
           </>
         }
       >
@@ -134,9 +263,7 @@ export function DashboardScreen({
           title="Period type"
           options={periodModeOptions}
           value={draftPeriod.mode}
-          onChange={(mode) =>
-            setDraftPeriod(mode === "month" ? { mode, month: "all" } : draftPeriod.mode === "range" ? draftPeriod : currentMonthRange())
-          }
+          onChange={(mode) => setDraftPeriod(mode === "month" ? { mode, month: "all" } : draftPeriod.mode === "range" ? draftPeriod : currentMonthRange())}
           label={(mode) => (mode === "month" ? "Month" : "Date range")}
         />
         {draftPeriod.mode === "month" ? (
@@ -148,59 +275,9 @@ export function DashboardScreen({
             label={(month) => monthLabel(month)}
           />
         ) : null}
-        {draftRangePeriod ? (
-          <View style={styles.rangeGrid}>
-            <DateField
-              label="From"
-              value={draftRangePeriod.startDate}
-              onChange={(startDate) => setDraftPeriod({ mode: "range", startDate, endDate: draftRangePeriod.endDate })}
-            />
-            <DateField
-              label="To"
-              value={draftRangePeriod.endDate}
-              onChange={(endDate) => setDraftPeriod({ mode: "range", startDate: draftRangePeriod.startDate, endDate })}
-            />
-          </View>
-        ) : null}
+        {draftRangePeriod ? <RangeFields period={draftRangePeriod} onChange={setDraftPeriod} /> : null}
       </BottomSheetModal>
-      <View style={styles.metricGrid}>
-        <Metric
-          label="Income"
-          value={summary?.totalInflow ?? 0}
-          icon="trending-up"
-          tone="income"
-          onPress={onOpenIncome}
-          actionIcon="help-circle-outline"
-          actionLabel="Show income breakdown"
-          onActionPress={() => setIncomeBreakdownOpen(true)}
-        />
-        <Metric label="Expense" value={summary ? -summary.expense : 0} icon="trending-down" tone="expense" onPress={onOpenExpense} />
-        <Metric
-          label="Net"
-          value={summary?.net ?? 0}
-          icon="pulse"
-          tone={(summary?.net ?? 0) >= 0 ? "income" : "expense"}
-          onPress={onOpenNet}
-          actionIcon="help-circle-outline"
-          actionLabel="Show net breakdown"
-          onActionPress={() => setNetBreakdownOpen(true)}
-        />
-        <Metric label="Records" value={summary?.count ?? 0} icon="receipt" tone="neutral" isCount />
-      </View>
 
-      <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Debts</Text>
-      <View style={styles.metricGrid}>
-        <Metric label="People owe me" value={debtTotals.owedToMe} icon="arrow-up-circle-outline" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
-        <Metric label="I owe them" value={-debtTotals.iOwe} icon="arrow-down-circle-outline" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
-      </View>
-      <DashboardGraphs
-        trend={cashflowTrend}
-        debts={debts}
-        categories={fullCategorySummary}
-        summary={summary}
-        onOpenCashflow={onOpenCashflow}
-        onOpenCategories={onOpenCategories}
-      />
       <BottomSheetModal visible={incomeBreakdownOpen} title="Income breakdown" onClose={() => setIncomeBreakdownOpen(false)}>
         <BreakdownRow label="Earned income" value={summary?.income ?? 0} />
         <BreakdownRow label="Gifts/Support" value={summary?.gift ?? 0} />
@@ -209,6 +286,7 @@ export function DashboardScreen({
         {(summary?.debtCashIn ?? 0) > 0 ? <BreakdownRow label="Debt cash in" value={summary?.debtCashIn ?? 0} /> : null}
         <BreakdownRow label="Total income" value={summary?.totalInflow ?? 0} strong />
       </BottomSheetModal>
+
       <BottomSheetModal
         visible={netBreakdownOpen}
         title="Net breakdown"
@@ -216,17 +294,13 @@ export function DashboardScreen({
           setNetBreakdownOpen(false);
           setNetFormulaOpen(false);
         }}
-        headerAction={
-          <Pressable style={styles.iconButton} onPress={() => setNetFormulaOpen((open) => !open)} accessibilityLabel="Show net formula">
-            <Ionicons name="help-circle-outline" size={22} color={theme.colors.text} />
-          </Pressable>
-        }
+        headerAction={<IconButton icon="help" onPress={() => setNetFormulaOpen((open) => !open)} label="Show net formula" />}
       >
-        <BreakdownRow label="Net" value={summary?.net ?? 0} tone={(summary?.net ?? 0) >= 0 ? "income" : "expense"} strong />
+        <BreakdownRow label="Net" value={net} tone={net >= 0 ? "income" : "expense"} strong />
         <BreakdownRow
           label="Net excl. Gifts/Support"
-          value={(summary?.net ?? 0) - (summary?.gift ?? 0)}
-          tone={(summary?.net ?? 0) - (summary?.gift ?? 0) >= 0 ? "income" : "expense"}
+          value={net - (summary?.gift ?? 0)}
+          tone={net - (summary?.gift ?? 0) >= 0 ? "income" : "expense"}
           strong
         />
         {netFormulaOpen ? (
@@ -239,24 +313,17 @@ export function DashboardScreen({
           </View>
         ) : null}
       </BottomSheetModal>
-      <Text style={[styles.sectionTitle, styles.sectionTitleBlock, styles.sectionTitleSpaced]}>Recent</Text>
-      <View style={[styles.panel, styles.listPanel]}>
-        <View style={styles.listSpacer} />
-        {recent.map((tx, index) => (
-          <TransactionListItem
-            key={tx.id}
-            tx={tx}
-            onPress={() => onOpenTransaction(tx)}
-            last={index === recent.length - 1}
-          />
-        ))}
-        {recent.length === 0 ? <Text style={[styles.muted, styles.listEmptyText]}>Import CSV to start.</Text> : null}
-        <Pressable style={styles.listTextButton} onPress={onOpenTransactions}>
-          <Text style={styles.listTextButtonText}>View all transactions</Text>
-        </Pressable>
-        <View style={styles.listSpacer} />
-      </View>
-    </ScrollView>
+    </ScrollScreen>
+  );
+}
+
+function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mode: "range" }>; onChange: (period: PeriodFilter) => void }) {
+  const common = useCommonStyles();
+  return (
+    <View style={common.rangeGrid}>
+      <DateField label="From" style={common.flex} value={period.startDate} onChange={(startDate) => onChange({ mode: "range", startDate, endDate: period.endDate })} />
+      <DateField label="To" style={common.flex} value={period.endDate} onChange={(endDate) => onChange({ mode: "range", startDate: period.startDate, endDate })} />
+    </View>
   );
 }
 
@@ -265,30 +332,20 @@ function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
     if (period.month === "all") return true;
     return monthKeyFromDate(debt.startDate) === period.month;
   }
-
   const debtDate = csvDateToKey(debt.startDate);
   const start = csvDateToKey(period.startDate);
   const end = csvDateToKey(period.endDate);
   return start <= end ? debtDate >= start && debtDate <= end : debtDate >= end && debtDate <= start;
 }
 
-function BreakdownRow({
-  label,
-  value,
-  tone = "income",
-  strong
-}: {
-  label: string;
-  value: number;
-  tone?: "income" | "expense";
-  strong?: boolean;
-}) {
-  const valueStyle = tone === "income" ? styles.amountIncome : styles.amountExpense;
-  const totalValueStyle = tone === "income" ? styles.breakdownTotalValueIncome : styles.breakdownTotalValueExpense;
+function BreakdownRow({ label, value, tone = "income", strong }: { label: string; value: number; tone?: "income" | "expense"; strong?: boolean }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const valueStyle = tone === "income" ? common.amountIncome : common.amountExpense;
   return (
-    <View style={[styles.detailRow, strong && styles.breakdownTotalRow]}>
-      <Text style={strong ? styles.breakdownTotalLabel : styles.detailLabel}>{label}</Text>
-      <Text style={strong ? totalValueStyle : valueStyle}>{formatSignedVnd(value)}</Text>
+    <View style={[common.detailRow, strong && styles.breakdownTotal]}>
+      <Text style={strong ? styles.breakdownTotalLabel : common.detailLabel}>{label}</Text>
+      <Text style={[valueStyle, strong && styles.breakdownTotalValue]}>{formatSignedVnd(value)}</Text>
     </View>
   );
 }

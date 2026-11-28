@@ -1,0 +1,296 @@
+import { useCallback } from "react";
+import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
+import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
+import { isDebtPaymentReportGroup } from "../../domain/reportGroup";
+import { Transaction } from "../../domain/types";
+import { makeStyles, paletteColor, ThemeTokens, useTheme, withAlpha } from "../../theme";
+import { formatSignedVnd } from "../format";
+import { Icon, IconName } from "../icons/Icon";
+import { useCommonStyles } from "./common";
+import { SelectionMark } from "./layout";
+
+export type MetricTone = "income" | "expense" | "neutral" | "warning" | "debtReceivable" | "debtPayable";
+
+/** Color for a metric / amount tone. */
+export function toneColor(theme: ThemeTokens, tone: MetricTone | TransactionFlowTone) {
+  const c = theme.colors;
+  if (tone === "income") return c.income;
+  if (tone === "expense") return c.expense;
+  if (tone === "warning") return c.warning;
+  if (tone === "debtReceivable" || tone === "debtPayment") return c.debtReceivable;
+  if (tone === "debtPayable") return c.debtPayable;
+  return c.neutral;
+}
+
+/** Returns a function mapping a category name to its theme color. */
+export function useCategoryColor() {
+  const { categoryPalette } = useTheme();
+  return useCallback((category: string) => paletteColor(category || "Other", categoryPalette), [categoryPalette]);
+}
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    iconBox: { position: "relative", borderRadius: radius.md + 2, alignItems: "center", justifyContent: "center" },
+    badge: {
+      position: "absolute",
+      right: -4,
+      bottom: -4,
+      width: 18,
+      height: 18,
+      borderRadius: radius.round,
+      borderWidth: 2,
+      borderColor: c.categoryStroke,
+      alignItems: "center",
+      justifyContent: "center"
+    },
+    stackBadge: { right: 10 },
+    txRow: {
+      minHeight: t.sizing.row + 2,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm + 2,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      backgroundColor: c.surface
+    },
+    txRowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    txRowSelected: { backgroundColor: c.selection },
+    txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 3 },
+    txMetaText: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, flexShrink: 1 },
+    txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
+    amountCol: { alignItems: "flex-end", gap: 3 },
+    metric: {
+      flexGrow: 1,
+      flexBasis: "45%",
+      minHeight: 104,
+      borderRadius: radius.card,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: space.md + 2,
+      justifyContent: "space-between",
+      gap: space.sm,
+      ...t.shadow.card
+    },
+    metricHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    metricIcon: { width: 34, height: 34, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    metricLabel: { flex: 1, color: c.muted, fontSize: type.size.label, fontFamily: f.bold },
+    metricAction: { width: 28, height: 28, borderRadius: radius.round, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSoft },
+    metricValue: { fontSize: type.size.title + 1, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.md }
+  };
+});
+
+export function CategoryIcon({
+  category,
+  icon,
+  flow,
+  flowTone,
+  cashFlowStacked,
+  size = 40
+}: {
+  category: string;
+  icon?: IconName;
+  flow?: "income" | "expense";
+  flowTone?: TransactionFlowTone;
+  cashFlowStacked?: boolean;
+  size?: number;
+}) {
+  const styles = useStyles();
+  const theme = useTheme();
+  const color = paletteColor(category || "Other", theme.categoryPalette);
+  const badgeColor = flowBadgeColor(theme, flow, flowTone);
+  const glyphSize = Math.max(18, Math.round(size * 0.52));
+  return (
+    <View style={[styles.iconBox, { width: size, height: size, backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.13) }]}>
+      <Icon name={icon ?? categoryIcon(category)} size={glyphSize} color={color} flourish />
+      {flow ? (
+        <View style={[styles.badge, { backgroundColor: badgeColor }]}>
+          <Icon name={flowBadgeIcon(flow, flowTone)} size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
+        </View>
+      ) : null}
+      {cashFlowStacked ? (
+        <View style={[styles.badge, styles.stackBadge, { backgroundColor: flow === "expense" ? theme.colors.expense : theme.colors.income }]}>
+          <Icon name="minus" size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Avatar-like icon for a debt counterparty, with a direction badge. */
+export function CounterpartyIcon({
+  type,
+  color,
+  badge,
+  size = 40
+}: {
+  type: "person" | "organization";
+  color: string;
+  badge?: "arrow-up" | "arrow-down";
+  size?: number;
+}) {
+  const styles = useStyles();
+  const theme = useTheme();
+  return (
+    <View style={[styles.iconBox, { width: size, height: size, borderRadius: size / 2, backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.13) }]}>
+      <Icon name={type === "organization" ? "organization" : "person"} size={Math.round(size * 0.5)} color={color} />
+      {badge ? (
+        <View style={[styles.badge, { backgroundColor: color }]}>
+          <Icon name={badge} size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function useAmountStyle() {
+  const common = useCommonStyles();
+  return useCallback(
+    (tone: TransactionFlowTone | "income" | "expense") => {
+      if (tone === "debtReceivable") return common.amountDebtReceivable;
+      if (tone === "debtPayable") return common.amountDebtPayable;
+      if (tone === "debtPayment") return common.amountDebtPayment;
+      return tone === "income" ? common.amountIncome : common.amountExpense;
+    },
+    [common]
+  );
+}
+
+export function TransactionListItem({
+  tx,
+  onPress,
+  onLongPress,
+  selected,
+  disabled,
+  selectionMode,
+  last,
+  style
+}: {
+  tx: Transaction;
+  onPress: () => void;
+  onLongPress?: () => void;
+  selected?: boolean;
+  disabled?: boolean;
+  selectionMode?: boolean;
+  last?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const amountStyle = useAmountStyle();
+  const positive = tx.amount > 0;
+  const amountTone = transactionFlowTone(tx);
+  const showDebtCashFlowStack = tx.debtPaymentRecordCashFlow === true && Boolean(tx.debtPaymentId) && isDebtPaymentReportGroup(tx.reportGroup);
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.txRow,
+        !last && styles.txRowDivider,
+        selected && styles.txRowSelected,
+        disabled && common.disabled,
+        pressed && !selected && { backgroundColor: theme.colors.surfaceSoft },
+        style
+      ]}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      disabled={disabled}
+    >
+      {selectionMode ? <SelectionMark selected={Boolean(selected)} /> : null}
+      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} />
+      <View style={common.flex}>
+        <Text style={common.rowTitle} numberOfLines={1}>
+          {tx.note}
+        </Text>
+        <View style={styles.txMeta}>
+          <Text style={styles.txMetaText} numberOfLines={1}>
+            {tx.category}
+          </Text>
+          <View style={styles.txDot} />
+          <Text style={styles.txMetaText} numberOfLines={1}>
+            {tx.date}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.amountCol}>
+        <Text style={amountStyle(amountTone)}>{formatSignedVnd(tx.amount)}</Text>
+        {tx.important ? <Icon name="star-filled" size={14} color={theme.colors.warning} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export function MetricGrid({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.metricGrid}>{children}</View>;
+}
+
+export function Metric({
+  label,
+  value,
+  icon,
+  tone,
+  isCount,
+  onPress,
+  actionIcon,
+  actionLabel,
+  onActionPress,
+  formatValue = formatSignedVnd
+}: {
+  label: string;
+  value: number;
+  icon: IconName;
+  tone: MetricTone;
+  isCount?: boolean;
+  onPress?: () => void;
+  actionIcon?: IconName;
+  actionLabel?: string;
+  onActionPress?: () => void;
+  formatValue?: (value: number) => string;
+}) {
+  const styles = useStyles();
+  const theme = useTheme();
+  const color = toneColor(theme, tone);
+  return (
+    <Pressable style={({ pressed }) => [styles.metric, pressed && onPress && { opacity: 0.85 }]} onPress={onPress} disabled={!onPress}>
+      <View style={styles.metricHeader}>
+        <View style={[styles.metricIcon, { backgroundColor: withAlpha(color, theme.dark ? 0.2 : 0.12) }]}>
+          <Icon name={icon} size={18} color={color} />
+        </View>
+        <Text style={styles.metricLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        {onActionPress ? (
+          <Pressable
+            style={styles.metricAction}
+            accessibilityLabel={actionLabel ?? `${label} actions`}
+            hitSlop={6}
+            onPress={(event) => {
+              event.stopPropagation();
+              onActionPress();
+            }}
+          >
+            <Icon name={actionIcon ?? "chevron-down"} size={16} color={theme.colors.subtle} />
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={[styles.metricValue, { color }]} numberOfLines={2}>
+        {isCount ? value : formatValue(value)}
+      </Text>
+    </Pressable>
+  );
+}
+
+function flowBadgeColor(theme: ThemeTokens, flow?: "income" | "expense", tone?: TransactionFlowTone) {
+  if (tone === "debtReceivable" || tone === "debtPayment") return theme.colors.debtReceivable;
+  if (tone === "debtPayable") return theme.colors.debtPayable;
+  return flow === "income" ? theme.colors.income : theme.colors.expense;
+}
+
+function flowBadgeIcon(flow: "income" | "expense", tone?: TransactionFlowTone): IconName {
+  if (tone === "debtReceivable" || tone === "debtPayable" || tone === "debtPayment") return flow === "income" ? "arrow-down" : "arrow-up";
+  return flow === "income" ? "add" : "minus";
+}

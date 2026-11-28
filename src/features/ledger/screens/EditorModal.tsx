@@ -1,26 +1,29 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions } from "../../../data/db";
 import { AppIcon, CATEGORY_ICON_CHOICES, categoryIcon } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, isDebtReportGroup, normalizeReportGroup, signedDebtTransactionAmount } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
+  AmountField,
   BottomSheetModal,
-  AmountCalculatorButton,
+  Card,
   CategoryIcon,
+  CheckboxRow,
   DateField,
   Field,
-  IconButton,
+  Icon,
+  PageModal,
   PrimaryButton,
   SecondaryButton,
   SegmentedControl,
-  SelectButton
+  SelectButton,
+  SuggestionChips,
+  useCommonStyles
 } from "../../../shared/components";
-import { useKeyboardBuffer } from "../../../shared/keyboard";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { space, styles, theme } from "../../../shared/styles";
+import { makeStyles, useTheme } from "../../../theme";
+import { ActionOption } from "../components/BulkActionsToolbar";
 
 type EditorModalProps = {
   visible: boolean;
@@ -51,14 +54,15 @@ export function EditorModal({
   onClose,
   onSave
 }: EditorModalProps) {
-  const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryIcon, setNewCategoryIcon] = useState<AppIcon>("pricetag");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [amountText, setAmountText] = useState("");
-  const keyboardBottomBuffer = useKeyboardBuffer();
 
   useEffect(() => {
     if (!draft) {
@@ -136,180 +140,153 @@ export function EditorModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={["top", "left", "right"]} style={styles.modalShell}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.flex} keyboardVerticalOffset={0}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Transaction</Text>
-            <IconButton icon="close" onPress={onClose} label="Close editor" />
-          </View>
-          <ScrollView
-            contentContainerStyle={[styles.modalContent, { paddingBottom: space.modalBottom + insets.bottom + keyboardBottomBuffer }]}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} />
-            {noteSuggestions.length > 0 ? (
-              <View style={styles.suggestionWrap}>
-                {noteSuggestions.map((note) => (
-                  <Pressable key={note} style={styles.suggestionChip} onPress={() => onChange({ ...draft, note })}>
-                    <Text style={styles.suggestionText} numberOfLines={1}>
-                      {note}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Amount</Text>
-              <View style={styles.amountInputRow}>
-                <Pressable
-                  style={[styles.amountSignButton, amountIsExpense ? styles.amountSignExpense : styles.amountSignIncome, debtLinked && styles.disabled]}
-                  onPress={toggleAmountSign}
-                  disabled={debtLinked}
-                >
-                  <Text style={styles.amountSignText}>{amountIsExpense ? "-" : "+"}</Text>
-                </Pressable>
-                <TextInput
-                  value={amountText}
-                  keyboardType="decimal-pad"
-                  onChangeText={updateAmount}
-                  onBlur={() => setAmountText(formatMoneyInput(Math.abs(draft.amount)))}
-                  style={styles.amountInput}
-                  placeholder="0"
-                  placeholderTextColor={theme.colors.placeholder}
-                />
-                <AmountCalculatorButton value={Math.abs(draft.amount)} onApply={(amount) => updateAmount(formatMoneyInput(amount))} />
-              </View>
-              <Text style={styles.hint}>Use the sign button for outcome/income. Zero is allowed for notes.</Text>
-            </View>
-            <DateField label="Date" value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
-            <View style={styles.categoryEditorHeader}>
-              <CategoryIcon category={draft.category} size={38} />
-              <View style={styles.flex}>
-                <Text style={styles.fieldLabel}>Category</Text>
-                <Text style={styles.categoryPreview}>{draft.category || "New category"}</Text>
-              </View>
-            </View>
-            <Pressable style={[styles.selectButton, styles.categorySelectButton]} onPress={() => setCategorySheetOpen(true)}>
-              <Text style={styles.selectText} numberOfLines={1}>
-                {draft.category || "Choose category"}
-              </Text>
-              <Ionicons name="chevron-down" size={18} color={theme.colors.subtle} />
+    <PageModal
+      visible={visible}
+      title={editing ? "Edit transaction" : "New transaction"}
+      onClose={onClose}
+      closeLabel="Close editor"
+      footer={
+        <>
+          <SecondaryButton text="Cancel" icon="close" onPress={onClose} />
+          <PrimaryButton text="Save" icon="save" onPress={onSave} disabled={busy} />
+        </>
+      }
+    >
+      <Card>
+        <AmountField
+          label="Amount"
+          value={amountText}
+          onChangeText={updateAmount}
+          onBlur={() => setAmountText(formatMoneyInput(Math.abs(draft.amount)))}
+          calculatorValue={Math.abs(draft.amount)}
+          onCalculatorApply={(amount) => updateAmount(formatMoneyInput(amount))}
+          hint="Use the sign button for outcome/income. Zero is allowed for notes."
+          sign={
+            <Pressable
+              accessibilityLabel={amountIsExpense ? "Switch to income" : "Switch to expense"}
+              style={[styles.signButton, { backgroundColor: amountIsExpense ? colors.expenseSoft : colors.incomeSoft }, debtLinked && common.disabled]}
+              onPress={toggleAmountSign}
+              disabled={debtLinked}
+            >
+              <Icon name={amountIsExpense ? "minus" : "add"} size={20} strokeWidth={2.6} color={amountIsExpense ? colors.expense : colors.income} />
             </Pressable>
-            <BottomSheetModal visible={categorySheetOpen} title="Category" onClose={closeCategorySheet}>
-              <Pressable style={styles.actionOption} onPress={startAddCategory}>
-                <View style={styles.actionOptionLabel}>
-                  <Ionicons name="add-circle-outline" size={22} color={theme.colors.accent} />
-                  <Text style={styles.actionOptionText}>Add category</Text>
-                </View>
-              </Pressable>
-              {addingCategory ? (
-                <View style={styles.categoryCreatePanel}>
-                  <Field label="Category name" value={newCategoryName} onChangeText={setNewCategoryName} />
-                  <Text style={styles.fieldLabel}>Icon</Text>
-                  <View style={styles.categoryIconGrid}>
-                    {CATEGORY_ICON_CHOICES.map((icon) => (
-                      <Pressable
-                        key={icon}
-                        style={[styles.categoryIconChoice, newCategoryIcon === icon && styles.categoryIconChoiceActive]}
-                        onPress={() => setNewCategoryIcon(icon)}
-                      >
-                        <Ionicons name={icon} size={20} color={newCategoryIcon === icon ? theme.colors.onAccent : theme.colors.text} />
-                      </Pressable>
-                    ))}
-                  </View>
-                  <PrimaryButton icon="checkmark" text="Add category" onPress={createCategory} disabled={!newCategoryName.trim()} />
-                </View>
-              ) : null}
-              {categories.map((category) => (
-                <Pressable
-                  key={category}
-                  style={[styles.actionOption, category === draft.category && styles.multiOptionActive]}
-                  onPress={() => {
-                    updateCategory(category);
-                    closeCategorySheet();
-                  }}
-                >
-                  <View style={styles.actionOptionLabel}>
-                    <CategoryIcon category={category} size={32} />
-                    <Text style={styles.actionOptionText}>{category}</Text>
-                  </View>
-                  {category === draft.category ? <Ionicons name="checkmark" size={20} color={theme.colors.accent} /> : null}
-                </Pressable>
-              ))}
-            </BottomSheetModal>
-            {debtLinked ? (
-              <View style={styles.reportGroupLocked}>
-                <Text style={styles.fieldLabel}>Report group</Text>
-                <View style={styles.reportGroupLockedValue}>
-                  <Ionicons name="lock-closed-outline" size={16} color={theme.colors.subtle} />
-                  <Text style={styles.reportGroupLockedText}>Debt / loan</Text>
-                </View>
-                <Text style={styles.hint}>Debt transactions are managed from the Debts page.</Text>
-              </View>
-            ) : amountIsExpense ? (
-              <View style={styles.reportGroupLocked}>
-                <Text style={styles.fieldLabel}>Report group</Text>
-                <View style={styles.reportGroupLockedValue}>
-                  <Ionicons name="lock-closed-outline" size={16} color={theme.colors.subtle} />
-                  <Text style={styles.reportGroupLockedText}>Expense</Text>
-                </View>
-                <Text style={styles.hint}>Expense is controlled by the minus sign.</Text>
-              </View>
-            ) : (
-              <SegmentedControl
-                title="Report group"
-                options={INCOME_REPORT_GROUPS}
-                value={editableReportGroup}
-                onChange={updateReportGroup}
-                label={reportGroupChipLabel}
-              />
-            )}
-            <Field label="Account" value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
+          }
+        />
+        <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder="What was it for?" />
+        <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
+        <DateField label="Date" value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
+      </Card>
+
+      <Card>
+        <Text style={common.fieldLabel}>Category</Text>
+        <Pressable style={styles.categoryButton} onPress={() => setCategorySheetOpen(true)}>
+          <CategoryIcon category={draft.category} size={42} />
+          <View style={common.flex}>
+            <Text style={styles.categoryName} numberOfLines={1}>
+              {draft.category || "Choose category"}
+            </Text>
+            <Text style={common.rowMeta}>Tap to change</Text>
+          </View>
+          <Icon name="chevron-down" size={18} color={colors.muted} />
+        </Pressable>
+        {debtLinked ? (
+          <LockedGroup label="Debt / loan" hint="Debt transactions are managed from the Debts page." />
+        ) : amountIsExpense ? (
+          <LockedGroup label="Expense" hint="Expense is controlled by the minus sign." />
+        ) : (
+          <SegmentedControl title="Report group" options={INCOME_REPORT_GROUPS} value={editableReportGroup} onChange={updateReportGroup} label={reportGroupChipLabel} />
+        )}
+      </Card>
+
+      <Card>
+        <Field label="Account" value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
+        <View style={common.rangeGrid}>
+          <View style={common.flex}>
             <Field label="Currency" value={draft.currency} onChangeText={(currency) => onChange({ ...draft, currency })} />
+          </View>
+          <View style={common.flex}>
             <Field label="Event" value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
-            {!editing ? (
-              <View style={styles.recurrencePanel}>
-                <Pressable style={styles.checkboxRow} onPress={() => onRecurrenceChange({ ...recurrence, enabled: !recurrence.enabled })}>
-                  <Ionicons name={recurrence.enabled ? "checkbox" : "square-outline"} size={22} color={theme.colors.accent} />
-                  <Text style={styles.checkboxLabel}>Repeat this transaction</Text>
-                </Pressable>
-                {recurrence.enabled ? (
-                  <>
-                    <SelectButton
-                      title="Cycle"
-                      options={["weekly", "monthly", "yearly"]}
-                      value={recurrence.frequency}
-                      onChange={(frequency) => onRecurrenceChange({ ...recurrence, frequency: frequency as RecurrenceFrequency })}
-                      label={(frequency) => (frequency === "weekly" ? "Weekly" : frequency === "monthly" ? "Monthly" : "Yearly")}
-                    />
-                    <Field
-                      label="Times"
-                      value={String(recurrence.count)}
-                      keyboardType="numeric"
-                      onChangeText={(count) => onRecurrenceChange({ ...recurrence, count: Number(count.replace(/\D/g, "")) })}
-                      hint="Total rows to create, including the first one"
-                    />
-                  </>
-                ) : null}
+          </View>
+        </View>
+      </Card>
+
+      <Card>
+        {!editing ? (
+          <>
+            <CheckboxRow checked={recurrence.enabled} label="Repeat this transaction" onPress={() => onRecurrenceChange({ ...recurrence, enabled: !recurrence.enabled })} />
+            {recurrence.enabled ? (
+              <View style={styles.recurrence}>
+                <SelectButton
+                  title="Cycle"
+                  options={["weekly", "monthly", "yearly"]}
+                  value={recurrence.frequency}
+                  onChange={(frequency) => onRecurrenceChange({ ...recurrence, frequency: frequency as RecurrenceFrequency })}
+                  label={(frequency) => (frequency === "weekly" ? "Weekly" : frequency === "monthly" ? "Monthly" : "Yearly")}
+                />
+                <Field
+                  label="Times"
+                  value={String(recurrence.count)}
+                  keyboardType="numeric"
+                  onChangeText={(count) => onRecurrenceChange({ ...recurrence, count: Number(count.replace(/\D/g, "")) })}
+                  hint="Total rows to create, including the first one"
+                />
               </View>
             ) : null}
-            <Pressable style={styles.checkboxRow} onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })}>
-              <Ionicons name={draft.excludeReport ? "checkbox" : "square-outline"} size={22} color={theme.colors.accent} />
-              <Text style={styles.checkboxLabel}>Exclude from report</Text>
-            </Pressable>
-            <Pressable style={styles.checkboxRow} onPress={() => onChange({ ...draft, important: !draft.important })}>
-              <Ionicons name={draft.important ? "checkbox" : "square-outline"} size={22} color={theme.colors.accent} />
-              <Text style={styles.checkboxLabel}>Important</Text>
-            </Pressable>
-          </ScrollView>
-          <View style={[styles.modalFooter, { paddingBottom: space.lg + insets.bottom + keyboardBottomBuffer }]}>
-            <SecondaryButton text="Cancel" icon="close-outline" onPress={onClose} />
-            <PrimaryButton text="Save" icon="save-outline" onPress={onSave} disabled={busy} />
+          </>
+        ) : null}
+        <CheckboxRow checked={draft.excludeReport} label="Exclude from report" onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })} />
+        <CheckboxRow checked={draft.important} label="Important" onPress={() => onChange({ ...draft, important: !draft.important })} />
+      </Card>
+
+      <BottomSheetModal visible={categorySheetOpen} title="Category" onClose={closeCategorySheet}>
+        <ActionOption icon="add-circle" text="Add category" onPress={startAddCategory} />
+        {addingCategory ? (
+          <View style={styles.createPanel}>
+            <Field label="Category name" value={newCategoryName} onChangeText={setNewCategoryName} />
+            <Text style={common.fieldLabel}>Icon</Text>
+            <View style={styles.iconGrid}>
+              {CATEGORY_ICON_CHOICES.map((icon) => {
+                const active = newCategoryIcon === icon;
+                return (
+                  <Pressable key={icon} accessibilityLabel={icon} style={[styles.iconChoice, active && styles.iconChoiceActive]} onPress={() => setNewCategoryIcon(icon)}>
+                    <Icon name={icon} size={22} color={active ? colors.onAccent : colors.text} flourish={!active} />
+                  </Pressable>
+                );
+              })}
+            </View>
+            <PrimaryButton icon="check" text="Add category" onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </Modal>
+        ) : null}
+        {categories.map((category) => (
+          <ActionOption
+            key={category}
+            text={category}
+            active={category === draft.category}
+            leading={<CategoryIcon category={category} size={36} />}
+            onPress={() => {
+              updateCategory(category);
+              closeCategorySheet();
+            }}
+          />
+        ))}
+      </BottomSheetModal>
+    </PageModal>
+  );
+}
+
+function LockedGroup({ label, hint }: { label: string; hint: string }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>Report group</Text>
+      <View style={styles.locked}>
+        <Icon name="lock" size={16} color={colors.subtle} />
+        <Text style={styles.lockedText}>{label}</Text>
+      </View>
+      <Text style={common.hint}>{hint}</Text>
+    </View>
   );
 }
 
@@ -324,3 +301,38 @@ function reportGroupChipLabel(reportGroup: ReportGroup) {
   if (reportGroup === "gift") return "Gift";
   return REPORT_GROUP_LABEL[reportGroup];
 }
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    signButton: { width: 36, height: 36, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    categoryButton: {
+      minHeight: 64,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceSoft,
+      borderWidth: 1,
+      borderColor: c.border,
+      paddingHorizontal: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md
+    },
+    categoryName: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    locked: {
+      minHeight: 44,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceSoft,
+      paddingHorizontal: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm
+    },
+    lockedText: { color: c.subtle, fontSize: type.size.body, fontFamily: f.bold },
+    recurrence: { gap: space.md, paddingBottom: space.sm },
+    createPanel: { gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft },
+    iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    iconChoice: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
+    iconChoiceActive: { backgroundColor: c.accent, borderColor: c.accent }
+  };
+});

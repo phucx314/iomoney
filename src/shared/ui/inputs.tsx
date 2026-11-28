@@ -1,0 +1,516 @@
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { ReactNode, useState } from "react";
+import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
+import { makeStyles, useTheme } from "../../theme";
+import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
+import { Icon, IconName } from "../icons/Icon";
+import { IconButton } from "./buttons";
+import { AmountCalculatorButton } from "./calculator";
+import { useCommonStyles } from "./common";
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, sizing, typography: type } = t;
+  const f = type.fontFamily;
+  const control = {
+    minHeight: sizing.control,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSoft
+  };
+  return {
+    input: {
+      ...control,
+      paddingHorizontal: space.md + 2,
+      color: c.text,
+      fontSize: type.size.bodyLarge,
+      fontFamily: f.medium
+    },
+    multiline: { minHeight: 112, paddingTop: space.md, textAlignVertical: "top" },
+    search: {
+      ...control,
+      minHeight: sizing.search,
+      borderRadius: radius.round,
+      backgroundColor: c.surface,
+      paddingHorizontal: space.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      ...t.shadow.card
+    },
+    searchInput: { flex: 1, minHeight: sizing.search, color: c.text, fontSize: type.size.body, fontFamily: f.medium },
+    segmented: { gap: space.xs + 2 },
+    segmentTrack: {
+      flexDirection: "row",
+      backgroundColor: c.segmentTrack,
+      borderRadius: radius.round,
+      padding: 4,
+      gap: 4
+    },
+    segment: {
+      flex: 1,
+      minHeight: 38,
+      borderRadius: radius.round,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: space.sm
+    },
+    segmentActive: { backgroundColor: c.segmentActive, ...t.shadow.card },
+    segmentText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
+    segmentTextActive: { color: c.onSegmentActive },
+    select: {
+      ...control,
+      paddingHorizontal: space.md + 2,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: space.sm
+    },
+    selectText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.semiBold },
+    dropdownOverlay: { flex: 1, justifyContent: "center", padding: space.xl, backgroundColor: c.overlay },
+    dropdownSheet: {
+      maxHeight: "72%",
+      borderRadius: radius.xl,
+      backgroundColor: c.surface,
+      overflow: "hidden",
+      ...t.shadow.floating
+    },
+    dropdownHeader: {
+      minHeight: sizing.sheetHeader,
+      paddingLeft: space.lg,
+      paddingRight: space.sm,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.divider
+    },
+    dropdownTitle: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold },
+    option: {
+      minHeight: 50,
+      paddingHorizontal: space.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: space.md
+    },
+    optionActive: { backgroundColor: c.selection },
+    optionText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.medium },
+    optionTextActive: { color: c.accent, fontFamily: f.bold },
+    emptyOptions: { padding: space.lg, color: c.muted, fontFamily: f.medium },
+    filterButton: {
+      minHeight: 54,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      paddingHorizontal: space.lg,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      ...t.shadow.card
+    },
+    filterRow: { flexDirection: "row", gap: space.sm },
+    filterLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    filterValue: { color: c.text, fontSize: type.size.body, fontFamily: f.bold, marginTop: 1 },
+    filterIcon: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.accentSoft, alignItems: "center", justifyContent: "center" },
+    filterReset: {
+      width: 54,
+      minHeight: 54,
+      borderRadius: radius.lg,
+      backgroundColor: c.accentSoft,
+      alignItems: "center",
+      justifyContent: "center"
+    },
+    amountRow: {
+      ...control,
+      minHeight: sizing.control + 8,
+      flexDirection: "row",
+      alignItems: "center",
+      overflow: "hidden",
+      paddingRight: space.xs
+    },
+    amountSign: {
+      width: sizing.control,
+      alignSelf: "stretch",
+      alignItems: "center",
+      justifyContent: "center",
+      borderRightWidth: 1,
+      borderRightColor: c.border
+    },
+    amountInput: {
+      flex: 1,
+      minHeight: sizing.control + 6,
+      paddingHorizontal: space.md,
+      color: c.text,
+      fontSize: type.size.heading,
+      fontFamily: f.extraBold,
+      letterSpacing: type.letterSpacing.tight
+    },
+    suggestions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    suggestion: {
+      maxWidth: "100%",
+      minHeight: 34,
+      borderRadius: radius.round,
+      paddingHorizontal: space.md,
+      backgroundColor: c.accentSoft,
+      justifyContent: "center"
+    },
+    suggestionWithIcon: { flexDirection: "row", alignItems: "center", gap: space.xs + 2 },
+    suggestionText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
+    chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    chip: {
+      minHeight: 36,
+      borderRadius: radius.round,
+      paddingHorizontal: space.md + 2,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      justifyContent: "center"
+    },
+    chipActive: { backgroundColor: c.segmentActive, borderColor: c.segmentActive },
+    chipText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
+    chipTextActive: { color: c.onSegmentActive }
+  };
+});
+
+export function Field({
+  label,
+  value,
+  onChangeText,
+  onBlur,
+  keyboardType,
+  hint,
+  placeholder,
+  multiline,
+  secureTextEntry
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  onBlur?: () => void;
+  keyboardType?: "default" | "numeric" | "decimal-pad";
+  hint?: string;
+  placeholder?: string;
+  multiline?: boolean;
+  secureTextEntry?: boolean;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        onBlur={onBlur}
+        keyboardType={keyboardType}
+        placeholder={placeholder}
+        multiline={multiline}
+        secureTextEntry={secureTextEntry}
+        style={[styles.input, multiline && styles.multiline]}
+        placeholderTextColor={colors.placeholder}
+      />
+      {hint ? <Text style={common.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.search}>
+      <Icon name="search" size={18} color={colors.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        style={styles.searchInput}
+        placeholderTextColor={colors.placeholder}
+      />
+      {value ? (
+        <Pressable accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChangeText("")}>
+          <Icon name="close" size={16} color={colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function SegmentedControl<T extends string>({
+  title,
+  options,
+  value,
+  onChange,
+  label = (option: T) => option
+}: {
+  title?: string;
+  options: T[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: (value: T) => string;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  return (
+    <View style={styles.segmented}>
+      {title ? <Text style={common.fieldLabel}>{title}</Text> : null}
+      <View style={styles.segmentTrack}>
+        {options.map((option) => {
+          const active = option === value;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[styles.segment, active && styles.segmentActive]}
+              onPress={() => onChange(option)}
+            >
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
+                {label(option)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Wrapping chips for picking one option (e.g. a range or a recent counterparty). */
+export function ChipGroup<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label
+}: {
+  options: T[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: (value: T) => string;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.chipWrap}>
+      {options.map((option) => {
+        const active = option === value;
+        return (
+          <Pressable key={String(option)} style={[styles.chip, active && styles.chipActive]} onPress={() => onChange(option)}>
+            <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+              {label(option)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function SelectButton<T extends string>({
+  title,
+  options,
+  value,
+  onChange,
+  label = (option: T) => option
+}: {
+  title: string;
+  options: T[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: (value: T) => string;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>{title}</Text>
+      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+        <Text style={styles.selectText} numberOfLines={1}>
+          {label(value)}
+        </Text>
+        <Icon name="chevron-down" size={18} color={colors.muted} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.dropdownOverlay} onPress={() => setOpen(false)}>
+          <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>{title}</Text>
+              <IconButton icon="close" onPress={() => setOpen(false)} label="Close dropdown" />
+            </View>
+            <FlatList
+              data={options}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => {
+                const active = item === value;
+                return (
+                  <Pressable
+                    style={[styles.option, active && styles.optionActive]}
+                    onPress={() => {
+                      onChange(item);
+                      setOpen(false);
+                    }}
+                  >
+                    <Text style={[styles.optionText, active && styles.optionTextActive]} numberOfLines={1}>
+                      {label(item)}
+                    </Text>
+                    {active ? <Icon name="check" size={20} color={colors.accent} /> : null}
+                  </Pressable>
+                );
+              }}
+              ListEmptyComponent={<Text style={styles.emptyOptions}>No options.</Text>}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+export function DateField({
+  label,
+  value,
+  onChange,
+  style
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors, dark } = useTheme();
+  const [open, setOpen] = useState(false);
+  const handleChange = (_event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS !== "ios") setOpen(false);
+    if (selected) onChange(pickerDateToCsvDate(selected));
+  };
+  return (
+    <View style={[common.field, style]}>
+      <Text style={common.fieldLabel}>{label}</Text>
+      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+        <Text style={styles.selectText}>{value}</Text>
+        <Icon name="calendar" size={18} color={colors.muted} />
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={csvDateToPickerDate(value)}
+          mode="date"
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          themeVariant={dark ? "dark" : "light"}
+          accentColor={colors.accent}
+          onChange={handleChange}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function FilterButton({
+  label,
+  value,
+  onPress,
+  onReset,
+  resetVisible
+}: {
+  label: string;
+  value: string;
+  onPress: () => void;
+  onReset?: () => void;
+  resetVisible?: boolean;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const button = (
+    <Pressable style={[styles.filterButton, resetVisible && common.flex]} onPress={onPress}>
+      <View style={styles.filterIcon}>
+        <Icon name="filter" size={16} color={colors.accent} />
+      </View>
+      <View style={common.flex}>
+        <Text style={styles.filterLabel}>{label}</Text>
+        <Text style={styles.filterValue} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Icon name="chevron-down" size={18} color={colors.muted} />
+    </Pressable>
+  );
+  if (resetVisible && onReset) {
+    return (
+      <View style={styles.filterRow}>
+        {button}
+        <Pressable accessibilityLabel={`Reset ${label.toLowerCase()}`} style={styles.filterReset} onPress={onReset}>
+          <Icon name="refresh" size={20} color={colors.accent} />
+        </Pressable>
+      </View>
+    );
+  }
+  return button;
+}
+
+/** Money input with a leading sign slot and the calculator button. */
+export function AmountField({
+  label,
+  value,
+  onChangeText,
+  onBlur,
+  calculatorValue,
+  onCalculatorApply,
+  sign,
+  hint
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  onBlur?: () => void;
+  calculatorValue: number;
+  onCalculatorApply: (amount: number) => void;
+  sign?: ReactNode;
+  hint?: string;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>{label}</Text>
+      <View style={styles.amountRow}>
+        {sign ? <View style={styles.amountSign}>{sign}</View> : null}
+        <TextInput
+          value={value}
+          keyboardType="decimal-pad"
+          onChangeText={onChangeText}
+          onBlur={onBlur}
+          style={styles.amountInput}
+          placeholder="0"
+          placeholderTextColor={colors.placeholder}
+        />
+        <AmountCalculatorButton value={calculatorValue} onApply={onCalculatorApply} />
+      </View>
+      {hint ? <Text style={common.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPick: (value: string) => void; icon?: IconName }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  if (items.length === 0) return null;
+  return (
+    <View style={styles.suggestions}>
+      {items.map((item) => (
+        <Pressable key={item} style={[styles.suggestion, icon && styles.suggestionWithIcon]} onPress={() => onPick(item)}>
+          {icon ? <Icon name={icon} size={14} color={colors.accent} /> : null}
+          <Text style={styles.suggestionText} numberOfLines={1}>
+            {item}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}

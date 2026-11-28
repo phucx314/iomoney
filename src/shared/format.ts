@@ -1,4 +1,5 @@
 import { monthKeyFromDate } from "../data/csv";
+import { paletteColor } from "../theme/color";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -36,24 +37,9 @@ export function dateToMonthLabel(date: string) {
   return monthLabel(monthKeyFromDate(date));
 }
 
-export function categoryColor(category: string) {
-  const palette = [
-    "#2563EB",
-    "#059669",
-    "#DC2626",
-    "#7C3AED",
-    "#EA580C",
-    "#0891B2",
-    "#BE123C",
-    "#4D7C0F",
-    "#9333EA",
-    "#0F766E"
-  ];
-  let hash = 0;
-  for (let i = 0; i < category.length; i += 1) {
-    hash = (hash * 31 + category.charCodeAt(i)) >>> 0;
-  }
-  return palette[hash % palette.length];
+/** Stable color for a category, picked from the active theme's category palette. */
+export function categoryColor(category: string, palette: string[]) {
+  return paletteColor(category, palette);
 }
 
 function trim(value: number) {

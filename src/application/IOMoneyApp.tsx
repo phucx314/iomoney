@@ -2,9 +2,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, BackHandler, Image, Modal, Pressable, Text, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Animated, BackHandler, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
 import {
@@ -97,8 +96,8 @@ import {
   TransactionsScreen,
   UndoScreen
 } from "../features/ledger/screens";
-import { BottomSheetModal, ConfirmDialog, Field, IconButton, PrimaryButton, TabBar } from "../shared/components";
-import { AppThemeMode, setThemeStyles, sizing, space, styles, theme } from "../shared/styles";
+import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
+import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
 import { useNotifications } from "./hooks/useNotifications";
@@ -112,7 +111,6 @@ export function IOMoneyApp() {
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<number[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [displayName, setDisplayName] = useState("");
-  const [themeMode, setThemeMode] = useState<AppThemeMode>("system");
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
   const [addChooserOpen, setAddChooserOpen] = useState(false);
@@ -186,9 +184,12 @@ export function IOMoneyApp() {
     cleanup: 0,
     undo: 0
   });
-  const systemColorScheme = useColorScheme();
-  const isDarkTheme = themeMode === "dark" || (themeMode === "system" && systemColorScheme === "dark");
-  setThemeStyles(isDarkTheme);
+  const themeController = useThemeController();
+  const { loadPreferences } = themeController;
+  const theme = useTheme();
+  const styles = useStyles();
+  const speedDialStyles = useSpeedDialStyles();
+  const window = useWindowDimensions();
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
     scrollOffsets.current[targetTab] = offset;
@@ -253,16 +254,16 @@ export function IOMoneyApp() {
     if (!ready) return;
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : "Cannot load notifications"));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : "Cannot load smart notes"));
-    Promise.all([getSetting("displayName"), getSetting("themeMode"), getSetting("smartParserSettings")])
-      .then(([savedDisplayName, savedThemeMode, savedSmartParserSettings]) => {
+    loadPreferences().catch((error) => notify(error instanceof Error ? error.message : "Cannot load theme"));
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings")])
+      .then(([savedDisplayName, savedSmartParserSettings]) => {
         setDisplayName(savedDisplayName ?? "");
-        setThemeMode(isAppThemeMode(savedThemeMode) ? savedThemeMode : "system");
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
       .catch((error) => {
         notify(error instanceof Error ? error.message : "Cannot load settings");
       });
-  }, [notify, ready, refreshNotifications, refreshSmartNotes]);
+  }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
   useEffect(() => {
     if (!ready) return;
@@ -329,10 +330,17 @@ export function IOMoneyApp() {
     }
   };
 
-  const updateThemeMode = async (mode: AppThemeMode) => {
-    setThemeMode(mode);
+  const updateThemeMode = async (mode: ThemeModePreference) => {
     try {
-      await setSetting("themeMode", mode);
+      await themeController.setMode(mode);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Theme save failed");
+    }
+  };
+
+  const updateThemeId = async (id: string) => {
+    try {
+      await themeController.setThemeId(id);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Theme save failed");
     }
@@ -403,7 +411,7 @@ export function IOMoneyApp() {
       title: "Potential duplicate",
       message: `${smartDraft.payload.note} looks similar to ${smartDraft.duplicateCount} existing record${smartDraft.duplicateCount === 1 ? "" : "s"}. Accept anyway?`,
       confirmText: "Accept",
-      confirmIcon: "checkmark-outline",
+      confirmIcon: "check",
       onConfirm: () => acceptSmartDraftNow(smartDraft)
     });
   };
@@ -413,7 +421,7 @@ export function IOMoneyApp() {
       title: "Ignore smart draft?",
       message: smartDraft.payload.note,
       confirmText: "Ignore",
-      confirmIcon: "remove-circle-outline",
+      confirmIcon: "minus-circle",
       onConfirm: async () => {
         try {
           await ignoreSmartNoteDraft(smartDraft.id);
@@ -431,7 +439,7 @@ export function IOMoneyApp() {
       title: "Ignore remaining drafts?",
       message: smartNote.content,
       confirmText: "Ignore",
-      confirmIcon: "checkmark-done-outline",
+      confirmIcon: "check-done",
       onConfirm: async () => {
         try {
           await ignoreSmartNote(smartNote.id);
@@ -463,7 +471,7 @@ export function IOMoneyApp() {
       title: "Delete smart note?",
       message: "This only removes the raw note and draft records from the inbox. Converted transactions stay untouched.",
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         try {
@@ -483,7 +491,7 @@ export function IOMoneyApp() {
       title: "Permanently delete smart note?",
       message: "This removes the smart note history permanently. Converted transactions stay untouched.",
       confirmText: "Delete forever",
-      confirmIcon: "trash-bin-outline",
+      confirmIcon: "trash-forever",
       destructive: true,
       onConfirm: async () => {
         try {
@@ -577,7 +585,7 @@ export function IOMoneyApp() {
       title: "Delete debt / loan",
       message: `Delete ${label} and all linked debt transactions?`,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         setBusy(true);
@@ -773,7 +781,7 @@ export function IOMoneyApp() {
       title: "Delete selected records",
       message: `Delete ${selectedCount} selected ledger record${selectedCount === 1 ? "" : "s"}?`,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
           setBusy(true);
@@ -882,7 +890,7 @@ export function IOMoneyApp() {
       title: "Clear local database",
       message: "This only deletes local app data, not your CSV files.",
       confirmText: "Clear",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
           await clearTransactions();
@@ -955,7 +963,7 @@ export function IOMoneyApp() {
       title: "Delete backup snapshot?",
       message: backup.filename,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteBackupSnapshot(backup.id);
@@ -983,7 +991,7 @@ export function IOMoneyApp() {
       title: "Delete budget?",
       message: `${budget.category} / ${budget.month}`,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteBudgetLimit(budget.id);
@@ -1011,7 +1019,7 @@ export function IOMoneyApp() {
       title: "Delete account?",
       message: `${account.name}. Existing transactions keep their account text.`,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteAccount(account.id);
@@ -1032,7 +1040,7 @@ export function IOMoneyApp() {
       title: "Delete recurring rule?",
       message: rule.note,
       confirmText: "Delete",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteRecurringRule(rule.id);
@@ -1061,7 +1069,7 @@ export function IOMoneyApp() {
       title: "Clear notifications",
       message: `Clear ${notifications.length} notifications?`,
       confirmText: "Clear",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: () => {
         clearNotificationsNow().catch((error) => notify(error instanceof Error ? error.message : "Clear notifications failed"));
@@ -1127,7 +1135,7 @@ export function IOMoneyApp() {
       title: "Permanently delete items?",
       message: `Purge ${items.length} selected deleted item${items.length === 1 ? "" : "s"}? This also clears undo history.`,
       confirmText: "Purge",
-      confirmIcon: "trash-outline",
+      confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         setBusy(true);
@@ -1150,7 +1158,7 @@ export function IOMoneyApp() {
       title: "Undo this action?",
       message: item.label,
       confirmText: "Undo",
-      confirmIcon: "arrow-undo-outline",
+      confirmIcon: "undo",
       onConfirm: async () => {
         setBusy(true);
         try {
@@ -1172,8 +1180,9 @@ export function IOMoneyApp() {
       <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
         <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color={theme.colors.accent} />
-          <Text style={styles.muted}>Loading local database</Text>
+          <theme.artwork.EmptyArt size={132} variant="generic" />
+          <ActivityIndicator size="small" color={theme.colors.accent} />
+          <Text style={styles.loadingText}>Loading local database</Text>
         </View>
       </SafeAreaView>
     );
@@ -1182,36 +1191,17 @@ export function IOMoneyApp() {
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
       <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <theme.artwork.BackdropArt width={window.width} height={window.height} />
+      </View>
       {tab !== "categories" && tab !== "cashflow" && tab !== "planning" && tab !== "reports" && tab !== "sync" && tab !== "cleanup" && tab !== "undo" ? (
-        <View style={styles.header}>
-          <Pressable accessibilityLabel="Edit profile" style={styles.headerCharacter} onPress={openProfile}>
-            <Image source={require("../../assets/coine-peek-a-boo.png")} style={styles.headerCharacterImage} resizeMode="contain" />
-          </Pressable>
-          <Text style={styles.headerGreeting} numberOfLines={1}>
-            Hello, {displayName || "my friend"}
-          </Text>
-          <View style={styles.headerActions}>
-            <View style={styles.headerNotificationButton}>
-              <IconButton
-                icon="notifications-outline"
-                onPress={openNotifications}
-                label="Notifications"
-                style={styles.headerIconButton}
-              />
-              {unreadCount > 0 ? (
-                <View style={styles.headerNotificationBadge}>
-                  <Text style={styles.headerNotificationBadgeText}>{Math.min(unreadCount, 9)}</Text>
-                </View>
-              ) : null}
-            </View>
-            <IconButton
-              icon="settings-outline"
-              onPress={() => setTab("settings")}
-              label="Settings"
-              style={styles.headerIconButton}
-            />
-          </View>
-        </View>
+        <AppHeader
+          displayName={displayName}
+          unreadCount={unreadCount}
+          onProfile={openProfile}
+          onNotifications={openNotifications}
+          onSettings={() => setTab("settings")}
+        />
       ) : null}
 
       {tab === "dashboard" ? (
@@ -1411,9 +1401,12 @@ export function IOMoneyApp() {
           total={summary?.count ?? 0}
           categories={categories.length}
           months={months.length}
-          themeMode={themeMode}
+          themeMode={themeController.mode}
+          themeId={themeController.themeId}
+          themes={themeController.themes}
           onEditProfile={openProfile}
           onThemeModeChange={updateThemeMode}
+          onThemeChange={updateThemeId}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
           onOpenSmartNotes={() => setTab("smartNotes")}
@@ -1479,19 +1472,19 @@ export function IOMoneyApp() {
         onSave={saveDebtDraft}
       />
       <Modal visible={addChooserOpen} transparent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
-        <Pressable style={styles.speedDialOverlay} onPress={() => setAddChooserOpen(false)}>
+        <Pressable style={speedDialStyles.speedOverlay} onPress={() => setAddChooserOpen(false)}>
           <Animated.View
             style={[
-              styles.speedDialMenu,
+              speedDialStyles.speedMenu,
               {
-                right: space.lg,
-                bottom: Math.max(space.md, insets.bottom) + sizing.tabBase + space.xxl,
+                right: theme.space.lg,
+                bottom: Math.max(theme.space.md, insets.bottom) + theme.sizing.tabBase + theme.space.xl,
                 opacity: addChooserMotion,
                 transform: [
                   {
                     translateY: addChooserMotion.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [sizing.tabBase + space.md, 0]
+                      outputRange: [theme.sizing.tabBase + theme.space.md, 0]
                     })
                   },
                   {
@@ -1504,8 +1497,8 @@ export function IOMoneyApp() {
               }
             ]}
           >
-            <SpeedDialAction icon="receipt-outline" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
-            <SpeedDialAction icon="people-outline" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
+            <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
+            <SpeedDialAction icon="people" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
           </Animated.View>
         </Pressable>
       </Modal>
@@ -1513,7 +1506,7 @@ export function IOMoneyApp() {
         visible={profileOpen}
         title="Profile"
         onClose={() => setProfileOpen(false)}
-        footer={<PrimaryButton icon="save-outline" text="Save profile" onPress={saveProfile} disabled={busy} />}
+        footer={<PrimaryButton icon="save" text="Save profile" onPress={saveProfile} disabled={busy} />}
       >
         <Field label="Name" value={profileDraft} onChangeText={setProfileDraft} />
       </BottomSheetModal>
@@ -1534,34 +1527,6 @@ export function IOMoneyApp() {
       />
     </SafeAreaView>
   );
-}
-
-function SpeedDialAction({
-  icon,
-  title,
-  subtitle,
-  onPress
-}: {
-  icon: AppIcon;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable style={styles.speedDialAction} onPress={onPress}>
-      <View style={styles.speedDialTextBox}>
-        <Text style={styles.speedDialTitle}>{title}</Text>
-        <Text style={styles.speedDialSubtitle}>{subtitle}</Text>
-      </View>
-      <View style={styles.speedDialIcon}>
-        <Ionicons name={icon} size={21} color={theme.colors.onAccent} />
-      </View>
-    </Pressable>
-  );
-}
-
-function isAppThemeMode(value: string | null): value is AppThemeMode {
-  return value === "system" || value === "light" || value === "dark";
 }
 
 function parseSmartParserSettings(value: string | null): SmartParserSettings {
@@ -1617,3 +1582,9 @@ function isPersistedTransactionId(id: number) {
 function isDebtOnlyLedgerId(id: number) {
   return id < 0;
 }
+
+const useStyles = makeStyles((t) => ({
+  shell: { flex: 1, backgroundColor: t.colors.shell },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center", gap: t.space.md },
+  loadingText: { color: t.colors.muted, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold }
+}));

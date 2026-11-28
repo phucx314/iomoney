@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -9,12 +8,13 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
+  StyleSheet,
   Text,
   View
 } from "react-native";
 import { Transaction } from "../../../domain/types";
-import { TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
-import { space, styles, theme } from "../../../shared/styles";
+import { EmptyState, Icon, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
+import { makeStyles, useTheme } from "../../../theme";
 
 const TRANSACTION_PAGE_SIZE = 80;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -40,6 +40,9 @@ export function LedgerList({
   onToggleSelection,
   onScrollOffsetChange
 }: LedgerListProps) {
+  const styles = useStyles();
+  const theme = useTheme();
+  const { space } = theme;
   const listRef = useRef<FlatList<Transaction>>(null);
   const arrowProgress = useRef(new Animated.Value(0)).current;
   const topButtonProgress = useRef(new Animated.Value(0)).current;
@@ -135,13 +138,13 @@ export function LedgerList({
   }, [showBackToTop, topButtonProgress]);
 
   return (
-    <View style={[styles.transactionListShell, { paddingBottom: space.pageBottom + bottomInset }]}>
-      <View style={[styles.panel, styles.listPanel, styles.transactionListPanel]}>
+    <View style={[styles.shell, { paddingBottom: space.pageBottom + bottomInset }]}>
+      <View style={styles.panel}>
         <FlatList
           ref={listRef}
           data={visibleTransactions}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.transactionListContent}
+          contentContainerStyle={styles.content}
           renderItem={renderTransaction}
           initialNumToRender={14}
           maxToRenderPerBatch={12}
@@ -154,25 +157,25 @@ export function LedgerList({
           scrollEventThrottle={100}
           onLayout={handleListLayout}
           onContentSizeChange={(_width, height) => setListContentHeight(height)}
-          ListHeaderComponent={<View style={styles.listSpacer} />}
-          ListEmptyComponent={<Text style={styles.empty}>No matching transactions.</Text>}
+          ListHeaderComponent={<View style={styles.spacer} />}
+          ListEmptyComponent={<EmptyState variant="ledger" title="No matching transactions" text="Try another search or reset the filters." />}
           ListFooterComponent={
             <View>
               {canLoadMore ? (
-                <Text style={styles.listFooter}>
+                <Text style={styles.footer}>
                   Showing {visibleTransactions.length} of {transactions.length}
                 </Text>
               ) : null}
-              <View style={styles.listSpacer} />
+              <View style={styles.spacer} />
             </View>
           }
         />
         {hasScrollableContent && visibleTransactions.length > 0 ? (
-          <Animated.View pointerEvents="none" style={[styles.ledgerBottomCue, { opacity: cueProgress }]}>
-            <LinearGradient colors={[theme.colors.bottomCueStart, theme.colors.bottomCueEnd]} style={styles.ledgerBottomGradient} />
+          <Animated.View pointerEvents="none" style={[styles.bottomCue, { opacity: cueProgress }]}>
+            <LinearGradient colors={[theme.colors.bottomCueStart, theme.colors.bottomCueEnd]} style={styles.bottomGradient} />
             <Animated.View
               style={[
-                styles.ledgerBottomArrow,
+                styles.bottomArrow,
                 {
                   opacity: arrowProgress,
                   transform: [
@@ -182,14 +185,14 @@ export function LedgerList({
                 }
               ]}
             >
-              <Ionicons name="chevron-down" size={20} color={theme.colors.accent} />
+              <Icon name="chevron-down" size={20} color={theme.colors.accent} />
             </Animated.View>
           </Animated.View>
         ) : null}
         <AnimatedPressable
           pointerEvents={showBackToTop ? "auto" : "none"}
           style={[
-            styles.ledgerTopButton,
+            styles.topButton,
             {
               opacity: topButtonProgress,
               transform: [
@@ -200,8 +203,8 @@ export function LedgerList({
           ]}
           onPress={scrollToTop}
         >
-          <Ionicons name="arrow-up" size={17} color={theme.colors.text} />
-          <Text style={styles.ledgerTopButtonText}>Top</Text>
+          <Icon name="arrow-up" size={16} color={theme.colors.accent} />
+          <Text style={styles.topButtonText}>Top</Text>
         </AnimatedPressable>
       </View>
     </View>
@@ -244,4 +247,53 @@ const MemoTransactionListItem = memo(function MemoTransactionListItem({
       onLongPress={handleLongPress}
     />
   );
+});
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  return {
+    shell: { flex: 1, paddingHorizontal: space.lg, paddingTop: space.md },
+    panel: {
+      flex: 1,
+      position: "relative",
+      backgroundColor: c.surface,
+      borderRadius: radius.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      overflow: "hidden",
+      ...t.shadow.card
+    },
+    content: { flexGrow: 1 },
+    spacer: { height: space.xs },
+    footer: { paddingVertical: space.md, textAlign: "center", color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold },
+    bottomCue: { position: "absolute", left: 0, right: 0, bottom: -1, height: 98, alignItems: "center", justifyContent: "flex-end", paddingBottom: space.md, zIndex: 3 },
+    bottomGradient: { ...StyleSheet.absoluteFillObject },
+    bottomArrow: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.round,
+      borderWidth: 1,
+      borderColor: c.floatingBorder,
+      backgroundColor: c.floatingSurface,
+      alignItems: "center",
+      justifyContent: "center"
+    },
+    topButton: {
+      position: "absolute",
+      right: space.md,
+      bottom: space.md,
+      minHeight: 40,
+      borderRadius: radius.round,
+      borderWidth: 1,
+      borderColor: c.floatingBorder,
+      backgroundColor: c.floatingSurface,
+      paddingHorizontal: space.md,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+      zIndex: 4,
+      ...t.shadow.raised
+    },
+    topButtonText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold }
+  };
 });

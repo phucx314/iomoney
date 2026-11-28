@@ -1,0 +1,247 @@
+import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react-native-svg";
+import { useTheme } from "../../ThemeProvider";
+import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
+import { Berries, FernFrond, Hibiscus, MonsteraLeaf, PalmFrond, place, Plumeria, Pot, SimpleLeaf } from "./primitives";
+
+/** Canopy hanging into the top-right corner of the app header. */
+function HeaderArt({ width, height }: ArtSizeProps) {
+  const { art } = useTheme();
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 18, -26, 128, 0.78)}>
+        <PalmFrond color={art.frond} ribColor={art.leafDeep} opacity={0.9} />
+      </G>
+      <G transform={place(width - 6, -34, 208, 0.52)}>
+        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} />
+      </G>
+      <G transform={place(width - 148, -10, 170, 0.42)}>
+        <FernFrond color={art.fern} opacity={0.55} />
+      </G>
+      <G transform={place(width - 102, height - 18, 0, 0.36)}>
+        <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      </G>
+      <G transform={place(-14, -18, 150, 0.32)}>
+        <FernFrond color={art.fern} opacity={0.5} />
+      </G>
+    </Svg>
+  );
+}
+
+/** Faint foliage behind every screen. */
+function BackdropArt({ width, height }: ArtSizeProps) {
+  const { art } = useTheme();
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none" opacity={art.backdropOpacity}>
+      <G transform={place(-40, height + 30, 28, 1.75)}>
+        <MonsteraLeaf color={art.leafPale} veinColor={art.leafLight} veins={false} />
+      </G>
+      <G transform={place(width + 24, height * 0.42, -118, 1.25)}>
+        <FernFrond color={art.leafPale} />
+      </G>
+      <G transform={place(width * 0.62, height + 40, -18, 1.1)}>
+        <PalmFrond color={art.leafPale} />
+      </G>
+      <G transform={place(-20, height * 0.18, 112, 0.9)}>
+        <PalmFrond color={art.leafPale} />
+      </G>
+    </Svg>
+  );
+}
+
+/** Leaves and a flower layered on the dashboard overview card. */
+function HeroArt({ width, height }: ArtSizeProps) {
+  const { art } = useTheme();
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G opacity={art.heroOpacity}>
+        <G transform={place(width + 30, -40, 214, 1)}>
+          <MonsteraLeaf color={art.leafLight} veinColor={art.leafDeep} stemColor={art.leafLight} />
+        </G>
+        <G transform={place(width + 20, height + 24, -64, 0.95)}>
+          <PalmFrond color={art.leaf} ribColor={art.leafLight} />
+        </G>
+        <G transform={place(-26, height + 16, 38, 0.8)}>
+          <FernFrond color={art.leaf} />
+        </G>
+      </G>
+      <G transform={place(width - 58, height * 0.6, -12, 0.62)}>
+        <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      </G>
+      <G transform={place(width - 26, height * 0.36, 30, 0.34)}>
+        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
+      </G>
+    </Svg>
+  );
+}
+
+/** A potted plant; the plant changes with the empty state's context. */
+function EmptyArt({ size, variant = "generic" }: { size: number; variant?: EmptyArtVariant }) {
+  const { art } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120" pointerEvents="none">
+      <Defs>
+        <RadialGradient id="emptyGlow" cx="50%" cy="55%" r="50%">
+          <Stop offset="0" stopColor={art.leafPale} stopOpacity={0.95} />
+          <Stop offset="1" stopColor={art.leafPale} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={60} cy={62} r={56} fill="url(#emptyGlow)" />
+      <Ellipse cx={60} cy={108} rx={38} ry={5} fill={art.ground} opacity={0.5} />
+      <EmptyPlant variant={variant} />
+      <G transform="translate(60 108)">
+        <Pot color={art.pot} shade={art.potShade} width={38} />
+      </G>
+    </Svg>
+  );
+}
+
+function EmptyPlant({ variant }: { variant: EmptyArtVariant }) {
+  const { art } = useTheme();
+  if (variant === "notifications") {
+    return (
+      <G>
+        <Path d="M60,84 C60,66 62,52 66,40" stroke={art.stem} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+        <G transform={place(60, 80, -48, 0.5)}>
+          <SimpleLeaf color={art.leaf} veinColor={art.vein} />
+        </G>
+        <G transform={place(62, 70, 52, 0.46)}>
+          <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+        </G>
+        <G transform={place(66, 36, 8, 0.72)}>
+          <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+        </G>
+      </G>
+    );
+  }
+  if (variant === "notes") {
+    return (
+      <G>
+        <G transform={place(60, 84, -24, 0.42)}>
+          <FernFrond color={art.fern} ribColor={art.leafDeep} />
+        </G>
+        <G transform={place(60, 84, 30, 0.36)}>
+          <FernFrond color={art.leafLight} ribColor={art.leafDeep} />
+        </G>
+        <Path d="M60,84 C58,70 54,62 50,58 c-4,-4 -10,-2 -9,3 c1,4 6,4 7,1" stroke={art.leaf} strokeWidth={2.6} strokeLinecap="round" fill="none" />
+      </G>
+    );
+  }
+  if (variant === "debts") {
+    return (
+      <G>
+        <G transform={place(58, 84, -30, 0.78)}>
+          <SimpleLeaf color={art.leaf} veinColor={art.vein} />
+        </G>
+        <G transform={place(62, 84, 30, 0.78)}>
+          <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+        </G>
+        <G transform={place(60, 46, 0, 0.5)}>
+          <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
+        </G>
+      </G>
+    );
+  }
+  if (variant === "planning") {
+    return (
+      <G>
+        <Path d="M60,84 L60,46" stroke={art.stem} strokeWidth={2.4} strokeLinecap="round" />
+        <G transform={place(60, 74, -56, 0.5)}>
+          <SimpleLeaf color={art.leaf} veinColor={art.vein} />
+        </G>
+        <G transform={place(60, 64, 56, 0.5)}>
+          <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+        </G>
+        <G transform={place(60, 52, -40, 0.42)}>
+          <SimpleLeaf color={art.leaf} veinColor={art.vein} />
+        </G>
+        <G transform={place(60, 48, 6, 0.46)}>
+          <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+        </G>
+        <G transform={place(74, 60, 0, 0.7)}>
+          <Berries color={art.flower} />
+        </G>
+      </G>
+    );
+  }
+  if (variant === "ledger") {
+    return (
+      <G>
+        <G transform={place(54, 86, -26, 0.4)}>
+          <FernFrond color={art.fern} />
+        </G>
+        <G transform={place(62, 86, 12, 0.5)}>
+          <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} />
+        </G>
+      </G>
+    );
+  }
+  return (
+    <G>
+      <G transform={place(56, 86, -18, 0.52)}>
+        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} />
+      </G>
+      <G transform={place(64, 86, 34, 0.36)}>
+        <MonsteraLeaf color={art.leafLight} veinColor={art.vein} stemColor={art.leafDeep} />
+      </G>
+    </G>
+  );
+}
+
+/** Round profile badge: a monstera leaf with a hibiscus bloom. */
+function Avatar({ size }: { size: number }) {
+  const { art, colors } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64" pointerEvents="none">
+      <Circle cx={32} cy={32} r={31} fill={colors.accentSoft} />
+      <Circle cx={32} cy={32} r={30.5} fill="none" stroke={colors.accent} strokeOpacity={0.25} strokeWidth={1} />
+      <G transform={place(30, 60, -10, 0.38)}>
+        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} />
+      </G>
+      <G transform={place(46, 44, 0, 0.36)}>
+        <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      </G>
+    </Svg>
+  );
+}
+
+/** Two-leaf sprig placed before section titles. */
+function SectionOrnament({ size }: { size: number }) {
+  const { art } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
+      <Path d="M5,21 C9,16 12,12 19,4" stroke={art.stem} strokeWidth={1.4} strokeLinecap="round" fill="none" />
+      <G transform={place(10, 15, -62, 0.24)}>
+        <SimpleLeaf color={art.leaf} />
+      </G>
+      <G transform={place(14, 10, 38, 0.22)}>
+        <SimpleLeaf color={art.leafLight} />
+      </G>
+      <Circle cx={19} cy={4} r={2.2} fill={art.flower} />
+    </Svg>
+  );
+}
+
+/** Light foliage in the corner of secondary page headers. */
+function PageHeaderArt({ width, height }: ArtSizeProps) {
+  const { art } = useTheme();
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 14, -18, 122, 0.6)}>
+        <PalmFrond color={art.frond} opacity={0.75} />
+      </G>
+      <G transform={place(width - 64, -12, 186, 0.36)}>
+        <FernFrond color={art.fern} opacity={0.6} />
+      </G>
+    </Svg>
+  );
+}
+
+export const jungleArtwork: ThemeArtwork = {
+  HeaderArt,
+  BackdropArt,
+  HeroArt,
+  EmptyArt,
+  Avatar,
+  SectionOrnament,
+  PageHeaderArt
+};

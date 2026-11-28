@@ -1,12 +1,11 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { flowFilterTitle, flowLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
-import { BottomSheetModal, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton } from "../../../shared/components";
+import { BottomSheetModal, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
 import { monthLabel } from "../../../shared/format";
-import { styles, theme } from "../../../shared/styles";
+import { makeStyles } from "../../../theme";
 
 const FLOW_OPTIONS: TransactionFilter["flow"][] = ["all", "expense", "income"];
 const PERIOD_MODE_OPTIONS: PeriodFilter["mode"][] = ["month", "range"];
@@ -29,6 +28,8 @@ export function TransactionFilterSheet({
   onApply,
   onClose
 }: TransactionFilterSheetProps) {
+  const styles = useStyles();
+  const common = useCommonStyles();
   const [draftFilter, setDraftFilter] = useState<TransactionFilter>(filter);
   const selectableCategories = categoryOptions.filter((category) => category !== "all");
   const draftRangePeriod = draftFilter.period.mode === "range" ? draftFilter.period : null;
@@ -60,8 +61,8 @@ export function TransactionFilterSheet({
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="refresh-outline" text="Reset" onPress={resetFilters} />
-          <PrimaryButton icon="checkmark" text="Apply filters" onPress={() => onApply(draftFilter)} />
+          <SecondaryButton icon="refresh" text="Reset" onPress={resetFilters} />
+          <PrimaryButton icon="check" text="Apply filters" onPress={() => onApply(draftFilter)} />
         </>
       }
     >
@@ -93,13 +94,15 @@ export function TransactionFilterSheet({
         />
       ) : null}
       {draftRangePeriod ? (
-        <View style={styles.rangeGrid}>
+        <View style={common.rangeGrid}>
           <DateField
+            style={common.flex}
             label="From"
             value={draftRangePeriod.startDate}
             onChange={(startDate) => setDraftPeriod({ mode: "range", startDate, endDate: draftRangePeriod.endDate })}
           />
           <DateField
+            style={common.flex}
             label="To"
             value={draftRangePeriod.endDate}
             onChange={(endDate) => setDraftPeriod({ mode: "range", startDate: draftRangePeriod.startDate, endDate })}
@@ -113,41 +116,19 @@ export function TransactionFilterSheet({
         onChange={(sort) => setDraftFilter({ ...draftFilter, sort })}
         label={sortLabel}
       />
-      <View style={styles.multiSelectWrap}>
-        <Text style={styles.fieldLabel}>Categories</Text>
-        <View style={styles.multiSelectPanel}>
-          <Pressable
-            style={[styles.multiOption, draftFilter.categories.length === 0 && styles.multiOptionActive]}
-            onPress={() => setDraftFilter({ ...draftFilter, categories: [] })}
-          >
-            <Text
-              style={[styles.multiOptionText, draftFilter.categories.length === 0 && styles.dropdownOptionTextActive]}
-              numberOfLines={1}
-            >
-              All categories
-            </Text>
-            <Ionicons
-              name={draftFilter.categories.length === 0 ? "checkbox" : "square-outline"}
-              size={22}
-              color={draftFilter.categories.length === 0 ? theme.colors.accent : theme.colors.muted}
+      <View style={common.field}>
+        <Text style={common.fieldLabel}>Categories</Text>
+        <View style={styles.panel}>
+          <CategoryOption label="All categories" active={draftFilter.categories.length === 0} onPress={() => setDraftFilter({ ...draftFilter, categories: [] })} />
+          {selectableCategories.map((category) => (
+            <CategoryOption
+              key={category}
+              label={category}
+              active={draftFilter.categories.includes(category)}
+              onPress={() => toggleDraftCategory(category)}
             />
-          </Pressable>
-          {selectableCategories.map((category) => {
-            const active = draftFilter.categories.includes(category);
-            return (
-              <Pressable
-                key={category}
-                style={[styles.multiOption, active && styles.multiOptionActive]}
-                onPress={() => toggleDraftCategory(category)}
-              >
-                <Text style={[styles.multiOptionText, active && styles.dropdownOptionTextActive]} numberOfLines={1}>
-                  {category}
-                </Text>
-                <Ionicons name={active ? "checkbox" : "square-outline"} size={22} color={active ? theme.colors.accent : theme.colors.muted} />
-              </Pressable>
-            );
-          })}
-          {selectableCategories.length === 0 ? <Text style={styles.multiEmpty}>No categories yet.</Text> : null}
+          ))}
+          {selectableCategories.length === 0 ? <Text style={styles.empty}>No categories yet.</Text> : null}
         </View>
       </View>
     </BottomSheetModal>
@@ -161,3 +142,37 @@ export function sortLabel(sort: TransactionFilter["sort"]) {
   if (sort === "amountAsc") return "Amount low to high";
   return "Date newest";
 }
+
+function CategoryOption({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable style={[styles.option, active && styles.optionActive]} onPress={onPress}>
+      <Text style={[styles.optionText, active && styles.optionTextActive]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Checkbox checked={active} />
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    panel: { borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
+    option: {
+      minHeight: 50,
+      paddingHorizontal: space.md + 2,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: space.md,
+      borderBottomWidth: 1,
+      borderBottomColor: c.divider
+    },
+    optionActive: { backgroundColor: c.selection },
+    optionText: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: f.medium },
+    optionTextActive: { color: c.accent, fontFamily: f.bold },
+    empty: { padding: space.md, color: c.muted, fontFamily: f.medium }
+  };
+});
