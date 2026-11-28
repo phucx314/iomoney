@@ -76,6 +76,8 @@ const jungleTheme: ThemeDefinition = {
         onHero: "#F5FCF4",
         onHeroMuted: "rgba(245, 252, 244, 0.74)",
         heroChip: "rgba(245, 252, 244, 0.14)",
+        onHeroPositive: "#9EF5B8",
+        onHeroNegative: "#FF8F8F",
 
         tabBar: "rgba(255, 255, 252, 0.97)",
         tabBarBorder: "#D6E1CA",
@@ -90,7 +92,10 @@ const jungleTheme: ThemeDefinition = {
         bottomCueStart: "rgba(255, 255, 252, 0)",
         bottomCueEnd: "#FFFFFC",
         categoryStroke: "#FFFFFC",
-        shadow: "#1A3A26"
+        shadow: "#1A3A26",
+        frosted: "rgba(255, 255, 250, 0.55)",
+        heroFrosted: "rgba(245, 252, 244, 0.16)",
+        blurBackdrop: "rgba(14, 33, 22, 0.22)"
       },
       categoryPalette: ["#1E6B45", "#C2364E", "#B26B0B", "#7D4AA8", "#0D7A80", "#E4572E", "#4F7D2A", "#A33E7A", "#2F6F9E", "#8A6A1F"],
       art: {
@@ -169,6 +174,8 @@ const jungleTheme: ThemeDefinition = {
         onHero: "#EEFBF1",
         onHeroMuted: "rgba(238, 251, 241, 0.7)",
         heroChip: "rgba(238, 251, 241, 0.1)",
+        onHeroPositive: "#8EE6B2",
+        onHeroNegative: "#FF8F8F",
 
         tabBar: "rgba(18, 34, 25, 0.97)",
         tabBarBorder: "#24432F",
@@ -183,7 +190,10 @@ const jungleTheme: ThemeDefinition = {
         bottomCueStart: "rgba(18, 34, 25, 0)",
         bottomCueEnd: "#122219",
         categoryStroke: "#122219",
-        shadow: "#000000"
+        shadow: "#000000",
+        frosted: "rgba(18, 34, 25, 0.55)",
+        heroFrosted: "rgba(238, 251, 241, 0.1)",
+        blurBackdrop: "rgba(2, 10, 6, 0.4)"
       },
       categoryPalette: ["#63D394", "#FF7D91", "#F2C14E", "#C9A2F0", "#55D2CB", "#FF9A5C", "#A8D86A", "#F08BC8", "#7DB8F0", "#E0BE6A"],
       art: {

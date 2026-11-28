@@ -5,6 +5,7 @@ import { makeStyles, useTheme, withAlpha } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { useKeyboardBuffer } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
+import { ModalDepthProvider, useBackdropBlur, useModalBackdrop, useModalDepth } from "./frosted";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -104,6 +105,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
   const { space } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardBottomBuffer = useKeyboardBuffer();
+  const backdrop = useModalBackdrop(visible);
   const sheetScrollY = useRef(0);
   const shouldHandleSheetSwipe = (gesture: { dx: number; dy: number }) =>
     sheetScrollY.current <= 0 && gesture.dy > 12 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
@@ -122,7 +124,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { backgroundColor: backdrop }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
           <View style={styles.sheet} {...panResponder.panHandlers}>
             <View style={styles.handle} />
@@ -143,10 +145,12 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
               }}
               scrollEventThrottle={16}
             >
-              {children}
+              <ModalDepthProvider>{children}</ModalDepthProvider>
             </ScrollView>
             {footer ? (
-              <View style={[styles.footer, { paddingBottom: space.lg + Math.max(insets.bottom, keyboardBottomBuffer) }]}>{footer}</View>
+              <View style={[styles.footer, { paddingBottom: space.lg + Math.max(insets.bottom, keyboardBottomBuffer) }]}>
+                <ModalDepthProvider>{footer}</ModalDepthProvider>
+              </View>
             ) : null}
           </View>
         </View>
@@ -181,9 +185,11 @@ export function ConfirmDialog({
   const styles = useStyles();
   const { colors } = useTheme();
   const tone = destructive ? colors.danger : colors.accent;
+  const nested = useModalDepth() > 0;
+  useBackdropBlur(visible && !nested);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.confirmOverlay} onPress={onCancel}>
+      <Pressable style={[styles.confirmOverlay, !nested && { backgroundColor: colors.blurBackdrop }]} onPress={onCancel}>
         <Pressable style={styles.confirmCard} onPress={(event) => event.stopPropagation()}>
           <View style={[styles.confirmIcon, { backgroundColor: withAlpha(tone, 0.14) }]}>
             <Icon name={confirmIcon ?? (destructive ? "warning" : "check")} size={22} color={tone} />
@@ -233,9 +239,11 @@ export function PageModal({
             contentContainerStyle={[styles.pageContent, { paddingBottom: space.modalBottom + insets.bottom + keyboardBottomBuffer }]}
             keyboardShouldPersistTaps="handled"
           >
-            {children}
+            <ModalDepthProvider>{children}</ModalDepthProvider>
           </ScrollView>
-          <View style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom + keyboardBottomBuffer }]}>{footer}</View>
+          <View style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom + keyboardBottomBuffer }]}>
+            <ModalDepthProvider>{footer}</ModalDepthProvider>
+          </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>

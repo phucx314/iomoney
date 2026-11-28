@@ -4,6 +4,7 @@ import { Tab } from "../../domain/types";
 import { makeStyles, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
+import { FrostedFill } from "./frosted";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -26,8 +27,8 @@ const useStyles = makeStyles((t) => {
       borderRadius: radius.round,
       borderWidth: 1,
       borderColor: c.tabBarBorder,
-      backgroundColor: c.tabBar,
       flexDirection: "row",
+      overflow: "hidden",
       alignItems: "center",
       paddingHorizontal: 6,
       ...t.shadow.floating
@@ -112,6 +113,7 @@ export function TabBar({
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(space.md, bottomInset) }]} pointerEvents="box-none">
       <View style={styles.tabPill}>
+        <FrostedFill intensity={50} />
         <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label="Home" />
         <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label="Ledger" />
         <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label="Debts" />

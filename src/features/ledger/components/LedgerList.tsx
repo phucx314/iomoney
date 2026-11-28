@@ -15,6 +15,7 @@ import {
 import { Transaction } from "../../../domain/types";
 import { EmptyState, Icon, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { FrostedFill } from "../../../shared/ui/frosted";
 
 const TRANSACTION_PAGE_SIZE = 80;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -185,6 +186,7 @@ export function LedgerList({
                 }
               ]}
             >
+              <FrostedFill />
               <Icon name="chevron-down" size={20} color={theme.colors.accent} />
             </Animated.View>
           </Animated.View>
@@ -203,6 +205,7 @@ export function LedgerList({
           ]}
           onPress={scrollToTop}
         >
+          <FrostedFill />
           <Icon name="arrow-up" size={16} color={theme.colors.accent} />
           <Text style={styles.topButtonText}>Top</Text>
         </AnimatedPressable>
@@ -274,7 +277,7 @@ const useStyles = makeStyles((t) => {
       borderRadius: radius.round,
       borderWidth: 1,
       borderColor: c.floatingBorder,
-      backgroundColor: c.floatingSurface,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center"
     },
@@ -286,7 +289,7 @@ const useStyles = makeStyles((t) => {
       borderRadius: radius.round,
       borderWidth: 1,
       borderColor: c.floatingBorder,
-      backgroundColor: c.floatingSurface,
+      overflow: "hidden",
       paddingHorizontal: space.md,
       flexDirection: "row",
       alignItems: "center",

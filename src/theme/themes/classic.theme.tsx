@@ -73,6 +73,8 @@ const classicTheme: ThemeDefinition = {
         onHero: "#FFFFFF",
         onHeroMuted: "rgba(255, 255, 255, 0.76)",
         heroChip: "rgba(255, 255, 255, 0.16)",
+        onHeroPositive: "#A7F3D0",
+        onHeroNegative: "#FF9E9E",
 
         tabBar: "rgba(255, 255, 255, 0.97)",
         tabBarBorder: "#E2E8F0",
@@ -87,7 +89,10 @@ const classicTheme: ThemeDefinition = {
         bottomCueStart: "rgba(255, 255, 255, 0)",
         bottomCueEnd: "#FFFFFF",
         categoryStroke: "#FFFFFF",
-        shadow: "#0F172A"
+        shadow: "#0F172A",
+        frosted: "rgba(255, 255, 255, 0.55)",
+        heroFrosted: "rgba(255, 255, 255, 0.16)",
+        blurBackdrop: "rgba(15, 23, 42, 0.2)"
       },
       categoryPalette: ["#2563EB", "#059669", "#DC2626", "#7C3AED", "#EA580C", "#0891B2", "#BE123C", "#4D7C0F", "#9333EA", "#0F766E"],
       art: {
@@ -166,6 +171,8 @@ const classicTheme: ThemeDefinition = {
         onHero: "#F0FDFA",
         onHeroMuted: "rgba(240, 253, 250, 0.72)",
         heroChip: "rgba(240, 253, 250, 0.12)",
+        onHeroPositive: "#6EE7B7",
+        onHeroNegative: "#FCA5A5",
 
         tabBar: "rgba(17, 24, 39, 0.97)",
         tabBarBorder: "#263449",
@@ -180,7 +187,10 @@ const classicTheme: ThemeDefinition = {
         bottomCueStart: "rgba(17, 24, 39, 0)",
         bottomCueEnd: "#111827",
         categoryStroke: "#111827",
-        shadow: "#000000"
+        shadow: "#000000",
+        frosted: "rgba(17, 24, 39, 0.55)",
+        heroFrosted: "rgba(240, 253, 250, 0.1)",
+        blurBackdrop: "rgba(2, 6, 23, 0.42)"
       },
       categoryPalette: ["#60A5FA", "#34D399", "#F87171", "#A78BFA", "#FB923C", "#22D3EE", "#FB7185", "#A3E635", "#C084FC", "#2DD4BF"],
       art: {

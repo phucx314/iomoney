@@ -16,6 +16,7 @@ import { EmptyArtVariant, makeStyles, useTheme, withAlpha } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { useCommonStyles } from "./common";
+import { FrostedFill } from "./frosted";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -47,7 +48,7 @@ const useStyles = makeStyles((t) => {
       width: sizing.iconButton,
       height: sizing.iconButton,
       borderRadius: radius.round,
-      backgroundColor: c.floatingSurface,
+      overflow: "hidden",
       borderWidth: 1,
       borderColor: c.floatingBorder,
       alignItems: "center",
@@ -200,6 +201,7 @@ export function ScreenHeader({
       ) : null}
       {onBack ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={6} style={styles.backButton} onPress={onBack}>
+          <FrostedFill />
           <Icon name="chevron-left" size={20} color={colors.text} />
         </Pressable>
       ) : null}

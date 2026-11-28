@@ -7,6 +7,7 @@ import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
 import { useCommonStyles } from "./common";
+import { useModalBackdrop } from "./frosted";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -326,6 +327,7 @@ export function SelectButton<T extends string>({
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const backdrop = useModalBackdrop(open);
   return (
     <View style={common.field}>
       <Text style={common.fieldLabel}>{title}</Text>
@@ -336,7 +338,7 @@ export function SelectButton<T extends string>({
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.dropdownOverlay} onPress={() => setOpen(false)}>
+        <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
           <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
             <View style={styles.dropdownHeader}>
               <Text style={styles.dropdownTitle}>{title}</Text>

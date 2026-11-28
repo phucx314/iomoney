@@ -1,6 +1,7 @@
 import { StyleProp, Pressable, Text, ViewStyle } from "react-native";
 import { makeStyles, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
+import { FrostedFill } from "./frosted";
 
 type ButtonProps = {
   icon?: IconName;
@@ -42,7 +43,8 @@ const useStyles = makeStyles((t) => {
       backgroundColor: c.surfaceSoft
     },
     iconButtonBordered: {
-      backgroundColor: c.floatingSurface,
+      backgroundColor: "transparent",
+      overflow: "hidden",
       borderWidth: 1,
       borderColor: c.floatingBorder
     },
@@ -122,6 +124,7 @@ export function IconButton({
       style={({ pressed }) => [styles.iconButton, bordered && styles.iconButtonBordered, pressed && { opacity: 0.7 }, style]}
       onPress={onPress}
     >
+      {bordered ? <FrostedFill /> : null}
       <Icon name={icon} size={size} color={color ?? colors.text} />
     </Pressable>
   );

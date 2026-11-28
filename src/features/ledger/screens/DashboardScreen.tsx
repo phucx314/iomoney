@@ -21,6 +21,7 @@ import {
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
+import { FrostedFill } from "../../../shared/ui/frosted";
 import { currentMonthRange } from "../../../shared/date";
 import { formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
@@ -64,20 +65,20 @@ const useStyles = makeStyles((t) => {
       minHeight: 32,
       paddingHorizontal: space.md,
       borderRadius: radius.round,
-      backgroundColor: c.heroChip
+      overflow: "hidden"
     },
     periodText: { color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
-    resetChip: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
+    resetChip: { width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
     heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "84%" },
     heroValuePress: { flexShrink: 1 },
-    heroValue: { flexShrink: 1, color: c.onHero, fontSize: type.size.hero, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
-    heroHelp: { width: 28, height: 28, borderRadius: radius.round, backgroundColor: c.heroChip, alignItems: "center", justifyContent: "center" },
+    heroValue: { flexShrink: 1, color: c.onHeroPositive, fontSize: type.size.hero, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
+    heroHelp: { width: 28, height: 28, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     heroFlows: { flexDirection: "row", gap: space.sm, marginTop: space.xs, maxWidth: "88%" },
-    flowChip: { flex: 1, borderRadius: radius.lg, backgroundColor: c.heroChip, padding: space.md, gap: 2 },
+    flowChip: { flex: 1, borderRadius: radius.lg, overflow: "hidden", padding: space.md, gap: 2 },
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
-    flowValue: { color: c.onHero, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
       minHeight: 48,
@@ -148,6 +149,7 @@ export function DashboardScreen({
     setPeriod(draftPeriod);
     setFiltersOpen(false);
   };
+  const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
     setPeriod(DEFAULT_DASHBOARD_PERIOD);
@@ -170,6 +172,7 @@ export function DashboardScreen({
           ) : null}
           <View style={styles.heroTop}>
             <Pressable accessibilityLabel="Change period" style={styles.periodChip} onPress={openFilters}>
+              <FrostedFill tint={colors.heroFrosted} />
               <Icon name="calendar" size={15} color={colors.onHero} />
               <Text style={styles.periodText} numberOfLines={1}>
                 {periodSummary}
@@ -178,6 +181,7 @@ export function DashboardScreen({
             </Pressable>
             {periodIsFiltered ? (
               <Pressable accessibilityLabel="Reset period" style={styles.resetChip} onPress={resetPeriodNow}>
+                <FrostedFill tint={colors.heroFrosted} />
                 <Icon name="refresh" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
@@ -185,16 +189,24 @@ export function DashboardScreen({
           <Text style={styles.heroLabel}>Net cashflow / VND</Text>
           <View style={styles.heroValueRow}>
             <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
-              <Text style={[styles.heroValue, { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12) }]} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.heroValue,
+                  { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12), color: signColor(net) }
+                ]}
+                numberOfLines={1}
+              >
                 {formatSignedNumber(net)}
               </Text>
             </Pressable>
             <Pressable accessibilityLabel="Show net breakdown" style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
+              <FrostedFill tint={colors.heroFrosted} />
               <Icon name="help" size={16} color={colors.onHero} />
             </Pressable>
           </View>
           <View style={styles.heroFlows}>
             <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={() => setIncomeBreakdownOpen(true)}>
+              <FrostedFill tint={colors.heroFrosted} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>Income</Text>
@@ -202,16 +214,17 @@ export function DashboardScreen({
                   <Icon name="info" size={14} color={colors.onHeroMuted} />
                 </Pressable>
               </View>
-              <Text style={styles.flowValue} numberOfLines={1}>
+              <Text style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]} numberOfLines={1}>
                 {formatSignedNumber(summary?.totalInflow ?? 0)}
               </Text>
             </Pressable>
             <Pressable style={styles.flowChip} onPress={onOpenExpense}>
+              <FrostedFill tint={colors.heroFrosted} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-up-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>Expense</Text>
               </View>
-              <Text style={styles.flowValue} numberOfLines={1}>
+              <Text style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]} numberOfLines={1}>
                 {formatSignedNumber(summary ? -summary.expense : 0)}
               </Text>
             </Pressable>

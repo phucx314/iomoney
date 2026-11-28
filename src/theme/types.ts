@@ -63,6 +63,9 @@ export type ThemeColors = {
   onHero: string;
   onHeroMuted: string;
   heroChip: string;
+  /** Positive / negative amounts drawn on the hero gradient. */
+  onHeroPositive: string;
+  onHeroNegative: string;
 
   tabBar: string;
   tabBarBorder: string;
@@ -78,6 +81,13 @@ export type ThemeColors = {
   bottomCueEnd: string;
   categoryStroke: string;
   shadow: string;
+
+  /** Tint laid over a blurred (frosted glass) surface. */
+  frosted: string;
+  /** Tint for frosted chips on the hero gradient. */
+  heroFrosted: string;
+  /** Dim laid over the blurred app while a sheet or dialog is open. */
+  blurBackdrop: string;
 };
 
 /** Colors used only by decorative artwork (leaves, flowers, ground, ...). */

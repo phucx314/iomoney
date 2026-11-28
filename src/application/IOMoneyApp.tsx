@@ -97,6 +97,7 @@ import {
   UndoScreen
 } from "../features/ledger/screens";
 import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
+import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
 import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
@@ -189,6 +190,7 @@ export function IOMoneyApp() {
   const theme = useTheme();
   const styles = useStyles();
   const speedDialStyles = useSpeedDialStyles();
+  const speedDialBackdrop = useModalBackdrop(addChooserOpen);
   const window = useWindowDimensions();
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
@@ -1435,6 +1437,7 @@ export function IOMoneyApp() {
       ) : null}
 
       <TabBar tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={toggleAddChooser} addOpen={addChooserOpen} />
+      <BackdropBlurLayer />
       <TransactionDetailsModal
         transaction={selectedTransaction}
         onClose={() => setSelectedTransaction(null)}
@@ -1472,7 +1475,7 @@ export function IOMoneyApp() {
         onSave={saveDebtDraft}
       />
       <Modal visible={addChooserOpen} transparent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
-        <Pressable style={speedDialStyles.speedOverlay} onPress={() => setAddChooserOpen(false)}>
+        <Pressable style={[speedDialStyles.speedOverlay, { backgroundColor: speedDialBackdrop }]} onPress={() => setAddChooserOpen(false)}>
           <Animated.View
             style={[
               speedDialStyles.speedMenu,

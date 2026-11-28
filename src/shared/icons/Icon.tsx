@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { StyleProp, ViewStyle } from "react-native";
+import { StyleProp, StyleSheet, ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useTheme } from "../../theme";
 import { glyphs, IconName } from "./glyphs";
@@ -28,7 +28,7 @@ export const Icon = memo(function Icon({ name, size = 22, color, strokeWidth, fl
   const showLeaf = Boolean(flourish && theme.icon.leafAccent && glyph.leaf);
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" style={style} pointerEvents="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={[styles.layer, style]} pointerEvents="none">
       {glyph.fill ? <Path d={glyph.fill} fill={stroke} /> : null}
       {glyph.d ? <Path d={glyph.d} stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
       {glyph.rects?.map(([x, y, w, h, r], index) => (
@@ -50,3 +50,7 @@ export const Icon = memo(function Icon({ name, size = 22, color, strokeWidth, fl
     </Svg>
   );
 });
+
+// Keeps icons above frosted (absolute-fill) backgrounds on web, where an
+// unpositioned <svg> would otherwise be painted underneath them.
+const styles = StyleSheet.create({ layer: { position: "relative" } });
