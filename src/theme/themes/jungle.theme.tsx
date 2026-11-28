@@ -19,6 +19,7 @@ const jungleTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true },
   artwork: jungleArtwork,
+  mascotOutfit: "jungle",
   palettes: {
     light: {
       colors: {

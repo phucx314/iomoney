@@ -72,6 +72,21 @@ automatically and appears in Settings. Fill `palettes.light` and
 `palettes.dark`, and point `artwork` at your own art components or reuse
 `jungleArtwork` / `classicArtwork`.
 
+Optionally set `mascotOutfit` ("classic", "jungle", "desert", "christmas" or
+"tet") to dress the mascot for your theme.
+
+Settings > Appearance also has a Frosted blur switch; with it off, frosted
+surfaces are painted solid, which is lighter on slow phones.
+
+### Mascot
+
+Coine, the app mascot, is drawn in SVG in `src/theme/mascot.tsx`:
+`<Mascot pose="wave" size={160} />`. Poses: idle, wave, cheer, point, think,
+sleep, love, surprised, oops, celebrate, coin and peek (`MASCOT_POSES` lists
+them with suggested uses, e.g. onboarding tips). It wears the active theme's
+outfit unless `outfit` is passed. Every pose is also a profile avatar, next to
+20 built-in drawings and the option to pick a photo from the phone.
+
 Because `react-native-svg` is a native module, rebuild the Android app once
 (`gradlew assembleRelease` or EAS) after pulling this change.
 

@@ -20,6 +20,7 @@ const tetTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: false },
   artwork: tetArtwork,
+  mascotOutfit: "tet",
   palettes: {
     light: {
       colors: {

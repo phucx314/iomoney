@@ -1,5 +1,7 @@
 import { ReactNode } from "react";
 import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
+import { MASCOT_POSES, MascotArt, MascotPose } from "./mascot";
+import { useTheme } from "./ThemeProvider";
 
 /**
  * Built-in profile avatars. They keep their own colors on every theme (like a
@@ -52,9 +54,13 @@ function Sparkle({ x, y, s, color }: { x: number; y: number; s: number; color: s
   return <Path d={`M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s} Z`} fill={color} />;
 }
 
-type AvatarPreset = { id: string; name: string; background: string; art: ReactNode };
+type AvatarPreset = { id: string; name: string; background: string; art?: ReactNode; mascot?: MascotPose };
+
+/** Coine in every pose. It wears the active theme's outfit, so these change with the theme. */
+const MASCOT_AVATARS: AvatarPreset[] = MASCOT_POSES.map(({ pose, name }) => ({ id: `coine-${pose}`, name: `Coine: ${name}`, background: "#FFF3D6", mascot: pose }));
 
 export const AVATAR_PRESETS: AvatarPreset[] = [
+  ...MASCOT_AVATARS,
   {
     id: "cat",
     name: "Ginger cat",
@@ -431,7 +437,19 @@ export function findAvatarPreset(id: string) {
 
 /** Draws a built-in avatar, filling a square of `size`. Clip it to a circle in the caller. */
 export function PresetAvatarArt({ id, size }: { id: string; size: number }) {
+  const { mascotOutfit } = useTheme();
   const preset = findAvatarPreset(id) ?? AVATAR_PRESETS[0];
+  if (preset.mascot) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Rect x={0} y={0} width={120} height={120} fill={preset.background} />
+        {/* Nudged up a little so hats and feet both stay inside the round crop. */}
+        <G transform="translate(0 -3)">
+          <MascotArt pose={preset.mascot} outfit={mascotOutfit} />
+        </G>
+      </Svg>
+    );
+  }
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <Rect x={0} y={0} width={64} height={64} fill={preset.background} />

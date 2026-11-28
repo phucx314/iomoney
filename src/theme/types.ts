@@ -223,6 +223,12 @@ export type IconStyleTokens = {
   leafAccent: boolean;
 };
 
+/**
+ * What Coine, the app mascot, wears in a theme. "classic" is the brand look
+ * (green crown); the others add a seasonal hat or prop.
+ */
+export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet";
+
 /** One file in `src/theme/themes/*.theme.tsx` default-exports this. */
 export type ThemeDefinition = {
   id: string;
@@ -240,6 +246,8 @@ export type ThemeDefinition = {
   icon: IconStyleTokens;
   palettes: Record<ColorScheme, ThemePalette>;
   artwork: ThemeArtwork;
+  /** Mascot outfit for this theme. Defaults to "classic". */
+  mascotOutfit?: MascotOutfit;
 };
 
 /** The resolved tokens for one theme in one color scheme. */
@@ -258,4 +266,5 @@ export type ThemeTokens = {
   shadow: ShadowTokens;
   icon: IconStyleTokens;
   artwork: ThemeArtwork;
+  mascotOutfit: MascotOutfit;
 };

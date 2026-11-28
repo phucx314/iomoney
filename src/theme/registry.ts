@@ -53,7 +53,8 @@ export function resolveTheme(definition: ThemeDefinition, scheme: ColorScheme): 
     sizing: definition.sizing,
     shadow: definition.shadows(palette, scheme),
     icon: definition.icon,
-    artwork: definition.artwork
+    artwork: definition.artwork,
+    mascotOutfit: definition.mascotOutfit ?? "classic"
   };
   tokenCache.set(key, tokens);
   return tokens;

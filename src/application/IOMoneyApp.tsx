@@ -96,7 +96,7 @@ import {
   TransactionsScreen,
   UndoScreen
 } from "../features/ledger/screens";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, SpeedDialCloseButton, TabBar, useSpeedDialStyles } from "../shared/components";
+import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
 import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
@@ -1522,7 +1522,17 @@ export function IOMoneyApp() {
             <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
             <SpeedDialAction icon="people" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
           </Animated.View>
-          <SpeedDialCloseButton bottomInset={insets.bottom} onPress={() => setAddChooserOpen(false)} />
+          {/* The tab bar again, above the backdrop, so it stays visible and usable while the menu is open. */}
+          <TabBar
+            tab={tab}
+            setTab={(next) => {
+              setAddChooserOpen(false);
+              setTab(next);
+            }}
+            bottomInset={insets.bottom}
+            onAdd={() => setAddChooserOpen(false)}
+            addOpen
+          />
         </Pressable>
       </Modal>
       <BottomSheetModal

@@ -16,6 +16,7 @@ const desertTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true },
   artwork: desertArtwork,
+  mascotOutfit: "desert",
   palettes: {
     light: {
       colors: {

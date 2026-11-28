@@ -26,7 +26,7 @@ export {
 } from "./ui/layout";
 export { CategoryIcon, CounterpartyIcon, Metric, MetricGrid, toneColor, TransactionListItem, useAmountStyle, useCategoryColor } from "./ui/ledger";
 export type { MetricTone } from "./ui/ledger";
-export { AppHeader, SpeedDialAction, SpeedDialCloseButton, TabBar, useSpeedDialStyles } from "./ui/navigation";
+export { AppHeader, SpeedDialAction, TabBar, useSpeedDialStyles } from "./ui/navigation";
 export { BottomSheetModal, ConfirmDialog, PageModal } from "./ui/sheets";
 export { Icon } from "./icons/Icon";
 export type { IconName } from "./icons/Icon";

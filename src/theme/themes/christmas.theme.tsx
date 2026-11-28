@@ -16,6 +16,7 @@ const christmasTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true },
   artwork: christmasArtwork,
+  mascotOutfit: "christmas",
   palettes: {
     light: {
       colors: {

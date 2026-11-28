@@ -78,7 +78,6 @@ const useStyles = makeStyles((t) => {
     },
     badgeText: { color: c.onHighlight, fontSize: type.size.micro, fontFamily: f.extraBold },
     speedOverlay: { flex: 1, backgroundColor: c.overlay },
-    speedClose: { position: "absolute" },
     speedMenu: { position: "absolute", alignItems: "flex-end", gap: space.md },
     speedAction: { flexDirection: "row", alignItems: "center", gap: space.md },
     speedText: {
@@ -238,26 +237,6 @@ export function SpeedDialAction({ icon, title, subtitle, onPress }: { icon: Icon
       <View style={styles.speedIcon}>
         <Icon name={icon} size={22} color={colors.onAccent} />
       </View>
-    </Pressable>
-  );
-}
-
-/**
- * The add button again, drawn inside the speed-dial modal at the same spot as
- * the tab bar's one (which the modal's backdrop covers), already turned into
- * a close button.
- */
-export function SpeedDialCloseButton({ bottomInset, onPress }: { bottomInset: number; onPress: () => void }) {
-  const styles = useStyles();
-  const { space } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Close add menu"
-      style={[styles.addButton, styles.speedClose, { right: space.lg, bottom: Math.max(space.md, bottomInset) }]}
-      onPress={onPress}
-    >
-      <TabAddIcon open />
     </Pressable>
   );
 }
