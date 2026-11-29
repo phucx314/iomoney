@@ -46,10 +46,11 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     stackBadge: { right: 10 },
+    // Same metrics as the Debts rows (DebtsScreen debtRow).
     txRow: {
-      minHeight: t.sizing.row + 2,
+      minHeight: t.sizing.row + 12,
       paddingHorizontal: space.lg,
-      paddingVertical: space.sm + 2,
+      paddingVertical: space.md,
       flexDirection: "row",
       alignItems: "center",
       gap: space.md,
@@ -57,7 +58,7 @@ const useStyles = makeStyles((t) => {
     },
     txRowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     txRowSelected: { backgroundColor: c.selection },
-    txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 3 },
+    txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
     txMetaText: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, flexShrink: 1 },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
     amountCol: { alignItems: "flex-end", gap: 3 },
@@ -200,7 +201,7 @@ export function TransactionListItem({
       disabled={disabled}
     >
       {selectionMode ? <SelectionMark selected={Boolean(selected)} /> : null}
-      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} />
+      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
       <View style={common.flex}>
         <Text style={common.rowTitle} numberOfLines={1}>
           {tx.note}

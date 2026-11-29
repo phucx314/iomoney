@@ -3,13 +3,19 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
-import { FilterButton, FitText, Icon, SearchBox, useCommonStyles } from "../../../shared/components";
+import { FilterButton, FitText, Icon, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
 import { LedgerScopeSwitch } from "../components/LedgerScopeSwitch";
 import { sortLabel, TransactionFilterSheet } from "../components/TransactionFilterSheet";
+
+const LEDGER_SECTION_TITLE: Record<TransactionFilter["scope"], string> = {
+  all: "All transactions",
+  operating: "Operating transactions",
+  debt: "Debt transactions"
+};
 
 type TransactionsScreenProps = {
   filter: TransactionFilter;
@@ -115,10 +121,6 @@ export function TransactionsScreen({
         <SearchBox value={searchText} onChangeText={setSearchText} placeholder="Search note, category, event" />
         <LedgerScopeSwitch value={filter.scope} onChange={(scope) => setFilter({ ...filter, scope })} />
         <FilterButton label="Filter" value={filterSummary} onPress={() => setFiltersOpen(true)} onReset={resetFilters} resetVisible={hasActiveFilters} />
-        <View style={styles.summaryRow}>
-          <SummaryTile label={debtScope ? "Debt out" : "Cash out"} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
-          <SummaryTile label={debtScope ? "Debt in" : "Cash in"} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
-        </View>
         <BulkActionsToolbar
           selectedCount={selectedIds.length}
           selectedTransactionCount={selectedIds.filter((id) => id > 0).length}
@@ -147,6 +149,18 @@ export function TransactionsScreen({
         busy={busy}
         bottomInset={insets.bottom}
         scrollOffset={scrollOffset}
+        header={
+          <>
+            <View style={styles.summaryRow}>
+              <SummaryTile label={debtScope ? "Debt out" : "Cash out"} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
+              <SummaryTile label={debtScope ? "Debt in" : "Cash in"} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
+            </View>
+            <SectionHeader
+              title={LEDGER_SECTION_TITLE[filter.scope]}
+              subtitle={`${transactions.length} ${transactions.length === 1 ? "record" : "records"} / ${periodSummary}`}
+            />
+          </>
+        }
         onOpenTransaction={onOpenTransaction}
         onToggleSelection={onToggleSelection}
         onScrollOffsetChange={onScrollOffsetChange}

@@ -1,10 +1,8 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
   FlatList,
-  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -26,6 +24,8 @@ type LedgerListProps = {
   busy: boolean;
   bottomInset: number;
   scrollOffset: number;
+  /** Scrolls with the list, above the card (summary tiles, section header). */
+  header?: ReactNode;
   onOpenTransaction: (tx: Transaction) => void;
   onToggleSelection: (id: number) => void;
   onScrollOffsetChange: (offset: number) => void;
@@ -37,6 +37,7 @@ export function LedgerList({
   busy,
   bottomInset,
   scrollOffset,
+  header,
   onOpenTransaction,
   onToggleSelection,
   onScrollOffsetChange
@@ -45,37 +46,41 @@ export function LedgerList({
   const theme = useTheme();
   const { space } = theme;
   const listRef = useRef<FlatList<Transaction>>(null);
-  const arrowProgress = useRef(new Animated.Value(0)).current;
   const topButtonProgress = useRef(new Animated.Value(0)).current;
-  const cueProgress = useRef(new Animated.Value(0)).current;
   const [visibleLimit, setVisibleLimit] = useState(TRANSACTION_PAGE_SIZE);
   const [currentScrollY, setCurrentScrollY] = useState(scrollOffset);
-  const [listViewportHeight, setListViewportHeight] = useState(0);
-  const [listContentHeight, setListContentHeight] = useState(0);
+  const [atListEnd, setAtListEnd] = useState(false);
   const selectionMode = selectedIds.length > 0;
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleTransactions = useMemo(() => transactions.slice(0, visibleLimit), [transactions, visibleLimit]);
   const canLoadMore = visibleLimit < transactions.length;
-  const hasScrollableContent = listContentHeight > listViewportHeight + space.xxl;
-  const distanceFromEnd = listContentHeight - (currentScrollY + listViewportHeight);
-  const isAtListEnd = listContentHeight > 0 && distanceFromEnd <= space.xxl;
-  const showBottomGradient = hasScrollableContent && visibleTransactions.length > 0 && !isAtListEnd;
-  const showBottomArrow = showBottomGradient && currentScrollY < space.xxl;
-  const showBackToTop = currentScrollY > 520 && !isAtListEnd;
+  // Hidden at the end of the list, where it would cover the last row.
+  const showBackToTop = currentScrollY > 520 && !atListEnd;
 
+  // The rows sit in one card, like the Debts list. Each row draws its own part
+  // of the card (the first one the top, the last one the bottom) so the list
+  // stays virtualized.
   const renderTransaction = useCallback(
     ({ item, index }: { item: Transaction; index: number }) => (
-      <MemoTransactionListItem
-        tx={item}
-        selected={selectedIdSet.has(item.id)}
-        disabled={busy}
-        selectionMode={selectionMode}
-        onOpenTransaction={onOpenTransaction}
-        onToggleSelection={onToggleSelection}
-        last={!canLoadMore && index === visibleTransactions.length - 1}
-      />
+      <View
+        style={[
+          styles.cardSide,
+          index === 0 && styles.cardTop,
+          !canLoadMore && index === visibleTransactions.length - 1 && styles.cardBottom
+        ]}
+      >
+        <MemoTransactionListItem
+          tx={item}
+          selected={selectedIdSet.has(item.id)}
+          disabled={busy}
+          selectionMode={selectionMode}
+          onOpenTransaction={onOpenTransaction}
+          onToggleSelection={onToggleSelection}
+          last={!canLoadMore && index === visibleTransactions.length - 1}
+        />
+      </View>
     ),
-    [busy, canLoadMore, onOpenTransaction, onToggleSelection, selectedIdSet, selectionMode, visibleTransactions.length]
+    [busy, canLoadMore, onOpenTransaction, onToggleSelection, selectedIdSet, selectionMode, styles, visibleTransactions.length]
   );
 
   const loadMoreTransactions = useCallback(() => {
@@ -86,13 +91,8 @@ export function LedgerList({
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const offsetY = Math.max(0, contentOffset.y);
     setCurrentScrollY(offsetY);
-    setListContentHeight(contentSize.height);
-    setListViewportHeight(layoutMeasurement.height);
+    setAtListEnd(contentSize.height - (offsetY + layoutMeasurement.height) <= space.pageBottom + bottomInset);
     onScrollOffsetChange(offsetY);
-  };
-
-  const handleListLayout = (event: LayoutChangeEvent) => {
-    setListViewportHeight(event.nativeEvent.layout.height);
   };
 
   const scrollToTop = () => {
@@ -112,24 +112,6 @@ export function LedgerList({
   }, [scrollOffset]);
 
   useEffect(() => {
-    Animated.timing(cueProgress, {
-      toValue: showBottomGradient ? 1 : 0,
-      duration: 120,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true
-    }).start();
-  }, [cueProgress, showBottomGradient]);
-
-  useEffect(() => {
-    Animated.timing(arrowProgress, {
-      toValue: showBottomArrow ? 1 : 0,
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true
-    }).start();
-  }, [arrowProgress, showBottomArrow]);
-
-  useEffect(() => {
     Animated.timing(topButtonProgress, {
       toValue: showBackToTop ? 1 : 0,
       duration: 220,
@@ -139,77 +121,57 @@ export function LedgerList({
   }, [showBackToTop, topButtonProgress]);
 
   return (
-    <View style={[styles.shell, { paddingBottom: space.pageBottom + bottomInset }]}>
-      <View style={styles.panel}>
-        <FlatList
-          ref={listRef}
-          data={visibleTransactions}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.content}
-          renderItem={renderTransaction}
-          initialNumToRender={14}
-          maxToRenderPerBatch={12}
-          updateCellsBatchingPeriod={50}
-          windowSize={9}
-          removeClippedSubviews
-          onEndReached={canLoadMore ? loadMoreTransactions : undefined}
-          onEndReachedThreshold={0.6}
-          onScroll={handleScroll}
-          scrollEventThrottle={100}
-          onLayout={handleListLayout}
-          onContentSizeChange={(_width, height) => setListContentHeight(height)}
-          ListHeaderComponent={<View style={styles.spacer} />}
-          ListEmptyComponent={<EmptyState variant="ledger" title="No matching transactions" text="Try another search or reset the filters." />}
-          ListFooterComponent={
-            <View>
-              {canLoadMore ? (
-                <Text style={styles.footer}>
-                  Showing {visibleTransactions.length} of {transactions.length}
-                </Text>
-              ) : null}
-              <View style={styles.spacer} />
+    <View style={styles.shell}>
+      <FlatList
+        ref={listRef}
+        data={visibleTransactions}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={[styles.content, { paddingBottom: space.pageBottom + bottomInset }]}
+        renderItem={renderTransaction}
+        initialNumToRender={14}
+        maxToRenderPerBatch={12}
+        updateCellsBatchingPeriod={50}
+        windowSize={9}
+        removeClippedSubviews
+        onEndReached={canLoadMore ? loadMoreTransactions : undefined}
+        onEndReachedThreshold={0.6}
+        onScroll={handleScroll}
+        scrollEventThrottle={100}
+        ListHeaderComponent={<View>{header}</View>}
+        ListEmptyComponent={
+          <View style={[styles.cardSide, styles.cardTop, styles.cardBottom]}>
+            <EmptyState variant="ledger" title="No matching transactions" text="Try another search or reset the filters." />
+          </View>
+        }
+        ListFooterComponent={
+          canLoadMore ? (
+            <View style={[styles.cardSide, styles.cardBottom]}>
+              <Text style={styles.footer}>
+                Showing {visibleTransactions.length} of {transactions.length}
+              </Text>
             </View>
+          ) : null
+        }
+      />
+      <AnimatedPressable
+        pointerEvents={showBackToTop ? "auto" : "none"}
+        style={[
+          styles.topButton,
+          { bottom: space.pageBottom + bottomInset - space.sm },
+          {
+            opacity: topButtonProgress,
+            transform: [
+              { translateY: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+              { scale: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }
+            ]
           }
-        />
-        {hasScrollableContent && visibleTransactions.length > 0 ? (
-          <Animated.View pointerEvents="none" style={[styles.bottomCue, { opacity: cueProgress }]}>
-            <LinearGradient colors={[theme.colors.bottomCueStart, theme.colors.bottomCueEnd]} style={styles.bottomGradient} />
-            <Animated.View
-              style={[
-                styles.bottomArrow,
-                {
-                  opacity: arrowProgress,
-                  transform: [
-                    { translateY: arrowProgress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
-                    { scale: arrowProgress.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }
-                  ]
-                }
-              ]}
-            >
-              <FrostedFill />
-              <Icon name="chevron-down" size={20} color={theme.colors.accent} />
-            </Animated.View>
-          </Animated.View>
-        ) : null}
-        <AnimatedPressable
-          pointerEvents={showBackToTop ? "auto" : "none"}
-          style={[
-            styles.topButton,
-            {
-              opacity: topButtonProgress,
-              transform: [
-                { translateY: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
-                { scale: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }
-              ]
-            }
-          ]}
-          onPress={scrollToTop}
-        >
-          <FrostedFill />
-          <Icon name="arrow-up" size={16} color={theme.colors.accent} />
-          <Text style={styles.topButtonText}>Top</Text>
-        </AnimatedPressable>
-      </View>
+        ]}
+        onPress={scrollToTop}
+      >
+        <FrostedFill />
+        <Icon name="arrow-up" size={16} color={theme.colors.accent} />
+        <Text style={styles.topButtonText}>Top</Text>
+      </AnimatedPressable>
     </View>
   );
 }
@@ -254,37 +216,18 @@ const MemoTransactionListItem = memo(function MemoTransactionListItem({
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
+  const side = { backgroundColor: c.surface, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: c.border };
   return {
-    shell: { flex: 1, paddingHorizontal: space.lg, paddingTop: space.md },
-    panel: {
-      flex: 1,
-      position: "relative",
-      backgroundColor: c.surface,
-      borderRadius: radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
-      overflow: "hidden",
-      ...t.shadow.card
-    },
-    content: { flexGrow: 1 },
-    spacer: { height: space.xs },
+    shell: { flex: 1 },
+    content: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.md },
+    // Same look as ListCard (common.listCard), split across the rows.
+    cardSide: { ...side, overflow: "hidden" },
+    cardTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: space.xs },
+    cardBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: space.xs },
     footer: { paddingVertical: space.md, textAlign: "center", color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold },
-    bottomCue: { position: "absolute", left: 0, right: 0, bottom: -1, height: 98, alignItems: "center", justifyContent: "flex-end", paddingBottom: space.md, zIndex: 3 },
-    bottomGradient: { ...StyleSheet.absoluteFillObject },
-    bottomArrow: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.round,
-      borderWidth: 1,
-      borderColor: c.floatingBorder,
-      overflow: "hidden",
-      alignItems: "center",
-      justifyContent: "center"
-    },
     topButton: {
       position: "absolute",
-      right: space.md,
-      bottom: space.md,
+      alignSelf: "center",
       minHeight: 40,
       borderRadius: radius.round,
       borderWidth: 1,
