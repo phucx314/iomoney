@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { Text, View } from "react-native";
-import { AccountBalance, BackupSnapshot, BudgetStatus, DebtReminder, RecurringRule } from "../../../domain/types";
+import { AccountBalance, BackupSnapshot, BudgetStatus, DebtReminder, RecurringRule, UpcomingRecurringRow } from "../../../domain/types";
 import {
   BottomSheetModal,
   Card,
@@ -25,6 +25,8 @@ type PlanningScreenProps = {
   budgets: BudgetStatus[];
   accounts: AccountBalance[];
   recurringRules: RecurringRule[];
+  /** Rows the rules will add later. Shown as planned; not saved and not in any balance. */
+  upcomingRecurring: UpcomingRecurringRow[];
   backups: BackupSnapshot[];
   reminders: DebtReminder[];
   monthOptions: string[];
@@ -54,6 +56,8 @@ const useStyles = makeStyles((t) => {
     rowIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     actions: { flexDirection: "row", gap: space.xs },
     smallButton: { width: 34, height: 34 },
+    // Planned rows are not money yet: dimmed so they never read as real entries.
+    plannedAmount: { opacity: 0.6 },
     emptyText: { paddingVertical: space.lg }
   };
 });
@@ -62,6 +66,7 @@ export function PlanningScreen({
   budgets,
   accounts,
   recurringRules,
+  upcomingRecurring,
   backups,
   reminders,
   monthOptions,
@@ -142,6 +147,11 @@ export function PlanningScreen({
                 <Text style={common.rowMeta}>
                   Opening {compactVnd(account.openingBalance)} / {account.transactionCount} records
                 </Text>
+                {account.upcomingCount > 0 ? (
+                  <Text style={common.rowMeta}>
+                    Upcoming {formatSignedVnd(account.upcomingAmount)} in {account.upcomingCount} dated row{account.upcomingCount === 1 ? "" : "s"} (not in balance yet)
+                  </Text>
+                ) : null}
               </View>
               <Text style={account.currentBalance >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(account.currentBalance)}</Text>
               <IconButton icon="trash" label="Delete account" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteAccount(account)} />
@@ -173,6 +183,23 @@ export function PlanningScreen({
                 />
                 <IconButton icon="trash" label="Delete rule" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteRecurring(rule)} />
               </View>
+            </PlanningRow>
+          ))}
+        </Card>
+
+        <SectionHeader title="Planned" subtitle="What your recurring rules will add. Each row is saved on its day." />
+        <Card style={styles.card}>
+          {upcomingRecurring.length === 0 ? <Text style={[common.muted, styles.emptyText]}>Nothing planned in the next 45 days.</Text> : null}
+          {upcomingRecurring.map((row, index) => (
+            <PlanningRow key={`${row.ruleId}-${row.date}`} last={index === upcomingRecurring.length - 1}>
+              <RowIcon icon="calendar" color={colors.muted} />
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{row.note}</Text>
+                <Text style={common.rowMeta}>
+                  Planned {row.date} / {row.category} / {row.account}
+                </Text>
+              </View>
+              <Text style={[row.amount >= 0 ? common.amountIncome : common.amountExpense, styles.plannedAmount]}>{formatSignedVnd(row.amount)}</Text>
             </PlanningRow>
           ))}
         </Card>

@@ -6,6 +6,7 @@ import { refreshDebtStatusesInside } from "./debtConsistency";
 import { listDebtOnlyPaymentLedgerEntries, sortLedgerEntries } from "./debtLedgerRepository";
 import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from "./maintenanceRepository";
 import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DATE_KEY } from "./queryHelpers";
+import { expandTransferIdsInside } from "./transferRepository";
 
 const ACCOUNT_DEFAULT = "Cash";
 const TRANSACTION_ORDER = `${SQL_DATE_KEY} DESC, created_at DESC, id DESC`;
@@ -250,10 +251,12 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
   const now = new Date().toISOString();
   const { amount, reportGroup } = await normalizeTransactionForSave(db, input, id);
   if (id) {
-    const linkedPayment = await db.getFirstAsync<{ debt_payment_id: number | null; debt_id: number | null }>(
-      "SELECT debt_payment_id, debt_id FROM transactions WHERE id = ?",
+    const linkedPayment = await db.getFirstAsync<{ debt_payment_id: number | null; debt_id: number | null; transfer_id: string | null }>(
+      "SELECT debt_payment_id, debt_id, transfer_id FROM transactions WHERE id = ?",
       [id]
     );
+    // Editing one leg alone would unbalance the pair; transfers are edited as a whole.
+    if (linkedPayment?.transfer_id) throw new Error("This row is part of a transfer. Edit it from the transfer form.");
     await captureTransactionUndoInside(db, "update", id, `Edited ${input.note || "transaction"}`);
     await db.runAsync(
       `UPDATE transactions
@@ -429,11 +432,13 @@ export async function markTransactionsImportant(ids: number[], important: boolea
   });
 }
 
-export async function deleteTransactions(ids: number[]) {
-  if (ids.length === 0) return;
+export async function deleteTransactions(requestedIds: number[]) {
+  if (requestedIds.length === 0) return;
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    // Deleting one leg of a transfer deletes both.
+    const ids = await expandTransferIdsInside(db, requestedIds);
     const affectedDebtIds = await linkedDebtIdsForTransactions(db, ids);
     for (const id of ids) {
       await captureTransactionUndoInside(db, "delete", id, "Deleted transaction");
@@ -447,15 +452,7 @@ export async function deleteTransactions(ids: number[]) {
 }
 
 export async function deleteTransaction(id: number) {
-  const db = await database();
-  const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    const affectedDebtIds = await linkedDebtIdsForTransactions(db, [id]);
-    await captureTransactionUndoInside(db, "delete", id, "Deleted transaction");
-    await unlinkDebtPaymentsForTransactionsInside(db, [id], now);
-    await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
-    await refreshDebtStatusesInside(db, affectedDebtIds, now);
-  });
+  await deleteTransactions([id]);
 }
 
 async function linkedDebtIdsForTransactions(db: Awaited<ReturnType<typeof database>>, ids: number[]) {

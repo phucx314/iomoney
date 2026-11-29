@@ -61,6 +61,12 @@ export function ReportsScreen({ overview, trend, categories, onBack, onOpenCashf
           <Metric label="Avg. net / month" value={Math.round(averageNet)} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
         </MetricGrid>
 
+        <SectionHeader title="Debt cashflow" subtitle="Lending, borrowing and repayments. Kept out of cash in and cash out." />
+        <MetricGrid>
+          <Metric label="Debt money in" value={overview?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
+          <Metric label="Debt money out" value={-(overview?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+        </MetricGrid>
+
         <SectionHeader title="Cashflow" />
         <Pressable onPress={onOpenCashflow}>
           <Card>

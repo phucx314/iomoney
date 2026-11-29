@@ -200,14 +200,7 @@ export function EditorModal({
 
       <Card>
         <Field label="Account" value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
-        <View style={common.rangeGrid}>
-          <View style={common.flex}>
-            <Field label="Currency" value={draft.currency} onChangeText={(currency) => onChange({ ...draft, currency })} />
-          </View>
-          <View style={common.flex}>
-            <Field label="Event" value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
-          </View>
-        </View>
+        <Field label="Event" value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>
 
       <Card>
@@ -223,18 +216,13 @@ export function EditorModal({
                   onChange={(frequency) => onRecurrenceChange({ ...recurrence, frequency: frequency as RecurrenceFrequency })}
                   label={(frequency) => (frequency === "weekly" ? "Weekly" : frequency === "monthly" ? "Monthly" : "Yearly")}
                 />
-                <Field
-                  label="Times"
-                  value={String(recurrence.count)}
-                  keyboardType="numeric"
-                  onChangeText={(count) => onRecurrenceChange({ ...recurrence, count: Number(count.replace(/\D/g, "")) })}
-                  hint="Total rows to create, including the first one"
-                />
+                <Text style={common.hint}>Each row is added on its day, never ahead of time. Upcoming ones show as planned in Planning.</Text>
               </View>
             ) : null}
           </>
         ) : null}
-        <CheckboxRow checked={draft.excludeReport} label="Exclude from report" onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })} />
+        <CheckboxRow checked={draft.excludeReport} label="Exclude from reports" onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })} />
+        {draft.excludeReport ? <Text style={common.hint}>Still counts in the account balance, but not in income, expense, budgets or charts.</Text> : null}
         <CheckboxRow checked={draft.important} label="Important" onPress={() => onChange({ ...draft, important: !draft.important })} />
       </Card>
 

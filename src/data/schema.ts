@@ -1,5 +1,6 @@
 import { database } from "./database";
 import { reconcileDebtConsistencyInside } from "./debtConsistency";
+import { runPendingMigrations } from "./migrations";
 
 export async function initDb() {
   const db = await database();
@@ -181,6 +182,15 @@ export async function initDb() {
       FOREIGN KEY(transaction_id) REFERENCES transactions(id)
     );
     CREATE INDEX IF NOT EXISTS idx_smart_note_drafts_note ON smart_note_drafts(note_id, deleted_at);
+    CREATE TABLE IF NOT EXISTS legacy_review_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolution TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_legacy_review_items_open ON legacy_review_items(resolved_at, kind);
   `);
   await db.execAsync("DROP INDEX IF EXISTS idx_transactions_dedupe");
   await ensureColumn("transactions", "uid", "TEXT");
@@ -191,7 +201,12 @@ export async function initDb() {
   const addedReportGroup = await ensureColumn("transactions", "report_group", "TEXT NOT NULL DEFAULT 'income'");
   if (addedReportGroup) await backfillReportGroups();
   await ensureColumn("transactions", "deleted_at", "TEXT");
-  await repairInvalidReportGroups();
+  // Both legs of a transfer between accounts share one transfer_id.
+  await ensureColumn("transactions", "transfer_id", "TEXT");
+  // Rows a recurring rule made (or adopted) point at it, so the rule never makes that date twice.
+  await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
+  // Data migrations run before the startup debt repair so their backup captures the data untouched.
+  await runPendingMigrations(db);
   await reconcileDebtConsistencyInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_debt_payment ON transactions(debt_payment_id)");
@@ -201,6 +216,9 @@ export async function initDb() {
   await db.execAsync(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_debt_payment_unique ON transactions(debt_payment_id) WHERE debt_payment_id IS NOT NULL"
   );
+  await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_transfer ON transactions(transfer_id) WHERE transfer_id IS NOT NULL");
+  await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_recurring ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL");
+  await runPendingMigrations(db);
 }
 
 async function ensureColumn(table: string, column: string, definition: string) {
@@ -233,15 +251,3 @@ async function backfillReportGroups() {
   `);
 }
 
-async function repairInvalidReportGroups() {
-  const db = await database();
-  await db.execAsync(`
-    UPDATE transactions
-    SET report_group = 'expense'
-    WHERE amount < 0 AND report_group NOT IN ('expense', 'loan_out', 'debt_payment');
-
-    UPDATE transactions
-    SET report_group = 'income'
-    WHERE amount > 0 AND (report_group IS NULL OR report_group = '' OR report_group = 'expense');
-  `);
-}

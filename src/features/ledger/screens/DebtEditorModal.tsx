@@ -177,7 +177,6 @@ export function DebtEditorModal({ visible, draft, counterparties, busy, editing,
       <Card>
         <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} />
         <Field label="Account" value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
-        <Field label="Currency" value={draft.currency} onChangeText={(currency) => onChange({ ...draft, currency })} />
       </Card>
     </PageModal>
   );

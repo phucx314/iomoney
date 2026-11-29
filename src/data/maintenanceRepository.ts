@@ -14,6 +14,8 @@ type TransactionSnapshot = {
   report_group: string;
   debt_id: number | null;
   debt_payment_id: number | null;
+  transfer_id?: string | null;
+  recurring_rule_id?: number | null;
   account: string;
   currency: string;
   date: string;
@@ -329,8 +331,8 @@ async function getDebtPaymentSnapshotsInside(db: DbExecutor, debtId: number) {
 async function restoreTransactionInside(db: DbExecutor, tx: TransactionSnapshot) {
   await db.runAsync(
     `INSERT INTO transactions
-      (id, uid, external_id, note, amount, category, report_group, debt_id, debt_payment_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, uid, external_id, note, amount, category, report_group, debt_id, debt_payment_id, transfer_id, recurring_rule_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        uid = excluded.uid,
        external_id = excluded.external_id,
@@ -340,6 +342,8 @@ async function restoreTransactionInside(db: DbExecutor, tx: TransactionSnapshot)
        report_group = excluded.report_group,
        debt_id = excluded.debt_id,
        debt_payment_id = excluded.debt_payment_id,
+       transfer_id = excluded.transfer_id,
+       recurring_rule_id = excluded.recurring_rule_id,
        account = excluded.account,
        currency = excluded.currency,
        date = excluded.date,
@@ -359,6 +363,8 @@ async function restoreTransactionInside(db: DbExecutor, tx: TransactionSnapshot)
       tx.report_group,
       tx.debt_id,
       tx.debt_payment_id ?? null,
+      tx.transfer_id ?? null,
+      tx.recurring_rule_id ?? null,
       tx.account,
       tx.currency,
       tx.date,

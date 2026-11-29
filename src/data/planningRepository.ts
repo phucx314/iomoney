@@ -6,9 +6,10 @@ import {
   DebtReminder,
   RecurringRule,
   RecurrenceDraft,
-  TransactionInput
+  TransactionInput,
+  UpcomingRecurringRow
 } from "../domain/types";
-import { addCycleToCsvDate } from "../shared/date";
+import { addDaysToCsvDate, csvDateToKeyLocal, nextOccurrenceAfter } from "../shared/date";
 import { database } from "./database";
 import { todayCsvDate } from "./transactionsRepository";
 
@@ -22,11 +23,15 @@ type DbBudget = {
   deleted_at: string | null;
 };
 
+const TX_DATE_KEY = "substr(transactions.date, 7, 4) || '-' || substr(transactions.date, 4, 2) || '-' || substr(transactions.date, 1, 2)";
+
 type DbAccount = {
   id: number;
   name: string;
   opening_balance: number;
   current_balance: number | null;
+  upcoming_amount: number | null;
+  upcoming_count: number | null;
   transaction_count: number;
   created_at: string;
   updated_at: string;
@@ -76,7 +81,9 @@ export async function listBudgetStatuses(month = monthKey(todayCsvDate())): Prom
            AND transactions.amount < 0
            AND transactions.category = budget_limits.category
            AND substr(transactions.date, 7, 4) || '-' || substr(transactions.date, 4, 2) = budget_limits.month
-           AND transactions.report_group IN ('expense', 'debt_payment')
+           AND transactions.report_group = 'expense'
+           AND transactions.exclude_report = 0
+           AND transactions.transfer_id IS NULL
        ), 0) AS spent_amount
      FROM budget_limits
      WHERE budget_limits.deleted_at IS NULL
@@ -116,19 +123,27 @@ export async function deleteBudgetLimit(id: number) {
   await db.runAsync("UPDATE budget_limits SET deleted_at = ?, updated_at = ? WHERE id = ?", [new Date().toISOString(), new Date().toISOString(), id]);
 }
 
+/**
+ * Balances count only rows dated today or earlier. Rows dated later are money that has
+ * not moved yet: they are summed separately as "upcoming".
+ */
 export async function listAccountBalances(): Promise<AccountBalance[]> {
   const db = await database();
   await ensureAccountRowsFromTransactions();
+  const todayKey = csvDateToKeyLocal(todayCsvDate());
   const rows = await db.getAllAsync<DbAccount>(
     `SELECT
        accounts.*,
-       accounts.opening_balance + COALESCE(SUM(transactions.amount), 0) AS current_balance,
+       accounts.opening_balance + COALESCE(SUM(CASE WHEN ${TX_DATE_KEY} <= ? THEN transactions.amount ELSE 0 END), 0) AS current_balance,
+       COALESCE(SUM(CASE WHEN ${TX_DATE_KEY} > ? THEN transactions.amount ELSE 0 END), 0) AS upcoming_amount,
+       COUNT(CASE WHEN ${TX_DATE_KEY} > ? THEN 1 END) AS upcoming_count,
        COUNT(transactions.id) AS transaction_count
      FROM accounts
      LEFT JOIN transactions ON transactions.account = accounts.name AND transactions.deleted_at IS NULL
      WHERE accounts.deleted_at IS NULL
      GROUP BY accounts.id
-     ORDER BY accounts.name COLLATE NOCASE`
+     ORDER BY accounts.name COLLATE NOCASE`,
+    [todayKey, todayKey, todayKey]
   );
   return rows.map(accountFromDb);
 }
@@ -164,29 +179,68 @@ export async function listRecurringRules(): Promise<RecurringRule[]> {
   return rows.map(recurringFromDb);
 }
 
-export async function createRecurringRuleFromTransaction(input: TransactionInput, recurrence: RecurrenceDraft) {
-  if (!recurrence.enabled) return;
+/**
+ * Saves a repeating transaction as a rule only. The rule adds each row on its day
+ * (see runDueRecurringRules); future rows are never stored ahead of time, they are
+ * shown as planned by listUpcomingRecurring.
+ *
+ * When the first date is today or earlier, that row is added now and linked to the rule.
+ */
+export async function createRecurringRule(input: TransactionInput, recurrence: RecurrenceDraft) {
   const db = await database();
   const now = new Date().toISOString();
-  await db.runAsync(
-    `INSERT INTO recurring_rules
-       (uid, note, amount, category, report_group, account, currency, start_date, next_date, frequency, active, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, NULL)`,
-    [
-      makeUid("rec"),
-      input.note.trim(),
-      input.amount,
-      input.category.trim(),
-      input.reportGroup,
-      input.account.trim() || "Cash",
-      input.currency.trim() || "VND",
-      input.date,
-      addCycleToCsvDate(input.date, recurrence.frequency, 1),
-      recurrence.frequency,
-      now,
-      now
-    ]
-  );
+  const today = todayCsvDate();
+  const firstIsDue = csvDateToKeyLocal(input.date) <= csvDateToKeyLocal(today);
+  let ruleId = 0;
+  let firstTransactionId: number | null = null;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      `INSERT INTO recurring_rules
+         (uid, note, amount, category, report_group, account, currency, start_date, next_date, frequency, active, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, 1, ?, ?, NULL)`,
+      [
+        makeUid("rec"),
+        input.note.trim(),
+        input.amount,
+        input.category.trim(),
+        input.reportGroup,
+        input.account.trim() || "Cash",
+        input.date,
+        firstIsDue ? nextOccurrenceAfter(input.date, recurrence.frequency, input.date) : input.date,
+        recurrence.frequency,
+        now,
+        now
+      ]
+    );
+    ruleId = Number(result.lastInsertRowId);
+    if (firstIsDue) {
+      const inserted = await db.runAsync(
+        `INSERT INTO transactions
+           (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, recurring_rule_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [
+          makeUid("tx"),
+          input.externalId,
+          input.note.trim(),
+          input.amount,
+          input.category.trim(),
+          input.reportGroup,
+          input.account.trim() || "Cash",
+          input.date,
+          input.event,
+          input.excludeReport ? 1 : 0,
+          input.important ? 1 : 0,
+          ruleId,
+          now,
+          now
+        ]
+      );
+      firstTransactionId = Number(inserted.lastInsertRowId);
+    }
+  });
+  // A first date far in the past has more due rows to catch up on.
+  if (firstIsDue) await runDueRecurringRules();
+  return { ruleId, firstTransactionId };
 }
 
 export async function setRecurringRuleActive(id: number, active: boolean) {
@@ -194,9 +248,15 @@ export async function setRecurringRuleActive(id: number, active: boolean) {
   await db.runAsync("UPDATE recurring_rules SET active = ?, updated_at = ? WHERE id = ?", [active ? 1 : 0, new Date().toISOString(), id]);
 }
 
+/**
+ * Adds every rule row that is due (dated today or earlier) and not yet added.
+ * A date that already has a row linked to the rule (kept from before, or edited, or
+ * deleted by the user) is skipped, so running this any number of times never
+ * duplicates a row.
+ */
 export async function runDueRecurringRules(): Promise<number> {
   const db = await database();
-  const today = todayCsvDate();
+  const todayKey = csvDateToKeyLocal(todayCsvDate());
   const now = new Date().toISOString();
   let created = 0;
   await db.withTransactionAsync(async () => {
@@ -208,26 +268,21 @@ export async function runDueRecurringRules(): Promise<number> {
     for (const rule of rules) {
       let nextDate = rule.next_date;
       let guard = 0;
-      while (dateValue(nextDate) <= dateValue(today) && guard < 24) {
-        await db.runAsync(
-          `INSERT INTO transactions
-             (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-           VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, ?, ?, NULL)`,
-          [
-            makeUid("tx"),
-            rule.note,
-            rule.amount,
-            rule.category,
-            rule.report_group,
-            rule.account,
-            rule.currency,
-            nextDate,
-            now,
-            now
-          ]
+      while (csvDateToKeyLocal(nextDate) <= todayKey && guard < 400) {
+        const existing = await db.getFirstAsync<{ id: number }>(
+          "SELECT id FROM transactions WHERE recurring_rule_id = ? AND date = ? LIMIT 1",
+          [rule.id, nextDate]
         );
-        created += 1;
-        nextDate = addCycleToCsvDate(nextDate, rule.frequency, 1);
+        if (!existing) {
+          await db.runAsync(
+            `INSERT INTO transactions
+               (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, recurring_rule_id, created_at, updated_at, deleted_at)
+             VALUES (?, NULL, ?, ?, ?, ?, ?, 'VND', ?, '', 0, 0, ?, ?, ?, NULL)`,
+            [makeUid("tx"), rule.note, rule.amount, rule.category, rule.report_group, rule.account, nextDate, rule.id, now, now]
+          );
+          created += 1;
+        }
+        nextDate = nextOccurrenceAfter(rule.start_date, rule.frequency, nextDate);
         guard += 1;
       }
       if (nextDate !== rule.next_date) {
@@ -236,6 +291,44 @@ export async function runDueRecurringRules(): Promise<number> {
     }
   });
   return created;
+}
+
+/**
+ * Planned rows of active rules from today up to `days` ahead. Computed, never stored.
+ * Dates that already have a row linked to the rule (an edited occurrence) are left out.
+ */
+export async function listUpcomingRecurring(days = 45, perRule = 6): Promise<UpcomingRecurringRow[]> {
+  const db = await database();
+  const endKey = csvDateToKeyLocal(addDaysToCsvDate(todayCsvDate(), days));
+  const rules = await db.getAllAsync<DbRecurringRule>("SELECT * FROM recurring_rules WHERE deleted_at IS NULL AND active = 1");
+  const linked = await db.getAllAsync<{ recurring_rule_id: number; date: string }>(
+    "SELECT recurring_rule_id, date FROM transactions WHERE recurring_rule_id IS NOT NULL"
+  );
+  const taken = new Set(linked.map((row) => `${row.recurring_rule_id}|${row.date}`));
+  const upcoming: UpcomingRecurringRow[] = [];
+  for (const rule of rules) {
+    let date = rule.next_date;
+    let count = 0;
+    let guard = 0;
+    while (csvDateToKeyLocal(date) <= endKey && count < perRule && guard < 400) {
+      if (!taken.has(`${rule.id}|${date}`)) {
+        upcoming.push({
+          ruleId: rule.id,
+          note: rule.note,
+          amount: rule.amount,
+          category: rule.category,
+          reportGroup: rule.report_group,
+          account: rule.account,
+          date,
+          frequency: rule.frequency
+        });
+        count += 1;
+      }
+      date = nextOccurrenceAfter(rule.start_date, rule.frequency, date);
+      guard += 1;
+    }
+  }
+  return upcoming.sort((a, b) => csvDateToKeyLocal(a.date).localeCompare(csvDateToKeyLocal(b.date)));
 }
 
 export async function deleteRecurringRule(id: number) {
@@ -335,6 +428,8 @@ function accountFromDb(row: DbAccount): AccountBalance {
     name: row.name,
     openingBalance: row.opening_balance,
     currentBalance: row.current_balance ?? row.opening_balance,
+    upcomingAmount: row.upcoming_amount ?? 0,
+    upcomingCount: row.upcoming_count ?? 0,
     transactionCount: row.transaction_count,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

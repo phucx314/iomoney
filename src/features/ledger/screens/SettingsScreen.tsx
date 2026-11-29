@@ -44,6 +44,8 @@ type SettingsScreenProps = {
   onOpenSync: () => void;
   onOpenCleanup: () => void;
   onOpenUndo: () => void;
+  reviewCount: number;
+  onOpenReview: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -113,6 +115,8 @@ export function SettingsScreen({
   onOpenSync,
   onOpenCleanup,
   onOpenUndo,
+  reviewCount,
+  onOpenReview,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
@@ -229,6 +233,13 @@ export function SettingsScreen({
       <SectionHeader title="Local data" />
       <Card>
         <NavRow icon="swap" title="CSV sync" subtitle="Import, export, backup, clear local data" onPress={onOpenSync} />
+        <NavRow
+          icon="warning"
+          title="Review old data"
+          subtitle={reviewCount > 0 ? `${reviewCount} item${reviewCount === 1 ? "" : "s"} need your decision` : "Transfers, duplicates and currencies from older versions"}
+          onPress={onOpenReview}
+          tint={colors.warning}
+        />
         <NavRow icon="undo" title="Undo history" subtitle="Restore up to 10 recent create, edit, or delete actions" onPress={onOpenUndo} tint={colors.debtPayable} />
         <NavRow icon="trash-forever" title="Deleted items" subtitle="Preview and permanently purge soft-deleted records" onPress={onOpenCleanup} tint={colors.danger} last />
         <StatRow>

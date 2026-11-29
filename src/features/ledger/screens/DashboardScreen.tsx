@@ -19,6 +19,7 @@ import {
   SectionHeader,
   SegmentedControl,
   SelectButton,
+  SignalCard,
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
@@ -45,6 +46,9 @@ type DashboardScreenProps = {
   onOpenDebts: (direction?: "lent" | "borrowed") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
+  /** Items in old data waiting for the user's decision (Review old data). */
+  reviewCount: number;
+  onOpenReview: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -91,6 +95,7 @@ const useStyles = makeStyles((t) => {
     viewAllText: { color: c.accent, fontSize: type.size.body, fontFamily: f.bold },
     formulaPanel: { borderRadius: radius.lg, backgroundColor: c.surfaceSoft, padding: space.md, gap: space.xs },
     formulaText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.medium, lineHeight: 18 },
+    debtFlowTitle: { color: c.subtle, fontSize: type.size.label, fontFamily: f.bold, marginTop: space.md, marginBottom: space.xs },
     breakdownTotal: { borderBottomWidth: 0, marginTop: space.xs },
     breakdownTotalLabel: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
     breakdownTotalValue: { fontSize: type.size.title }
@@ -114,10 +119,13 @@ export function DashboardScreen({
   onOpenDebts,
   onOpenCashflow,
   onOpenCategories,
+  reviewCount,
+  onOpenReview,
   scrollOffset,
   onScrollOffsetChange
 }: DashboardScreenProps) {
   const styles = useStyles();
+  const common = useCommonStyles();
   const theme = useTheme();
   const { colors, artwork: art } = theme;
   const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
@@ -243,11 +251,32 @@ export function DashboardScreen({
         </LinearGradient>
       </View>
 
+      {reviewCount > 0 ? (
+        <Pressable onPress={onOpenReview} accessibilityLabel="Open Review old data">
+          <SignalCard
+            icon="warning"
+            color={colors.warning}
+            title="Review old data"
+            text={`${reviewCount} item${reviewCount === 1 ? "" : "s"} from older versions need${reviewCount === 1 ? "s" : ""} your decision. Tap to review.`}
+            style={common.spacedLarge}
+          />
+        </Pressable>
+      ) : null}
+
       <SectionHeader title="Debts" actionText="Open" actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
         <Metric label="People owe me" value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
         <Metric label="I owe them" value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
       </MetricGrid>
+      {(summary?.debtCashIn ?? 0) > 0 || (summary?.debtCashOut ?? 0) > 0 ? (
+        <>
+          <Text style={styles.debtFlowTitle}>Debt cashflow in this period (not in income / expense)</Text>
+          <MetricGrid>
+            <Metric label="Debt money in" value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
+            <Metric label="Debt money out" value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+          </MetricGrid>
+        </>
+      ) : null}
 
       <DashboardGraphs
         trend={cashflowTrend}
@@ -306,9 +335,9 @@ export function DashboardScreen({
         <BreakdownRow label="Earned income" value={summary?.income ?? 0} />
         <BreakdownRow label="Gifts/Support" value={summary?.gift ?? 0} />
         <BreakdownRow label="Refund" value={summary?.refund ?? 0} />
-        <BreakdownRow label="Transfer" value={summary?.transfer ?? 0} />
-        {(summary?.debtCashIn ?? 0) > 0 ? <BreakdownRow label="Debt cash in" value={summary?.debtCashIn ?? 0} /> : null}
+        {(summary?.transfer ?? 0) > 0 ? <BreakdownRow label="Unpaired transfers (review)" value={summary?.transfer ?? 0} /> : null}
         <BreakdownRow label="Total income" value={summary?.totalInflow ?? 0} strong />
+        <Text style={styles.formulaText}>Transfers between your accounts and debt money are not income.</Text>
       </BottomSheetModal>
 
       <BottomSheetModal
@@ -331,9 +360,7 @@ export function DashboardScreen({
           <View style={styles.formulaPanel}>
             <Text style={styles.formulaText}>Net = Total cash in - Cash out.</Text>
             <Text style={styles.formulaText}>Net excl. Gifts/Support = Net - Gifts/Support.</Text>
-            {(summary?.debtCashOut ?? 0) > 0 || (summary?.debtCashIn ?? 0) > 0 ? (
-              <Text style={styles.formulaText}>Debt cashflow is included only when its payment is recorded in Ledger.</Text>
-            ) : null}
+            <Text style={styles.formulaText}>Debt money, transfers between your accounts and rows excluded from reports are not counted.</Text>
           </View>
         ) : null}
       </BottomSheetModal>

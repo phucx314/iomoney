@@ -4,6 +4,7 @@ import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../
 import { isDebtPaymentReportGroup } from "../../domain/reportGroup";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
+import { csvDateToKeyLocal, localDateKey } from "../date";
 import { formatSignedVnd } from "../format";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
@@ -71,6 +72,19 @@ const useStyles = makeStyles((t) => {
     },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
     amountCol: { alignItems: "flex-end", gap: 3 },
+    tagRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: space.xs },
+    tag: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: space.xs + 2,
+      paddingVertical: 1,
+      borderRadius: radius.round,
+      backgroundColor: c.surfaceSoft,
+      borderWidth: 1,
+      borderColor: c.border
+    },
+    tagText: { color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, fontFamily: f.bold },
     metric: {
       flexGrow: 1,
       flexBasis: "45%",
@@ -217,19 +231,45 @@ export function TransactionListItem({
         </Text>
         <View style={styles.txMeta}>
           <Text style={styles.txMetaText} numberOfLines={1}>
-            {tx.category}
+            {tx.transferId ? `${tx.amount < 0 ? "From" : "To"} ${tx.account}` : tx.category}
           </Text>
           <View style={styles.txDot} />
           <Text style={styles.txMetaText} numberOfLines={1}>
             {tx.date}
           </Text>
         </View>
+        <TransactionTags tx={tx} />
       </View>
       <View style={styles.amountCol}>
         <Text style={amountStyle(amountTone)}>{formatSignedVnd(tx.amount)}</Text>
         {tx.important ? <Icon name="star-filled" size={14} color={theme.colors.warning} /> : null}
       </View>
     </Pressable>
+  );
+}
+
+/** Small labels under a row: transfer, upcoming (dated after today), left out of reports. */
+function TransactionTags({ tx }: { tx: Transaction }) {
+  const styles = useStyles();
+  const theme = useTheme();
+  const upcoming = csvDateToKeyLocal(tx.date) > localDateKey();
+  if (!tx.transferId && !tx.excludeReport && !upcoming) return null;
+  return (
+    <View style={styles.tagRow}>
+      {tx.transferId ? <Tag icon="swap" text="Transfer" color={theme.colors.accent} /> : null}
+      {upcoming ? <Tag icon="calendar" text="Upcoming" color={theme.colors.warning} /> : null}
+      {tx.excludeReport ? <Tag icon="chart-pie" text="Not in reports" color={theme.colors.subtle} /> : null}
+    </View>
+  );
+}
+
+function Tag({ icon, text, color }: { icon: IconName; text: string; color: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.tag}>
+      <Icon name={icon} size={11} color={color} />
+      <Text style={styles.tagText}>{text}</Text>
+    </View>
   );
 }
 

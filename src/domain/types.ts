@@ -12,6 +12,10 @@ export type Transaction = {
   debtPaymentUid?: string | null;
   debtPaymentRecordCashFlow?: boolean | null;
   ledgerRecordType?: "transaction" | "debt_payment";
+  /** Shared by both legs of a transfer between accounts. */
+  transferId?: string | null;
+  /** The recurring rule that made this row, if any. */
+  recurringRuleId?: number | null;
   account: string;
   currency: string;
   date: string;
@@ -35,7 +39,27 @@ export type RecurrenceFrequency = "weekly" | "monthly" | "yearly";
 export type RecurrenceDraft = {
   enabled: boolean;
   frequency: RecurrenceFrequency;
-  count: number;
+};
+
+/** A row a recurring rule will add on a future date. Computed for display, never stored. */
+export type UpcomingRecurringRow = {
+  ruleId: number;
+  note: string;
+  amount: number;
+  category: string;
+  reportGroup: ReportGroup;
+  account: string;
+  date: string;
+  frequency: RecurrenceFrequency;
+};
+
+export type TransferDraft = {
+  transferId: string | null;
+  fromAccount: string;
+  toAccount: string;
+  amount: number;
+  date: string;
+  note: string;
 };
 
 export type CsvTransaction = {
@@ -75,12 +99,17 @@ export type MonthlySummary = {
   income: number;
   gift: number;
   refund: number;
+  /** Old rows marked "transfer" that were never paired; they still count as income until reviewed. */
   transfer: number;
-  debtCashIn: number;
+  /** Income total. Debt money and paired transfers are not in it. */
   totalInflow: number;
   expense: number;
-  debtCashOut: number;
+  /** Income minus expense. */
   net: number;
+  /** Debt money in (borrowed, repayments received). Reported apart from income. */
+  debtCashIn: number;
+  /** Debt money out (lent, repayments made). Reported apart from expense. */
+  debtCashOut: number;
   count: number;
 };
 
@@ -237,7 +266,11 @@ export type AccountBalance = {
   id: number;
   name: string;
   openingBalance: number;
+  /** Balance from rows dated today or earlier. */
   currentBalance: number;
+  /** Sum of rows dated after today (not in the balance yet). */
+  upcomingAmount: number;
+  upcomingCount: number;
   transactionCount: number;
   createdAt: string;
   updatedAt: string;
@@ -285,6 +318,9 @@ export type ReportOverview = {
   months: number;
   totalCashIn: number;
   totalCashOut: number;
+  /** Debt money in and out over all time, kept apart from cash in / out. */
+  debtCashIn: number;
+  debtCashOut: number;
   net: number;
   averageMonthlyNet: number;
   bestMonth: CashflowTrendPoint | null;
@@ -405,4 +441,5 @@ export type Tab =
   | "reports"
   | "smartNotes"
   | "cleanup"
-  | "undo";
+  | "undo"
+  | "review";

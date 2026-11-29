@@ -67,7 +67,8 @@ export {
   markNotificationsRead
 } from "./notificationRepository";
 export {
-  createRecurringRuleFromTransaction,
+  createRecurringRule,
+  listUpcomingRecurring,
   deleteAccount,
   deleteBackupSnapshot,
   deleteBudgetLimit,
@@ -83,6 +84,19 @@ export {
   saveBudgetLimit,
   setRecurringRuleActive
 } from "./planningRepository";
+export { createTransfer, deleteTransfer, getTransferDraft, TRANSFER_CATEGORY, updateTransfer } from "./transferRepository";
+export {
+  convertCurrencyToVnd,
+  excludeCurrencyFromReports,
+  getExcludedReportSummary,
+  getLegacyReviewState,
+  keepAsIncomeOrExpense,
+  pairAsTransfer,
+  resolveRecurringDuplicate
+} from "./legacyReviewRepository";
+export type { ForeignCurrencyGroup, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
+export { MIGRATION_REPORT_SETTING } from "./migrations";
+export type { MigrationReport } from "./migrations";
 export {
   hardDeleteSmartNote,
   ignoreSmartNote,

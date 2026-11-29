@@ -15,6 +15,14 @@ import {
   clearDebtData,
   clearTransactions,
   createDebt,
+  createTransfer,
+  deleteTransfer,
+  getExcludedReportSummary,
+  getLegacyReviewState,
+  getTransferDraft,
+  MIGRATION_REPORT_SETTING,
+  MigrationReport,
+  updateTransfer,
   deleteDebt,
   deleteDebtPayments,
   deleteTransactions,
@@ -76,6 +84,7 @@ import {
   Tab,
   Transaction,
   TransactionInput,
+  TransferDraft,
   UndoItem
 } from "../domain/types";
 import {
@@ -96,6 +105,10 @@ import {
   TransactionsScreen,
   UndoScreen
 } from "../features/ledger/screens";
+import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
+import { TransferModal } from "../features/ledger/screens/TransferModal";
+import { formatVnd } from "../shared/format";
+import { localDateKey } from "../shared/date";
 import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
@@ -132,6 +145,8 @@ export function IOMoneyApp() {
   const [smartParserSettings, setSmartParserSettings] = useState<SmartParserSettings>(DEFAULT_SMART_PARSER_SETTINGS);
   const [smartParserBusy, setSmartParserBusy] = useState(false);
   const [pendingSmartDraftId, setPendingSmartDraftId] = useState<number | null>(null);
+  const [transferDraft, setTransferDraft] = useState<TransferDraft | null>(null);
+  const [reviewCount, setReviewCount] = useState(0);
   const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
     notifications,
@@ -166,6 +181,7 @@ export function IOMoneyApp() {
     budgetStatuses,
     accountBalances,
     recurringRules,
+    upcomingRecurring,
     backupSnapshots,
     debtReminders,
     reportOverview,
@@ -187,7 +203,8 @@ export function IOMoneyApp() {
     reports: 0,
     smartNotes: 0,
     cleanup: 0,
-    undo: 0
+    undo: 0,
+    review: 0
   });
   const themeController = useThemeController();
   const { loadPreferences } = themeController;
@@ -273,7 +290,7 @@ export function IOMoneyApp() {
 
   useEffect(() => {
     if (!ready) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     getSetting("recurring_last_run")
       .then(async (lastRun) => {
         if (lastRun === today) return;
@@ -287,9 +304,66 @@ export function IOMoneyApp() {
       .catch((error) => notify(error instanceof Error ? error.message : "Recurring check failed"));
   }, [notify, ready, refresh]);
 
+  const refreshReviewCount = useCallback(async () => {
+    try {
+      setReviewCount((await getLegacyReviewState()).total);
+    } catch {
+      setReviewCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    refreshReviewCount();
+  }, [ready, refreshReviewCount]);
+
+  // Once, right after a data migration: what changed, and the backup taken before it.
+  useEffect(() => {
+    if (!ready) return;
+    getSetting(MIGRATION_REPORT_SETTING)
+      .then(async (raw) => {
+        if (!raw) return;
+        await setSetting(MIGRATION_REPORT_SETTING, "");
+        const report = JSON.parse(raw) as MigrationReport;
+        const lines = [
+          "Your data was updated for this version. A full CSV backup was saved first.",
+          ...report.lines
+        ];
+        requestConfirmation({
+          title: "Data updated",
+          message: lines.join("\n\n"),
+          confirmText: "Share backup",
+          confirmIcon: "share",
+          cancelText: "Done",
+          onConfirm: async () => {
+            if (report.backupUri && (await Sharing.isAvailableAsync())) {
+              await Sharing.shareAsync(report.backupUri, { mimeType: "text/csv", dialogTitle: "Backup before update" });
+            }
+          }
+        });
+        if (report.lines.length > 0) notify(report.lines[0]);
+      })
+      .catch((error) => notify(error instanceof Error ? error.message : "Cannot read update report"));
+  }, [notify, ready, requestConfirmation]);
+
+  // Once: tell the user how many rows are left out of reports, so hidden totals are never a surprise.
+  useEffect(() => {
+    if (!ready) return;
+    getSetting("exclude_report_notice_shown")
+      .then(async (shown) => {
+        if (shown) return;
+        const excluded = await getExcludedReportSummary();
+        await setSetting("exclude_report_notice_shown", localDateKey());
+        if (excluded.count > 0) {
+          notify(`${excluded.count} transaction${excluded.count === 1 ? " is" : "s are"} not counted in reports (total ${formatVnd(excluded.total)}).`);
+        }
+      })
+      .catch(() => undefined);
+  }, [notify, ready]);
+
   useEffect(() => {
     if (!ready || debtReminders.length === 0) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     getSetting("debt_reminder_last_run")
       .then(async (lastRun) => {
         if (lastRun === today) return;
@@ -305,7 +379,7 @@ export function IOMoneyApp() {
     if (!ready || budgetStatuses.length === 0) return;
     const riskyBudgets = budgetStatuses.filter((budget) => budget.usageRatio >= 0.8);
     if (riskyBudgets.length === 0) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     getSetting("budget_warning_last_run")
       .then(async (lastRun) => {
         if (lastRun === today) return;
@@ -677,7 +751,71 @@ export function IOMoneyApp() {
 
   const openTransactionEdit = (transaction: Transaction) => {
     setPendingSmartDraftId(null);
+    if (transaction.transferId) {
+      openTransferEdit(transaction.transferId);
+      return;
+    }
     openEdit(transaction);
+  };
+
+  const openTransferCreate = () => {
+    setAddChooserOpen(false);
+    const names = accountBalances.map((account) => account.name);
+    setTransferDraft({
+      transferId: null,
+      fromAccount: names[0] ?? "Cash",
+      toAccount: names[1] ?? "",
+      amount: 0,
+      date: todayCsvDate(),
+      note: ""
+    });
+  };
+
+  const openTransferEdit = (transferId: string) => {
+    setSelectedTransaction(null);
+    getTransferDraft(transferId)
+      .then((loaded) => {
+        if (!loaded) {
+          notify("This transfer is missing one of its two rows.");
+          return;
+        }
+        setTransferDraft(loaded);
+      })
+      .catch((error) => notify(error instanceof Error ? error.message : "Cannot open transfer"));
+  };
+
+  const saveTransferDraft = async () => {
+    if (!transferDraft) return;
+    setBusy(true);
+    try {
+      if (transferDraft.transferId) await updateTransfer(transferDraft);
+      else await createTransfer(transferDraft);
+      setTransferDraft(null);
+      await refresh();
+      notify(transferDraft.transferId ? "Transfer updated." : "Transfer saved.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Transfer save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteTransferDraft = () => {
+    if (!transferDraft?.transferId) return;
+    const transferId = transferDraft.transferId;
+    requestConfirmation({
+      title: "Delete transfer",
+      message: "Both rows of this transfer go to Trash.",
+      confirmText: "Delete",
+      confirmIcon: "trash",
+      destructive: true,
+      onConfirm: async () => {
+        setTransferDraft(null);
+        await deleteTransfer(transferId);
+        await refresh();
+        notify("Transfer deleted.");
+      }
+    });
   };
 
   const closeDebtPayment = () => {
@@ -731,6 +869,10 @@ export function IOMoneyApp() {
         setEditingDebt(null);
         return true;
       }
+      if (transferDraft) {
+        setTransferDraft(null);
+        return true;
+      }
       if (draft) {
         requestCloseEditor();
         return true;
@@ -771,7 +913,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab]);
+  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1263,6 +1405,8 @@ export function IOMoneyApp() {
           onOpenDebts={openDebtsWithDirection}
           onOpenCashflow={() => setTab("cashflow")}
           onOpenCategories={() => openCategoriesForPeriod(dashboardPeriod, "dashboard")}
+          reviewCount={reviewCount}
+          onOpenReview={() => setTab("review")}
           scrollOffset={scrollOffsets.current.dashboard}
           onScrollOffsetChange={(offset) => saveScrollOffset("dashboard", offset)}
         />
@@ -1293,6 +1437,7 @@ export function IOMoneyApp() {
           budgets={budgetStatuses}
           accounts={accountBalances}
           recurringRules={recurringRules}
+          upcomingRecurring={upcomingRecurring}
           backups={backupSnapshots}
           reminders={debtReminders}
           monthOptions={monthOptions}
@@ -1461,8 +1606,26 @@ export function IOMoneyApp() {
             refreshMaintenance();
             setTab("undo");
           }}
+          reviewCount={reviewCount}
+          onOpenReview={() => setTab("review")}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
+        />
+      ) : null}
+
+      {tab === "review" ? (
+        <LegacyReviewScreen
+          onBack={() => {
+            refreshReviewCount();
+            setTab("dashboard");
+          }}
+          onChanged={async () => {
+            await refresh();
+            await refreshReviewCount();
+          }}
+          notify={notify}
+          scrollOffset={scrollOffsets.current.review}
+          onScrollOffsetChange={(offset) => saveScrollOffset("review", offset)}
         />
       ) : null}
 
@@ -1500,6 +1663,16 @@ export function IOMoneyApp() {
         onCreateCategory={createCategory}
         onClose={requestCloseEditor}
         onSave={saveDraft}
+      />
+      <TransferModal
+        visible={Boolean(transferDraft)}
+        draft={transferDraft}
+        accounts={accountBalances.map((account) => account.name)}
+        busy={busy}
+        onChange={setTransferDraft}
+        onClose={() => setTransferDraft(null)}
+        onSave={saveTransferDraft}
+        onDelete={deleteTransferDraft}
       />
       <DebtEditorModal
         visible={Boolean(debtDraft)}
@@ -1541,6 +1714,7 @@ export function IOMoneyApp() {
             ]}
           >
             <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
+            <SpeedDialAction icon="swap" title="Transfer" subtitle="Move money between your accounts" onPress={openTransferCreate} />
             <SpeedDialAction icon="people" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
           </Animated.View>
           {/* The tab bar again, above the backdrop, so it stays visible and usable while the menu is open. */}
@@ -1610,7 +1784,8 @@ function transactionInputFromSmartDraft(smartDraft: SmartNoteDraft): Transaction
     reportGroup: result.reportGroup,
     debtId: null,
     account: result.account,
-    currency: result.currency,
+    // The app is VND only.
+    currency: "VND",
     date: result.date,
     event: result.event,
     excludeReport: result.excludeReport,

@@ -18,6 +18,7 @@ import {
   listMonths,
   listBudgetStatuses,
   listRecurringRules,
+  listUpcomingRecurring,
   listTransactions,
   listTransactionsForPeriod
 } from "../../data/db";
@@ -39,7 +40,8 @@ import {
   RecurringRule,
   ReportOverview,
   Transaction,
-  TransactionFilter
+  TransactionFilter,
+  UpcomingRecurringRow
 } from "../../domain/types";
 
 export const EMPTY_FILTER: TransactionFilter = {
@@ -82,6 +84,7 @@ export function useLedgerData(notify: (message: string) => void) {
   const [budgetStatuses, setBudgetStatuses] = useState<BudgetStatus[]>([]);
   const [accountBalances, setAccountBalances] = useState<AccountBalance[]>([]);
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
+  const [upcomingRecurring, setUpcomingRecurring] = useState<UpcomingRecurringRow[]>([]);
   const [backupSnapshots, setBackupSnapshots] = useState<BackupSnapshot[]>([]);
   const [debtReminders, setDebtReminders] = useState<DebtReminder[]>([]);
   const [reportOverview, setReportOverview] = useState<ReportOverview | null>(null);
@@ -107,6 +110,7 @@ export function useLedgerData(notify: (message: string) => void) {
       budgets,
       accounts,
       rules,
+      upcoming,
       backups,
       reminders,
       overview
@@ -128,6 +132,7 @@ export function useLedgerData(notify: (message: string) => void) {
       listBudgetStatuses(dashboardPeriod.mode === "month" && dashboardPeriod.month !== "all" ? dashboardPeriod.month : undefined),
       listAccountBalances(),
       listRecurringRules(),
+      listUpcomingRecurring(),
       listBackupSnapshots(),
       listDebtReminders(),
       getReportOverview()
@@ -150,6 +155,7 @@ export function useLedgerData(notify: (message: string) => void) {
     setBudgetStatuses(budgets);
     setAccountBalances(accounts);
     setRecurringRules(rules);
+    setUpcomingRecurring(upcoming);
     setBackupSnapshots(backups);
     setDebtReminders(reminders);
     setReportOverview(overview);
@@ -205,6 +211,7 @@ export function useLedgerData(notify: (message: string) => void) {
     budgetStatuses,
     accountBalances,
     recurringRules,
+    upcomingRecurring,
     backupSnapshots,
     debtReminders,
     reportOverview,

@@ -23,6 +23,8 @@ export type DbTransaction = {
   debt_payment_id?: number | null;
   debt_payment_uid?: string | null;
   debt_payment_record_cash_flow?: number | null;
+  transfer_id?: string | null;
+  recurring_rule_id?: number | null;
   account: string;
   currency: string;
   date: string;
@@ -76,13 +78,9 @@ export function applyTransactionFilter(filter: TransactionFilter, where: string[
   }
 
   if (filter.scope === "operating") {
-    where.push(
-      `(
-        (debt_id IS NULL AND report_group NOT IN (${DEBT_REPORT_GROUPS.map(() => "?").join(", ")}))
-        OR ${recordedDebtPaymentCondition("transactions")}
-      )`
-    );
-    params.push(...DEBT_REPORT_GROUPS, ...DEBT_PAYMENT_REPORT_GROUPS);
+    // Debt money is its own cashflow, so the operating view leaves all of it out.
+    where.push(`(debt_id IS NULL AND report_group NOT IN (${DEBT_REPORT_GROUPS.map(() => "?").join(", ")}))`);
+    params.push(...DEBT_REPORT_GROUPS);
   }
   if (filter.scope === "debt") {
     where.push(`(debt_id IS NOT NULL OR report_group IN (${DEBT_REPORT_GROUPS.map(() => "?").join(", ")}))`);
@@ -142,6 +140,8 @@ export function fromDb(row: DbTransaction): Transaction {
     debtPaymentId,
     debtPaymentUid: isRecordedDebtPayment ? row.debt_payment_uid ?? null : null,
     debtPaymentRecordCashFlow: isRecordedDebtPayment ? true : null,
+    transferId: row.transfer_id ?? null,
+    recurringRuleId: row.recurring_rule_id ?? null,
     account: row.account,
     currency: row.currency,
     date: row.date,
