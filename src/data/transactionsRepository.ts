@@ -1,34 +1,30 @@
-import { isDebtPaymentReportGroup, isDebtReportGroup, normalizeReportGroup, signedDebtTransactionAmount } from "../domain/reportGroup";
+import { isLegacyDebtReportGroup, legacyDebtSignedAmount, normalizeReportGroup } from "../domain/reportGroup";
 import { CsvTransaction, ImportResult, NativeCsvTransaction, PeriodFilter, ReportGroup, Transaction, TransactionFilter, TransactionInput, TransactionSort } from "../domain/types";
 import { csvDateToKey, monthKeyFromDate } from "./csv";
 import { database } from "./database";
-import { refreshDebtStatusesInside } from "./debtConsistency";
-import { listDebtOnlyPaymentLedgerEntries, sortLedgerEntries } from "./debtLedgerRepository";
+import { deleteDebtPaymentsInside } from "./debtRepository";
 import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from "./maintenanceRepository";
 import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DATE_KEY } from "./queryHelpers";
+import { expandTransferIdsInside } from "./transferRepository";
+import { t } from "../i18n";
 
 const ACCOUNT_DEFAULT = "Cash";
 const TRANSACTION_ORDER = `${SQL_DATE_KEY} DESC, created_at DESC, id DESC`;
 const NATIVE_TRANSACTION_ORDER = "substr(t.date, 7, 4) || '-' || substr(t.date, 4, 2) || '-' || substr(t.date, 1, 2) DESC, t.created_at DESC, t.id DESC";
+/** Debt facts shown on a row: who the debt is with, its direction and kind (from the opening debt or the payment's debt). */
+const DEBT_OF_ROW = (t: string) => `COALESCE(${t}.debt_id, (SELECT p.debt_id FROM debt_payments p WHERE p.id = ${t}.debt_payment_id))`;
 const TRANSACTION_SELECT = `
   transactions.*,
   (SELECT d.uid FROM debts d WHERE d.id = transactions.debt_id) AS debt_uid,
-  (SELECT p.uid
-   FROM debt_payments p
-   WHERE p.id = transactions.debt_payment_id
-     AND p.transaction_id = transactions.id
-     AND p.deleted_at IS NULL) AS debt_payment_uid,
-  (SELECT p.record_cash_flow
-   FROM debt_payments p
-   WHERE p.id = transactions.debt_payment_id
-     AND p.transaction_id = transactions.id
-     AND p.deleted_at IS NULL) AS debt_payment_record_cash_flow
+  (SELECT p.uid FROM debt_payments p WHERE p.id = transactions.debt_payment_id) AS debt_payment_uid,
+  (SELECT c.name FROM debts d JOIN counterparties c ON c.id = d.counterparty_id WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_counterparty_name,
+  (SELECT d.direction FROM debts d WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_direction,
+  (SELECT d.kind FROM debts d WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_kind
 `;
 const TRANSACTION_SELECT_ALIAS = `
   t.*,
   d.uid AS debt_uid,
-  CASE WHEN p.transaction_id = t.id AND p.deleted_at IS NULL THEN p.uid ELSE NULL END AS debt_payment_uid,
-  CASE WHEN p.transaction_id = t.id AND p.deleted_at IS NULL THEN p.record_cash_flow ELSE NULL END AS debt_payment_record_cash_flow
+  p.uid AS debt_payment_uid
 `;
 
 export async function importTransactions(rows: CsvTransaction[]): Promise<ImportResult> {
@@ -123,13 +119,9 @@ export async function listTransactions(filter: TransactionFilter, limit = 500): 
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      ORDER BY ${transactionOrder(filter.sort)}
      LIMIT ?`,
-    [...params, filter.scope === "debt" ? limit * 2 : limit]
+    [...params, limit]
   );
-  const transactions = rows.map(fromDb);
-  if (filter.scope !== "debt") return transactions.slice(0, limit);
-
-  const debtOnlyPayments = await listDebtOnlyPaymentLedgerEntries(filter);
-  return sortLedgerEntries([...transactions, ...debtOnlyPayments], filter.sort).slice(0, limit);
+  return rows.map(fromDb).slice(0, limit);
 }
 
 export async function listTransactionsForPeriod(period: PeriodFilter, limit = 500): Promise<Transaction[]> {
@@ -182,11 +174,19 @@ export async function allTransactionsForNativeExport(): Promise<Transaction[]> {
 
 export async function importNativeTransactions(rows: NativeCsvTransaction[]): Promise<ImportResult> {
   const db = await database();
+  let result!: Awaited<Promise<ImportResult>>;
+  await db.withTransactionAsync(async () => {
+    result = await importNativeTransactionsInside(db, rows);
+  });
+  return result;
+}
+
+export async function importNativeTransactionsInside(db: Awaited<ReturnType<typeof database>>, rows: NativeCsvTransaction[]): Promise<ImportResult> {
   const invalidRows: ImportResult["invalidRows"] = [];
   let inserted = 0;
   let skippedDuplicates = 0;
 
-  await db.withTransactionAsync(async () => {
+  {
     for (let i = 0; i < rows.length; i += 1) {
       const row = rows[i];
       try {
@@ -197,9 +197,10 @@ export async function importNativeTransactions(rows: NativeCsvTransaction[]): Pr
         }
         const result = await db.runAsync(
           `INSERT INTO transactions
-            (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM debts WHERE uid = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (uid, external_id, note, amount, category, report_group, debt_id, transfer_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM debts WHERE uid = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(uid) DO UPDATE SET
+             transfer_id = excluded.transfer_id,
              external_id = excluded.external_id,
              note = excluded.note,
              amount = excluded.amount,
@@ -219,10 +220,11 @@ export async function importNativeTransactions(rows: NativeCsvTransaction[]): Pr
             row.uid,
             row.externalId,
             row.note,
-            row.amount,
+            isLegacyDebtReportGroup(row.reportGroup) ? legacyDebtSignedAmount(row.reportGroup, row.amount) : row.amount,
             row.category,
             normalizeReportGroup(row.amount, row.category, row.reportGroup),
-            row.debtUid ?? null,
+            row.debtPaymentUid ? null : row.debtUid ?? null,
+            row.transferId ?? null,
             row.account,
             row.currency,
             row.date,
@@ -240,7 +242,7 @@ export async function importNativeTransactions(rows: NativeCsvTransaction[]): Pr
         invalidRows.push({ row: i + 2, reason: error instanceof Error ? error.message : "insert failed" });
       }
     }
-  });
+  }
 
   return { inserted, skippedDuplicates, invalidRows };
 }
@@ -250,11 +252,16 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
   const now = new Date().toISOString();
   const { amount, reportGroup } = await normalizeTransactionForSave(db, input, id);
   if (id) {
-    const linkedPayment = await db.getFirstAsync<{ debt_payment_id: number | null; debt_id: number | null }>(
-      "SELECT debt_payment_id, debt_id FROM transactions WHERE id = ?",
+    const linkedPayment = await db.getFirstAsync<{ debt_payment_id: number | null; debt_id: number | null; transfer_id: string | null }>(
+      "SELECT debt_payment_id, debt_id, transfer_id FROM transactions WHERE id = ?",
       [id]
     );
-    await captureTransactionUndoInside(db, "update", id, `Edited ${input.note || "transaction"}`);
+    // Editing one leg alone would unbalance the pair; transfers are edited as a whole.
+    if (linkedPayment?.transfer_id) throw new Error(t("This row is part of a transfer. Edit it from the transfer form."));
+    // Debt rows follow their debt or payment; they change from the Debts page.
+    if (linkedPayment?.debt_payment_id) throw new Error(t("This row is a debt payment. Edit the payment from Debts."));
+    if (linkedPayment?.debt_id) throw new Error(t("This row opened a debt. Edit the debt from Debts."));
+    await captureTransactionUndoInside(db, "update", id, t("Edited {{name}}", { name: input.note || t("transaction") }));
     await db.runAsync(
       `UPDATE transactions
        SET external_id = ?, note = ?, amount = ?, category = ?, account = ?, currency = ?,
@@ -277,24 +284,6 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
         id
       ]
     );
-    const isPaymentCashFlow = isDebtPaymentReportGroup(reportGroup);
-    if (linkedPayment?.debt_payment_id && isPaymentCashFlow) {
-      await db.runAsync(
-        `UPDATE debt_payments
-         SET amount = ?, date = ?, note = ?, account = ?, record_cash_flow = 1, transaction_id = ?, updated_at = ?, deleted_at = NULL
-         WHERE id = ?`,
-        [Math.abs(amount), input.date, input.note, input.account, id, now, linkedPayment.debt_payment_id]
-      );
-      if (linkedPayment.debt_id) await refreshDebtStatusesInside(db, [linkedPayment.debt_id], now);
-    } else if (linkedPayment?.debt_payment_id) {
-      await db.runAsync("UPDATE debt_payments SET deleted_at = ?, transaction_id = NULL, updated_at = ? WHERE id = ?", [
-        now,
-        now,
-        linkedPayment.debt_payment_id
-      ]);
-      await db.runAsync("UPDATE transactions SET debt_payment_id = NULL WHERE id = ?", [id]);
-      if (linkedPayment.debt_id) await refreshDebtStatusesInside(db, [linkedPayment.debt_id], now);
-    }
     return id;
   } else {
     const result = await db.runAsync(
@@ -319,52 +308,19 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
         now
       ]
     );
-    if (result.lastInsertRowId) await captureTransactionCreateUndoInside(db, [result.lastInsertRowId], `Added ${input.note || "transaction"}`);
+    if (result.lastInsertRowId) await captureTransactionCreateUndoInside(db, [result.lastInsertRowId], t("Added {{name}}", { name: input.note || t("transaction") }));
     return result.lastInsertRowId ? Number(result.lastInsertRowId) : null;
   }
 }
 
 async function normalizeTransactionForSave(
-  db: Awaited<ReturnType<typeof database>>,
+  _db: Awaited<ReturnType<typeof database>>,
   input: TransactionInput,
-  id?: number
+  _id?: number
 ): Promise<{ amount: number; reportGroup: ReportGroup }> {
-  if (!input.debtId) {
-    return {
-      amount: input.amount,
-      reportGroup: normalizeReportGroup(input.amount, input.category, input.reportGroup)
-    };
-  }
-
-  if (isDebtReportGroup(input.reportGroup)) {
-    return {
-      amount: signedDebtTransactionAmount(input.reportGroup, input.amount),
-      reportGroup: input.reportGroup
-    };
-  }
-
-  if (!id) throw new Error("Debt transaction report group is invalid.");
-
-  const existing = await db.getFirstAsync<{ report_group: ReportGroup | null; debt_id: number | null; direction: "lent" | "borrowed" | null }>(
-    `SELECT t.report_group, t.debt_id, d.direction
-     FROM transactions t
-     LEFT JOIN debts d ON d.id = t.debt_id
-     WHERE t.id = ?`,
-    [id]
-  );
-  if (!existing?.debt_id || !existing.direction) throw new Error("Debt transaction is no longer linked to a debt.");
-  if (isDebtReportGroup(existing.report_group)) {
-    return {
-      amount: signedDebtTransactionAmount(existing.report_group, input.amount),
-      reportGroup: existing.report_group
-    };
-  }
-
-  const reportGroup: ReportGroup = input.amount < 0 ? (existing.direction === "lent" ? "loan_out" : "debt_payment") : existing.direction === "lent" ? "loan_repayment" : "borrowed";
-  return {
-    amount: signedDebtTransactionAmount(reportGroup, input.amount),
-    reportGroup
-  };
+  // Rows saved from the editor are never debt rows (those are written by the debt code).
+  const reportGroup = normalizeReportGroup(input.amount, input.category, input.reportGroup === "debt" ? null : input.reportGroup);
+  return { amount: input.amount, reportGroup };
 }
 
 export async function createTransactions(inputs: TransactionInput[]) {
@@ -397,7 +353,7 @@ export async function createTransactions(inputs: TransactionInput[]) {
       );
       if (result.changes > 0 && result.lastInsertRowId) createdIds.push(result.lastInsertRowId);
     }
-    await captureTransactionCreateUndoInside(db, createdIds, createdIds.length > 1 ? `Added ${createdIds.length} recurring transactions` : "Added transaction");
+    await captureTransactionCreateUndoInside(db, createdIds, createdIds.length > 1 ? t("Added {{count}} recurring transactions", { count: createdIds.length }) : t("Added transaction"));
   });
 }
 
@@ -408,9 +364,9 @@ export async function moveTransactionsToCategory(ids: number[], category: string
   const incomeReportGroup = normalizeReportGroup(1, category);
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
-      await captureTransactionUndoInside(db, "update", id, `Moved transaction to ${category}`);
+      await captureTransactionUndoInside(db, "update", id, t("Moved transaction to {{category}}", { category }));
       await db.runAsync(
-        "UPDATE transactions SET category = ?, report_group = CASE WHEN debt_id IS NOT NULL THEN report_group WHEN amount < 0 THEN 'expense' ELSE ? END, updated_at = ? WHERE id = ?",
+        "UPDATE transactions SET category = ?, report_group = CASE WHEN amount < 0 THEN 'expense' ELSE ? END, updated_at = ? WHERE id = ? AND debt_id IS NULL AND debt_payment_id IS NULL AND transfer_id IS NULL",
         [category, incomeReportGroup, now, id]
       );
     }
@@ -423,62 +379,39 @@ export async function markTransactionsImportant(ids: number[], important: boolea
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
-      await captureTransactionUndoInside(db, "update", id, important ? "Marked important" : "Removed important");
+      await captureTransactionUndoInside(db, "update", id, important ? t("Marked important") : t("Removed important"));
       await db.runAsync("UPDATE transactions SET important = ?, updated_at = ? WHERE id = ?", [important ? 1 : 0, now, id]);
     }
   });
 }
 
-export async function deleteTransactions(ids: number[]) {
-  if (ids.length === 0) return;
+export async function deleteTransactions(requestedIds: number[]) {
+  if (requestedIds.length === 0) return;
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
-    const affectedDebtIds = await linkedDebtIdsForTransactions(db, ids);
-    for (const id of ids) {
-      await captureTransactionUndoInside(db, "delete", id, "Deleted transaction");
+    // Deleting one leg of a transfer deletes both.
+    const ids = await expandTransferIdsInside(db, requestedIds);
+    const linked = await db.getAllAsync<{ id: number; debt_id: number | null; debt_payment_id: number | null }>(
+      `SELECT id, debt_id, debt_payment_id FROM transactions WHERE id IN (${ids.map(() => "?").join(", ")})`,
+      ids
+    );
+    if (linked.some((row) => row.debt_id !== null)) {
+      throw new Error(t("A selected row opened a debt. Delete that debt from Debts instead."));
     }
-    await unlinkDebtPaymentsForTransactionsInside(db, ids, now);
+    // A debt payment's row goes together with the payment (Undo restores both).
+    const paymentIds = linked.map((row) => row.debt_payment_id).filter((id): id is number => id !== null);
+    await deleteDebtPaymentsInside(db, paymentIds, now);
     for (const id of ids) {
+      if (linked.find((row) => row.id === id)?.debt_payment_id) continue;
+      await captureTransactionUndoInside(db, "delete", id, t("Deleted transaction"));
       await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
     }
-    await refreshDebtStatusesInside(db, affectedDebtIds, now);
   });
 }
 
 export async function deleteTransaction(id: number) {
-  const db = await database();
-  const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    const affectedDebtIds = await linkedDebtIdsForTransactions(db, [id]);
-    await captureTransactionUndoInside(db, "delete", id, "Deleted transaction");
-    await unlinkDebtPaymentsForTransactionsInside(db, [id], now);
-    await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
-    await refreshDebtStatusesInside(db, affectedDebtIds, now);
-  });
-}
-
-async function linkedDebtIdsForTransactions(db: Awaited<ReturnType<typeof database>>, ids: number[]) {
-  if (ids.length === 0) return [];
-  const rows = await db.getAllAsync<{ debt_id: number }>(
-    `SELECT DISTINCT debt_id
-     FROM transactions
-     WHERE id IN (${ids.map(() => "?").join(", ")})
-       AND debt_id IS NOT NULL
-       AND deleted_at IS NULL`,
-    ids
-  );
-  return rows.map((row) => row.debt_id);
-}
-
-async function unlinkDebtPaymentsForTransactionsInside(db: Awaited<ReturnType<typeof database>>, ids: number[], now: string) {
-  if (ids.length === 0) return;
-  await db.runAsync(
-    `UPDATE debt_payments
-     SET record_cash_flow = 0, transaction_id = NULL, updated_at = ?
-     WHERE transaction_id IN (${ids.map(() => "?").join(", ")})`,
-    [now, ...ids]
-  );
+  await deleteTransactions([id]);
 }
 
 export async function clearTransactions() {

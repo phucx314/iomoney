@@ -1,12 +1,28 @@
 import { CashflowTrendPoint, CategorySummary, LedgerFilterSummary, MonthlySummary, PeriodFilter, ReportOverview, TransactionFilter } from "../domain/types";
 import { database } from "./database";
-import {
-  applyTransactionFilter,
-  periodCondition,
-  periodLabel,
-  recordedDebtPaymentCondition
-} from "./queryHelpers";
-import { listDebtOnlyPaymentLedgerEntries } from "./debtLedgerRepository";
+import { applyTransactionFilter, periodCondition, periodLabel } from "./queryHelpers";
+
+/**
+ * What reports count.
+ *
+ * - Rows marked "Exclude from report" are never counted (account balances still are).
+ * - Both legs of a paired transfer move money between the user's own accounts: neither
+ *   income nor expense.
+ * - Cash debt money (lending, borrowing, repayments; report group "debt") is its own
+ *   debt cashflow, never income or expense. Payments of pay-later debts are real
+ *   income / expense rows and count as such, on the day they are paid.
+ * - Old rows still marked "transfer" but never paired keep counting as income until the
+ *   user reviews them, so no number changes behind their back.
+ */
+const COUNTED = "deleted_at IS NULL AND exclude_report = 0";
+const INCOME_GROUPS = "('income', 'gift', 'refund', 'transfer')";
+const OPERATING = `${COUNTED} AND transfer_id IS NULL AND report_group IN ('income', 'gift', 'refund', 'transfer', 'expense')`;
+/** Row-level form of OPERATING for use inside CASE (the WHERE already applies COUNTED). */
+const OPERATING_ROW = "(transfer_id IS NULL AND report_group IN ('income', 'gift', 'refund', 'transfer', 'expense'))";
+const IS_INFLOW = `(amount > 0 AND report_group IN ${INCOME_GROUPS})`;
+const IS_OUTFLOW = "(amount < 0 AND report_group = 'expense')";
+const IS_DEBT_IN = "(report_group = 'debt' AND amount > 0)";
+const IS_DEBT_OUT = "(report_group = 'debt' AND amount < 0)";
 
 export async function getMonthlySummary(month: string): Promise<MonthlySummary> {
   return getPeriodSummary({ mode: "month", month });
@@ -15,57 +31,44 @@ export async function getMonthlySummary(month: string): Promise<MonthlySummary> 
 export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySummary> {
   const db = await database();
   const periodWhere = periodCondition(period);
-  const recordedDebtPayment = recordedDebtPaymentCondition("transactions");
   const row = await db.getFirstAsync<{
     income: number | null;
     gift: number | null;
     refund: number | null;
     transfer: number | null;
-    debt_cash_in: number | null;
     total_inflow: number | null;
     expense: number | null;
+    debt_cash_in: number | null;
     debt_cash_out: number | null;
     count: number;
   }>(
     `SELECT
-       SUM(CASE WHEN amount > 0 AND report_group = 'income' THEN amount ELSE 0 END) AS income,
-       SUM(CASE WHEN amount > 0 AND report_group = 'gift' THEN amount ELSE 0 END) AS gift,
-       SUM(CASE WHEN amount > 0 AND report_group = 'refund' THEN amount ELSE 0 END) AS refund,
-       SUM(CASE WHEN amount > 0 AND report_group = 'transfer' THEN amount ELSE 0 END) AS transfer,
-       SUM(CASE WHEN amount > 0 AND ${recordedDebtPayment} THEN amount ELSE 0 END) AS debt_cash_in,
-       SUM(CASE WHEN amount > 0 AND (report_group IN ('income', 'gift', 'refund', 'transfer') OR ${recordedDebtPayment}) THEN amount ELSE 0 END) AS total_inflow,
-       SUM(CASE WHEN amount < 0 AND (report_group = 'expense' OR ${recordedDebtPayment}) THEN ABS(amount) ELSE 0 END) AS expense,
-       SUM(CASE WHEN amount < 0 AND ${recordedDebtPayment} THEN ABS(amount) ELSE 0 END) AS debt_cash_out,
+       SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'income' THEN amount ELSE 0 END) AS income,
+       SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'gift' THEN amount ELSE 0 END) AS gift,
+       SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'refund' THEN amount ELSE 0 END) AS refund,
+       SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'transfer' THEN amount ELSE 0 END) AS transfer,
+       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_INFLOW} THEN amount ELSE 0 END) AS total_inflow,
+       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense,
+       SUM(CASE WHEN ${IS_DEBT_IN} THEN ABS(amount) ELSE 0 END) AS debt_cash_in,
+       SUM(CASE WHEN ${IS_DEBT_OUT} THEN ABS(amount) ELSE 0 END) AS debt_cash_out,
        COUNT(*) AS count
      FROM transactions
-     WHERE deleted_at IS NULL ${periodWhere.where ? `AND ${periodWhere.where}` : ""}`,
-    [
-      ...debtPaymentGroupParams(),
-      ...debtPaymentGroupParams(),
-      ...debtPaymentGroupParams(),
-      ...debtPaymentGroupParams(),
-      ...periodWhere.params
-    ]
+     WHERE ${COUNTED} ${periodWhere.where ? `AND ${periodWhere.where}` : ""}`,
+    periodWhere.params
   );
-  const income = row?.income ?? 0;
-  const gift = row?.gift ?? 0;
-  const refund = row?.refund ?? 0;
-  const transfer = row?.transfer ?? 0;
-  const debtCashIn = row?.debt_cash_in ?? 0;
   const totalInflow = row?.total_inflow ?? 0;
   const expense = row?.expense ?? 0;
-  const debtCashOut = row?.debt_cash_out ?? 0;
   return {
     month: periodLabel(period),
-    income,
-    gift,
-    refund,
-    transfer,
-    debtCashIn,
+    income: row?.income ?? 0,
+    gift: row?.gift ?? 0,
+    refund: row?.refund ?? 0,
+    transfer: row?.transfer ?? 0,
     totalInflow,
     expense,
-    debtCashOut,
     net: totalInflow - expense,
+    debtCashIn: row?.debt_cash_in ?? 0,
+    debtCashOut: row?.debt_cash_out ?? 0,
     count: row?.count ?? 0
   };
 }
@@ -76,7 +79,6 @@ export async function getCategorySummary(month: string): Promise<CategorySummary
 
 export async function getCashflowTrend(limit: number | null = 6): Promise<CashflowTrendPoint[]> {
   const db = await database();
-  const recordedDebtPayment = recordedDebtPaymentCondition("transactions");
   const rows = await db.getAllAsync<{
     month: string;
     cash_in: number | null;
@@ -85,15 +87,15 @@ export async function getCashflowTrend(limit: number | null = 6): Promise<Cashfl
   }>(
     `SELECT
        substr(date, 7, 4) || '-' || substr(date, 4, 2) AS month,
-       SUM(CASE WHEN amount > 0 AND (report_group IN ('income', 'gift', 'refund', 'transfer') OR ${recordedDebtPayment}) THEN amount ELSE 0 END) AS cash_in,
-       SUM(CASE WHEN amount < 0 AND (report_group = 'expense' OR ${recordedDebtPayment}) THEN ABS(amount) ELSE 0 END) AS cash_out,
+       SUM(CASE WHEN ${IS_INFLOW} THEN amount ELSE 0 END) AS cash_in,
+       SUM(CASE WHEN ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS cash_out,
        COUNT(*) AS count
      FROM transactions
-     WHERE deleted_at IS NULL
+     WHERE ${OPERATING}
      GROUP BY month
      ORDER BY month DESC
      ${limit === null ? "" : "LIMIT ?"}`,
-    [...debtPaymentGroupParams(), ...debtPaymentGroupParams(), ...(limit === null ? [] : [limit])]
+    limit === null ? [] : [limit]
   );
 
   return rows
@@ -114,18 +116,16 @@ export async function getCashflowTrend(limit: number | null = 6): Promise<Cashfl
 export async function getCategorySummaryForPeriod(period: PeriodFilter): Promise<CategorySummary[]> {
   const db = await database();
   const periodWhere = periodCondition(period);
-  const recordedDebtPayment = recordedDebtPaymentCondition("transactions");
   const rows = await db.getAllAsync<CategorySummary>(
     `SELECT category, SUM(ABS(amount)) AS amount, COUNT(*) AS count, 'expense' AS flow
      FROM transactions
-     WHERE deleted_at IS NULL
-       AND amount < 0
-       AND (report_group = 'expense' OR ${recordedDebtPayment})
+     WHERE ${OPERATING}
+       AND ${IS_OUTFLOW}
        ${periodWhere.where ? `AND ${periodWhere.where}` : ""}
      GROUP BY category
      ORDER BY amount DESC
      LIMIT 4`,
-    [...debtPaymentGroupParams(), ...periodWhere.params]
+    periodWhere.params
   );
   return rows;
 }
@@ -133,7 +133,6 @@ export async function getCategorySummaryForPeriod(period: PeriodFilter): Promise
 export async function getFullCategorySummaryForPeriod(period: PeriodFilter): Promise<CategorySummary[]> {
   const db = await database();
   const periodWhere = periodCondition(period);
-  const recordedDebtPayment = recordedDebtPaymentCondition("transactions");
   const rows = await db.getAllAsync<CategorySummary>(
     `SELECT
        category,
@@ -141,15 +140,12 @@ export async function getFullCategorySummaryForPeriod(period: PeriodFilter): Pro
        SUM(ABS(amount)) AS amount,
        COUNT(*) AS count
      FROM transactions
-     WHERE deleted_at IS NULL
-       AND (
-         report_group IN ('income', 'gift', 'refund', 'transfer', 'expense')
-         OR ${recordedDebtPayment}
-       )
+     WHERE ${OPERATING}
+       AND (${IS_INFLOW} OR ${IS_OUTFLOW})
        ${periodWhere.where ? `AND ${periodWhere.where}` : ""}
      GROUP BY flow, category
      ORDER BY flow ASC, amount DESC`,
-    [...debtPaymentGroupParams(), ...periodWhere.params]
+    periodWhere.params
   );
   return rows;
 }
@@ -170,16 +166,23 @@ export async function getLedgerFilterSummary(filter: TransactionFilter): Promise
     params
   );
 
-  const debtOnlyPayments = filter.scope === "debt" ? await listDebtOnlyPaymentLedgerEntries(filter) : [];
   return {
-    earned: (row?.earned ?? 0) + debtOnlyPayments.reduce((sum, entry) => sum + (entry.amount > 0 ? entry.amount : 0), 0),
-    spent: (row?.spent ?? 0) + debtOnlyPayments.reduce((sum, entry) => sum + (entry.amount < 0 ? entry.amount : 0), 0),
-    count: (row?.count ?? 0) + debtOnlyPayments.length
+    earned: row?.earned ?? 0,
+    spent: row?.spent ?? 0,
+    count: row?.count ?? 0
   };
 }
 
 export async function getReportOverview(): Promise<ReportOverview> {
+  const db = await database();
   const trend = await getCashflowTrend(null);
+  const debt = await db.getFirstAsync<{ debt_in: number | null; debt_out: number | null }>(
+    `SELECT
+       SUM(CASE WHEN ${IS_DEBT_IN} THEN ABS(amount) ELSE 0 END) AS debt_in,
+       SUM(CASE WHEN ${IS_DEBT_OUT} THEN ABS(amount) ELSE 0 END) AS debt_out
+     FROM transactions
+     WHERE ${COUNTED}`
+  );
   const totalCashIn = trend.reduce((sum, point) => sum + point.cashIn, 0);
   const totalCashOut = trend.reduce((sum, point) => sum + point.cashOut, 0);
   const records = trend.reduce((sum, point) => sum + point.count, 0);
@@ -191,13 +194,11 @@ export async function getReportOverview(): Promise<ReportOverview> {
     months: trend.length,
     totalCashIn,
     totalCashOut,
+    debtCashIn: debt?.debt_in ?? 0,
+    debtCashOut: debt?.debt_out ?? 0,
     net,
     averageMonthlyNet: trend.length > 0 ? net / trend.length : 0,
     bestMonth,
     weakestMonth
   };
-}
-
-function debtPaymentGroupParams() {
-  return ["loan_repayment", "debt_payment"];
 }

@@ -8,7 +8,6 @@ import {
   getReportOverview,
   initDb,
   listAccountBalances,
-  listBackupSnapshots,
   listCounterparties,
   listDebtPaymentHistory,
   listDebtReminders,
@@ -18,6 +17,7 @@ import {
   listMonths,
   listBudgetStatuses,
   listRecurringRules,
+  listUpcomingRecurring,
   listTransactions,
   listTransactionsForPeriod
 } from "../../data/db";
@@ -27,7 +27,6 @@ import {
   CategorySummary,
   CashflowTrendPoint,
   AccountBalance,
-  BackupSnapshot,
   BudgetStatus,
   Counterparty,
   DebtSummary,
@@ -39,8 +38,10 @@ import {
   RecurringRule,
   ReportOverview,
   Transaction,
-  TransactionFilter
+  TransactionFilter,
+  UpcomingRecurringRow
 } from "../../domain/types";
+import { loadSavedLanguage, t } from "../../i18n";
 
 export const EMPTY_FILTER: TransactionFilter = {
   query: "",
@@ -82,7 +83,7 @@ export function useLedgerData(notify: (message: string) => void) {
   const [budgetStatuses, setBudgetStatuses] = useState<BudgetStatus[]>([]);
   const [accountBalances, setAccountBalances] = useState<AccountBalance[]>([]);
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
-  const [backupSnapshots, setBackupSnapshots] = useState<BackupSnapshot[]>([]);
+  const [upcomingRecurring, setUpcomingRecurring] = useState<UpcomingRecurringRow[]>([]);
   const [debtReminders, setDebtReminders] = useState<DebtReminder[]>([]);
   const [reportOverview, setReportOverview] = useState<ReportOverview | null>(null);
   const monthOptions = useMemo(() => uniqueOptions(["all", ...months]), [months]);
@@ -107,7 +108,7 @@ export function useLedgerData(notify: (message: string) => void) {
       budgets,
       accounts,
       rules,
-      backups,
+      upcoming,
       reminders,
       overview
     ] = await Promise.all([
@@ -128,7 +129,7 @@ export function useLedgerData(notify: (message: string) => void) {
       listBudgetStatuses(dashboardPeriod.mode === "month" && dashboardPeriod.month !== "all" ? dashboardPeriod.month : undefined),
       listAccountBalances(),
       listRecurringRules(),
-      listBackupSnapshots(),
+      listUpcomingRecurring(),
       listDebtReminders(),
       getReportOverview()
     ]);
@@ -150,7 +151,7 @@ export function useLedgerData(notify: (message: string) => void) {
     setBudgetStatuses(budgets);
     setAccountBalances(accounts);
     setRecurringRules(rules);
-    setBackupSnapshots(backups);
+    setUpcomingRecurring(upcoming);
     setDebtReminders(reminders);
     setReportOverview(overview);
     // Home-screen widgets show this month's numbers: redraw them after every data change.
@@ -163,21 +164,23 @@ export function useLedgerData(notify: (message: string) => void) {
     try {
       setTransactions(await listTransactions(filter, ledgerLimit.current));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot load more transactions");
+      notify(error instanceof Error ? error.message : t("Cannot load more transactions"));
     }
   }, [filter, notify]);
 
   useEffect(() => {
-    initDb()
+    // The saved language first, so even the first screen and migration notes use it.
+    loadSavedLanguage()
+      .then(() => initDb())
       .then(() => setReady(true))
       .catch((error) => {
-        notify(error instanceof Error ? error.message : "Cannot initialize database");
+        notify(error instanceof Error ? error.message : t("Cannot initialize database"));
         setReady(true);
       });
   }, [notify]);
 
   useEffect(() => {
-    if (ready) refresh().catch((error) => notify(error instanceof Error ? error.message : "Refresh failed"));
+    if (ready) refresh().catch((error) => notify(error instanceof Error ? error.message : t("Refresh failed")));
   }, [notify, ready, refresh]);
 
   return {
@@ -205,7 +208,7 @@ export function useLedgerData(notify: (message: string) => void) {
     budgetStatuses,
     accountBalances,
     recurringRules,
-    backupSnapshots,
+    upcomingRecurring,
     debtReminders,
     reportOverview,
     monthOptions,

@@ -14,6 +14,8 @@ import { Transaction } from "../../../domain/types";
 import { EmptyState, Icon, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { FrostedFill } from "../../../shared/ui/frosted";
+import { formatNumber } from "../../../shared/format";
+import { t } from "../../../i18n";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -145,14 +147,14 @@ export function LedgerList({
         ListHeaderComponent={<View>{header}</View>}
         ListEmptyComponent={
           <View style={[styles.cardSide, styles.cardTop, styles.cardBottom]}>
-            <EmptyState variant="ledger" title="No matching transactions" text="Try another search or reset the filters." />
+            <EmptyState variant="ledger" title={t("No matching transactions")} text={t("Try another search or reset the filters.")} />
           </View>
         }
         ListFooterComponent={
           canLoadMore ? (
             <View style={[styles.cardSide, styles.cardBottom]}>
               <Text style={styles.footer}>
-                Showing {transactions.length.toLocaleString("en-US")} of {totalCount.toLocaleString("en-US")}
+                {t("Showing {{shown}} of {{total}}", { shown: formatNumber(transactions.length), total: formatNumber(totalCount) })}
               </Text>
             </View>
           ) : null
@@ -175,7 +177,7 @@ export function LedgerList({
       >
         <FrostedFill />
         <Icon name="arrow-up" size={16} color={theme.colors.accent} />
-        <Text style={styles.topButtonText}>Top</Text>
+        <Text style={styles.topButtonText}>{t("Top")}</Text>
       </AnimatedPressable>
     </View>
   );

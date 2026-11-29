@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { FlexWidget, SvgWidget, TextWidget, type ColorProp } from "react-native-android-widget";
+import { t } from "../i18n";
 import { compactVnd, formatSignedNumber } from "../shared/format";
 import { mixColor } from "../theme/color";
 import type { ThemePalette } from "../theme/types";
@@ -54,7 +55,7 @@ function AddButton({ palette, size }: { palette: ThemePalette; size: number }) {
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: ADD_URI }}
-      accessibilityLabel="Add transaction"
+      accessibilityLabel={t("Add transaction")}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c(k.onHero), alignItems: "center", justifyContent: "center" }}
     >
       <SvgWidget svg={iconSvg("add", k.heroStart, 2.6)} style={{ width: size * 0.55, height: size * 0.55 }} />
@@ -111,7 +112,7 @@ function Small({ data, palette }: { data: WidgetData; palette: ThemePalette }) {
     <Shell palette={palette} padding={10} row>
       <Mascot data={data} size={30} />
       <FlexWidget style={{ flex: 1, marginLeft: 8, justifyContent: "center" }}>
-        <TextWidget text={`Net · ${data.monthLabel.split(" ")[0]}`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
+        <TextWidget text={`${t("Net")} · ${data.monthLabel.split(" ")[0]}`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
         <TextWidget text={amount(data.net, 9)} maxLines={1} style={{ fontSize: 17, fontFamily: FONT.display, color: c(signColor(palette, data.net)) }} />
       </FlexWidget>
     </Shell>
@@ -128,7 +129,7 @@ function Square({ data, palette }: { data: WidgetData; palette: ThemePalette }) 
         <AddButton palette={palette} size={30} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1 }} />
-      <TextWidget text={`Net · ${data.monthLabel}`} maxLines={1} style={{ fontSize: 11, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
+      <TextWidget text={`${t("Net")} · ${data.monthLabel}`} maxLines={1} style={{ fontSize: 11, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
       <TextWidget text={amount(data.net, 10)} maxLines={1} style={{ fontSize: 24, fontFamily: FONT.display, color: c(signColor(palette, data.net)) }} />
       <FlexWidget style={{ flexDirection: "row", marginTop: 4 }}>
         <SvgWidget svg={iconSvg("arrow-down-circle", k.onHeroMuted)} style={{ width: 11, height: 11, marginRight: 3 }} />
@@ -146,7 +147,7 @@ function Strip({ data, palette }: { data: WidgetData; palette: ThemePalette }) {
     <Shell palette={palette} padding={10} row>
       <Mascot data={data} size={32} />
       <FlexWidget style={{ flex: 1, marginLeft: 10, justifyContent: "center" }}>
-        <TextWidget text={`Net · ${data.monthLabel}`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
+        <TextWidget text={`${t("Net")} · ${data.monthLabel}`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
         <TextWidget text={amount(data.net, 13)} maxLines={1} style={{ fontSize: 19, fontFamily: FONT.display, color: c(signColor(palette, data.net)) }} />
       </FlexWidget>
       <FlexWidget style={{ marginLeft: 8, marginRight: 10, justifyContent: "center", alignItems: "flex-end" }}>
@@ -167,21 +168,21 @@ function Wide({ data, palette, height }: { data: WidgetData; palette: ThemePalet
         <Mascot data={data} size={30} />
         <FlexWidget style={{ flex: 1, marginLeft: 8 }}>
           <TextWidget text="IOMoney" style={{ fontSize: 13, fontFamily: FONT.display, color: c(k.onHero) }} />
-          <TextWidget text={`${data.monthLabel} · ${data.count} records`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
+          <TextWidget text={`${data.monthLabel} · ${t("{{count}} records", { count: data.count })}`} maxLines={1} style={{ fontSize: 10, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
         </FlexWidget>
         <AddButton palette={palette} size={32} />
       </FlexWidget>
       <FlexWidget style={{ flex: 1 }} />
-      <TextWidget text="Net cashflow / VND" style={{ fontSize: 11, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
+      <TextWidget text={t("Net cashflow / VND")} style={{ fontSize: 11, fontFamily: FONT.bold, color: c(k.onHeroMuted) }} />
       <TextWidget text={amount(data.net, 16)} maxLines={1} style={{ fontSize: 26, fontFamily: FONT.display, color: c(signColor(palette, data.net)) }} />
       <FlexWidget style={{ flexDirection: "row", width: "match_parent", height: 42, marginTop: 6, flexGap: 8 }}>
-        <FlowChip palette={palette} label="INCOME" value={data.income} icon="arrow-down-circle" maxChars={14} />
-        <FlowChip palette={palette} label="EXPENSE" value={-data.expense} icon="arrow-up-circle" maxChars={14} />
+        <FlowChip palette={palette} label={t("Income").toUpperCase()} value={data.income} icon="arrow-down-circle" maxChars={14} />
+        <FlowChip palette={palette} label={t("Expense").toUpperCase()} value={-data.expense} icon="arrow-up-circle" maxChars={14} />
       </FlexWidget>
       {showLatest && data.latest ? (
         <FlexWidget style={{ flexDirection: "row", width: "match_parent", marginTop: 8 }}>
           <FlexWidget style={{ flex: 1, marginRight: 8 }}>
-            <TextWidget text={`Latest: ${data.latest.note || data.latest.category}`} maxLines={1} truncate="END" style={{ fontSize: 11, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
+            <TextWidget text={t("Latest: {{text}}", { text: data.latest.note || data.latest.category })} maxLines={1} truncate="END" style={{ fontSize: 11, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
           </FlexWidget>
           <TextWidget text={amount(data.latest.amount, 12)} maxLines={1} style={{ fontSize: 11, fontFamily: FONT.bold, color: c(signColor(palette, data.latest.amount)) }} />
         </FlexWidget>

@@ -10,11 +10,12 @@ import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
 import { LedgerScopeSwitch } from "../components/LedgerScopeSwitch";
 import { sortLabel, TransactionFilterSheet } from "../components/TransactionFilterSheet";
+import { t, tk } from "../../../i18n";
 
 const LEDGER_SECTION_TITLE: Record<TransactionFilter["scope"], string> = {
-  all: "All transactions",
-  operating: "Operating transactions",
-  debt: "Debt transactions"
+  all: tk("All transactions"),
+  operating: tk("Operating transactions"),
+  debt: tk("Debt transactions")
 };
 
 type TransactionsScreenProps = {
@@ -88,11 +89,11 @@ export function TransactionsScreen({
   const [searchText, setSearchText] = useState(filter.query);
   const periodSummary = filter.period.mode === "month" ? monthLabel(filter.period.month) : `${filter.period.startDate} - ${filter.period.endDate}`;
   const categorySummary =
-    filter.categories.length === 0 ? "All categories" : filter.categories.length <= 2 ? filter.categories.join(", ") : `${filter.categories.length} categories`;
+    filter.categories.length === 0 ? t("All categories") : filter.categories.length <= 2 ? filter.categories.join(", ") : t("{{count}} categories", { count: filter.categories.length });
   const debtScope = filter.scope === "debt";
   const outColor = debtScope ? colors.debtReceivable : colors.expense;
   const inColor = debtScope ? colors.debtPayable : colors.income;
-  const filterSummary = [LEDGER_SCOPE_LABEL[filter.scope], flowLabel(filter.flow, filter.scope), periodSummary, categorySummary, sortLabel(filter.sort)].join(" / ");
+  const filterSummary = [t(LEDGER_SCOPE_LABEL[filter.scope]), flowLabel(filter.flow, filter.scope), periodSummary, categorySummary, sortLabel(filter.sort)].join(" / ");
   const hasActiveFilters =
     filter.query.trim().length > 0 ||
     filter.scope !== "all" ||
@@ -120,9 +121,9 @@ export function TransactionsScreen({
   return (
     <View style={common.content}>
       <View style={styles.panel}>
-        <SearchBox value={searchText} onChangeText={setSearchText} placeholder="Search note, category, event" />
+        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search note, category, event")} />
         <LedgerScopeSwitch value={filter.scope} onChange={(scope) => setFilter({ ...filter, scope })} />
-        <FilterButton label="Filter" value={filterSummary} onPress={() => setFiltersOpen(true)} onReset={resetFilters} resetVisible={hasActiveFilters} />
+        <FilterButton label={t("Filter")} value={filterSummary} onPress={() => setFiltersOpen(true)} onReset={resetFilters} resetVisible={hasActiveFilters} />
         <BulkActionsToolbar
           selectedCount={selectedIds.length}
           selectedTransactionCount={selectedIds.filter((id) => id > 0).length}
@@ -156,11 +157,11 @@ export function TransactionsScreen({
         header={
           <>
             <View style={styles.summaryRow}>
-              <SummaryTile label={debtScope ? "Debt out" : "Cash out"} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
-              <SummaryTile label={debtScope ? "Debt in" : "Cash in"} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
+              <SummaryTile label={debtScope ? t("Debt out") : t("Cash out")} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
+              <SummaryTile label={debtScope ? t("Debt in") : t("Cash in")} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
             </View>
             <SectionHeader
-              title={LEDGER_SECTION_TITLE[filter.scope]}
+              title={t(LEDGER_SECTION_TITLE[filter.scope])}
               subtitle={`${ledgerSummary.count.toLocaleString("en-US")} ${ledgerSummary.count === 1 ? "record" : "records"} / ${periodSummary}`}
             />
           </>

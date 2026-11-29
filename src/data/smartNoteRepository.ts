@@ -1,5 +1,6 @@
 import { SmartNote, SmartNoteDraft, SmartNoteDraftStatus, SmartNoteStatus, SmartParseResult, SmartParserSettings } from "../domain/types";
 import { database } from "./database";
+import { t } from "../i18n";
 
 type DbSmartNote = {
   id: number;
@@ -90,7 +91,7 @@ export async function saveSmartNoteParse(content: string, settings: SmartParserS
   });
   const duplicateCount = await countSmartNoteDuplicates(contentHash, noteId);
   const note = (await listSmartNotes()).find((item) => item.id === noteId);
-  if (!note) throw new Error("Smart note was saved but cannot be loaded.");
+  if (!note) throw new Error(t("Smart note was saved but cannot be loaded."));
   return { note, duplicateCount };
 }
 
@@ -101,7 +102,7 @@ export async function updateSmartNoteParse(noteId: number, content: string, sett
     "SELECT COUNT(*) AS count FROM smart_note_drafts WHERE note_id = ? AND status = 'converted' AND deleted_at IS NULL",
     [noteId]
   );
-  if ((converted?.count ?? 0) > 0) throw new Error("Cannot edit a smart note after one of its drafts has been converted.");
+  if ((converted?.count ?? 0) > 0) throw new Error(t("Cannot edit a smart note after one of its drafts has been converted."));
   const normalizedContent = content.trim();
   await db.withTransactionAsync(async () => {
     await db.runAsync(

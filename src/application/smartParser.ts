@@ -91,7 +91,7 @@ async function parseWithOnlineProvider(text: string, settings: SmartParserSettin
               note: "string",
               amount: "number",
               category: "string",
-              reportGroup: "income|gift|refund|transfer|expense|loan_out|loan_repayment|borrowed|debt_payment",
+              reportGroup: "income|gift|refund|expense",
               account: "string",
               currency: "VND",
               date: "dd/MM/yyyy",
@@ -136,7 +136,12 @@ function normalizeOnlineTransaction(row: unknown, text: string, context: SmartPa
   const note = String(parsed.note || fallbackNote || text).trim();
   const textAmount = inferAmountForParsedItem(text, note);
   const category = normalizeKnownValue(String(parsed.category || inferCategory(normalizeText(text), context.categories, parsedAmount)), context.categories);
-  const reportGroup = isReportGroup(String(parsed.reportGroup)) ? String(parsed.reportGroup) as ReportGroup : normalizeReportGroup(parsedAmount, category);
+  // Smart notes make plain income / expense rows; debts and transfers have their own forms.
+  const parsedGroup = String(parsed.reportGroup);
+  const reportGroup =
+    isReportGroup(parsedGroup) && ["income", "gift", "refund", "expense"].includes(parsedGroup)
+      ? (parsedGroup as ReportGroup)
+      : normalizeReportGroup(parsedAmount, category);
   const amount = normalizeSignedAmount(textAmount ?? parsedAmount, reportGroup);
   const parsedAccount = String(parsed.account || "").trim();
   const inferredAccount = inferAccount(normalizeText(text), context.accounts, context.defaultAccount);
@@ -254,7 +259,7 @@ function inferAmountForParsedItem(text: string, label: string): number | null {
 
 function normalizeSignedAmount(amount: number, reportGroup: ReportGroup) {
   const absolute = Math.abs(amount);
-  if (["expense", "loan_out", "debt_payment"].includes(reportGroup)) return -absolute;
+  if (reportGroup === "expense") return -absolute;
   return absolute;
 }
 

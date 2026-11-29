@@ -2,6 +2,7 @@ import { ExtensionStorage } from "@bacons/apple-targets";
 import { Platform } from "react-native";
 import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import { initDb } from "../data/db";
+import { loadSavedLanguage } from "../i18n";
 import { compactVnd, formatSignedNumber } from "../shared/format";
 import type { ThemePalette } from "../theme/types";
 import { loadWidgetData, type WidgetData } from "./data";
@@ -19,6 +20,7 @@ const IOS_APP_GROUP = "group.com.local.iomoney";
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget }: WidgetTaskHandlerProps) {
   if (widgetAction === "WIDGET_DELETED" || widgetAction === "WIDGET_CLICK") return;
   await initDb();
+  await loadSavedLanguage();
   const data = await loadWidgetData();
   renderWidget(renderIOMoneyWidget(widgetInfo.widgetName, data, widgetInfo.height));
 }

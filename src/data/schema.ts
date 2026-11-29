@@ -1,5 +1,5 @@
 import { database } from "./database";
-import { reconcileDebtConsistencyInside } from "./debtConsistency";
+import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
   const db = await database();
@@ -48,39 +48,9 @@ export async function initDb() {
       updated_at TEXT NOT NULL,
       deleted_at TEXT
     );
-    CREATE TABLE IF NOT EXISTS debts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      uid TEXT NOT NULL UNIQUE,
-      counterparty_id INTEGER NOT NULL,
-      direction TEXT NOT NULL,
-      principal_amount REAL NOT NULL,
-      currency TEXT NOT NULL,
-      start_date TEXT NOT NULL,
-      due_date TEXT NOT NULL DEFAULT '',
-      note TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'open',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      deleted_at TEXT,
-      FOREIGN KEY(counterparty_id) REFERENCES counterparties(id)
-    );
+    ${DEBTS_TABLE_SQL("IF NOT EXISTS debts")};
     CREATE INDEX IF NOT EXISTS idx_debts_counterparty ON debts(counterparty_id);
-    CREATE TABLE IF NOT EXISTS debt_payments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      uid TEXT NOT NULL UNIQUE,
-      debt_id INTEGER NOT NULL,
-      amount REAL NOT NULL,
-      date TEXT NOT NULL,
-      note TEXT NOT NULL DEFAULT '',
-      account TEXT NOT NULL DEFAULT 'Cash',
-      record_cash_flow INTEGER NOT NULL DEFAULT 1,
-      transaction_id INTEGER,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      deleted_at TEXT,
-      FOREIGN KEY(debt_id) REFERENCES debts(id),
-      FOREIGN KEY(transaction_id) REFERENCES transactions(id)
-    );
+    ${DEBT_PAYMENTS_TABLE_SQL("IF NOT EXISTS debt_payments")};
     CREATE INDEX IF NOT EXISTS idx_debt_payments_debt ON debt_payments(debt_id, deleted_at);
     CREATE TABLE IF NOT EXISTS undo_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -181,6 +151,15 @@ export async function initDb() {
       FOREIGN KEY(transaction_id) REFERENCES transactions(id)
     );
     CREATE INDEX IF NOT EXISTS idx_smart_note_drafts_note ON smart_note_drafts(note_id, deleted_at);
+    CREATE TABLE IF NOT EXISTS legacy_review_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolution TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_legacy_review_items_open ON legacy_review_items(resolved_at, kind);
   `);
   await db.execAsync("DROP INDEX IF EXISTS idx_transactions_dedupe");
   await ensureColumn("transactions", "uid", "TEXT");
@@ -191,16 +170,33 @@ export async function initDb() {
   const addedReportGroup = await ensureColumn("transactions", "report_group", "TEXT NOT NULL DEFAULT 'income'");
   if (addedReportGroup) await backfillReportGroups();
   await ensureColumn("transactions", "deleted_at", "TEXT");
-  await repairInvalidReportGroups();
-  await reconcileDebtConsistencyInside(db);
+  // Both legs of a transfer between accounts share one transfer_id.
+  await ensureColumn("transactions", "transfer_id", "TEXT");
+  // Rows a recurring rule made (or adopted) point at it, so the rule never makes that date twice.
+  await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
+  // Backups: manual / auto / pre_restore, outcome, size, and the folder they were written to
+  // (NULL = old snapshot inside the app's own storage).
+  // Contacts: email, the phone's contact id (this device only), a copied photo, and when
+  // the person was last synced from contacts / reminded about a debt.
+  await ensureColumn("counterparties", "email", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("counterparties", "contact_id", "TEXT");
+  await ensureColumn("counterparties", "avatar_uri", "TEXT");
+  await ensureColumn("counterparties", "contact_synced_at", "TEXT");
+  await ensureColumn("counterparties", "last_reminded_at", "TEXT");
+  await ensureColumn("backup_snapshots", "kind", "TEXT NOT NULL DEFAULT 'manual'");
+  await ensureColumn("backup_snapshots", "status", "TEXT NOT NULL DEFAULT 'ok'");
+  await ensureColumn("backup_snapshots", "bytes", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
+  await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
+  await runPendingMigrations(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_debt_payment ON transactions(debt_payment_id)");
   await db.execAsync(
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_debt_payments_transaction ON debt_payments(transaction_id) WHERE transaction_id IS NOT NULL"
-  );
-  await db.execAsync(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_debt_payment_unique ON transactions(debt_payment_id) WHERE debt_payment_id IS NOT NULL"
   );
+  await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_transfer ON transactions(transfer_id) WHERE transfer_id IS NOT NULL");
+  await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_recurring ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL");
+  await runPendingMigrations(db);
 }
 
 async function ensureColumn(table: string, column: string, definition: string) {
@@ -233,15 +229,3 @@ async function backfillReportGroups() {
   `);
 }
 
-async function repairInvalidReportGroups() {
-  const db = await database();
-  await db.execAsync(`
-    UPDATE transactions
-    SET report_group = 'expense'
-    WHERE amount < 0 AND report_group NOT IN ('expense', 'loan_out', 'debt_payment');
-
-    UPDATE transactions
-    SET report_group = 'income'
-    WHERE amount > 0 AND (report_group IS NULL OR report_group = '' OR report_group = 'expense');
-  `);
-}

@@ -1,3 +1,4 @@
+import { t, tk } from "../i18n";
 import { IconName, isIconName } from "../shared/icons/glyphs";
 import { ReportGroup, Transaction, TransactionFilter } from "./types";
 
@@ -58,42 +59,43 @@ export const CATEGORY_ICON_CHOICES: AppIcon[] = [
 ];
 
 export const FLOW_LABEL: Record<TransactionFilter["flow"], string> = {
-  all: "All cashflow",
-  expense: "Cash out",
-  income: "Cash in"
+  all: tk("All cashflow"),
+  expense: tk("Cash out"),
+  income: tk("Cash in")
 };
 
 export const LEDGER_SCOPE_LABEL: Record<TransactionFilter["scope"], string> = {
-  all: "All",
-  operating: "Operating",
-  debt: "Debt"
+  all: tk("All"),
+  operating: tk("Operating"),
+  debt: tk("Debt")
 };
 
 export type TransactionFlowTone = "income" | "expense" | "debtReceivable" | "debtPayable" | "debtPayment";
 
 export function flowLabel(flow: TransactionFilter["flow"], scope: TransactionFilter["scope"]) {
   if (scope === "debt") {
-    if (flow === "all") return "All debt";
-    return flow === "income" ? "Debt in" : "Debt out";
+    if (flow === "all") return t("All debt");
+    return flow === "income" ? t("Debt in") : t("Debt out");
   }
-  return FLOW_LABEL[flow];
+  return t(FLOW_LABEL[flow]);
 }
 
 export function flowFilterTitle(scope: TransactionFilter["scope"]) {
-  return scope === "debt" ? "Debt flow" : "Cash flow";
+  return scope === "debt" ? t("Debt flow") : t("Cash flow");
 }
 
-export function transactionFlowTone(transaction: Pick<Transaction, "amount" | "reportGroup">): TransactionFlowTone {
-  const debtSide = debtReportGroupTone(transaction.reportGroup);
-  if (debtSide) return debtSide;
+/**
+ * Colour of a row. Cash debt rows ("debt" group) use the debt colours: money lent out and
+ * repayments received are "receivable", money borrowed is "payable", repaying it is
+ * "payment". Payments of pay-later debts are plain income / expense.
+ */
+export function transactionFlowTone(transaction: Pick<Transaction, "amount" | "reportGroup" | "debtDirection">): TransactionFlowTone {
+  if (transaction.reportGroup === "debt") {
+    if (transaction.debtDirection === "they_owe_me") return "debtReceivable";
+    if (transaction.debtDirection === "i_owe_them") return transaction.amount > 0 ? "debtPayable" : "debtPayment";
+    return transaction.amount > 0 ? "debtReceivable" : "debtPayment";
+  }
   return transaction.amount > 0 ? "income" : "expense";
-}
-
-export function debtReportGroupTone(reportGroup: ReportGroup): TransactionFlowTone | null {
-  if (reportGroup === "loan_out" || reportGroup === "loan_repayment") return "debtReceivable";
-  if (reportGroup === "borrowed") return "debtPayable";
-  if (reportGroup === "debt_payment") return "debtPayment";
-  return null;
 }
 
 const CATEGORY_ICON_RULES: Array<{ keys: string[]; icon: AppIcon }> = [

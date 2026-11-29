@@ -16,6 +16,7 @@ import {
 import { compactVnd, formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { CashflowBars, ChartLegend, shortMonthLabel } from "../components/CashflowBars";
+import { t } from "../../../i18n";
 
 type ReportsScreenProps = {
   overview: ReportOverview | null;
@@ -52,45 +53,52 @@ export function ReportsScreen({ overview, trend, categories, onBack, onOpenCashf
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Reports" subtitle="All-time overview" onBack={onBack} />
+      <ScreenHeader title={t("Reports")} subtitle={t("All-time overview")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         <MetricGrid>
-          <Metric label="Cash in" value={overview?.totalCashIn ?? 0} icon="arrow-down-circle" tone="income" />
-          <Metric label="Cash out" value={-(overview?.totalCashOut ?? 0)} icon="arrow-up-circle" tone="expense" />
-          <Metric label="Net" value={net} icon="pulse" tone={net >= 0 ? "income" : "expense"} />
-          <Metric label="Avg. net / month" value={Math.round(averageNet)} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
+          <Metric label={t("Cash in")} value={overview?.totalCashIn ?? 0} icon="arrow-down-circle" tone="income" />
+          <Metric label={t("Cash out")} value={-(overview?.totalCashOut ?? 0)} icon="arrow-up-circle" tone="expense" />
+          <Metric label={t("Net")} value={net} icon="pulse" tone={net >= 0 ? "income" : "expense"} />
+          <Metric label={t("Avg. net / month")} value={Math.round(averageNet)} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
         </MetricGrid>
 
-        <SectionHeader title="Cashflow" />
+        <SectionHeader title={t("Debt cashflow")} subtitle={t("Lending, borrowing and repayments. Kept out of cash in and cash out.")} />
+        <MetricGrid>
+          <Metric label={t("Debt money in")} value={overview?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
+          <Metric label={t("Debt money out")} value={-(overview?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+        </MetricGrid>
+
+        <SectionHeader title={t("Cashflow")} />
         <Pressable onPress={onOpenCashflow}>
           <Card>
-            <CardHeader icon="analytics" color={colors.accent} title="Last 6 months" />
+            <CardHeader icon="analytics" color={colors.accent} title={t("Last 6 months")} />
             <CashflowBars points={recentTrend} />
             <ChartLegend
               items={[
-                { color: colors.income, label: "Cash in" },
-                { color: colors.expense, label: "Cash out" }
+                { color: colors.income, label: t("Cash in") },
+                { color: colors.expense, label: t("Cash out") }
               ]}
             />
           </Card>
         </Pressable>
 
-        <SectionHeader title="Categories" />
+        <SectionHeader title={t("Categories")} />
         <Pressable onPress={onOpenCategories}>
           <Card>
-            <CardHeader icon="chart-pie" color={colors.highlight} title="Top categories" />
-            <CategoryList title="Top spending" items={expenseCategories} tone="expense" />
-            <CategoryList title="Top income" items={incomeCategories} tone="income" />
+            <CardHeader icon="chart-pie" color={colors.highlight} title={t("Top categories")} />
+            <CategoryList title={t("Top spending")} items={expenseCategories} tone="expense" />
+            <CategoryList title={t("Top income")} items={incomeCategories} tone="income" />
           </Card>
         </Pressable>
 
         <SignalCard
           icon="trophy"
           color={colors.warning}
-          title="Best / weakest month"
-          text={`Best ${overview?.bestMonth ? `${shortMonthLabel(overview.bestMonth.month)} ${formatSignedVnd(overview.bestMonth.net)}` : "-"}. Weakest ${
-            overview?.weakestMonth ? `${shortMonthLabel(overview.weakestMonth.month)} ${formatSignedVnd(overview.weakestMonth.net)}` : "-"
-          }.`}
+          title={t("Best / weakest month")}
+          text={t("Best {{best}}. Weakest {{worst}}.", {
+            best: overview?.bestMonth ? `${shortMonthLabel(overview.bestMonth.month)} ${formatSignedVnd(overview.bestMonth.net)}` : "-",
+            worst: overview?.weakestMonth ? `${shortMonthLabel(overview.weakestMonth.month)} ${formatSignedVnd(overview.weakestMonth.net)}` : "-"
+          })}
           style={common.spacedLarge}
         />
       </ScrollScreen>
@@ -105,7 +113,7 @@ function CardHeader({ icon, color, title }: { icon: IconName; color: string; tit
     <View style={styles.cardHeader}>
       <Icon name={icon} size={18} color={color} />
       <Text style={styles.cardTitle}>{title}</Text>
-      <Text style={styles.cardAction}>Open</Text>
+      <Text style={styles.cardAction}>{t("Open")}</Text>
       <Icon name="chevron-right" size={15} color={colors.accent} />
     </View>
   );
@@ -117,7 +125,7 @@ function CategoryList({ title, items, tone }: { title: string; items: CategorySu
   return (
     <>
       <Text style={styles.listTitle}>{title}</Text>
-      {items.length === 0 ? <Text style={common.muted}>No data yet.</Text> : null}
+      {items.length === 0 ? <Text style={common.muted}>{t("No data yet.")}</Text> : null}
       {items.map((item) => (
         <View key={`${tone}-${item.category}`} style={styles.row}>
           <CategoryIcon category={item.category} size={32} />

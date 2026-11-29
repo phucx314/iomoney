@@ -4,6 +4,7 @@ import { Card, CategoryIcon, Icon, IconName, SectionHeader, SignalCard, useCateg
 import { compactVnd } from "../../../shared/format";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { CashflowBars, ChartLegend } from "./CashflowBars";
+import { t } from "../../../i18n";
 
 type DashboardGraphsProps = {
   trend: CashflowTrendPoint[];
@@ -45,19 +46,19 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
 
   return (
     <>
-      <SectionHeader title="Insights" />
+      <SectionHeader title={t("Insights")} />
       <Pressable onPress={onOpenCashflow}>
         <Card>
-          <CardHeader icon="analytics" color={colors.accent} title="Cashflow trend" action="Details" />
+          <CardHeader icon="analytics" color={colors.accent} title={t("Cashflow trend")} action={t("Details")} />
           {dashboardTrend.length === 0 ? (
-            <Text style={common.muted}>No trend data yet.</Text>
+            <Text style={common.muted}>{t("No trend data yet.")}</Text>
           ) : (
             <CashflowBars points={dashboardTrend} showNet />
           )}
           <ChartLegend
             items={[
-              { color: colors.income, label: "Cash in" },
-              { color: colors.expense, label: "Cash out" }
+              { color: colors.income, label: t("Cash in") },
+              { color: colors.expense, label: t("Cash out") }
             ]}
           />
         </Card>
@@ -65,9 +66,9 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
 
       <Pressable onPress={onOpenCategories} style={common.spaced}>
         <Card>
-          <CardHeader icon="chart-pie" color={colors.highlight} title="Spending mix" action="View all" />
+          <CardHeader icon="chart-pie" color={colors.highlight} title={t("Spending mix")} action={t("View all")} />
           {expenseCategories.length === 0 ? (
-            <Text style={common.muted}>No spending mix in this period.</Text>
+            <Text style={common.muted}>{t("No spending mix in this period.")}</Text>
           ) : (
             <>
               <View style={styles.mixTrack}>
@@ -113,7 +114,7 @@ function CardHeader({ icon, color, title, action }: { icon: IconName; color: str
 function debtTotals(debts: DebtSummary[]) {
   return debts.reduce(
     (acc, debt) => {
-      if (debt.direction === "lent") acc.receivable += debt.remainingAmount;
+      if (debt.direction === "they_owe_me") acc.receivable += debt.remainingAmount;
       else acc.payable += debt.remainingAmount;
       return acc;
     },
@@ -132,8 +133,8 @@ function buildSignal(
     return {
       icon: "sprout",
       color: c.accent,
-      title: "Ready for data",
-      text: "Import or add records to unlock spending signals and cashflow comparisons."
+      title: t("Ready for data"),
+      text: t("Import or add records to unlock spending signals and cashflow comparisons.")
     };
   }
   const burnRate = summary.totalInflow > 0 ? summary.expense / summary.totalInflow : 0;
@@ -141,30 +142,30 @@ function buildSignal(
     return {
       icon: "alert",
       color: c.expense,
-      title: "Cash out is ahead",
-      text: `This period is ${compactVnd(Math.abs(summary.net))} below break-even. Top pressure: ${categories[0]?.category ?? "spending"}.`
+      title: t("Cash out is ahead"),
+      text: t("This period is {{amount}} below break-even. Top pressure: {{category}}.", { amount: compactVnd(Math.abs(summary.net)), category: categories[0]?.category ?? t("spending") })
     };
   }
   if (burnRate > 0.75) {
     return {
       icon: "speedometer",
       color: c.warning,
-      title: "Tight margin",
-      text: `Cash out is about ${Math.round(burnRate * 100)}% of cash in. Keeping it under 70% gives more room.`
+      title: t("Tight margin"),
+      text: t("Cash out is about {{percent}}% of cash in. Keeping it under 70% gives more room.", { percent: Math.round(burnRate * 100) })
     };
   }
   if (debt.payable > debt.receivable && debt.payable > 0) {
     return {
       icon: "trending-down",
       color: c.debtPayable,
-      title: "Debt pressure",
-      text: `You owe ${compactVnd(debt.payable - debt.receivable)} more than people owe you.`
+      title: t("Debt pressure"),
+      text: t("You owe {{amount}} more than people owe you.", { amount: compactVnd(debt.payable - debt.receivable) })
     };
   }
   return {
     icon: "leaf",
     color: c.income,
-    title: "Positive position",
-    text: `Net cashflow is ${compactVnd(summary.net)} for this period. Keep watching the spending mix.`
+    title: t("Positive position"),
+    text: t("Net cashflow is {{amount}} for this period. Keep watching the spending mix.", { amount: compactVnd(summary.net) })
   };
 }

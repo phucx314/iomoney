@@ -19,6 +19,12 @@ export async function listCategoryMetadata(): Promise<CategoryMetadata[]> {
 
 export async function upsertCategoryMetadata(name: string, icon: AppIcon, defaultReportGroup: ReportGroup) {
   const db = await database();
+  await upsertCategoryMetadataInside(db, name, icon, defaultReportGroup);
+}
+
+/** Same as upsertCategoryMetadata, inside the caller's transaction. */
+export async function upsertCategoryMetadataInside(db: Awaited<ReturnType<typeof database>>, name: string, icon: string, defaultReportGroup: ReportGroup) {
+  icon = normalizeAppIcon(icon);
   const now = new Date().toISOString();
   const cleanName = name.trim();
   if (!cleanName) return;

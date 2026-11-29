@@ -4,6 +4,7 @@ import { UndoItem } from "../../../domain/types";
 import { EmptyState, Icon, IconName, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { useMaintenanceStyles } from "./CleanupScreen";
+import { t } from "../../../i18n";
 
 type UndoScreenProps = {
   items: UndoItem[];
@@ -32,11 +33,11 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Undo history" subtitle="Restore recent changes" onBack={onBack} />
+      <ScreenHeader title={t("Undo history")} subtitle={t("Restore recent changes")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-        <SectionHeader title="Recent reversible actions" first />
+        <SectionHeader title={t("Recent reversible actions")} first />
         <ListCard>
-          {items.length === 0 ? <EmptyState variant="generic" title="No undo items" text="Create, edit, or delete something and it can be restored here." /> : null}
+          {items.length === 0 ? <EmptyState variant="generic" title={t("No undo items")} text={t("Create, edit, or delete something and it can be restored here.")} /> : null}
           {items.map((item, index) => {
             const tone = item.action === "delete" ? colors.danger : item.action === "create" ? colors.income : colors.sync;
             return (
@@ -52,13 +53,13 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
                     {actionLabel(item.action)} / {targetLabel(item.targetType)} / {item.createdAt.slice(0, 19)}
                   </Text>
                 </View>
-                <SecondaryButton icon="undo" text="Undo" onPress={() => onUndo(item)} disabled={busy} compact />
+                <SecondaryButton icon="undo" text={t("Undo")} onPress={() => onUndo(item)} disabled={busy} compact />
               </View>
             );
           })}
         </ListCard>
         <View style={[common.buttonStack, common.spacedLarge]}>
-          <SecondaryButton icon="refresh" text="Refresh history" onPress={onRefresh} disabled={busy} />
+          <SecondaryButton icon="refresh" text={t("Refresh history")} onPress={onRefresh} disabled={busy} />
         </View>
       </ScrollScreen>
     </View>
@@ -72,14 +73,14 @@ function undoIcon(action: UndoItem["action"]): IconName {
 }
 
 function actionLabel(action: UndoItem["action"]) {
-  if (action === "delete") return "Delete";
-  if (action === "create") return "Create";
-  return "Update";
+  if (action === "delete") return t("Delete");
+  if (action === "create") return t("Create");
+  return t("Update");
 }
 
 function targetLabel(targetType: UndoItem["targetType"]) {
-  if (targetType === "debt") return "Debt";
-  if (targetType === "debt_payment") return "Debt payment";
-  if (targetType === "transaction_batch") return "Transactions";
-  return "Transaction";
+  if (targetType === "debt") return t("Debt");
+  if (targetType === "debt_payment") return t("Debt payment");
+  if (targetType === "transaction_batch") return t("Transactions");
+  return t("Transaction");
 }

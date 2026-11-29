@@ -73,10 +73,12 @@ function dedupeNotifications(notifications: AppNotification[]) {
 }
 
 function notificationTypeForMessage(message: string): AppNotification["type"] {
+  // English and Vietnamese words: the message is already in the app's language.
   const normalized = message.toLowerCase();
-  if (normalized.includes("deleted") || normalized.includes("clear")) return "danger";
-  if (normalized.includes("failed") || normalized.includes("blocked") || normalized.includes("required") || normalized.includes("must")) return "warning";
-  if (normalized.includes("import") || normalized.includes("export")) return "sync";
-  if (normalized.includes("added") || normalized.includes("updated") || normalized.includes("moved") || normalized.includes("marked")) return "success";
+  const has = (...words: string[]) => words.some((word) => normalized.includes(word));
+  if (has("deleted", "clear", "đã xóa")) return "danger";
+  if (has("failed", "blocked", "required", "must", "thất bại", "không nhập được", "cần ", "phải ")) return "warning";
+  if (has("import", "export", "nhập", "xuất")) return "sync";
+  if (has("added", "updated", "moved", "marked", "đã thêm", "đã cập nhật", "đã chuyển", "đã đánh dấu", "đã lưu", "đã ghi")) return "success";
   return "system";
 }

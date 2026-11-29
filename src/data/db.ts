@@ -14,9 +14,15 @@ export {
   listCounterparties,
   listDebtPaymentHistory,
   listDebtPaymentNoteSuggestions,
+  addLegacyPaymentToLedger,
+  convertDebtToDeferred,
+  DEBT_CATEGORY,
+  debtStatus,
+  getDebtSummary,
   listDebtSummaries,
+  OverpaymentError,
   recordDebtPayment,
-  reconcileLegacyDebtPayments,
+  settleAllWithCounterparty,
   updateDebt
 } from "./debtRepository";
 export { getSetting, setSetting } from "./settingsRepository";
@@ -67,7 +73,8 @@ export {
   markNotificationsRead
 } from "./notificationRepository";
 export {
-  createRecurringRuleFromTransaction,
+  createRecurringRule,
+  listUpcomingRecurring,
   deleteAccount,
   deleteBackupSnapshot,
   deleteBudgetLimit,
@@ -83,6 +90,20 @@ export {
   saveBudgetLimit,
   setRecurringRuleActive
 } from "./planningRepository";
+export { createTransfer, deleteTransfer, getTransferDraft, TRANSFER_CATEGORY, updateTransfer } from "./transferRepository";
+export {
+  convertCurrencyToVnd,
+  excludeCurrencyFromReports,
+  getExcludedReportSummary,
+  getLegacyReviewState,
+  keepAsIncomeOrExpense,
+  pairAsTransfer,
+  resolveLegacyDebt,
+  resolveRecurringDuplicate
+} from "./legacyReviewRepository";
+export type { ForeignCurrencyGroup, LegacyDebtReview, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
+export { MIGRATION_REPORT_SETTING } from "./migrations";
+export type { MigrationReport } from "./migrations";
 export {
   hardDeleteSmartNote,
   ignoreSmartNote,

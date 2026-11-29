@@ -1,12 +1,5 @@
-import {
-  DEBT_PAYMENT_REPORT_GROUPS,
-  DEBT_REPORT_GROUPS,
-  isDebtReportGroup,
-  isDebtPrincipalReportGroup,
-  normalizeReportGroup,
-  signedDebtTransactionAmount
-} from "../domain/reportGroup";
-import { PeriodFilter, ReportGroup, Transaction, TransactionFilter } from "../domain/types";
+import { normalizeReportGroup } from "../domain/reportGroup";
+import { DebtDirection, DebtKind, PeriodFilter, ReportGroup, Transaction, TransactionFilter } from "../domain/types";
 import { csvDateToKey } from "./csv";
 
 export const SQL_DATE_KEY = "substr(date, 7, 4) || '-' || substr(date, 4, 2) || '-' || substr(date, 1, 2)";
@@ -22,7 +15,11 @@ export type DbTransaction = {
   debt_uid?: string | null;
   debt_payment_id?: number | null;
   debt_payment_uid?: string | null;
-  debt_payment_record_cash_flow?: number | null;
+  debt_counterparty_name?: string | null;
+  debt_direction?: DebtDirection | null;
+  debt_kind?: DebtKind | null;
+  transfer_id?: string | null;
+  recurring_rule_id?: number | null;
   account: string;
   currency: string;
   date: string;
@@ -75,73 +72,34 @@ export function applyTransactionFilter(filter: TransactionFilter, where: string[
     params.push(...filter.categories);
   }
 
-  if (filter.scope === "operating") {
-    where.push(
-      `(
-        (debt_id IS NULL AND report_group NOT IN (${DEBT_REPORT_GROUPS.map(() => "?").join(", ")}))
-        OR ${recordedDebtPaymentCondition("transactions")}
-      )`
-    );
-    params.push(...DEBT_REPORT_GROUPS, ...DEBT_PAYMENT_REPORT_GROUPS);
-  }
-  if (filter.scope === "debt") {
-    where.push(`(debt_id IS NOT NULL OR report_group IN (${DEBT_REPORT_GROUPS.map(() => "?").join(", ")}))`);
-    params.push(...DEBT_REPORT_GROUPS);
-  }
+  // Operating = income and expense, which includes payments of pay-later debts (they are
+  // real spending). Debt = cash debt money plus every row a debt payment made.
+  if (filter.scope === "operating") where.push("report_group <> 'debt'");
+  if (filter.scope === "debt") where.push("(report_group = 'debt' OR debt_id IS NOT NULL OR debt_payment_id IS NOT NULL)");
 
-  if (filter.flow === "expense") {
-    if (filter.scope === "debt") {
-      where.push("report_group IN (?, ?)");
-      params.push("loan_out", "debt_payment");
-    } else {
-      where.push("amount < 0");
-    }
-  }
-  if (filter.flow === "income") {
-    if (filter.scope === "debt") {
-      where.push("report_group IN (?, ?)");
-      params.push("borrowed", "loan_repayment");
-    } else {
-      where.push("amount > 0");
-    }
-  }
-}
-
-export function recordedDebtPaymentCondition(transactionTable = "transactions") {
-  return `(
-    ${transactionTable}.report_group IN (${DEBT_PAYMENT_REPORT_GROUPS.map(() => "?").join(", ")})
-    AND EXISTS (
-      SELECT 1
-      FROM debt_payments payment
-      WHERE payment.id = ${transactionTable}.debt_payment_id
-        AND payment.transaction_id = ${transactionTable}.id
-        AND payment.record_cash_flow = 1
-        AND payment.deleted_at IS NULL
-    )
-  )`;
+  if (filter.flow === "expense") where.push("amount < 0");
+  if (filter.flow === "income") where.push("amount > 0");
 }
 
 export function fromDb(row: DbTransaction): Transaction {
   const reportGroup = normalizeReportGroup(row.amount, row.category, row.report_group);
-  const amount = isDebtReportGroup(reportGroup) ? signedDebtTransactionAmount(reportGroup, row.amount) : row.amount;
-  const isRecordedDebtPayment =
-    !isDebtPrincipalReportGroup(reportGroup) &&
-    row.debt_payment_id != null &&
-    row.debt_payment_record_cash_flow === 1;
-  const debtPaymentId = isRecordedDebtPayment ? row.debt_payment_id ?? null : null;
   return {
     id: row.id,
     uid: row.uid,
     externalId: row.external_id,
     note: row.note,
-    amount,
+    amount: row.amount,
     category: row.category,
     reportGroup,
     debtId: row.debt_id,
     debtUid: row.debt_uid ?? null,
-    debtPaymentId,
-    debtPaymentUid: isRecordedDebtPayment ? row.debt_payment_uid ?? null : null,
-    debtPaymentRecordCashFlow: isRecordedDebtPayment ? true : null,
+    debtPaymentId: row.debt_payment_id ?? null,
+    debtPaymentUid: row.debt_payment_uid ?? null,
+    debtCounterpartyName: row.debt_counterparty_name ?? null,
+    debtDirection: row.debt_direction ?? null,
+    debtKind: row.debt_kind ?? null,
+    transferId: row.transfer_id ?? null,
+    recurringRuleId: row.recurring_rule_id ?? null,
     account: row.account,
     currency: row.currency,
     date: row.date,

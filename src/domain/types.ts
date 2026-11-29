@@ -8,10 +8,17 @@ export type Transaction = {
   reportGroup: ReportGroup;
   debtId: number | null;
   debtUid?: string | null;
+  /** Set on every row a debt payment made (cash or pay-later). */
   debtPaymentId?: number | null;
   debtPaymentUid?: string | null;
-  debtPaymentRecordCashFlow?: boolean | null;
-  ledgerRecordType?: "transaction" | "debt_payment";
+  /** Who the linked debt is with, for the "Debt payment · X" label. */
+  debtCounterpartyName?: string | null;
+  debtDirection?: DebtDirection | null;
+  debtKind?: DebtKind | null;
+  /** Shared by both legs of a transfer between accounts. */
+  transferId?: string | null;
+  /** The recurring rule that made this row, if any. */
+  recurringRuleId?: number | null;
   account: string;
   currency: string;
   date: string;
@@ -28,14 +35,34 @@ export type TransactionInput = Omit<Transaction, "id" | "uid" | "createdAt" | "u
   deletedAt?: string | null;
 };
 
-export type ReportGroup = "income" | "gift" | "refund" | "transfer" | "expense" | "loan_out" | "loan_repayment" | "borrowed" | "debt_payment";
+export type ReportGroup = "income" | "gift" | "refund" | "transfer" | "expense" | "debt";
 
 export type RecurrenceFrequency = "weekly" | "monthly" | "yearly";
 
 export type RecurrenceDraft = {
   enabled: boolean;
   frequency: RecurrenceFrequency;
-  count: number;
+};
+
+/** A row a recurring rule will add on a future date. Computed for display, never stored. */
+export type UpcomingRecurringRow = {
+  ruleId: number;
+  note: string;
+  amount: number;
+  category: string;
+  reportGroup: ReportGroup;
+  account: string;
+  date: string;
+  frequency: RecurrenceFrequency;
+};
+
+export type TransferDraft = {
+  transferId: string | null;
+  fromAccount: string;
+  toAccount: string;
+  amount: number;
+  date: string;
+  note: string;
 };
 
 export type CsvTransaction = {
@@ -59,6 +86,7 @@ export type NativeCsvTransaction = {
   reportGroup: ReportGroup;
   debtUid?: string | null;
   debtPaymentUid?: string | null;
+  transferId?: string | null;
   account: string;
   currency: string;
   date: string;
@@ -75,12 +103,17 @@ export type MonthlySummary = {
   income: number;
   gift: number;
   refund: number;
+  /** Old rows marked "transfer" that were never paired; they still count as income until reviewed. */
   transfer: number;
-  debtCashIn: number;
+  /** Income total. Debt money and paired transfers are not in it. */
   totalInflow: number;
   expense: number;
-  debtCashOut: number;
+  /** Income minus expense. */
   net: number;
+  /** Debt money in (borrowed, repayments received). Reported apart from income. */
+  debtCashIn: number;
+  /** Debt money out (lent, repayments made). Reported apart from expense. */
+  debtCashOut: number;
   count: number;
 };
 
@@ -114,14 +147,30 @@ export type Counterparty = {
   uid: string;
   name: string;
   type: CounterpartyType;
+  /** The number reminders are sent to. */
   phone: string;
+  email: string;
+  /** Contact on this phone it is linked to (never exported). */
+  contactId?: string | null;
+  /** Photo copied into the app's storage. */
+  avatarUri?: string | null;
+  contactSyncedAt?: string | null;
+  lastRemindedAt?: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
 };
 
-export type DebtDirection = "lent" | "borrowed";
+/** they_owe_me: the other person owes the user. i_owe_them: the user owes the other person. */
+export type DebtDirection = "they_owe_me" | "i_owe_them";
+/**
+ * cash: money really changed hands when the debt was made (a "debt" row moves the account).
+ * deferred: "note it now, pay later" (nothing moves until a payment; each payment is a real
+ * income or expense row in the debt's category).
+ */
+export type DebtKind = "cash" | "deferred";
+/** Worked out from what is paid, never stored. */
 export type DebtStatus = "open" | "partial" | "settled";
 
 export type Debt = {
@@ -130,12 +179,15 @@ export type Debt = {
   counterpartyId: number;
   counterpartyUid?: string;
   direction: DebtDirection;
-  principalAmount: number;
-  currency: string;
-  startDate: string;
+  kind: DebtKind;
+  principal: number;
+  /** Category of the payments of a deferred debt. Null for cash debts. */
+  category: string | null;
+  /** Account the cash changed hands in. Null for deferred debts. */
+  account: string | null;
+  date: string;
   dueDate: string;
   note: string;
-  status: DebtStatus;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -146,6 +198,10 @@ export type DebtSummary = Debt & {
   counterpartyType: CounterpartyType;
   paidAmount: number;
   remainingAmount: number;
+  status: DebtStatus;
+  paymentCount: number;
+  /** Payments from older versions that never had a ledger row. */
+  legacyPaymentCount: number;
 };
 
 export type DebtPayment = {
@@ -157,7 +213,9 @@ export type DebtPayment = {
   date: string;
   note: string;
   account: string;
-  recordCashFlow: boolean;
+  /** Saved by an older version without a ledger row. New payments always have exactly one. */
+  legacy: boolean;
+  /** The one ledger row of this payment (null only for legacy payments). */
   transactionId: number | null;
   transactionUid?: string | null;
   createdAt: string;
@@ -181,7 +239,7 @@ export type CleanupItem = {
 export type UndoItem = {
   id: number;
   action: "create" | "update" | "delete";
-  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch";
+  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "counterparty_merge";
   targetId: number | null;
   label: string;
   createdAt: string;
@@ -193,12 +251,15 @@ export type DebtDraft = {
   newCounterpartyName: string;
   newCounterpartyType: CounterpartyType;
   direction: DebtDirection;
+  kind: DebtKind;
   amount: number;
-  currency: string;
+  /** Required for deferred debts. */
+  category: string;
+  /** Used for cash debts. */
+  account: string;
   date: string;
   dueDate: string;
   note: string;
-  account: string;
 };
 
 export type DebtPaymentDraft = {
@@ -208,8 +269,10 @@ export type DebtPaymentDraft = {
   date: string;
   note: string;
   account: string;
-  recordCashFlow: boolean;
 };
+
+/** What to do with the part of a payment above what is still owed. */
+export type OverpaymentChoice = "new_debt" | "extra_flow" | "drop";
 
 export type LedgerFilterSummary = {
   earned: number;
@@ -237,7 +300,11 @@ export type AccountBalance = {
   id: number;
   name: string;
   openingBalance: number;
+  /** Balance from rows dated today or earlier. */
   currentBalance: number;
+  /** Sum of rows dated after today (not in the balance yet). */
+  upcomingAmount: number;
+  upcomingCount: number;
   transactionCount: number;
   createdAt: string;
   updatedAt: string;
@@ -275,6 +342,7 @@ export type DebtReminder = {
   debtId: number;
   counterpartyName: string;
   direction: DebtDirection;
+  kind: DebtKind;
   remainingAmount: number;
   dueDate: string;
   daysUntilDue: number;
@@ -285,6 +353,9 @@ export type ReportOverview = {
   months: number;
   totalCashIn: number;
   totalCashOut: number;
+  /** Debt money in and out over all time, kept apart from cash in / out. */
+  debtCashIn: number;
+  debtCashOut: number;
   net: number;
   averageMonthlyNet: number;
   bestMonth: CashflowTrendPoint | null;
@@ -405,4 +476,7 @@ export type Tab =
   | "reports"
   | "smartNotes"
   | "cleanup"
-  | "undo";
+  | "undo"
+  | "review"
+  | "backup"
+  | "contacts";

@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
+import {
+  ContactMatch,
+  ContactSnapshot,
+  defaultReminderTemplate,
+  getReminderTemplate,
+  matchContact,
+  normalizeName,
+  reminderVariables,
+  renderReminder,
+  setReminderTemplate
+} from "../../../data/contactsRepository";
+import { Counterparty, DebtSummary } from "../../../domain/types";
+import {
+  Card,
+  ChipGroup,
+  NavRow,
+  PageModal,
+  PrimaryButton,
+  ScreenHeader,
+  ScrollScreen,
+  SearchBox,
+  SecondaryButton,
+  SectionHeader,
+  SelectionMark,
+  useCommonStyles
+} from "../../../shared/components";
+import { makeStyles, useTheme } from "../../../theme";
+import { t, useI18n } from "../../../i18n";
+
+/** One row of the bulk import: the contact, how it matches, and what to do with it. */
+export type ImportChoice = { contact: ContactSnapshot; targetId: number | null };
+
+type ContactsScreenProps = {
+  people: Counterparty[];
+  debts: DebtSummary[];
+  busy: boolean;
+  onBack: () => void;
+  /** Reads the whole address book (asks for access first). Null when not allowed. */
+  onLoadContacts: () => Promise<ContactSnapshot[] | null>;
+  onImport: (choices: ImportChoice[]) => Promise<void>;
+  onRefreshAll: () => void;
+  onClearContactData: () => void;
+  notify: (message: string) => void;
+  scrollOffset: number;
+  onScrollOffsetChange: (offset: number) => void;
+};
+
+/** Settings > Contacts. */
+export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, onImport, onRefreshAll, onClearContactData, notify, scrollOffset, onScrollOffsetChange }: ContactsScreenProps) {
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const [template, setTemplate] = useState("");
+  const [importing, setImporting] = useState<ContactSnapshot[] | null>(null);
+  const linkedCount = people.filter((person) => person.contactId).length;
+  const { language } = useI18n();
+
+  // Reloaded when the language changes: an unchanged default follows the language.
+  useEffect(() => {
+    getReminderTemplate(language).then(setTemplate).catch(() => setTemplate(defaultReminderTemplate(language)));
+  }, [language]);
+
+  const sample: DebtSummary[] = useMemo(() => {
+    const base = {
+      uid: "",
+      counterpartyId: 0,
+      kind: "deferred" as const,
+      category: t("Food & Beverage"),
+      account: null,
+      createdAt: "",
+      updatedAt: "",
+      deletedAt: null,
+      counterpartyName: "Lan",
+      counterpartyType: "person" as const,
+      paidAmount: 0,
+      status: "open" as const,
+      paymentCount: 0,
+      legacyPaymentCount: 0
+    };
+    return [
+      { ...base, id: 1, direction: "they_owe_me", principal: 150000, remainingAmount: 150000, date: "02/12/2026", dueDate: "05/12/2026", note: t("Lunch") },
+      { ...base, id: 2, direction: "they_owe_me", principal: 200000, remainingAmount: 200000, date: "28/11/2026", dueDate: "", note: t("Movie tickets") }
+    ];
+  }, [language]);
+
+  const saveTemplate = async (next: string) => {
+    setTemplate(next);
+    await setReminderTemplate(next);
+  };
+
+  return (
+    <View style={common.content}>
+      <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <Card>
+          <NavRow
+            icon="people"
+            title={t("Import from contacts")}
+            subtitle={t("{{count}} people are linked. Only people you tick are saved.", { count: linkedCount })}
+            onPress={
+              busy
+                ? undefined
+                : async () => {
+                    const contacts = await onLoadContacts();
+                    if (contacts) setImporting(contacts);
+                  }
+            }
+          />
+          <NavRow icon="refresh" title={t("Refresh all")} subtitle={t("Update phone numbers, emails and photos from contacts")} onPress={busy ? undefined : onRefreshAll} />
+          <NavRow icon="trash" title={t("Clear contact data")} subtitle={t("Remove phone numbers, emails and photos. Debts stay.")} onPress={busy ? undefined : onClearContactData} last />
+          <Text style={common.hint}>{t("Contact details stay on this phone. Nothing is uploaded.")}</Text>
+        </Card>
+
+        <SectionHeader title={t("Reminder message")} subtitle={t("Used by Remind to pay. Edit it freely, e.g. add your bank account.")} />
+        <Card>
+          <TextInput value={template} onChangeText={setTemplate} onBlur={() => saveTemplate(template)} multiline style={styles.template} accessibilityLabel={t("Reminder message template")} />
+          <View style={styles.chips}>
+            {reminderVariables(language).map((variable) => (
+              <Pressable key={variable} style={styles.chip} onPress={() => saveTemplate(`${template}${variable}`)}>
+                <Text style={styles.chipText}>{variable}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={common.fieldLabel}>{t("Preview")}</Text>
+          <Text style={styles.preview}>{renderReminder(template || defaultReminderTemplate(language), "Lan", sample)}</Text>
+          <SecondaryButton
+            icon="undo"
+            text={t("Reset to default")}
+            onPress={async () => {
+              await saveTemplate(defaultReminderTemplate(language));
+              notify(t("Reminder message reset."));
+            }}
+          />
+        </Card>
+      </ScrollScreen>
+
+      {importing ? (
+        <ContactImportModal
+          contacts={importing}
+          people={people}
+          debts={debts}
+          busy={busy}
+          onClose={() => setImporting(null)}
+          onImport={async (choices) => {
+            await onImport(choices);
+            setImporting(null);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Address book with search and checkboxes. Sure matches start ticked; suggestions and new
+ * people only when the user ticks them (no hundreds of people created by accident).
+ */
+function ContactImportModal({
+  contacts,
+  people,
+  debts,
+  busy,
+  onClose,
+  onImport
+}: {
+  contacts: ContactSnapshot[];
+  people: Counterparty[];
+  debts: DebtSummary[];
+  busy: boolean;
+  onClose: () => void;
+  onImport: (choices: ImportChoice[]) => void;
+}) {
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [query, setQuery] = useState("");
+  const linked = useMemo(() => new Set(people.map((person) => person.contactId).filter(Boolean)), [people]);
+  const rows = useMemo(
+    () =>
+      contacts
+        .filter((contact) => !linked.has(contact.id))
+        .map((contact) => ({ contact, match: matchContact(contact, people) as ContactMatch })),
+    [contacts, people, linked]
+  );
+  const [ticked, setTicked] = useState<Record<string, number | null | undefined>>(() =>
+    Object.fromEntries(rows.filter((row) => row.match.status === "sure").map((row) => [row.contact.id, row.match.status === "sure" ? row.match.counterparty.id : null]))
+  );
+  const visible = query.trim() ? rows.filter((row) => normalizeName(row.contact.name).includes(normalizeName(query))) : rows;
+  const debtCount = (id: number) => debts.filter((debt) => debt.counterpartyId === id).length;
+  const chosen = Object.entries(ticked).filter(([, target]) => target !== undefined);
+
+  const toggle = (contactId: string, defaultTarget: number | null) =>
+    setTicked((current) => {
+      const next = { ...current };
+      if (next[contactId] !== undefined) delete next[contactId];
+      else next[contactId] = defaultTarget;
+      return next;
+    });
+
+  return (
+    <PageModal
+      visible
+      title={t("Import from contacts")}
+      onClose={onClose}
+      closeLabel={t("Close import")}
+      footer={
+        <>
+          <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
+          <PrimaryButton
+            icon="check"
+            text={`Import ${chosen.length}`}
+            disabled={busy || chosen.length === 0}
+            onPress={() => onImport(chosen.map(([id, targetId]) => ({ contact: contacts.find((contact) => contact.id === id)!, targetId: targetId ?? null })))}
+          />
+        </>
+      }
+    >
+      <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search contacts")} />
+      <Card>
+        {visible.length === 0 ? <Text style={common.muted}>{t("No contacts to show.")}</Text> : null}
+        {visible.slice(0, 300).map(({ contact, match }) => {
+          const target = ticked[contact.id];
+          const isTicked = target !== undefined;
+          const defaultTarget = match.status === "sure" ? match.counterparty.id : match.status === "new" ? null : match.candidates[0].id;
+          const status =
+            match.status === "sure"
+              ? t("Matches {{name}} ({{count}} debts)", { name: match.counterparty.name, count: debtCount(match.counterparty.id) })
+              : match.status === "suggest"
+                ? t("Maybe {{names}}?", { names: match.candidates.map((item) => item.name).join(" / ") })
+                : match.status === "choose"
+                  ? t("Several people with this name: choose one")
+                  : t("New person");
+          return (
+            <View key={contact.id} style={styles.row}>
+              <Pressable style={styles.rowMain} onPress={() => toggle(contact.id, defaultTarget)}>
+                <SelectionMark selected={isTicked} />
+                <View style={common.flex}>
+                  <Text style={common.rowTitle} numberOfLines={1}>
+                    {contact.name}
+                  </Text>
+                  <Text style={[common.rowMeta, match.status === "sure" && { color: colors.income }]} numberOfLines={1}>
+                    {status}
+                    {contact.phones[0] ? ` · ${contact.phones[0].number}` : ""}
+                  </Text>
+                </View>
+              </Pressable>
+              {isTicked && (match.status === "suggest" || match.status === "choose") ? (
+                <ChipGroup
+                  options={[...match.candidates.map((item) => item.id), -1]}
+                  value={target ?? -1}
+                  onChange={(id) => setTicked((current) => ({ ...current, [contact.id]: id === -1 ? null : id }))}
+                  label={(id) => (id === -1 ? t("New person") : match.candidates.find((item) => item.id === id)?.name ?? "")}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+      </Card>
+    </PageModal>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  template: {
+    minHeight: 140,
+    textAlignVertical: "top",
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surfaceSoft,
+    padding: t.space.md,
+    color: t.colors.text,
+    fontSize: t.typography.size.body,
+    fontFamily: t.typography.fontFamily.medium,
+    lineHeight: 20
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: t.space.xs, marginVertical: t.space.sm },
+  chip: { paddingHorizontal: t.space.sm, paddingVertical: 4, borderRadius: t.radius.round, backgroundColor: t.colors.accentSoft },
+  chipText: { color: t.colors.accent, fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.bold },
+  preview: {
+    color: t.colors.text,
+    fontSize: t.typography.size.body,
+    fontFamily: t.typography.fontFamily.medium,
+    lineHeight: 20,
+    padding: t.space.md,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors.surfaceSoft,
+    marginBottom: t.space.md
+  },
+  row: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.divider, gap: t.space.xs },
+  rowMain: { flexDirection: "row", alignItems: "center", gap: t.space.md }
+}));

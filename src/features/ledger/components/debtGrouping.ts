@@ -21,7 +21,7 @@ export type DebtCounterpartyGroup = {
 
 export function compareDebts(a: DebtSummary, b: DebtSummary, sort: DebtSort) {
   if (sort === "createdDesc") return b.createdAt.localeCompare(a.createdAt);
-  if (sort === "principalDesc") return b.principalAmount - a.principalAmount;
+  if (sort === "principalDesc") return b.principal - a.principal;
   if (sort === "remainingDesc") return b.remainingAmount - a.remainingAmount;
   if (sort === "dueAsc") return dateSortValue(a.dueDate) - dateSortValue(b.dueDate);
   return b.updatedAt.localeCompare(a.updatedAt);
@@ -38,10 +38,10 @@ export function groupDebtsByCounterparty(debts: DebtSummary[], sort: DebtSort): 
         counterpartyName: debt.counterpartyName,
         counterpartyType: debt.counterpartyType,
         debts: [debt],
-        receivable: debt.direction === "lent" ? debt.remainingAmount : 0,
-        payable: debt.direction === "borrowed" ? debt.remainingAmount : 0,
-        net: debt.direction === "lent" ? debt.remainingAmount : -debt.remainingAmount,
-        principal: debt.principalAmount,
+        receivable: debt.direction === "they_owe_me" ? debt.remainingAmount : 0,
+        payable: debt.direction === "i_owe_them" ? debt.remainingAmount : 0,
+        net: debt.direction === "they_owe_me" ? debt.remainingAmount : -debt.remainingAmount,
+        principal: debt.principal,
         remaining: debt.remainingAmount,
         activeCount: debt.status === "settled" ? 0 : 1,
         completedCount: debt.status === "settled" ? 1 : 0,
@@ -52,10 +52,10 @@ export function groupDebtsByCounterparty(debts: DebtSummary[], sort: DebtSort): 
       continue;
     }
     existing.debts.push(debt);
-    existing.receivable += debt.direction === "lent" ? debt.remainingAmount : 0;
-    existing.payable += debt.direction === "borrowed" ? debt.remainingAmount : 0;
-    existing.net += debt.direction === "lent" ? debt.remainingAmount : -debt.remainingAmount;
-    existing.principal += debt.principalAmount;
+    existing.receivable += debt.direction === "they_owe_me" ? debt.remainingAmount : 0;
+    existing.payable += debt.direction === "i_owe_them" ? debt.remainingAmount : 0;
+    existing.net += debt.direction === "they_owe_me" ? debt.remainingAmount : -debt.remainingAmount;
+    existing.principal += debt.principal;
     existing.remaining += debt.remainingAmount;
     existing.activeCount += debt.status === "settled" ? 0 : 1;
     existing.completedCount += debt.status === "settled" ? 1 : 0;

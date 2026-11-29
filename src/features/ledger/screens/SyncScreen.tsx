@@ -1,6 +1,7 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { Card, DangerButton, Icon, IconName, PrimaryButton, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type SyncScreenProps = {
   busy: boolean;
@@ -42,38 +43,38 @@ export function SyncScreen({
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="CSV sync" subtitle="Import, export and reset" onBack={onBack} right={busy ? <ActivityIndicator color={colors.accent} /> : null} />
+      <ScreenHeader title={t("CSV sync")} subtitle={t("Import, export and reset")} onBack={onBack} right={busy ? <ActivityIndicator color={colors.accent} /> : null} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-        <SectionHeader title="IOMoney native" first />
+        <SectionHeader title={t("IOMoney native")} first />
         <Card>
-          <SyncHeader icon="leaf" color={colors.accent} title="IOMoney native schema" />
-          <Text style={common.body}>Ledger backup with uid, report group, category icons, debts, counterparties, timestamps, and deleted rows.</Text>
+          <SyncHeader icon="leaf" color={colors.accent} title={t("IOMoney native schema")} />
+          <Text style={common.body}>{t("Ledger backup with uid, report group, category icons, debts, counterparties, timestamps, and deleted rows.")}</Text>
           <StatRow>
-            <StatTile label="Records" value={String(total)} />
-            <StatTile label="Categories" value={String(categories)} />
-            <StatTile label="Months" value={String(months)} />
+            <StatTile label={t("Records")} value={String(total)} />
+            <StatTile label={t("Categories")} value={String(categories)} />
+            <StatTile label={t("Months")} value={String(months)} />
           </StatRow>
           <View style={common.buttonStack}>
-            <PrimaryButton icon="download" text="Import IOMoney CSV" onPress={onImportIOMoney} disabled={busy} />
-            <SecondaryButton icon="upload" text="Export IOMoney CSV" onPress={onExportIOMoney} disabled={busy} />
+            <PrimaryButton icon="download" text={t("Import IOMoney CSV")} onPress={onImportIOMoney} disabled={busy} />
+            <SecondaryButton icon="upload" text={t("Export IOMoney CSV")} onPress={onExportIOMoney} disabled={busy} />
           </View>
         </Card>
 
-        <SectionHeader title="Money Lover" />
+        <SectionHeader title={t("Money Lover")} />
         <Card>
-          <SyncHeader icon="swap" color={colors.sync} title="Money Lover compatible schema" />
-          <Text style={common.body}>ID, Note, Amount, Category, Account, Currency, Date, Event, Exclude Report</Text>
+          <SyncHeader icon="swap" color={colors.sync} title={t("Money Lover compatible schema")} />
+          <Text style={common.body}>{t("ID, Note, Amount, Category, Account, Currency, Date, Event, Exclude Report")}</Text>
           <View style={common.buttonStack}>
-            <PrimaryButton icon="download" text="Import Money Lover CSV" onPress={onImportMoneyLover} disabled={busy} />
-            <SecondaryButton icon="upload" text="Export Money Lover CSV" onPress={onExportMoneyLover} disabled={busy} />
+            <PrimaryButton icon="download" text={t("Import Money Lover CSV")} onPress={onImportMoneyLover} disabled={busy} />
+            <SecondaryButton icon="upload" text={t("Export Money Lover CSV")} onPress={onExportMoneyLover} disabled={busy} />
           </View>
         </Card>
 
-        <SectionHeader title="Danger zone" />
+        <SectionHeader title={t("Danger zone")} />
         <Card>
-          <SyncHeader icon="trash-forever" color={colors.danger} title="Local database" />
-          <Text style={common.body}>Clear app data stored on this device. Your exported CSV files are not touched.</Text>
-          <DangerButton icon="trash" text="Clear local database" onPress={onClear} disabled={busy} />
+          <SyncHeader icon="trash-forever" color={colors.danger} title={t("Local database")} />
+          <Text style={common.body}>{t("Clear app data stored on this device. Your exported CSV files are not touched.")}</Text>
+          <DangerButton icon="trash" text={t("Clear local database")} onPress={onClear} disabled={busy} />
         </Card>
       </ScrollScreen>
     </View>
