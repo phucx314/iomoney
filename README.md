@@ -59,12 +59,18 @@ theme tokens in `src/theme`. Screens never hard-code colors; they read tokens
 through `useTheme()` or `makeStyles()`.
 
 - Bundled themes: Tropical Jungle (default), Classic Slate, Desert Dunes,
-  Christmas Eve, and Tet 2027 (Year of the Goat).
+  Christmas Eve, Tet 2027 (Year of the Goat), Summer Beach, Noir & Gold
+  (luxury, Playfair Display titles) and Cosmic Voyage (space).
 - Settings > Appearance picks the theme and the mode (System / Light / Dark).
   Both choices are saved in the local `settings` table.
 - Themes ship with SVG art (`react-native-svg`) for the header, page headers,
   backdrop, dashboard card, empty states, avatar, and section titles.
 - Icons are an in-house SVG set in `src/shared/icons`; no emoji are used in the UI.
+  Each theme sets the icon stroke width and the small accent drawn on category
+  icons (`icon.flourish`: leaf, shell, diamond or sparkle).
+- Money amounts use the `numeric` font token. It matches `extraBold` except in
+  Noir & Gold, whose serif titles have old-style figures, so amounts stay in
+  the sans and line up.
 
 To add a theme, create one file `src/theme/themes/<id>.theme.tsx` that
 default-exports a `ThemeDefinition` (see `jungle.theme.tsx`). It is discovered
@@ -72,8 +78,9 @@ automatically and appears in Settings. Fill `palettes.light` and
 `palettes.dark`, and point `artwork` at your own art components or reuse
 `jungleArtwork` / `classicArtwork`.
 
-Optionally set `mascotOutfit` ("classic", "jungle", "desert", "christmas" or
-"tet") to dress the mascot for your theme.
+Optionally set `mascotOutfit` ("classic", "jungle", "desert", "christmas",
+"tet", "beach", "luxury" or "cosmos") to dress the mascot for your theme. A new
+outfit also needs its headwear in `src/widgets/svg.ts` for the home-screen widgets.
 
 Settings > Appearance also has a Frosted blur switch; with it off, frosted
 surfaces are painted solid, which is lighter on slow phones.

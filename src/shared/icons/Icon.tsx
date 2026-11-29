@@ -2,19 +2,27 @@ import { memo } from "react";
 import { StyleProp, StyleSheet, ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useTheme } from "../../theme";
+import type { IconFlourish } from "../../theme/types";
 import { glyphs, IconName } from "./glyphs";
 
 export type { IconName } from "./glyphs";
 export { isIconName } from "./glyphs";
 
-const LEAF_PATH = "M0,0 C-2.1,-1.9 -2.1,-5 0,-7 C2.1,-5 2.1,-1.9 0,0 Z";
+/** Flourish shapes, drawn from their base at (0, 0) upward, about 7 units tall. */
+const FLOURISH_PATHS: Record<IconFlourish, string> = {
+  leaf: "M0,0 C-2.1,-1.9 -2.1,-5 0,-7 C2.1,-5 2.1,-1.9 0,0 Z",
+  // Scallop shell: a small fan.
+  shell: "M0,0 L-3.4,-4.6 C-2.6,-7.4 2.6,-7.4 3.4,-4.6 Z",
+  diamond: "M0,0 L-2.6,-3.6 L0,-7.2 L2.6,-3.6 Z",
+  sparkle: "M0,0 C-0.4,-2.6 -0.9,-3.1 -3.4,-3.5 C-0.9,-3.9 -0.4,-4.4 0,-7 C0.4,-4.4 0.9,-3.9 3.4,-3.5 C0.9,-3.1 0.4,-2.6 0,0 Z"
+};
 
 type IconProps = {
   name: IconName;
   size?: number;
   color?: string;
   strokeWidth?: number;
-  /** Draw the theme's leaf flourish (category icons only). */
+  /** Draw the theme's flourish (category icons only). */
   flourish?: boolean;
   flourishColor?: string;
   style?: StyleProp<ViewStyle>;
@@ -42,7 +50,7 @@ export const Icon = memo(function Icon({ name, size = 22, color, strokeWidth, fl
       ))}
       {showLeaf && glyph.leaf ? (
         <Path
-          d={LEAF_PATH}
+          d={FLOURISH_PATHS[theme.icon.flourish ?? "leaf"]}
           fill={flourishColor ?? theme.art.leafLight}
           transform={`translate(${glyph.leaf[0]} ${glyph.leaf[1] + 3.5}) rotate(${glyph.leaf[2]})`}
         />

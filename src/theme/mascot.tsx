@@ -445,6 +445,48 @@ function Headwear({ outfit }: { outfit: MascotOutfit }) {
           ))}
         </G>
       );
+    case "beach":
+      return (
+        // Straw sun hat with a turquoise ribbon and a coral flower.
+        <G transform="translate(68 32) rotate(12)">
+          <Ellipse cx={0} cy={0} rx={27} ry={6} fill="#E9C77B" stroke="#C79A45" strokeWidth={1} />
+          <Ellipse cx={0} cy={0} rx={20} ry={3.6} fill="none" stroke="#C79A45" strokeWidth={0.7} strokeDasharray="2 2.4" opacity={0.7} />
+          <Path d="M-13 -1 Q-13 -16 0 -16 Q13 -16 13 -1 Z" fill="#F0D48E" />
+          <Path d="M-13 -6 Q0 -3 13 -6 L13 -1 Q0 2 -13 -1 Z" fill="#1FA3B0" />
+          <Path d="M12 -3 L19 4 L15.5 4.6 Z M12 -3 L15 6 L12.4 6.4 Z" fill="#1FA3B0" />
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <Ellipse key={angle} cx={-7} cy={-6.4} rx={1.6} ry={2.4} fill="#F2765A" transform={`rotate(${angle} -7 -4)`} />
+          ))}
+          <Circle cx={-7} cy={-4} r={1.3} fill="#FFE08A" />
+        </G>
+      );
+    case "luxury":
+      return (
+        // Black top hat with a gold band and a ruby.
+        <G transform="translate(68 31) rotate(12)">
+          <Ellipse cx={0} cy={0} rx={20} ry={4.4} fill="#1A1814" stroke="#6E6450" strokeWidth={0.8} />
+          <Path d="M-12 -1 L-11 -27 Q0 -29.5 11 -27 L12 -1 Z" fill="#242018" stroke="#6E6450" strokeWidth={0.8} />
+          <Ellipse cx={0} cy={-27.4} rx={11} ry={2.6} fill="#3A352B" />
+          <Path d="M-12 -8 L12 -8 L12 -2.4 L-12 -2.4 Z" fill="#D9B65E" />
+          <Path d="M0 -8 L2.6 -5.2 L0 -2.4 L-2.6 -5.2 Z" fill="#8E2C3B" />
+          <Path d="M-8 -24 L-8.6 -11" stroke="#4A4436" strokeWidth={1.4} strokeLinecap="round" opacity={0.7} />
+        </G>
+      );
+    case "cosmos":
+      return (
+        // Headband with two antennae tipped with glowing stars.
+        <G transform="translate(60 32)">
+          <Path d="M-10 -0.5 L-17 -17 M10 -0.5 L17 -17" stroke="#6A57E0" strokeWidth={1.8} strokeLinecap="round" />
+          <Path d="M-22 5.5 Q0 -9 22 5.5" stroke="#6A57E0" strokeWidth={3.6} strokeLinecap="round" fill="none" />
+          {[-17, 17].map((x) => (
+            <G key={x}>
+              <Circle cx={x} cy={-18} r={5.4} fill="#FFE39A" opacity={0.45} />
+              <Circle cx={x} cy={-18} r={3.4} fill="#F5C25A" />
+              <Path d={`M${x} -21 L${x + 0.8} -18.8 L${x + 3} -18 L${x + 0.8} -17.2 L${x} -15 L${x - 0.8} -17.2 L${x - 3} -18 L${x - 0.8} -18.8 Z`} fill="#FFFFFF" />
+            </G>
+          ))}
+        </G>
+      );
     default:
       return (
         <G transform="translate(80 33) rotate(22)">

@@ -146,7 +146,7 @@ const useStyles = makeStyles((t) => {
       paddingHorizontal: space.md,
       color: c.text,
       fontSize: type.size.heading,
-      fontFamily: f.extraBold,
+      fontFamily: f.numeric,
       letterSpacing: type.letterSpacing.tight
     },
     suggestions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

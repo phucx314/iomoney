@@ -56,7 +56,7 @@ export const useLedgerHeaderStyles = makeStyles((t) => {
     summaryHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
     summaryIcon: { width: 24, height: 24, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     summaryLabel: { flex: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
-    summaryValue: { fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight }
+    summaryValue: { fontFamily: f.numeric, letterSpacing: type.letterSpacing.tight }
   };
 });
 

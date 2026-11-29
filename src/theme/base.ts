@@ -26,7 +26,8 @@ export const baseTypography: TypographyTokens = {
     semiBold: "BricolageGrotesque_600SemiBold",
     bold: "BricolageGrotesque_700Bold",
     extraBold: "BricolageGrotesque_800ExtraBold",
-    display: "BricolageGrotesque_800ExtraBold"
+    display: "BricolageGrotesque_800ExtraBold",
+    numeric: "BricolageGrotesque_800ExtraBold"
   },
   size: {
     micro: 10,

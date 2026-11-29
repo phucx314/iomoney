@@ -17,7 +17,7 @@ const useStyles = makeStyles((t) => {
     income: { backgroundColor: c.income },
     expense: { backgroundColor: c.expense },
     month: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold },
-    net: { fontSize: type.size.micro + 1, fontFamily: f.extraBold },
+    net: { fontSize: type.size.micro + 1, fontFamily: f.numeric },
     legend: { flexDirection: "row", gap: space.lg, marginTop: space.xs },
     legendItem: { flexDirection: "row", alignItems: "center", gap: space.xs + 2 },
     legendDot: { width: 9, height: 9, borderRadius: radius.round },

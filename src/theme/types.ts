@@ -127,6 +127,8 @@ export type FontFamilyTokens = {
   bold: string;
   extraBold: string;
   display: string;
+  /** Money amounts and other figures. Usually the same as `extraBold`. */
+  numeric: string;
 };
 
 export type TypographyTokens = {
@@ -217,17 +219,22 @@ export type ThemeArtwork = {
   PageHeaderArt: ComponentType<ArtSizeProps>;
 };
 
+/** Shape of the small accent drawn on category icons. */
+export type IconFlourish = "leaf" | "shell" | "diamond" | "sparkle";
+
 export type IconStyleTokens = {
   strokeWidth: number;
-  /** When true, category icons get a small leaf flourish in `art.leafLight`. */
+  /** When true, category icons get a small flourish in `art.leafLight`. */
   leafAccent: boolean;
+  /** The flourish's shape. Defaults to "leaf". */
+  flourish?: IconFlourish;
 };
 
 /**
  * What Coine, the app mascot, wears in a theme. "classic" is the brand look
  * (green crown); the others add a seasonal hat or prop.
  */
-export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet";
+export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet" | "beach" | "luxury" | "cosmos";
 
 /** One file in `src/theme/themes/*.theme.tsx` default-exports this. */
 export type ThemeDefinition = {

@@ -8,7 +8,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
   const amount = (color: string) => ({
     color,
     fontSize: type.size.body,
-    fontFamily: f.extraBold,
+    fontFamily: f.numeric,
     letterSpacing: type.letterSpacing.tight,
     fontVariant: ["tabular-nums" as const]
   });

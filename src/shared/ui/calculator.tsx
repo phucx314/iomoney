@@ -33,7 +33,7 @@ const useStyles = makeStyles((t) => {
       gap: space.xs
     },
     expression: { color: c.muted, fontSize: type.size.bodyLarge, fontFamily: f.semiBold },
-    result: { color: c.text, fontSize: type.size.hero, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    result: { color: c.text, fontSize: type.size.hero, fontFamily: f.numeric, letterSpacing: type.letterSpacing.tight },
     resultInvalid: { color: c.danger },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     key: {
