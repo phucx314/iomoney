@@ -68,6 +68,7 @@ import {
   AccountBalance,
   BudgetStatus,
   CleanupItem,
+  Counterparty,
   DebtDirection,
   DebtDraft,
   DebtPaymentDraft,
@@ -107,6 +108,24 @@ import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScree
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
+import { ContactsScreen, ImportChoice } from "../features/ledger/screens/ContactsScreen";
+import { PersonSheet } from "../features/ledger/screens/PersonSheet";
+import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
+import {
+  clearContactData,
+  ContactLinkedElsewhereError,
+  ContactSnapshot,
+  createPersonFromContact,
+  linkContact,
+  listLinkedPeople,
+  markReminded,
+  matchContact,
+  mergePeople,
+  refreshFromContact,
+  setPersonPhone,
+  unlinkContact
+} from "../data/contactsRepository";
+import { contactsAccess, deletePhoto, listAllContacts, pickContact, readContact, requestContactsAccess } from "./contacts";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -165,6 +184,10 @@ export function IOMoneyApp() {
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
+  const [personSheetId, setPersonSheetId] = useState<number | null>(null);
+  const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
+  const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
+  const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
     notifications,
@@ -222,7 +245,8 @@ export function IOMoneyApp() {
     cleanup: 0,
     undo: 0,
     review: 0,
-    backup: 0
+    backup: 0,
+    contacts: 0
   });
   const themeController = useThemeController();
   const { loadPreferences } = themeController;
@@ -692,6 +716,199 @@ export function IOMoneyApp() {
     if (ready) refreshWidgets();
   }, [ready, themeController.themeId, themeController.mode]);
 
+  /** Asks a question with several answers in a bottom sheet; resolves with the chosen key (null = dismissed). */
+  const askChoice = (title: string, message: string, options: Array<{ key: string; label: string; icon: IconName; destructive?: boolean }>) =>
+    new Promise<string | null>((resolve) => {
+      choiceResolver.current?.(null);
+      choiceResolver.current = resolve;
+      setChoiceSheet({
+        title,
+        message,
+        options: options.map((option) => ({
+          ...option,
+          onPress: () => {
+            choiceResolver.current = null;
+            setChoiceSheet(null);
+            resolve(option.key);
+          }
+        }))
+      });
+    });
+
+  /**
+   * Contacts are asked for only when the user taps something that needs them, after our
+   * own explanation. When blocked for good, Settings is offered; typing a number by hand
+   * always works.
+   */
+  const ensureContactsAccess = async () => {
+    let access = await contactsAccess();
+    if (access === "granted") return true;
+    if (access === "ask") {
+      const answer = await askChoice(
+        "Use your contacts?",
+        "IOMoney reads the name, phone number, email and photo of the person you pick, to attach them to debts. It stays on this phone and is never sent anywhere.",
+        [
+          { key: "continue", label: "Continue", icon: "check" },
+          { key: "no", label: "Not now", icon: "close" }
+        ]
+      );
+      if (answer !== "continue") return false;
+      access = await requestContactsAccess();
+      if (access === "granted") return true;
+    }
+    if (access === "blocked") {
+      const answer = await askChoice("Contacts are turned off", "Allow Contacts for IOMoney in the phone's Settings. You can still type phone numbers by hand.", [
+        { key: "settings", label: "Open Settings", icon: "settings" }
+      ]);
+      if (answer === "settings") Linking.openSettings();
+      return false;
+    }
+    notify("You can still type phone numbers by hand.");
+    return false;
+  };
+
+  /** Links a picked contact to a person, offering a merge when the contact belongs to someone else. */
+  const linkContactTo = async (personId: number, contact: ContactSnapshot): Promise<number> => {
+    try {
+      await linkContact(personId, contact);
+      return personId;
+    } catch (error) {
+      if (!(error instanceof ContactLinkedElsewhereError)) throw error;
+      const person = counterparties.find((item) => item.id === personId);
+      const answer = await askChoice(
+        `Already linked to ${error.other.name}`,
+        `This contact is already linked to ${error.other.name}. Merge ${person?.name ?? "this person"} into ${error.other.name}?`,
+        [{ key: "merge", label: `Merge into ${error.other.name}`, icon: "swap" }]
+      );
+      if (answer !== "merge") return personId;
+      await mergePeople(personId, error.other.id);
+      return error.other.id;
+    }
+  };
+
+  const openPerson = async (personId: number) => {
+    setPersonSheetId(personId);
+    setPersonContact(null);
+    const person = counterparties.find((item) => item.id === personId);
+    if (!person?.contactId || (await contactsAccess()) !== "granted") return;
+    // Latest phone / email / photo from the address book (never the name).
+    const contact = await readContact(person.contactId).catch(() => null);
+    const stillThere = await refreshFromContact(personId, contact, person.phone);
+    if (!stillThere) notify("This contact is no longer in your address book. Saved details are kept.");
+    setPersonContact(contact);
+    await refresh();
+  };
+
+  const linkPersonContact = async (person: Counterparty) => {
+    if (!(await ensureContactsAccess())) return;
+    const contact = await pickContact();
+    if (!contact) return;
+    const id = await linkContactTo(person.id, contact);
+    await refresh();
+    setPersonContact(contact);
+    if (id !== person.id) setPersonSheetId(id);
+    notify("Contact linked.");
+  };
+
+  const openReminder = async (personId: number) => {
+    const person = counterparties.find((item) => item.id === personId);
+    if (person?.contactId && (await contactsAccess()) === "granted") {
+      const contact = await readContact(person.contactId).catch(() => null);
+      await refreshFromContact(personId, contact, person.phone);
+      await refresh();
+    }
+    setReminderPersonId(personId);
+  };
+
+  const mergePerson = async (from: Counterparty, into: Counterparty) => {
+    try {
+      await mergePeople(from.id, into.id);
+      setPersonSheetId(null);
+      await refresh();
+      const undo = (await listUndoItems())[0];
+      setUndoToast({
+        id: Date.now(),
+        message: `Merged ${from.name} into ${into.name}.`,
+        onUndo: async () => {
+          if (undo) await undoMaintenanceItem(undo.id);
+          await refresh();
+        }
+      });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Merge failed");
+    }
+  };
+
+  /** "From contacts" in the debt form: the person is matched or created, then chosen. */
+  const pickDebtPersonFromContacts = async () => {
+    if (!(await ensureContactsAccess())) return;
+    const contact = await pickContact();
+    if (!contact) return;
+    const match = matchContact(contact, counterparties);
+    const personId = match.status === "sure" ? await linkContactTo(match.counterparty.id, contact) : await createPersonFromContact(contact);
+    await refresh();
+    setDebtDraft((current) => (current ? { ...current, counterpartyId: personId, newCounterpartyName: "" } : current));
+  };
+
+  const importContacts = async (choices: ImportChoice[]) => {
+    setBusy(true);
+    let linked = 0;
+    let created = 0;
+    try {
+      for (const choice of choices) {
+        const full = (await readContact(choice.contact.id).catch(() => null)) ?? choice.contact;
+        if (choice.targetId) {
+          try {
+            await linkContact(choice.targetId, full);
+            linked += 1;
+          } catch {
+            // Already linked elsewhere: leave it for the person sheet's merge.
+          }
+        } else {
+          await createPersonFromContact(full);
+          created += 1;
+        }
+      }
+      await refresh();
+      notify(`Linked ${linked}, added ${created} ${created === 1 ? "person" : "people"}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refreshAllContacts = async () => {
+    if (!(await ensureContactsAccess())) return;
+    setBusy(true);
+    try {
+      const people = await listLinkedPeople();
+      let gone = 0;
+      for (const person of people) {
+        const contact = await readContact(person.contactId!).catch(() => null);
+        if (!(await refreshFromContact(person.id, contact, person.phone))) gone += 1;
+      }
+      await refresh();
+      notify(`Refreshed ${people.length - gone} ${people.length - gone === 1 ? "person" : "people"}${gone > 0 ? `, ${gone} no longer in contacts` : ""}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestClearContactData = () => {
+    requestConfirmation({
+      title: "Clear contact data?",
+      message: "Phone numbers, emails, photos and contact links of every person are removed. People and debts stay.",
+      confirmText: "Clear",
+      confirmIcon: "trash",
+      destructive: true,
+      onConfirm: async () => {
+        const photos = await clearContactData();
+        photos.forEach(deletePhoto);
+        await refresh();
+        notify("Contact data cleared.");
+      }
+    });
+  };
+
   const openDebtCreate = (prefill: Partial<DebtDraft> = {}, focusAmount = false) => {
     const today = todayCsvDate();
     setAddChooserOpen(false);
@@ -1071,6 +1288,14 @@ export function IOMoneyApp() {
         setQuickSettle(null);
         return true;
       }
+      if (reminderPersonId !== null) {
+        setReminderPersonId(null);
+        return true;
+      }
+      if (personSheetId !== null) {
+        setPersonSheetId(null);
+        return true;
+      }
       if (transferDraft) {
         setTransferDraft(null);
         return true;
@@ -1083,7 +1308,7 @@ export function IOMoneyApp() {
         setSelectedTransaction(null);
         return true;
       }
-      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup") {
+      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup" || tab === "contacts") {
         setTab("settings");
         return true;
       }
@@ -1115,7 +1340,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle]);
+  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1723,6 +1948,9 @@ export function IOMoneyApp() {
           onQuickSettle={(targetDebts, personName) => setQuickSettle({ debts: targetDebts, personName })}
           onAddDebtForPerson={openDebtCreateForPerson}
           onDuplicateDebt={duplicateDebt}
+          counterparties={counterparties}
+          onOpenPerson={openPerson}
+          onRemindPerson={openReminder}
           onDeleteDebts={requestDeleteDebts}
           onOpenPayment={openDebtPayment}
           onOpenPaymentEdit={openDebtPaymentEdit}
@@ -1763,6 +1991,7 @@ export function IOMoneyApp() {
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
           onOpenBackup={() => setTab("backup")}
+          onOpenContacts={() => setTab("contacts")}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -1797,6 +2026,22 @@ export function IOMoneyApp() {
           requestConfirmation={requestConfirmation}
           scrollOffset={scrollOffsets.current.backup}
           onScrollOffsetChange={(offset) => saveScrollOffset("backup", offset)}
+        />
+      ) : null}
+
+      {tab === "contacts" ? (
+        <ContactsScreen
+          people={counterparties}
+          debts={debts}
+          busy={busy}
+          onBack={() => setTab("settings")}
+          onLoadContacts={async () => ((await ensureContactsAccess()) ? listAllContacts() : null)}
+          onImport={importContacts}
+          onRefreshAll={refreshAllContacts}
+          onClearContactData={requestClearContactData}
+          notify={notify}
+          scrollOffset={scrollOffsets.current.contacts}
+          onScrollOffsetChange={(offset) => saveScrollOffset("contacts", offset)}
         />
       ) : null}
 
@@ -1856,6 +2101,7 @@ export function IOMoneyApp() {
         focusAmount={debtFormFocusAmount}
         resetKey={debtFormKey}
         onSaveAndAddAnother={saveDebtDraftAndAddAnother}
+        onPickFromContacts={pickDebtPersonFromContacts}
         busy={busy}
         editing={Boolean(editingDebt)}
         onChange={setDebtDraft}
@@ -1926,7 +2172,52 @@ export function IOMoneyApp() {
         onConfirm={confirmQuickSettle}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
-      <BottomSheetModal visible={Boolean(choiceSheet)} title={choiceSheet?.title ?? ""} onClose={() => setChoiceSheet(null)}>
+      <PersonSheet
+        person={counterparties.find((item) => item.id === personSheetId) ?? null}
+        people={counterparties}
+        debts={debts}
+        contact={personContact}
+        onClose={() => setPersonSheetId(null)}
+        onLinkContact={linkPersonContact}
+        onUnlinkContact={async (person) => {
+          deletePhoto(await unlinkContact(person.id));
+          setPersonContact(null);
+          await refresh();
+        }}
+        onChoosePhone={async (person, phone) => {
+          await setPersonPhone(person.id, phone);
+          await refresh();
+        }}
+        onRemind={(person) => {
+          setPersonSheetId(null);
+          openReminder(person.id);
+        }}
+        onMerge={mergePerson}
+      />
+      <ReminderSheet
+        person={counterparties.find((item) => item.id === reminderPersonId) ?? null}
+        debts={debts.filter((debt) => debt.counterpartyId === reminderPersonId)}
+        onClose={() => setReminderPersonId(null)}
+        onReminded={async (person) => {
+          await markReminded(person.id);
+          await refresh();
+        }}
+        onPickPhoneFromContacts={linkPersonContact}
+        onSavePhone={async (person, phone) => {
+          await setPersonPhone(person.id, phone);
+          await refresh();
+        }}
+        notify={notify}
+      />
+      <BottomSheetModal
+        visible={Boolean(choiceSheet)}
+        title={choiceSheet?.title ?? ""}
+        onClose={() => {
+          setChoiceSheet(null);
+          choiceResolver.current?.(null);
+          choiceResolver.current = null;
+        }}
+      >
         {choiceSheet?.message ? <Text style={styles.choiceMessage}>{choiceSheet.message}</Text> : null}
         {choiceSheet?.options.map((option) => (
           <ActionOption key={option.label} icon={option.icon} text={option.label} destructive={option.destructive} onPress={option.onPress} />

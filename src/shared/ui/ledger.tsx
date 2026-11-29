@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
+import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
@@ -148,18 +148,31 @@ export function CounterpartyIcon({
   type,
   color,
   badge,
-  size = 40
+  size = 40,
+  photoUri,
+  name
 }: {
   type: "person" | "organization";
   color: string;
   badge?: "arrow-up" | "arrow-down";
   size?: number;
+  /** Contact photo copied into the app. */
+  photoUri?: string | null;
+  /** Without a photo, the initial of the given name (last word) is shown. */
+  name?: string;
 }) {
   const styles = useStyles();
   const theme = useTheme();
+  const initial = name ? (name.trim().split(/s+/).pop() ?? "").charAt(0).toUpperCase() : "";
   return (
     <View style={[styles.iconBox, { width: size, height: size, borderRadius: size / 2, backgroundColor: softTint(theme, color) }]}>
-      <Icon name={type === "organization" ? "organization" : "person"} size={Math.round(size * 0.5)} color={color} />
+      {photoUri ? (
+        <Image source={{ uri: photoUri }} style={{ width: size, height: size, borderRadius: size / 2 }} />
+      ) : initial ? (
+        <Text style={{ color, fontSize: Math.round(size * 0.42), fontFamily: theme.typography.fontFamily.extraBold }}>{initial}</Text>
+      ) : (
+        <Icon name={type === "organization" ? "organization" : "person"} size={Math.round(size * 0.5)} color={color} />
+      )}
       {badge ? (
         <View style={[styles.badge, { backgroundColor: color }]}>
           <Icon name={badge} size={11} strokeWidth={2.6} color={theme.colors.onSignal} />

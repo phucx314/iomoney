@@ -143,6 +143,7 @@ async function buildCsvFromOldSchema(db: SQLiteDatabase) {
         name: String(row.name),
         type: row.type === "organization" ? "organization" : "person",
         phone: String(row.phone ?? ""),
+        email: "",
         note: String(row.note ?? ""),
         createdAt: String(row.created_at),
         updatedAt: String(row.updated_at),

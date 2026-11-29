@@ -104,7 +104,15 @@ const IOMONEY_V4_HEADER = [
   "debt_payment_deleted_at"
 ];
 
-const IOMONEY_HEADER = [...IOMONEY_V4_HEADER, "transaction_transfer_id", "debt_kind", "debt_category", "debt_account", "debt_payment_legacy"];
+const IOMONEY_HEADER = [
+  ...IOMONEY_V4_HEADER,
+  "transaction_transfer_id",
+  "debt_kind",
+  "debt_category",
+  "debt_account",
+  "debt_payment_legacy",
+  "counterparty_email"
+];
 
 const IOMONEY_COLUMN = IOMONEY_HEADER.reduce<Record<string, number>>((acc, name, index) => {
   acc[name] = index;
@@ -302,7 +310,7 @@ export function toIOMoneyCsv(
       tx.debtUid ?? "",
       ...emptyCells(31),
       tx.transferId ?? "",
-      ...emptyCells(4)
+      ...emptyCells(5)
     ]),
     ...categoryMetadata.map((category) => [
       IOMONEY_SCHEMA_VERSION,
@@ -328,7 +336,7 @@ export function toIOMoneyCsv(
       category.createdAt ?? "",
       category.updatedAt ?? "",
       ...emptyCells(32),
-      ...emptyCells(5)
+      ...emptyCells(6)
     ]),
     ...counterparties.map((counterparty) => [
       IOMONEY_SCHEMA_VERSION,
@@ -343,7 +351,8 @@ export function toIOMoneyCsv(
       counterparty.updatedAt,
       counterparty.deletedAt ?? "",
       ...emptyCells(23),
-      ...emptyCells(5)
+      ...emptyCells(5),
+      counterparty.email ?? ""
     ]),
     ...debts.map((debt) => [
       IOMONEY_SCHEMA_VERSION,
@@ -366,6 +375,7 @@ export function toIOMoneyCsv(
       debt.kind,
       debt.category ?? "",
       debt.account ?? "",
+      "",
       ""
     ]),
     ...debtPayments.map((payment) => [
@@ -384,7 +394,8 @@ export function toIOMoneyCsv(
       payment.updatedAt,
       payment.deletedAt ?? "",
       ...emptyCells(4),
-      payment.legacy ? "True" : "False"
+      payment.legacy ? "True" : "False",
+      ""
     ])
   ];
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
@@ -623,6 +634,7 @@ function parseIOMoneyCounterpartyRow(
     name: cells[IOMONEY_COLUMN.counterparty_name].trim(),
     type: counterpartyType,
     phone: cells[IOMONEY_COLUMN.counterparty_phone] || "",
+    email: cells[IOMONEY_COLUMN.counterparty_email] || "",
     note: cells[IOMONEY_COLUMN.counterparty_note] || "",
     createdAt: cells[IOMONEY_COLUMN.counterparty_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.counterparty_updated_at] || new Date().toISOString(),

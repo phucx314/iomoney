@@ -191,7 +191,7 @@ export function Field({
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
-  keyboardType?: "default" | "numeric" | "decimal-pad";
+  keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
   hint?: string;
   placeholder?: string;
   multiline?: boolean;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
-import { DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary } from "../../../domain/types";
+import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
   AmountField,
@@ -33,6 +33,7 @@ import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
+import { remindedAgo } from "./ReminderSheet";
 
 type DebtStatusFilter = "active" | "completed" | "all";
 type DebtDirectionFilter = "all" | DebtDirection;
@@ -57,6 +58,10 @@ type DebtsScreenProps = {
   /** "+" on a person: a new debt with them, prefilled from their latest one. */
   onAddDebtForPerson: (counterpartyId: number) => void;
   onDuplicateDebt: (debt: DebtSummary) => void;
+  /** People (for photos, phone numbers and "Reminded ... ago"). */
+  counterparties: Counterparty[];
+  onOpenPerson: (counterpartyId: number) => void;
+  onRemindPerson: (counterpartyId: number) => void;
   onOpenPayment: (debt: DebtSummary) => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
   onPaymentChange: (draft: DebtPaymentDraft) => void;
@@ -84,6 +89,9 @@ export function DebtsScreen({
   onQuickSettle,
   onAddDebtForPerson,
   onDuplicateDebt,
+  counterparties,
+  onOpenPerson,
+  onRemindPerson,
   onOpenPayment,
   onOpenPaymentEdit,
   onPaymentChange,
@@ -115,6 +123,7 @@ export function DebtsScreen({
   const selectedDebts = useMemo(() => debts.filter((debt) => selectedDebtSet.has(debt.id)), [debts, selectedDebtSet]);
   const selectionMode = selectedDebtIds.length > 0;
   const selectedPaymentDebt = paymentDraft ? debts.find((debt) => debt.id === paymentDraft.debtId) : null;
+  const peopleById = useMemo(() => new Map(counterparties.map((person) => [person.id, person])), [counterparties]);
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -320,6 +329,10 @@ export function DebtsScreen({
                   onDebtLongPress={toggleDebtSelection}
                   onQuickSettle={onQuickSettle}
                   onAddDebtForPerson={onAddDebtForPerson}
+                  person={peopleById.get(group.debts[0].counterpartyId)}
+                  onOpenPerson={onOpenPerson}
+                  onRemindPerson={onRemindPerson}
+                  peopleById={peopleById}
                   onToggleDebtHistory={toggleDebtHistory}
                   onOpenPaymentEdit={onOpenPaymentEdit}
                 />
@@ -342,6 +355,7 @@ export function DebtsScreen({
                   }}
                   onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
                   onPartialPayment={() => onOpenPayment(debt)}
+                  photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
                 />
               ))}
         </ListCard>
@@ -372,11 +386,16 @@ export function DebtsScreen({
                 color={debtTone(theme, selectedPaymentDebt)}
                 badge={debtArrowIcon(selectedPaymentDebt)}
                 size={54}
+                photoUri={peopleById.get(selectedPaymentDebt.counterpartyId)?.avatarUri}
+                name={selectedPaymentDebt.counterpartyName}
               />
               <View style={common.flex}>
                 <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
                 <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? "They owe you" : "You owe them"}</Text>
               </View>
+              {selectedPaymentDebt.direction === "they_owe_me" && selectedPaymentDebt.remainingAmount > 0 ? (
+                <IconButton icon="bell" label={`Remind ${selectedPaymentDebt.counterpartyName}`} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
+              ) : null}
             </View>
             <View>
               <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principal)} />
@@ -439,8 +458,10 @@ function DebtRow({
   expanded,
   nested,
   onQuickSettle,
-  onPartialPayment
+  onPartialPayment,
+  photoUri
 }: {
+  photoUri?: string | null;
   debt: DebtSummary;
   last: boolean;
   selected: boolean;
@@ -469,7 +490,7 @@ function DebtRow({
         onLongPress={onLongPress}
       >
         {selectionMode ? <SelectionMark selected={selected} /> : null}
-        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} />
+        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} photoUri={photoUri} name={debt.counterpartyName} />
         <View style={common.flex}>
           <View style={styles.rowHeader}>
             <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
@@ -531,8 +552,16 @@ function CounterpartyDebtGroupRow({
   onToggleDebtHistory,
   onOpenPaymentEdit,
   onQuickSettle,
-  onAddDebtForPerson
+  onAddDebtForPerson,
+  person,
+  onOpenPerson,
+  onRemindPerson,
+  peopleById
 }: {
+  person?: Counterparty;
+  onOpenPerson: (counterpartyId: number) => void;
+  onRemindPerson: (counterpartyId: number) => void;
+  peopleById: Map<number, Counterparty>;
   group: DebtCounterpartyGroup;
   last: boolean;
   selectedDebtSet: Set<number>;
@@ -569,7 +598,15 @@ function CounterpartyDebtGroupRow({
         onLongPress={onLongPress}
       >
         {selectionMode ? <SelectionMark selected={allSelected} /> : null}
-        <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} />
+        <Pressable
+          accessibilityLabel={`About ${group.counterpartyName}`}
+          onPress={(event) => {
+            event.stopPropagation();
+            onOpenPerson(group.debts[0].counterpartyId);
+          }}
+        >
+          <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
+        </Pressable>
         <View style={common.flex}>
           <View style={styles.rowHeader}>
             <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
@@ -578,7 +615,7 @@ function CounterpartyDebtGroupRow({
             <Text style={[common.amountNeutral, styles.rowAmount, { color: netTone }]}>{formatVnd(group.net)}</Text>
           </View>
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {metaParts.join(" / ")}
+            {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
           </Text>
         </View>
         {!selectionMode ? (
@@ -592,6 +629,19 @@ function CounterpartyDebtGroupRow({
             }}
           >
             <Icon name="add" size={17} color={colors.accent} />
+          </Pressable>
+        ) : null}
+        {!selectionMode && group.net > 0 ? (
+          <Pressable
+            accessibilityLabel={`Remind ${group.counterpartyName}`}
+            hitSlop={6}
+            style={styles.expandButton}
+            onPress={(event) => {
+              event.stopPropagation();
+              onRemindPerson(group.debts[0].counterpartyId);
+            }}
+          >
+            <Icon name="bell" size={16} color={colors.accent} />
           </Pressable>
         ) : null}
         {!selectionMode && openDebts.length > 0 ? (
@@ -639,6 +689,7 @@ function CounterpartyDebtGroupRow({
               }}
               onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
               onPartialPayment={() => onDebtPress(debt)}
+              photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
             />
           ))}
         </View>

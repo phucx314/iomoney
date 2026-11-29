@@ -147,7 +147,15 @@ export type Counterparty = {
   uid: string;
   name: string;
   type: CounterpartyType;
+  /** The number reminders are sent to. */
   phone: string;
+  email: string;
+  /** Contact on this phone it is linked to (never exported). */
+  contactId?: string | null;
+  /** Photo copied into the app's storage. */
+  avatarUri?: string | null;
+  contactSyncedAt?: string | null;
+  lastRemindedAt?: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;
@@ -231,7 +239,7 @@ export type CleanupItem = {
 export type UndoItem = {
   id: number;
   action: "create" | "update" | "delete";
-  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch";
+  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "counterparty_merge";
   targetId: number | null;
   label: string;
   createdAt: string;
@@ -470,4 +478,5 @@ export type Tab =
   | "cleanup"
   | "undo"
   | "review"
-  | "backup";
+  | "backup"
+  | "contacts";

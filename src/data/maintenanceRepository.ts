@@ -14,7 +14,8 @@ type UndoPayload =
   | { debtPayment: DebtPaymentSnapshot; transactions?: TransactionSnapshot[] }
   | { debt: DebtSnapshot; transactions: TransactionSnapshot[]; debtPayments?: DebtPaymentSnapshot[] }
   | { transactionIds: number[] }
-  | { debtIds: number[] };
+  | { debtIds: number[] }
+  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown> };
 
 type UndoInsert = {
   action: UndoItem["action"];
@@ -170,7 +171,20 @@ export async function undoItem(undoId: number) {
         if (row?.debt_payment_id) await db.runAsync("UPDATE debt_payments SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.debt_payment_id]);
       }
     }
-    if ("debtIds" in payload) {
+    if ("mergedPerson" in payload) {
+      // Un-merge: the person comes back, their debts move back, the target's details are restored.
+      await restoreRowInside(db, "counterparties", payload.mergedPerson);
+      for (const id of payload.debtIds) await db.runAsync("UPDATE debts SET counterparty_id = ? WHERE id = ?", [payload.mergedPerson.id, id]);
+      const before = payload.intoBefore as { phone: string; email: string; contact_id: string | null; avatar_uri: string | null };
+      await db.runAsync("UPDATE counterparties SET phone = ?, email = ?, contact_id = ?, avatar_uri = ? WHERE id = ?", [
+        before.phone,
+        before.email,
+        before.contact_id,
+        before.avatar_uri,
+        payload.intoId
+      ]);
+    }
+    if ("debtIds" in payload && !("mergedPerson" in payload)) {
       for (const id of payload.debtIds) {
         await db.runAsync("UPDATE debts SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
         await db.runAsync(
@@ -246,7 +260,7 @@ export async function captureDebtCreateUndoInside(db: DbExecutor, id: number, la
   });
 }
 
-async function recordUndoItemInside(db: DbExecutor, item: UndoInsert) {
+export async function recordUndoItemInside(db: DbExecutor, item: UndoInsert) {
   const now = new Date().toISOString();
   await db.runAsync(
     `INSERT INTO undo_items (action, target_type, target_id, label, payload, created_at, undone_at)
@@ -289,7 +303,7 @@ async function getDebtPaymentSnapshotsInside(db: DbExecutor, debtId: number) {
 }
 
 /** Writes a snapshot back (insert or overwrite by id), using only columns the table still has. */
-async function restoreRowInside(db: DbExecutor, table: "transactions" | "debts" | "debt_payments", row: RowSnapshot) {
+async function restoreRowInside(db: DbExecutor, table: "transactions" | "debts" | "debt_payments" | "counterparties", row: RowSnapshot) {
   const existing = new Set((await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`)).map((column) => column.name));
   const columns = Object.keys(row).filter((column) => existing.has(column));
   if (!columns.includes("id")) return;

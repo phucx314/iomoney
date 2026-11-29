@@ -176,6 +176,13 @@ export async function initDb() {
   await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
   // Backups: manual / auto / pre_restore, outcome, size, and the folder they were written to
   // (NULL = old snapshot inside the app's own storage).
+  // Contacts: email, the phone's contact id (this device only), a copied photo, and when
+  // the person was last synced from contacts / reminded about a debt.
+  await ensureColumn("counterparties", "email", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("counterparties", "contact_id", "TEXT");
+  await ensureColumn("counterparties", "avatar_uri", "TEXT");
+  await ensureColumn("counterparties", "contact_synced_at", "TEXT");
+  await ensureColumn("counterparties", "last_reminded_at", "TEXT");
   await ensureColumn("backup_snapshots", "kind", "TEXT NOT NULL DEFAULT 'manual'");
   await ensureColumn("backup_snapshots", "status", "TEXT NOT NULL DEFAULT 'ok'");
   await ensureColumn("backup_snapshots", "bytes", "INTEGER NOT NULL DEFAULT 0");

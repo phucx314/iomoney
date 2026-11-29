@@ -50,6 +50,11 @@ type DbCounterparty = {
   name: string;
   type: CounterpartyType;
   phone: string;
+  email?: string | null;
+  contact_id?: string | null;
+  avatar_uri?: string | null;
+  contact_synced_at?: string | null;
+  last_reminded_at?: string | null;
   note: string;
   created_at: string;
   updated_at: string;
@@ -669,12 +674,13 @@ export async function importNativeCounterpartiesInside(db: Db, counterparties: O
   {
     for (const counterparty of counterparties) {
       await db.runAsync(
-        `INSERT INTO counterparties (uid, name, type, phone, note, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO counterparties (uid, name, type, phone, email, note, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
            name = excluded.name,
            type = excluded.type,
            phone = excluded.phone,
+           email = excluded.email,
            note = excluded.note,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at`,
@@ -683,6 +689,7 @@ export async function importNativeCounterpartiesInside(db: Db, counterparties: O
           counterparty.name,
           counterparty.type,
           counterparty.phone,
+          counterparty.email ?? "",
           counterparty.note,
           counterparty.createdAt || now,
           counterparty.updatedAt || now,
@@ -838,6 +845,11 @@ function fromCounterpartyDb(row: DbCounterparty): Counterparty {
     name: row.name,
     type: row.type,
     phone: row.phone,
+    email: row.email ?? "",
+    contactId: row.contact_id ?? null,
+    avatarUri: row.avatar_uri ?? null,
+    contactSyncedAt: row.contact_synced_at ?? null,
+    lastRemindedAt: row.last_reminded_at ?? null,
     note: row.note,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

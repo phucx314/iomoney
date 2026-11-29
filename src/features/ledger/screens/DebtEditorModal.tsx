@@ -45,6 +45,8 @@ type DebtEditorModalProps = {
   onSave: () => void;
   /** Saves and keeps the form open for the next debt with the same person. */
   onSaveAndAddAnother: () => void;
+  /** Picks a contact; the person is matched or created and chosen in the form. */
+  onPickFromContacts: () => void;
 };
 
 const DIRECTIONS: DebtDirection[] = ["i_owe_them", "they_owe_me"];
@@ -73,7 +75,8 @@ export function DebtEditorModal({
   onChange,
   onClose,
   onSave,
-  onSaveAndAddAnother
+  onSaveAndAddAnother,
+  onPickFromContacts
 }: DebtEditorModalProps) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -205,6 +208,10 @@ export function DebtEditorModal({
             placeholderTextColor={colors.placeholder}
             autoFocus={!editing && !draft.counterpartyId && !focusAmount}
           />
+          <Pressable accessibilityLabel="Choose from contacts" style={styles.contactsButton} onPress={onPickFromContacts}>
+            <Icon name="people" size={16} color={colors.accent} />
+            <Text style={styles.contactsText}>Contacts</Text>
+          </Pressable>
         </View>
         {matches.length > 0 ? (
           <SuggestionChips items={matches.map((item) => item.name)} icon="person" onPick={(name) => choosePerson(matches.find((item) => item.name === name)!)} />
@@ -321,6 +328,17 @@ const useStyles = makeStyles((t) => {
       gap: space.sm
     },
     nameInput: { flex: 1, minWidth: 0, minHeight: sizing.control, paddingRight: space.md, color: c.text, fontSize: type.size.bodyLarge, fontFamily: type.fontFamily.medium },
+    contactsButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: space.md,
+      minHeight: 38,
+      marginRight: space.xs,
+      borderRadius: radius.round,
+      backgroundColor: c.accentSoft
+    },
+    contactsText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold },
     more: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.sm },
     moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold }
   };

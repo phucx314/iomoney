@@ -47,6 +47,7 @@ type SettingsScreenProps = {
   reviewCount: number;
   onOpenReview: () => void;
   onOpenBackup: () => void;
+  onOpenContacts: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -119,6 +120,7 @@ export function SettingsScreen({
   reviewCount,
   onOpenReview,
   onOpenBackup,
+  onOpenContacts,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
@@ -234,6 +236,7 @@ export function SettingsScreen({
 
       <SectionHeader title="Local data" />
       <Card>
+        <NavRow icon="people" title="Contacts" subtitle="Import people, reminder message, contact data" onPress={onOpenContacts} tint={colors.debtReceivable} />
         <NavRow icon="save" title="Backup" subtitle="Daily CSV backup to a folder you choose, and restore" onPress={onOpenBackup} tint={colors.sync} />
         <NavRow icon="swap" title="CSV sync" subtitle="Import, export, backup, clear local data" onPress={onOpenSync} />
         <NavRow

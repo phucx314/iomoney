@@ -31,7 +31,10 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "versionCode": 10,
-      "package": "com.local.iomoney"
+      "package": "com.local.iomoney",
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -98,7 +101,13 @@
           ]
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "IOMoney reads the name, phone number, email and photo of the people you pick, to attach them to debts. It stays on this phone."
+        }
+      ]
     ],
     "extra": {
       "eas": {
