@@ -445,12 +445,12 @@ function DebtRow({
         <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} />
         <View style={common.flex}>
           <View style={styles.rowHeader}>
-            <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
+            <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
               {debt.counterpartyName}
             </Text>
-            <Text style={[common.amountNeutral, { color: tone }]}>{formatVnd(debt.remainingAmount)}</Text>
+            <Text style={[common.amountNeutral, styles.rowAmount, { color: tone }]}>{formatVnd(debt.remainingAmount)}</Text>
           </View>
-          <Text style={common.rowMeta} numberOfLines={1}>
+          <Text style={styles.rowMeta} numberOfLines={1}>
             {metaParts.join(" / ")}
           </Text>
           <ProgressBar ratio={progress} color={tone} style={styles.progress} />
@@ -523,12 +523,12 @@ function CounterpartyDebtGroupRow({
         <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} />
         <View style={common.flex}>
           <View style={styles.rowHeader}>
-            <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
+            <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
               {group.counterpartyName}
             </Text>
-            <Text style={[common.amountNeutral, { color: netTone }]}>{formatVnd(group.net)}</Text>
+            <Text style={[common.amountNeutral, styles.rowAmount, { color: netTone }]}>{formatVnd(group.net)}</Text>
           </View>
-          <Text style={common.rowMeta} numberOfLines={1}>
+          <Text style={styles.rowMeta} numberOfLines={1}>
             {metaParts.join(" / ")}
           </Text>
         </View>
@@ -596,10 +596,10 @@ function DebtPaymentHistoryList({
             <Icon name={debt.direction === "lent" ? "arrow-down" : "arrow-up"} size={14} color={color} />
           </View>
           <View style={common.flex}>
-            <Text style={common.rowTitle} numberOfLines={1}>
+            <Text style={styles.rowTitle} numberOfLines={2}>
               {payment.note || "Payment"}
             </Text>
-            <Text style={common.rowMeta} numberOfLines={1}>
+            <Text style={styles.rowMeta} numberOfLines={1}>
               {payment.date} / {payment.account} / {payment.recordCashFlow ? "Ledger" : "Debt only"}
             </Text>
           </View>
@@ -721,7 +721,18 @@ const useStyles = makeStyles((t) => {
     debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
-    rowHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    rowHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    // Same text boxes as the Ledger rows (shared/ui/ledger.tsx txTitle / txMetaText).
+    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    rowMeta: {
+      marginTop: 3,
+      color: c.muted,
+      fontSize: type.size.label,
+      lineHeight: Math.round(type.size.label * 1.35),
+      includeFontPadding: false,
+      fontFamily: f.medium
+    },
+    rowAmount: { lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false },
     progress: { marginTop: space.sm, height: 6 },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
