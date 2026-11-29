@@ -465,7 +465,8 @@ export function AmountField({
   calculatorValue,
   onCalculatorApply,
   sign,
-  hint
+  hint,
+  autoFocus
 }: {
   label: string;
   value: string;
@@ -475,6 +476,8 @@ export function AmountField({
   onCalculatorApply: (amount: number) => void;
   sign?: ReactNode;
   hint?: string;
+  /** Opens the keyboard on the amount right away (e.g. the person is already filled in). */
+  autoFocus?: boolean;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -489,6 +492,7 @@ export function AmountField({
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
           onBlur={onBlur}
+          autoFocus={autoFocus}
           style={styles.amountInput}
           placeholder="0"
           placeholderTextColor={colors.placeholder}

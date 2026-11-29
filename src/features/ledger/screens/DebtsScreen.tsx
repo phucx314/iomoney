@@ -52,6 +52,11 @@ type DebtsScreenProps = {
   paymentDraft: DebtPaymentDraft | null;
   onEditDebt: (debt: DebtSummary) => void;
   onDeleteDebts: (debts: DebtSummary[]) => void;
+  /** "Pay all" / "Collect all" on a row: settle what is left of one debt. */
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  /** "+" on a person: a new debt with them, prefilled from their latest one. */
+  onAddDebtForPerson: (counterpartyId: number) => void;
+  onDuplicateDebt: (debt: DebtSummary) => void;
   onOpenPayment: (debt: DebtSummary) => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
   onPaymentChange: (draft: DebtPaymentDraft) => void;
@@ -76,6 +81,9 @@ export function DebtsScreen({
   paymentDraft,
   onEditDebt,
   onDeleteDebts,
+  onQuickSettle,
+  onAddDebtForPerson,
+  onDuplicateDebt,
   onOpenPayment,
   onOpenPaymentEdit,
   onPaymentChange,
@@ -240,6 +248,18 @@ export function DebtsScreen({
           <SelectionToolbar count={selectedDebtIds.length} onClear={() => setSelectedDebtIds([])}>
             {selectedDebts.length === 1 ? (
               <IconButton
+                icon="copy"
+                label="Duplicate debt"
+                color={colors.accent}
+                style={styles.toolbarButton}
+                onPress={() => {
+                  setSelectedDebtIds([]);
+                  onDuplicateDebt(selectedDebts[0]);
+                }}
+              />
+            ) : null}
+            {selectedDebts.length === 1 ? (
+              <IconButton
                 icon="edit"
                 label="Edit debt"
                 color={colors.accent}
@@ -298,6 +318,8 @@ export function DebtsScreen({
                   onLongPress={() => toggleCounterpartySelection(group)}
                   onDebtPress={onOpenPayment}
                   onDebtLongPress={toggleDebtSelection}
+                  onQuickSettle={onQuickSettle}
+                  onAddDebtForPerson={onAddDebtForPerson}
                   onToggleDebtHistory={toggleDebtHistory}
                   onOpenPaymentEdit={onOpenPaymentEdit}
                 />
@@ -318,6 +340,8 @@ export function DebtsScreen({
                     if (selectionMode) toggleDebtSelection(debt.id);
                     else onOpenPayment(debt);
                   }}
+                  onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
+                  onPartialPayment={() => onOpenPayment(debt)}
                 />
               ))}
         </ListCard>
@@ -413,7 +437,9 @@ function DebtRow({
   onOpenPaymentEdit,
   payments,
   expanded,
-  nested
+  nested,
+  onQuickSettle,
+  onPartialPayment
 }: {
   debt: DebtSummary;
   last: boolean;
@@ -421,6 +447,8 @@ function DebtRow({
   selectionMode: boolean;
   onLongPress: () => void;
   onPress: () => void;
+  onQuickSettle: () => void;
+  onPartialPayment: () => void;
   onToggleHistory: () => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
   payments: DebtPaymentHistory[];
@@ -453,6 +481,23 @@ function DebtRow({
             {metaParts.join(" / ")}
           </Text>
           <ProgressBar ratio={progress} color={tone} style={styles.progress} />
+          {!selectionMode && debt.remainingAmount > 0 ? (
+            <Pressable
+              accessibilityLabel={`${debt.direction === "they_owe_me" ? "Collect all" : "Pay all"}. Long press to pay part.`}
+              style={({ pressed }) => [styles.settlePill, { borderColor: tone }, pressed && styles.pressed]}
+              onPress={(event) => {
+                event.stopPropagation();
+                onQuickSettle();
+              }}
+              onLongPress={(event) => {
+                event.stopPropagation();
+                onPartialPayment();
+              }}
+            >
+              <Icon name="check" size={13} color={tone} />
+              <Text style={[styles.settlePillText, { color: tone }]}>{debt.direction === "they_owe_me" ? "Collect all" : "Pay all"}</Text>
+            </Pressable>
+          ) : null}
         </View>
         <Pressable
           accessibilityLabel={expanded ? "Hide payment history" : "Show payment history"}
@@ -484,7 +529,9 @@ function CounterpartyDebtGroupRow({
   onDebtPress,
   onDebtLongPress,
   onToggleDebtHistory,
-  onOpenPaymentEdit
+  onOpenPaymentEdit,
+  onQuickSettle,
+  onAddDebtForPerson
 }: {
   group: DebtCounterpartyGroup;
   last: boolean;
@@ -499,10 +546,13 @@ function CounterpartyDebtGroupRow({
   onDebtLongPress: (debtId: number) => void;
   onToggleDebtHistory: (debtId: number) => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  onAddDebtForPerson: (counterpartyId: number) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
+  const openDebts = group.debts.filter((debt) => debt.remainingAmount > 0);
   const allSelected = group.debts.every((debt) => selectedDebtSet.has(debt.id));
   const someSelected = group.debts.some((debt) => selectedDebtSet.has(debt.id));
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
@@ -531,6 +581,32 @@ function CounterpartyDebtGroupRow({
             {metaParts.join(" / ")}
           </Text>
         </View>
+        {!selectionMode ? (
+          <Pressable
+            accessibilityLabel={`New debt with ${group.counterpartyName}`}
+            hitSlop={6}
+            style={styles.expandButton}
+            onPress={(event) => {
+              event.stopPropagation();
+              onAddDebtForPerson(group.debts[0].counterpartyId);
+            }}
+          >
+            <Icon name="add" size={17} color={colors.accent} />
+          </Pressable>
+        ) : null}
+        {!selectionMode && openDebts.length > 0 ? (
+          <Pressable
+            accessibilityLabel={`Settle with ${group.counterpartyName}`}
+            hitSlop={6}
+            style={styles.expandButton}
+            onPress={(event) => {
+              event.stopPropagation();
+              onQuickSettle(openDebts, group.counterpartyName);
+            }}
+          >
+            <Icon name="check-done" size={17} color={netTone} />
+          </Pressable>
+        ) : null}
         <Pressable
           hitSlop={6}
           style={styles.expandButton}
@@ -561,6 +637,8 @@ function CounterpartyDebtGroupRow({
                 if (selectionMode) onDebtLongPress(debt.id);
                 else onDebtPress(debt);
               }}
+              onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
+              onPartialPayment={() => onDebtPress(debt)}
             />
           ))}
         </View>
@@ -733,6 +811,19 @@ const useStyles = makeStyles((t) => {
     },
     rowAmount: { lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false },
     progress: { marginTop: space.sm, height: 6 },
+    settlePill: {
+      alignSelf: "flex-start",
+      marginTop: space.sm,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: space.sm + 2,
+      paddingVertical: 4,
+      borderRadius: radius.round,
+      borderWidth: 1,
+      backgroundColor: c.surface
+    },
+    settlePillText: { fontSize: type.size.label, fontFamily: type.fontFamily.bold },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
     historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },

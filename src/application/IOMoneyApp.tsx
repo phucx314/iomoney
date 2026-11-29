@@ -105,6 +105,8 @@ import {
 } from "../features/ledger/screens";
 import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
+import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
+import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -159,6 +161,10 @@ export function IOMoneyApp() {
   const [choiceSheet, setChoiceSheet] = useState<ChoiceSheetState | null>(null);
   const [reviewCount, setReviewCount] = useState(0);
   const [backupUnhealthy, setBackupUnhealthy] = useState(false);
+  const [quickSettle, setQuickSettle] = useState<QuickSettleTarget | null>(null);
+  const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
+  const [debtFormKey, setDebtFormKey] = useState(0);
+  const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
   const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
     notifications,
@@ -686,10 +692,12 @@ export function IOMoneyApp() {
     if (ready) refreshWidgets();
   }, [ready, themeController.themeId, themeController.mode]);
 
-  const openDebtCreate = () => {
+  const openDebtCreate = (prefill: Partial<DebtDraft> = {}, focusAmount = false) => {
     const today = todayCsvDate();
     setAddChooserOpen(false);
     setEditingDebt(null);
+    setDebtFormFocusAmount(focusAmount);
+    setDebtFormKey((key) => key + 1);
     setDebtDraft({
       counterpartyId: null,
       newCounterpartyName: "",
@@ -702,8 +710,90 @@ export function IOMoneyApp() {
       account: accountBalances[0]?.name ?? "Cash",
       date: today,
       dueDate: "",
-      note: ""
+      note: "",
+      ...prefill
     });
+  };
+
+  /** "+" on a person: who, which way, kind and category come from their latest debt. */
+  const openDebtCreateForPerson = (counterpartyId: number) => {
+    const latest = [...debts].filter((debt) => debt.counterpartyId === counterpartyId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    openDebtCreate(
+      {
+        counterpartyId,
+        newCounterpartyType: latest?.counterpartyType ?? "person",
+        ...(latest
+          ? { direction: latest.direction, kind: latest.kind, category: latest.category ?? "", account: latest.account ?? accountBalances[0]?.name ?? "Cash" }
+          : {})
+      },
+      true
+    );
+  };
+
+  const duplicateDebt = (debt: DebtSummary) => {
+    openDebtCreate(
+      {
+        counterpartyId: debt.counterpartyId,
+        newCounterpartyType: debt.counterpartyType,
+        direction: debt.direction,
+        kind: debt.kind,
+        amount: debt.principal,
+        category: debt.category ?? "",
+        account: debt.account ?? accountBalances[0]?.name ?? "Cash",
+        note: debt.note
+      },
+      false
+    );
+  };
+
+  const saveDebtDraftAndAddAnother = async () => {
+    if (!debtDraft || editingDebt) return;
+    setBusy(true);
+    try {
+      await createDebt(debtDraft);
+      await refresh();
+      notify("Debt added.");
+      // Same person, same way, same kind: only the amount and note are new.
+      setDebtDraft({ ...debtDraft, amount: 0, note: "", dueDate: "", date: todayCsvDate() });
+      setDebtFormFocusAmount(true);
+      setDebtFormKey((key) => key + 1);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Debt save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Pays what is left of the given debts (one payment each), then offers Undo for a few seconds. */
+  const confirmQuickSettle = async (date: string, account: string) => {
+    if (!quickSettle) return;
+    const target = quickSettle;
+    setBusy(true);
+    const paymentIds: number[] = [];
+    try {
+      for (const debt of target.debts) {
+        if (debt.remainingAmount <= 0) continue;
+        paymentIds.push(await recordDebtPayment({ debtId: debt.id, amount: debt.remainingAmount, date, note: "", account }));
+      }
+      setQuickSettle(null);
+      await refresh();
+      const total = target.debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
+      setUndoToast({
+        id: Date.now(),
+        message: target.debts.length === 1 ? `Settled ${formatVnd(total)} with ${target.personName}.` : `Settled ${target.debts.length} debts with ${target.personName}.`,
+        onUndo: async () => {
+          await deleteDebtPayments(paymentIds);
+          await refresh();
+          notify("Settlement undone.");
+        }
+      });
+    } catch (error) {
+      // Some payments may have gone through: show them as they are now.
+      await refresh();
+      notify(error instanceof Error ? error.message : "Settle failed");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveDebtDraft = async () => {
@@ -977,6 +1067,10 @@ export function IOMoneyApp() {
         setEditingDebt(null);
         return true;
       }
+      if (quickSettle) {
+        setQuickSettle(null);
+        return true;
+      }
       if (transferDraft) {
         setTransferDraft(null);
         return true;
@@ -1021,7 +1115,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft]);
+  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1626,6 +1720,9 @@ export function IOMoneyApp() {
           busy={busy}
           paymentDraft={debtPaymentDraft}
           onEditDebt={openDebtEdit}
+          onQuickSettle={(targetDebts, personName) => setQuickSettle({ debts: targetDebts, personName })}
+          onAddDebtForPerson={openDebtCreateForPerson}
+          onDuplicateDebt={duplicateDebt}
           onDeleteDebts={requestDeleteDebts}
           onOpenPayment={openDebtPayment}
           onOpenPaymentEdit={openDebtPaymentEdit}
@@ -1755,6 +1852,10 @@ export function IOMoneyApp() {
         categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
         accounts={accountBalances.map((account) => account.name)}
         locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
+        debts={debts}
+        focusAmount={debtFormFocusAmount}
+        resetKey={debtFormKey}
+        onSaveAndAddAnother={saveDebtDraftAndAddAnother}
         busy={busy}
         editing={Boolean(editingDebt)}
         onChange={setDebtDraft}
@@ -1792,7 +1893,7 @@ export function IOMoneyApp() {
           >
             <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
             <SpeedDialAction icon="swap" title="Transfer" subtitle="Move money between your accounts" onPress={openTransferCreate} />
-            <SpeedDialAction icon="people" title="Debt / loan" subtitle="Track money borrowed or lent" onPress={openDebtCreate} />
+            <SpeedDialAction icon="people" title="Debt / loan" subtitle="Money owed to you or by you" onPress={() => openDebtCreate()} />
           </Animated.View>
           {/* The tab bar again, above the backdrop, so it stays visible and usable while the menu is open. */}
           <TabBar
@@ -1816,6 +1917,15 @@ export function IOMoneyApp() {
         <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
         <Field label="Name" value={profileDraft} onChangeText={setProfileDraft} />
       </BottomSheetModal>
+      <QuickSettleSheet
+        target={quickSettle}
+        accounts={accountBalances.map((account) => account.name)}
+        defaultAccount={(quickSettle && lastPaymentAccount(quickSettle.debts[0])) ?? quickSettle?.debts[0]?.account ?? accountBalances[0]?.name ?? "Cash"}
+        busy={busy}
+        onClose={() => setQuickSettle(null)}
+        onConfirm={confirmQuickSettle}
+      />
+      <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <BottomSheetModal visible={Boolean(choiceSheet)} title={choiceSheet?.title ?? ""} onClose={() => setChoiceSheet(null)}>
         {choiceSheet?.message ? <Text style={styles.choiceMessage}>{choiceSheet.message}</Text> : null}
         {choiceSheet?.options.map((option) => (
