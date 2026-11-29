@@ -78,6 +78,10 @@ Optionally set `mascotOutfit` ("classic", "jungle", "desert", "christmas" or
 Settings > Appearance also has a Frosted blur switch; with it off, frosted
 surfaces are painted solid, which is lighter on slow phones.
 
+On Android each live blur re-draws the whole screen on every scrolled frame, so
+only the floating tab bar and the modal backdrop blur for real
+(`<FrostedFill live />`); other frosted chips and buttons are painted solid.
+
 ### Mascot
 
 Coine, the app mascot, is drawn in SVG in `src/theme/mascot.tsx`:

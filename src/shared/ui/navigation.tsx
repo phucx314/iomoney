@@ -122,7 +122,7 @@ export function TabBar({
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(space.md, bottomInset) }]} pointerEvents="box-none">
       <View style={styles.tabPill}>
-        <FrostedFill intensity={50} />
+        <FrostedFill intensity={50} live />
         <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label="Home" />
         <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label="Ledger" />
         <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label="Debts" />

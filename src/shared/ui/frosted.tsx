@@ -11,12 +11,19 @@ import { opaqueColor, useBlurEnabled, useTheme } from "../../theme";
  * one is open the app draws a full-screen blur layer in the main window and the
  * modal keeps its own backdrop nearly transparent.
  *
- * When the user turns blur off (Settings > Appearance, for slow phones), every
- * frosted surface is painted with the solid color the tint would show over
- * `solidBase`, and modals dim the app instead of blurring it.
+ * Cost: on Android every mounted BlurView re-draws the whole screen in software
+ * (at 1/BLUR_REDUCTION scale) on every frame that anything moves, so N blur
+ * views make scrolling N times heavier. Only surfaces that float over moving
+ * content and are big enough to show it (the tab bar, the modal backdrop) get
+ * a live blur: pass `live`. Every other frosted surface is painted with the
+ * solid color its tint would show over `solidBase`, which is also what all of
+ * them do when the user turns blur off (Settings > Appearance); modals then dim
+ * the app instead of blurring it.
  */
 
 const BLUR_METHOD = "dimezisBlurView" as const;
+/** Downscale before blurring. Higher is cheaper; the blur radius is scaled to match. */
+const BLUR_REDUCTION = 8;
 
 type FrostedProps = {
   children?: ReactNode;
@@ -24,14 +31,16 @@ type FrostedProps = {
   /** Color laid over the blur. Defaults to the theme's frosted surface tint. */
   tint?: string;
   intensity?: number;
-  /** What the tint is flattened onto when blur is off. Defaults to the surface color. */
+  /** What the tint is flattened onto when it is painted solid. Defaults to the surface color. */
   solidBase?: string;
+  /** Use a real, continuously updated blur (when blur is on). Keep it to one or two on screen. */
+  live?: boolean;
 };
 
 /** A view whose background is a blur of whatever is behind it. */
-export function FrostedView({ children, style, tint, intensity = 40, solidBase }: FrostedProps) {
+export function FrostedView({ children, style, tint, intensity = 40, solidBase, live }: FrostedProps) {
   const theme = useTheme();
-  const blur = useBlurEnabled();
+  const blur = useBlurEnabled() && !!live;
   const color = tint ?? theme.colors.frosted;
   if (!blur) {
     return <View style={[styles.clip, style, { backgroundColor: opaqueColor(color, solidBase ?? theme.colors.surface) }]}>{children}</View>;
@@ -43,6 +52,7 @@ export function FrostedView({ children, style, tint, intensity = 40, solidBase }
         intensity={intensity}
         tint={theme.dark ? "dark" : "light"}
         experimentalBlurMethod={BLUR_METHOD}
+        blurReductionFactor={BLUR_REDUCTION}
         pointerEvents="none"
       />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: color }]} pointerEvents="none" />
@@ -55,9 +65,9 @@ export function FrostedView({ children, style, tint, intensity = 40, solidBase }
  * Absolute-fill frosted background. Put it as the first child of a container
  * that has `overflow: "hidden"` and a border radius (buttons, chips, bars).
  */
-export function FrostedFill({ tint, intensity = 40, radius, solidBase }: { tint?: string; intensity?: number; radius?: number; solidBase?: string }) {
+export function FrostedFill({ tint, intensity = 40, radius, solidBase, live }: Omit<FrostedProps, "children" | "style"> & { radius?: number }) {
   const theme = useTheme();
-  const blur = useBlurEnabled();
+  const blur = useBlurEnabled() && !!live;
   const color = tint ?? theme.colors.frosted;
   // The blur gets its own radius: on web, backdrop-filter is not clipped by the
   // parent's rounded overflow, so square corners would show through.
@@ -72,6 +82,7 @@ export function FrostedFill({ tint, intensity = 40, radius, solidBase }: { tint?
         intensity={intensity}
         tint={theme.dark ? "dark" : "light"}
         experimentalBlurMethod={BLUR_METHOD}
+        blurReductionFactor={BLUR_REDUCTION}
       />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />
     </View>
@@ -149,6 +160,7 @@ export function BackdropBlurLayer() {
         intensity={55}
         tint={theme.dark ? "dark" : "light"}
         experimentalBlurMethod={BLUR_METHOD}
+        blurReductionFactor={BLUR_REDUCTION}
       />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.blurBackdrop }]} />
     </View>
