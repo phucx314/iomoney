@@ -10,7 +10,8 @@ bump.
 Version is `MAJOR.MINOR.PATCH`:
 
 - **PATCH** (1.3.0 -> 1.3.1): small fixes. Bugs, alignment, performance, typos,
-  small visual tweaks that do not change what a feature does.
+  and UI restyles (even a whole screen's layout) that do not change what a
+  feature does.
 - **MINOR** (1.3.1 -> 1.4.0, reset PATCH): changes to an existing feature,
   a new theme, or a few new features.
 - **MAJOR** (1.4.0 -> 2.0.0, reset MINOR and PATCH): the app changes as a
