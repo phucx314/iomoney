@@ -2,7 +2,7 @@
   "expo": {
     "name": "IOMoney",
     "slug": "iomoney",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.local.iomoney",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.local.iomoney"
@@ -26,7 +26,7 @@
         "backgroundImage": "./assets/adaptive-background.png"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 8,
+      "versionCode": 9,
       "package": "com.local.iomoney"
     },
     "web": {
