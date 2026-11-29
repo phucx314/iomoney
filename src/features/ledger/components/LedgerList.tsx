@@ -15,7 +15,6 @@ import { EmptyState, Icon, TransactionListItem as BaseTransactionListItem } from
 import { makeStyles, useTheme } from "../../../theme";
 import { FrostedFill } from "../../../shared/ui/frosted";
 
-const TRANSACTION_PAGE_SIZE = 80;
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type LedgerListProps = {
@@ -26,6 +25,10 @@ type LedgerListProps = {
   scrollOffset: number;
   /** Scrolls with the list, above the card (summary tiles, section header). */
   header?: ReactNode;
+  /** All rows matching the filter; `transactions` holds the ones read so far. */
+  totalCount: number;
+  /** Reads the next page; called when the list nears its end. */
+  onLoadMore: () => Promise<void> | void;
   onOpenTransaction: (tx: Transaction) => void;
   onToggleSelection: (id: number) => void;
   onScrollOffsetChange: (offset: number) => void;
@@ -38,6 +41,8 @@ export function LedgerList({
   bottomInset,
   scrollOffset,
   header,
+  totalCount,
+  onLoadMore,
   onOpenTransaction,
   onToggleSelection,
   onScrollOffsetChange
@@ -47,13 +52,13 @@ export function LedgerList({
   const { space } = theme;
   const listRef = useRef<FlatList<Transaction>>(null);
   const topButtonProgress = useRef(new Animated.Value(0)).current;
-  const [visibleLimit, setVisibleLimit] = useState(TRANSACTION_PAGE_SIZE);
   const [currentScrollY, setCurrentScrollY] = useState(scrollOffset);
   const [atListEnd, setAtListEnd] = useState(false);
   const selectionMode = selectedIds.length > 0;
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const visibleTransactions = useMemo(() => transactions.slice(0, visibleLimit), [transactions, visibleLimit]);
-  const canLoadMore = visibleLimit < transactions.length;
+  const canLoadMore = transactions.length < totalCount;
+  // One page at a time, even if the end is reached several times while it loads.
+  const loadingMore = useRef(false);
   // Hidden at the end of the list, where it would cover the last row.
   const showBackToTop = currentScrollY > 520 && !atListEnd;
 
@@ -66,7 +71,7 @@ export function LedgerList({
         style={[
           styles.cardSide,
           index === 0 && styles.cardTop,
-          !canLoadMore && index === visibleTransactions.length - 1 && styles.cardBottom
+          !canLoadMore && index === transactions.length - 1 && styles.cardBottom
         ]}
       >
         <MemoTransactionListItem
@@ -76,16 +81,20 @@ export function LedgerList({
           selectionMode={selectionMode}
           onOpenTransaction={onOpenTransaction}
           onToggleSelection={onToggleSelection}
-          last={!canLoadMore && index === visibleTransactions.length - 1}
+          last={!canLoadMore && index === transactions.length - 1}
         />
       </View>
     ),
-    [busy, canLoadMore, onOpenTransaction, onToggleSelection, selectedIdSet, selectionMode, styles, visibleTransactions.length]
+    [busy, canLoadMore, onOpenTransaction, onToggleSelection, selectedIdSet, selectionMode, styles, transactions.length]
   );
 
   const loadMoreTransactions = useCallback(() => {
-    setVisibleLimit((current) => Math.min(current + TRANSACTION_PAGE_SIZE, transactions.length));
-  }, [transactions.length]);
+    if (!canLoadMore || loadingMore.current) return;
+    loadingMore.current = true;
+    Promise.resolve(onLoadMore()).finally(() => {
+      loadingMore.current = false;
+    });
+  }, [canLoadMore, onLoadMore]);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -100,10 +109,6 @@ export function LedgerList({
     setCurrentScrollY(0);
     onScrollOffsetChange(0);
   };
-
-  useEffect(() => {
-    setVisibleLimit(TRANSACTION_PAGE_SIZE);
-  }, [transactions.length]);
 
   useEffect(() => {
     const timeout = setTimeout(() => listRef.current?.scrollToOffset({ offset: scrollOffset, animated: false }), 0);
@@ -124,7 +129,7 @@ export function LedgerList({
     <View style={styles.shell}>
       <FlatList
         ref={listRef}
-        data={visibleTransactions}
+        data={transactions}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[styles.content, { paddingBottom: space.pageBottom + bottomInset }]}
         renderItem={renderTransaction}
@@ -133,7 +138,7 @@ export function LedgerList({
         updateCellsBatchingPeriod={50}
         windowSize={9}
         removeClippedSubviews
-        onEndReached={canLoadMore ? loadMoreTransactions : undefined}
+        onEndReached={loadMoreTransactions}
         onEndReachedThreshold={0.6}
         onScroll={handleScroll}
         scrollEventThrottle={100}
@@ -147,7 +152,7 @@ export function LedgerList({
           canLoadMore ? (
             <View style={[styles.cardSide, styles.cardBottom]}>
               <Text style={styles.footer}>
-                Showing {visibleTransactions.length} of {transactions.length}
+                Showing {transactions.length.toLocaleString("en-US")} of {totalCount.toLocaleString("en-US")}
               </Text>
             </View>
           ) : null

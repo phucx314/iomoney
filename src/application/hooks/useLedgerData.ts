@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { refreshWidgets } from "../../widgets";
 import {
   getCashflowTrend,
@@ -51,6 +51,9 @@ export const EMPTY_FILTER: TransactionFilter = {
   sort: "dateDesc"
 };
 
+/** How many ledger rows are read at a time; more load as the list scrolls. */
+export const LEDGER_PAGE_SIZE = 500;
+
 export function useLedgerData(notify: (message: string) => void) {
   const [ready, setReady] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -63,7 +66,13 @@ export function useLedgerData(notify: (message: string) => void) {
   const [debtPayments, setDebtPayments] = useState<DebtPaymentHistory[]>([]);
   const [dashboardPeriod, setDashboardPeriod] = useState<PeriodFilter>({ mode: "month", month: "all" });
   const [categoryPeriod, setCategoryPeriod] = useState<PeriodFilter>({ mode: "month", month: "all" });
-  const [filter, setFilter] = useState<TransactionFilter>(EMPTY_FILTER);
+  const [filter, setFilterState] = useState<TransactionFilter>(EMPTY_FILTER);
+  // Rows of the current filter that the Ledger list has asked for so far.
+  const ledgerLimit = useRef(LEDGER_PAGE_SIZE);
+  const setFilter = useCallback((next: SetStateAction<TransactionFilter>) => {
+    ledgerLimit.current = LEDGER_PAGE_SIZE;
+    setFilterState(next);
+  }, []);
   const [summary, setSummary] = useState<MonthlySummary | null>(null);
   const [fullCategorySummary, setFullCategorySummary] = useState<CategorySummary[]>([]);
   const [categoryDetailsSummary, setCategoryDetailsSummary] = useState<CategorySummary[]>([]);
@@ -102,7 +111,7 @@ export function useLedgerData(notify: (message: string) => void) {
       reminders,
       overview
     ] = await Promise.all([
-      listTransactions(filter, 500),
+      listTransactions(filter, ledgerLimit.current),
       listTransactionsForPeriod(dashboardPeriod, 8),
       listMonths(),
       listCategories(),
@@ -148,6 +157,16 @@ export function useLedgerData(notify: (message: string) => void) {
     refreshWidgets();
   }, [categoryPeriod, dashboardPeriod, filter]);
 
+  /** Reads the next page of the current filter's rows (the list calls it near the end). */
+  const loadMoreTransactions = useCallback(async () => {
+    ledgerLimit.current += LEDGER_PAGE_SIZE;
+    try {
+      setTransactions(await listTransactions(filter, ledgerLimit.current));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Cannot load more transactions");
+    }
+  }, [filter, notify]);
+
   useEffect(() => {
     initDb()
       .then(() => setReady(true))
@@ -191,6 +210,7 @@ export function useLedgerData(notify: (message: string) => void) {
     reportOverview,
     monthOptions,
     categoryOptions,
+    loadMoreTransactions,
     refresh
   };
 }

@@ -271,8 +271,8 @@ export function DebtsScreen({
         scrollEventThrottle={100}
       >
         <View style={headerStyles.summaryRow}>
-          <SummaryTile label="People owe me" value={totals.owedToMe} color={colors.debtReceivable} icon="arrow-up-circle" />
-          <SummaryTile label="I owe them" value={-totals.iOwe} color={colors.debtPayable} icon="arrow-down-circle" />
+          <SummaryTile label="People owe me" value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" />
+          <SummaryTile label="I owe them" value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" />
         </View>
 
         <SectionHeader
@@ -630,7 +630,7 @@ function DebtFilterSheet({
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="refresh" text="Reset" onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
+          <SecondaryButton icon="filter-reset" text="Reset" onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
           <PrimaryButton icon="check" text="Apply filters" onPress={onApply} />
         </>
       }

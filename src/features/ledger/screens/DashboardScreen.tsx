@@ -184,7 +184,7 @@ export function DashboardScreen({
             {periodIsFiltered ? (
               <Pressable accessibilityLabel="Reset period" style={styles.resetChip} onPress={resetPeriodNow}>
                 <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-                <Icon name="refresh" size={15} color={colors.onHero} />
+                <Icon name="filter-reset" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
           </View>
@@ -245,8 +245,8 @@ export function DashboardScreen({
 
       <SectionHeader title="Debts" actionText="Open" actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label="People owe me" value={debtTotals.owedToMe} icon="arrow-up-circle" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
-        <Metric label="I owe them" value={-debtTotals.iOwe} icon="arrow-down-circle" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
+        <Metric label="People owe me" value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
+        <Metric label="I owe them" value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
       </MetricGrid>
 
       <DashboardGraphs
@@ -278,7 +278,7 @@ export function DashboardScreen({
         onClose={() => setFiltersOpen(false)}
         footer={
           <>
-            <SecondaryButton icon="refresh" text="Reset" onPress={() => setDraftPeriod(DEFAULT_DASHBOARD_PERIOD)} />
+            <SecondaryButton icon="filter-reset" text="Reset" onPress={() => setDraftPeriod(DEFAULT_DASHBOARD_PERIOD)} />
             <PrimaryButton icon="check" text="Apply" onPress={applyFilters} />
           </>
         }

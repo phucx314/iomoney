@@ -61,7 +61,7 @@ export function TransactionFilterSheet({
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="refresh" text="Reset" onPress={resetFilters} />
+          <SecondaryButton icon="filter-reset" text="Reset" onPress={resetFilters} />
           <PrimaryButton icon="check" text="Apply filters" onPress={() => onApply(draftFilter)} />
         </>
       }

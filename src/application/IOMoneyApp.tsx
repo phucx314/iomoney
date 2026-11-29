@@ -171,6 +171,7 @@ export function IOMoneyApp() {
     reportOverview,
     monthOptions,
     categoryOptions,
+    loadMoreTransactions,
     refresh
   } = useLedgerData(notify);
   const scrollOffsets = useRef<Record<Tab, number>>({
@@ -1360,6 +1361,7 @@ export function IOMoneyApp() {
           categoryOptions={categoryOptions}
           transactions={transactions}
           ledgerSummary={ledgerSummary}
+          onLoadMore={loadMoreTransactions}
           onOpenTransaction={openLedgerEntry}
           selectedIds={selectedTransactionIds}
           onToggleSelection={toggleTransactionSelection}

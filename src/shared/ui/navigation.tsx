@@ -76,7 +76,16 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
-    badgeText: { color: c.onHighlight, fontSize: type.size.micro, fontFamily: f.extraBold },
+    // Fixed line box without font padding so the digits sit in the middle of the dot on Android.
+    badgeText: {
+      color: c.onHighlight,
+      fontSize: type.size.micro,
+      lineHeight: Math.round(type.size.micro * 1.2),
+      includeFontPadding: false,
+      textAlign: "center",
+      textAlignVertical: "center",
+      fontFamily: f.extraBold
+    },
     speedOverlay: { flex: 1, backgroundColor: c.overlay },
     speedMenu: { position: "absolute", alignItems: "flex-end", gap: space.md },
     speedAction: { flexDirection: "row", alignItems: "center", gap: space.md },

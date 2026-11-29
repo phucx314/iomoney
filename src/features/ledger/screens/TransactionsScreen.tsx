@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
-import { FilterButton, FitText, Icon, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
+import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
@@ -24,6 +24,7 @@ type TransactionsScreenProps = {
   categoryOptions: string[];
   transactions: Transaction[];
   ledgerSummary: LedgerFilterSummary;
+  onLoadMore: () => Promise<void> | void;
   onOpenTransaction: (tx: Transaction) => void;
   selectedIds: number[];
   onToggleSelection: (id: number) => void;
@@ -66,6 +67,7 @@ export function TransactionsScreen({
   categoryOptions,
   transactions,
   ledgerSummary,
+  onLoadMore,
   onOpenTransaction,
   selectedIds,
   onToggleSelection,
@@ -149,6 +151,8 @@ export function TransactionsScreen({
         busy={busy}
         bottomInset={insets.bottom}
         scrollOffset={scrollOffset}
+        totalCount={ledgerSummary.count}
+        onLoadMore={onLoadMore}
         header={
           <>
             <View style={styles.summaryRow}>
@@ -157,7 +161,7 @@ export function TransactionsScreen({
             </View>
             <SectionHeader
               title={LEDGER_SECTION_TITLE[filter.scope]}
-              subtitle={`${transactions.length} ${transactions.length === 1 ? "record" : "records"} / ${periodSummary}`}
+              subtitle={`${ledgerSummary.count.toLocaleString("en-US")} ${ledgerSummary.count === 1 ? "record" : "records"} / ${periodSummary}`}
             />
           </>
         }
@@ -169,7 +173,7 @@ export function TransactionsScreen({
   );
 }
 
-export function SummaryTile({ label, value, color, icon }: { label: string; value: number; color: string; icon: "arrow-up-circle" | "arrow-down-circle" }) {
+export function SummaryTile({ label, value, color, icon }: { label: string; value: number; color: string; icon: IconName }) {
   const styles = useLedgerHeaderStyles();
   const theme = useTheme();
   // Solid tints: these tiles sit straight on the page, over the backdrop art.

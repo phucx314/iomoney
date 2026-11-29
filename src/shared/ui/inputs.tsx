@@ -448,7 +448,7 @@ export function FilterButton({
       <View style={styles.filterRow}>
         {button}
         <Pressable accessibilityLabel={`Reset ${label.toLowerCase()}`} style={styles.filterReset} onPress={onReset}>
-          <Icon name="refresh" size={20} color={colors.accent} />
+          <Icon name="filter-reset" size={20} color={colors.accent} />
         </Pressable>
       </View>
     );

@@ -35,6 +35,12 @@ const glyphMap = {
   refresh: { d: "M19.5 10.5A7.8 7.8 0 0 0 5.7 7M4.5 4v4h4M4.5 13.5A7.8 7.8 0 0 0 18.3 17M19.5 20v-4h-4" },
   search: { d: "M15.8 15.8l4.4 4.4", circles: [[10.8, 10.8, 6.3]] },
   filter: { d: "M4 6.5h16M7 12h10M10 17.5h4" },
+  /** Clear the filters: the filter lines with a cross. */
+  "filter-reset": { d: "M4 6.5h16M7 12h6.5M10 17.5h3M16 13l4.5 4.5M20.5 13L16 17.5" },
+  /** Money coming to me (people owe me): an open hand, a coin and an arrow pointing in. */
+  "owed-to-me": { d: "M2.6 15.6l5.8 5.8M4.5 17.5l3.9-3.8c.4-.4 1-.6 1.6-.6h3.3a1.8 1.8 0 0 1 0 3.6h-2.4M6.6 19.6l1.5-1.3c.4-.3.9-.5 1.4-.5h4.3c1 0 1.9-.4 2.6-1.1l4.1-4a1.8 1.8 0 0 0-2.5-2.6l-3.7 3.3M7.6 2.6v5.6M5.4 6l2.2 2.2L9.8 6", circles: [[15.2, 5.8, 3.2]] },
+  /** Money I owe: an open hand, a coin and an arrow pointing out. */
+  "owed-by-me": { d: "M2.6 15.6l5.8 5.8M4.5 17.5l3.9-3.8c.4-.4 1-.6 1.6-.6h3.3a1.8 1.8 0 0 1 0 3.6h-2.4M6.6 19.6l1.5-1.3c.4-.3.9-.5 1.4-.5h4.3c1 0 1.9-.4 2.6-1.1l4.1-4a1.8 1.8 0 0 0-2.5-2.6l-3.7 3.3M7.6 8.2V2.6M5.4 4.8l2.2-2.2 2.2 2.2", circles: [[15.2, 5.8, 3.2]] },
   calendar: { d: "M3.5 10h17M8 3.2v3.6M16 3.2v3.6", rects: [[3.5, 5, 17, 15.5, 3.2]], dots: [[8, 14, 1], [12, 14, 1], [16, 14, 1]] },
   calculator: {
     rects: [[5, 2.8, 14, 18.4, 3], [8, 5.8, 8, 3.8, 1]],
