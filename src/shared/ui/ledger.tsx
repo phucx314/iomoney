@@ -58,8 +58,17 @@ const useStyles = makeStyles((t) => {
     },
     txRowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     txRowSelected: { backgroundColor: c.selection },
-    txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
-    txMetaText: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, flexShrink: 1 },
+    // Fixed line boxes without Android's font padding keep the note and the meta line close.
+    txTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 3 },
+    txMetaText: {
+      color: c.muted,
+      fontSize: type.size.label,
+      lineHeight: Math.round(type.size.label * 1.35),
+      includeFontPadding: false,
+      fontFamily: f.medium,
+      flexShrink: 1
+    },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
     amountCol: { alignItems: "flex-end", gap: 3 },
     metric: {
@@ -203,7 +212,7 @@ export function TransactionListItem({
       {selectionMode ? <SelectionMark selected={Boolean(selected)} /> : null}
       <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
       <View style={common.flex}>
-        <Text style={common.rowTitle} numberOfLines={1}>
+        <Text style={styles.txTitle} numberOfLines={2}>
           {tx.note}
         </Text>
         <View style={styles.txMeta}>
