@@ -229,6 +229,18 @@ export function toMoneyLoverCsv(transactions: Transaction[]): string {
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
 }
 
+/** Which native CSV version a file is ("1".."5"), or null when it is not an IOMoney native CSV. */
+export function iomoneyCsvVersion(text: string): string | null {
+  const firstLine = (parseCsv(text)[0] ?? []).map((cell) => cell.trim());
+  const same = (header: string[]) => firstLine.length === header.length && header.every((name, index) => firstLine[index] === name);
+  if (same(IOMONEY_HEADER)) return "5";
+  if (same(IOMONEY_V4_HEADER)) return "4";
+  if (same(IOMONEY_V3_HEADER)) return "3";
+  if (same(IOMONEY_V2_HEADER)) return "2";
+  if (same(IOMONEY_V1_HEADER)) return "1";
+  return null;
+}
+
 export function parseIOMoneyCsv(text: string): {
   rows: NativeCsvTransaction[];
   categoryMetadata: CategoryMetadata[];

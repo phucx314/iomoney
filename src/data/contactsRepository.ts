@@ -200,12 +200,14 @@ export async function mergePeople(fromId: number, intoId: number) {
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
-    const from = await db.getFirstAsync<Record<string, unknown> & { id: number; name: string; contact_id: string | null; phone: string; email: string; avatar_uri: string | null }>(
+    const from = await db.getFirstAsync<
+      Record<string, unknown> & { id: number; name: string; contact_id: string | null; phone: string; email: string; avatar_uri: string | null; last_reminded_at: string | null }
+    >(
       "SELECT * FROM counterparties WHERE id = ? AND deleted_at IS NULL",
       [fromId]
     );
-    const into = await db.getFirstAsync<{ id: number; name: string; phone: string; email: string; contact_id: string | null; avatar_uri: string | null }>(
-      "SELECT id, name, phone, email, contact_id, avatar_uri FROM counterparties WHERE id = ? AND deleted_at IS NULL",
+    const into = await db.getFirstAsync<{ id: number; name: string; phone: string; email: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at: string | null }>(
+      "SELECT id, name, phone, email, contact_id, avatar_uri, last_reminded_at FROM counterparties WHERE id = ? AND deleted_at IS NULL",
       [intoId]
     );
     if (!from || !into) throw new Error("Person not found.");
@@ -225,9 +227,10 @@ export async function mergePeople(fromId: number, intoId: number) {
            email = CASE WHEN email = '' THEN ? ELSE email END,
            contact_id = COALESCE(contact_id, ?),
            avatar_uri = COALESCE(avatar_uri, ?),
+           last_reminded_at = CASE WHEN last_reminded_at IS NULL OR (? IS NOT NULL AND ? > last_reminded_at) THEN ? ELSE last_reminded_at END,
            updated_at = ?
        WHERE id = ?`,
-      [from.phone, from.email, from.contact_id, from.avatar_uri, now, intoId]
+      [from.phone, from.email, from.contact_id, from.avatar_uri, from.last_reminded_at ?? null, from.last_reminded_at ?? null, from.last_reminded_at ?? null, now, intoId]
     );
     await db.runAsync("UPDATE counterparties SET contact_id = NULL, deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, fromId]);
   });

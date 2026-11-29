@@ -2,7 +2,7 @@ import { Directory, File } from "expo-file-system";
 import { BackupSnapshot } from "../domain/types";
 import { localDateKey } from "../shared/date";
 import { upsertCategoryMetadataInside } from "./categoryRepository";
-import { parseIOMoneyCsv } from "./csv";
+import { iomoneyCsvVersion, parseIOMoneyCsv } from "./csv";
 import { database } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
@@ -370,6 +370,8 @@ export async function listBackupFilesInFolder(): Promise<BackupFileEntry[]> {
 }
 
 export type RestorePreview = {
+  /** Native CSV version of the file, null when it is not one. */
+  version: string | null;
   transactions: number;
   debts: number;
   counterparties: number;
@@ -379,6 +381,7 @@ export type RestorePreview = {
 export async function previewBackupText(text: string): Promise<RestorePreview> {
   const parsed = parseIOMoneyCsv(text);
   return {
+    version: iomoneyCsvVersion(text),
     transactions: parsed.rows.length,
     debts: parsed.debts.length,
     counterparties: parsed.counterparties.length,
@@ -395,10 +398,15 @@ export async function readBackupFile(uri: string) {
  * ("pre_restore"), then clears and imports in ONE transaction (any error rolls back,
  * leaving the current data untouched). Budgets, accounts, rules and settings stay.
  */
-export async function restoreFromBackupText(text: string) {
+export async function restoreFromBackupText(text: string, options: { acceptInvalidRows?: boolean } = {}) {
+  // Everything is parsed and checked before the database is touched.
+  const version = iomoneyCsvVersion(text);
   const parsed = parseIOMoneyCsv(text);
-  if (parsed.rows.length === 0 && parsed.debts.length === 0) {
+  if (!version || (parsed.rows.length === 0 && parsed.debts.length === 0)) {
     throw new Error(parsed.invalidRows[0]?.reason ?? "This file has no IOMoney data.");
+  }
+  if (parsed.invalidRows.length > 0 && !options.acceptInvalidRows) {
+    throw new Error(`${parsed.invalidRows.length} rows cannot be read. Confirm to restore without them.`);
   }
   const safety = await runBackup("pre_restore", "Before restore");
   if (safety.status !== "ok") throw new Error(`Could not back up the current data first (${safety.message}). Nothing was changed.`);
@@ -420,6 +428,18 @@ export async function restoreFromBackupText(text: string) {
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);
     for (const category of parsed.categoryMetadata) await upsertCategoryMetadataInside(db, category.name, category.icon, category.defaultReportGroup);
     if (result.invalidRows.length > 0 && result.inserted === 0) throw new Error("The backup could not be read. Nothing was changed.");
+    // A file from before the debt rework: every debt comes in as "cash", so ask about each
+    // one again, exactly as the migration does for old data.
+    if (Number(version) < 5) {
+      const now = new Date().toISOString();
+      const debts = await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE deleted_at IS NULL ORDER BY id");
+      for (const debt of debts) {
+        await db.runAsync(
+          "INSERT INTO legacy_review_items (kind, payload, created_at, resolved_at, resolution) VALUES ('legacy_debt', ?, ?, NULL, NULL)",
+          [JSON.stringify({ debtId: debt.id }), now]
+        );
+      }
+    }
   });
   return { transactions: parsed.rows.length, debts: parsed.debts.length, invalidRows: parsed.invalidRows.length };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
@@ -62,6 +62,8 @@ type DebtsScreenProps = {
   counterparties: Counterparty[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
+  /** "Add to ledger" on a legacy payment (old payment saved without a ledger row). */
+  onAddLegacyToLedger: (payment: DebtPaymentHistory) => void;
   onOpenPayment: (debt: DebtSummary) => void;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
   onPaymentChange: (draft: DebtPaymentDraft) => void;
@@ -92,6 +94,7 @@ export function DebtsScreen({
   counterparties,
   onOpenPerson,
   onRemindPerson,
+  onAddLegacyToLedger,
   onOpenPayment,
   onOpenPaymentEdit,
   onPaymentChange,
@@ -249,6 +252,7 @@ export function DebtsScreen({
   };
 
   return (
+    <LegacyPaymentAction.Provider value={onAddLegacyToLedger}>
     <View style={common.content}>
       <View style={headerStyles.panel}>
         <SearchBox value={searchText} onChangeText={setSearchText} placeholder="Search counterparty or note" />
@@ -442,6 +446,7 @@ export function DebtsScreen({
         ) : null}
       </BottomSheetModal>
     </View>
+    </LegacyPaymentAction.Provider>
   );
 }
 
@@ -698,6 +703,9 @@ function CounterpartyDebtGroupRow({
   );
 }
 
+/** Handed down to every payment list without threading it through each row. */
+const LegacyPaymentAction = createContext<(payment: DebtPaymentHistory) => void>(() => undefined);
+
 function DebtPaymentHistoryList({
   payments,
   debt,
@@ -716,6 +724,7 @@ function DebtPaymentHistoryList({
     return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>No payment history.</Text>;
   }
   const color = colors.debtReceivable;
+  const addToLedger = useContext(LegacyPaymentAction);
   return (
     <View style={[styles.historyPanel, nested && styles.historyNested]}>
       {payments.map((payment) => (
@@ -731,7 +740,22 @@ function DebtPaymentHistoryList({
               {payment.date} / {payment.account} / {payment.legacy ? "Legacy, not in ledger" : "In ledger"}
             </Text>
           </View>
-          <Text style={[common.amountNeutral, { color }]}>{formatVnd(payment.amount)}</Text>
+          <View style={styles.historyEnd}>
+            <Text style={[common.amountNeutral, { color }]}>{formatVnd(payment.amount)}</Text>
+            {payment.legacy ? (
+              <Pressable
+                accessibilityLabel="Add this old payment to the ledger"
+                style={[styles.settlePill, { borderColor: colors.accent, marginTop: 4 }]}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  addToLedger(payment);
+                }}
+              >
+                <Icon name="add" size={12} color={colors.accent} />
+                <Text style={[styles.settlePillText, { color: colors.accent }]}>Add to ledger</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </Pressable>
       ))}
     </View>
@@ -874,6 +898,7 @@ const useStyles = makeStyles((t) => {
       borderWidth: 1,
       backgroundColor: c.surface
     },
+    historyEnd: { alignItems: "flex-end" },
     settlePillText: { fontSize: type.size.label, fontFamily: type.fontFamily.bold },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },

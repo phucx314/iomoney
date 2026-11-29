@@ -175,13 +175,15 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
     const chosen = preview;
     requestConfirmation({
       title: "Replace your data?",
-      message: `Your current data will be replaced by "${chosen.name}". A backup of what you have now is saved first.`,
+      message: `Your current data will be replaced by "${chosen.name}". A backup of what you have now is saved first.${
+        chosen.info.invalidRows > 0 ? ` ${chosen.info.invalidRows} rows in the file cannot be read and will be left out.` : ""
+      } Settings, budgets, accounts and recurring rules stay as they are.`,
       confirmText: "Restore",
       confirmIcon: "refresh",
       destructive: true,
       onConfirm: () =>
         busyRun(async () => {
-          const result = await restoreFromBackupText(chosen.text);
+          const result = await restoreFromBackupText(chosen.text, { acceptInvalidRows: true });
           setRestoreOpen(false);
           setPreview(null);
           notify(`Restored ${result.transactions} transactions and ${result.debts} debts.`);
@@ -259,13 +261,14 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
               {preview.info.transactions} transactions · {preview.info.debts} debts · {preview.info.counterparties} people
               {preview.info.invalidRows > 0 ? ` · ${preview.info.invalidRows} unreadable rows` : ""}
             </Text>
+            {!preview.info.version ? <Text style={[common.hint, { color: colors.expense }]}>This is not an IOMoney backup file.</Text> : null}
             <Text style={[common.hint, styles.actions]}>Your current data will be replaced by this backup. What you have now is backed up first.</Text>
             <View style={[common.buttonRow, styles.actions]}>
               <View style={common.flex}>
                 <SecondaryButton icon="chevron-left" text="Back" onPress={() => setPreview(null)} disabled={busy} />
               </View>
               <View style={common.flex}>
-                <PrimaryButton icon="refresh" text="Restore" onPress={confirmRestore} disabled={busy} />
+                <PrimaryButton icon="refresh" text="Restore" onPress={confirmRestore} disabled={busy || !preview.info.version || (preview.info.transactions === 0 && preview.info.debts === 0)} />
               </View>
             </View>
           </>

@@ -41,6 +41,7 @@ import {
   listUndoItems,
   markSmartNoteDraftConverted,
   OverpaymentError,
+  addLegacyPaymentToLedger,
   recordDebtPayment,
   markTransactionsImportant,
   moveTransactionsToCategory,
@@ -1106,6 +1107,16 @@ export function IOMoneyApp() {
   };
 
   const openLedgerEntry = (transaction: Transaction) => {
+    if (transaction.debtId) {
+      const debt = debts.find((item) => item.id === transaction.debtId);
+      if (debt) {
+        setTab("debts");
+        openDebtPayment(debt);
+        setUndoToast(null);
+        notify("Edit this in Debts; the opening row follows the debt.");
+        return;
+      }
+    }
     if (transaction.debtPaymentId) {
       const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
       if (payment) {
@@ -1951,6 +1962,27 @@ export function IOMoneyApp() {
           counterparties={counterparties}
           onOpenPerson={openPerson}
           onRemindPerson={openReminder}
+          onAddLegacyToLedger={(payment) => {
+            const debt = debts.find((item) => item.id === payment.debtId);
+            requestConfirmation({
+              title: "Add to ledger?",
+              message:
+                debt?.kind === "deferred"
+                  ? `Saves ${formatVnd(payment.amount)} on ${payment.date} as ${debt.direction === "they_owe_me" ? "income" : "an expense"} in ${debt.category ?? "Other"}.`
+                  : `Saves ${formatVnd(payment.amount)} on ${payment.date} as debt money in ${payment.account}. Not counted as income or expense.`,
+              confirmText: "Add",
+              confirmIcon: "add",
+              onConfirm: async () => {
+                try {
+                  await addLegacyPaymentToLedger(payment.id);
+                  await refresh();
+                  notify("Old payment added to the ledger.");
+                } catch (error) {
+                  notify(error instanceof Error ? error.message : "Could not add the payment");
+                }
+              }
+            });
+          }}
           onDeleteDebts={requestDeleteDebts}
           onOpenPayment={openDebtPayment}
           onOpenPaymentEdit={openDebtPaymentEdit}

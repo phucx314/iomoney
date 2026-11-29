@@ -150,6 +150,12 @@ export async function undoItem(undoId: number) {
     if ("debtPayment" in payload && !("transaction" in payload)) {
       await restoreRowInside(db, "debt_payments", payload.debtPayment);
       for (const transaction of payload.transactions ?? []) await restoreRowInside(db, "transactions", transaction);
+      // A row created after the snapshot (e.g. "Add to ledger" on a legacy payment) goes away.
+      const keep = new Set((payload.transactions ?? []).map((row) => row.id));
+      const current = await db.getAllAsync<{ id: number }>("SELECT id FROM transactions WHERE debt_payment_id = ? AND deleted_at IS NULL", [payload.debtPayment.id]);
+      for (const row of current) {
+        if (!keep.has(row.id)) await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
+      }
     }
     if ("debt" in payload) {
       await restoreRowInside(db, "debts", payload.debt);
@@ -175,12 +181,13 @@ export async function undoItem(undoId: number) {
       // Un-merge: the person comes back, their debts move back, the target's details are restored.
       await restoreRowInside(db, "counterparties", payload.mergedPerson);
       for (const id of payload.debtIds) await db.runAsync("UPDATE debts SET counterparty_id = ? WHERE id = ?", [payload.mergedPerson.id, id]);
-      const before = payload.intoBefore as { phone: string; email: string; contact_id: string | null; avatar_uri: string | null };
-      await db.runAsync("UPDATE counterparties SET phone = ?, email = ?, contact_id = ?, avatar_uri = ? WHERE id = ?", [
+      const before = payload.intoBefore as { phone: string; email: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at?: string | null };
+      await db.runAsync("UPDATE counterparties SET phone = ?, email = ?, contact_id = ?, avatar_uri = ?, last_reminded_at = ? WHERE id = ?", [
         before.phone,
         before.email,
         before.contact_id,
         before.avatar_uri,
+        before.last_reminded_at ?? null,
         payload.intoId
       ]);
     }

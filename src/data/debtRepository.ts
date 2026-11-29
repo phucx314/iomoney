@@ -359,8 +359,8 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
     const debt = await getDebtSummaryInside(db, draft.debtId);
     if (!debt || debt.deletedAt) throw new Error("Debt not found.");
     const existing = draft.id
-      ? await db.getFirstAsync<{ id: number; amount: number }>(
-          "SELECT id, amount FROM debt_payments WHERE id = ? AND debt_id = ? AND deleted_at IS NULL",
+      ? await db.getFirstAsync<{ id: number; amount: number; legacy: number }>(
+          "SELECT id, amount, legacy FROM debt_payments WHERE id = ? AND debt_id = ? AND deleted_at IS NULL",
           [draft.id, debt.id]
         )
       : null;
@@ -378,7 +378,8 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
 
     if (existing) {
       await captureDebtPaymentUndoInside(db, "update", existing.id, "Edited debt payment");
-      await db.runAsync("UPDATE debt_payments SET amount = ?, date = ?, account = ?, note = ?, legacy = 0, updated_at = ? WHERE id = ?", [
+      // Editing a legacy payment keeps it out of the ledger; "Add to ledger" is its own choice.
+      await db.runAsync("UPDATE debt_payments SET amount = ?, date = ?, account = ?, note = ?, updated_at = ? WHERE id = ?", [
         amount,
         date,
         account,
@@ -395,7 +396,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
       );
       paymentId = Number(result.lastInsertRowId);
     }
-    const transactionId = await writePaymentRowInside(db, paymentId, now);
+    const transactionId = existing?.legacy === 1 ? null : await writePaymentRowInside(db, paymentId, now);
     if (!existing && transactionId) {
       await captureTransactionCreateUndoInside(db, [transactionId], debt.direction === "they_owe_me" ? "Recorded money received" : "Recorded debt payment");
     }
@@ -437,6 +438,23 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
     }
   });
   return paymentId;
+}
+
+/**
+ * A payment saved by an older version without a ledger row: the user taps "Add to ledger"
+ * on it (never done in bulk). Its row follows the debt's kind, like any new payment.
+ */
+export async function addLegacyPaymentToLedger(paymentId: number) {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const payment = await db.getFirstAsync<{ id: number; legacy: number }>("SELECT id, legacy FROM debt_payments WHERE id = ? AND deleted_at IS NULL", [paymentId]);
+    if (!payment) throw new Error("Payment not found.");
+    if (payment.legacy !== 1) return;
+    await captureDebtPaymentUndoInside(db, "update", paymentId, "Added old payment to ledger");
+    await db.runAsync("UPDATE debt_payments SET legacy = 0, updated_at = ? WHERE id = ?", [now, paymentId]);
+    await writePaymentRowInside(db, paymentId, now);
+  });
 }
 
 /** Deletes payments and their ledger rows (to Trash; Undo brings both back). */

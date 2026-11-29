@@ -14,6 +14,7 @@ export {
   listCounterparties,
   listDebtPaymentHistory,
   listDebtPaymentNoteSuggestions,
+  addLegacyPaymentToLedger,
   convertDebtToDeferred,
   DEBT_CATEGORY,
   debtStatus,
