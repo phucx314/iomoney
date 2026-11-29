@@ -49,6 +49,9 @@ type DashboardScreenProps = {
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
+  /** The daily backup keeps failing (or has not worked for a week). */
+  backupUnhealthy: boolean;
+  onOpenBackup: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -122,6 +125,8 @@ export function DashboardScreen({
   onOpenCategories,
   reviewCount,
   onOpenReview,
+  backupUnhealthy,
+  onOpenBackup,
   scrollOffset,
   onScrollOffsetChange
 }: DashboardScreenProps) {
@@ -269,6 +274,18 @@ export function DashboardScreen({
           <Text style={styles.records}>{summary?.count ?? 0} records in this period</Text>
         </LinearGradient>
       </View>
+
+      {backupUnhealthy ? (
+        <Pressable onPress={onOpenBackup} accessibilityLabel="Open Backup">
+          <SignalCard
+            icon="warning"
+            color={colors.expense}
+            title="Backup is failing"
+            text="Your daily backup has not worked for a while. Tap to fix it."
+            style={common.spacedLarge}
+          />
+        </Pressable>
+      ) : null}
 
       {reviewCount > 0 ? (
         <Pressable onPress={onOpenReview} accessibilityLabel="Open Review old data">

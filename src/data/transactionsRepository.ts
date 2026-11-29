@@ -173,11 +173,19 @@ export async function allTransactionsForNativeExport(): Promise<Transaction[]> {
 
 export async function importNativeTransactions(rows: NativeCsvTransaction[]): Promise<ImportResult> {
   const db = await database();
+  let result!: Awaited<Promise<ImportResult>>;
+  await db.withTransactionAsync(async () => {
+    result = await importNativeTransactionsInside(db, rows);
+  });
+  return result;
+}
+
+export async function importNativeTransactionsInside(db: Awaited<ReturnType<typeof database>>, rows: NativeCsvTransaction[]): Promise<ImportResult> {
   const invalidRows: ImportResult["invalidRows"] = [];
   let inserted = 0;
   let skippedDuplicates = 0;
 
-  await db.withTransactionAsync(async () => {
+  {
     for (let i = 0; i < rows.length; i += 1) {
       const row = rows[i];
       try {
@@ -233,7 +241,7 @@ export async function importNativeTransactions(rows: NativeCsvTransaction[]): Pr
         invalidRows.push({ row: i + 2, reason: error instanceof Error ? error.message : "insert failed" });
       }
     }
-  });
+  }
 
   return { inserted, skippedDuplicates, invalidRows };
 }

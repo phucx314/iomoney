@@ -8,7 +8,6 @@ import {
   getReportOverview,
   initDb,
   listAccountBalances,
-  listBackupSnapshots,
   listCounterparties,
   listDebtPaymentHistory,
   listDebtReminders,
@@ -28,7 +27,6 @@ import {
   CategorySummary,
   CashflowTrendPoint,
   AccountBalance,
-  BackupSnapshot,
   BudgetStatus,
   Counterparty,
   DebtSummary,
@@ -85,7 +83,6 @@ export function useLedgerData(notify: (message: string) => void) {
   const [accountBalances, setAccountBalances] = useState<AccountBalance[]>([]);
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [upcomingRecurring, setUpcomingRecurring] = useState<UpcomingRecurringRow[]>([]);
-  const [backupSnapshots, setBackupSnapshots] = useState<BackupSnapshot[]>([]);
   const [debtReminders, setDebtReminders] = useState<DebtReminder[]>([]);
   const [reportOverview, setReportOverview] = useState<ReportOverview | null>(null);
   const monthOptions = useMemo(() => uniqueOptions(["all", ...months]), [months]);
@@ -111,7 +108,6 @@ export function useLedgerData(notify: (message: string) => void) {
       accounts,
       rules,
       upcoming,
-      backups,
       reminders,
       overview
     ] = await Promise.all([
@@ -133,7 +129,6 @@ export function useLedgerData(notify: (message: string) => void) {
       listAccountBalances(),
       listRecurringRules(),
       listUpcomingRecurring(),
-      listBackupSnapshots(),
       listDebtReminders(),
       getReportOverview()
     ]);
@@ -156,7 +151,6 @@ export function useLedgerData(notify: (message: string) => void) {
     setAccountBalances(accounts);
     setRecurringRules(rules);
     setUpcomingRecurring(upcoming);
-    setBackupSnapshots(backups);
     setDebtReminders(reminders);
     setReportOverview(overview);
     // Home-screen widgets show this month's numbers: redraw them after every data change.
@@ -212,7 +206,6 @@ export function useLedgerData(notify: (message: string) => void) {
     accountBalances,
     recurringRules,
     upcomingRecurring,
-    backupSnapshots,
     debtReminders,
     reportOverview,
     monthOptions,

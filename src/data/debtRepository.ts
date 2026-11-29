@@ -659,8 +659,14 @@ export async function allDebtPaymentsForExport(): Promise<DebtPayment[]> {
 
 export async function importNativeCounterparties(counterparties: Omit<Counterparty, "id">[]): Promise<void> {
   const db = await database();
-  const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    await importNativeCounterpartiesInside(db, counterparties);
+  });
+}
+
+export async function importNativeCounterpartiesInside(db: Db, counterparties: Omit<Counterparty, "id">[]): Promise<void> {
+  const now = new Date().toISOString();
+  {
     for (const counterparty of counterparties) {
       await db.runAsync(
         `INSERT INTO counterparties (uid, name, type, phone, note, created_at, updated_at, deleted_at)
@@ -684,13 +690,19 @@ export async function importNativeCounterparties(counterparties: Omit<Counterpar
         ]
       );
     }
-  });
+  }
 }
 
 export async function importNativeDebts(debts: Array<Omit<Debt, "id" | "counterpartyId"> & { counterpartyUid: string }>): Promise<void> {
   const db = await database();
-  const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    await importNativeDebtsInside(db, debts);
+  });
+}
+
+export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "id" | "counterpartyId"> & { counterpartyUid: string }>): Promise<void> {
+  const now = new Date().toISOString();
+  {
     for (const debt of debts) {
       const counterparty = await db.getFirstAsync<{ id: number }>("SELECT id FROM counterparties WHERE uid = ?", [debt.counterpartyUid]);
       if (!counterparty) continue;
@@ -727,7 +739,7 @@ export async function importNativeDebts(debts: Array<Omit<Debt, "id" | "counterp
         ]
       );
     }
-  });
+  }
 }
 
 /**
@@ -736,8 +748,14 @@ export async function importNativeDebts(debts: Array<Omit<Debt, "id" | "counterp
  */
 export async function importNativeDebtPayments(payments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>): Promise<void> {
   const db = await database();
-  const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
+    await importNativeDebtPaymentsInside(db, payments);
+  });
+}
+
+export async function importNativeDebtPaymentsInside(db: Db, payments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>): Promise<void> {
+  const now = new Date().toISOString();
+  {
     for (const payment of payments) {
       const debt = await db.getFirstAsync<{ id: number }>("SELECT id FROM debts WHERE uid = ?", [payment.debtUid]);
       if (!debt) continue;
@@ -774,7 +792,7 @@ export async function importNativeDebtPayments(payments: Array<Omit<DebtPayment,
         await db.runAsync("UPDATE transactions SET debt_payment_id = ?, debt_id = NULL WHERE id = ?", [saved.id, transaction.id]);
       }
     }
-  });
+  }
 }
 
 export async function clearDebtData(): Promise<void> {

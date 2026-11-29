@@ -174,6 +174,13 @@ export async function initDb() {
   await ensureColumn("transactions", "transfer_id", "TEXT");
   // Rows a recurring rule made (or adopted) point at it, so the rule never makes that date twice.
   await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
+  // Backups: manual / auto / pre_restore, outcome, size, and the folder they were written to
+  // (NULL = old snapshot inside the app's own storage).
+  await ensureColumn("backup_snapshots", "kind", "TEXT NOT NULL DEFAULT 'manual'");
+  await ensureColumn("backup_snapshots", "status", "TEXT NOT NULL DEFAULT 'ok'");
+  await ensureColumn("backup_snapshots", "bytes", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
+  await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await runPendingMigrations(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_debt_payment ON transactions(debt_payment_id)");

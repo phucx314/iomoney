@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { Text, View } from "react-native";
-import { AccountBalance, BackupSnapshot, BudgetStatus, DebtReminder, RecurringRule, UpcomingRecurringRow } from "../../../domain/types";
+import { AccountBalance, BudgetStatus, DebtReminder, RecurringRule, UpcomingRecurringRow } from "../../../domain/types";
 import {
   BottomSheetModal,
   Card,
@@ -27,7 +27,6 @@ type PlanningScreenProps = {
   recurringRules: RecurringRule[];
   /** Rows the rules will add later. Shown as planned; not saved and not in any balance. */
   upcomingRecurring: UpcomingRecurringRow[];
-  backups: BackupSnapshot[];
   reminders: DebtReminder[];
   monthOptions: string[];
   categoryOptions: string[];
@@ -39,9 +38,6 @@ type PlanningScreenProps = {
   onDeleteAccount: (account: AccountBalance) => void;
   onToggleRecurring: (rule: RecurringRule) => void;
   onDeleteRecurring: (rule: RecurringRule) => void;
-  onCreateBackup: () => void;
-  onShareBackup: (backup: BackupSnapshot) => void;
-  onDeleteBackup: (backup: BackupSnapshot) => void;
   onGenerateDebtReminders: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
@@ -67,7 +63,6 @@ export function PlanningScreen({
   accounts,
   recurringRules,
   upcomingRecurring,
-  backups,
   reminders,
   monthOptions,
   categoryOptions,
@@ -79,9 +74,6 @@ export function PlanningScreen({
   onDeleteAccount,
   onToggleRecurring,
   onDeleteRecurring,
-  onCreateBackup,
-  onShareBackup,
-  onDeleteBackup,
   onGenerateDebtReminders,
   scrollOffset,
   onScrollOffsetChange
@@ -222,28 +214,6 @@ export function PlanningScreen({
               </PlanningRow>
             );
           })}
-        </Card>
-
-        <SectionHeader title="Backup snapshots" actionText="Backup now" actionIcon="save" onAction={onCreateBackup} />
-        <Card style={styles.card}>
-          {backups.length === 0 ? <Text style={[common.muted, styles.emptyText]}>No local snapshots yet.</Text> : null}
-          {backups.map((backup, index) => (
-            <PlanningRow key={backup.id} last={index === backups.length - 1}>
-              <RowIcon icon="document" color={colors.subtle} />
-              <View style={common.flex}>
-                <Text style={common.rowTitle} numberOfLines={1}>
-                  {backup.filename}
-                </Text>
-                <Text style={common.rowMeta}>
-                  {backup.recordCount} records / {new Date(backup.createdAt).toLocaleString()}
-                </Text>
-              </View>
-              <View style={styles.actions}>
-                <IconButton icon="share" label="Share backup" color={colors.accent} size={16} style={styles.smallButton} onPress={() => onShareBackup(backup)} />
-                <IconButton icon="trash" label="Delete backup" color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteBackup(backup)} />
-              </View>
-            </PlanningRow>
-          ))}
         </Card>
       </ScrollScreen>
 

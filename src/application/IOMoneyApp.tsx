@@ -3,7 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, BackHandler, Linking, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, AppState, BackHandler, Linking, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
 import {
@@ -46,10 +46,8 @@ import {
   moveTransactionsToCategory,
   purgeCleanupItems,
   deleteAccount,
-  deleteBackupSnapshot,
   deleteBudgetLimit,
   deleteRecurringRule,
-  recordBackupSnapshot,
   runDueRecurringRules,
   saveAccount,
   saveBudgetLimit,
@@ -68,7 +66,6 @@ import { AppIcon, normalizeAppIcon } from "../domain/category";
 import {
   AppNotification,
   AccountBalance,
-  BackupSnapshot,
   BudgetStatus,
   CleanupItem,
   DebtDirection,
@@ -107,6 +104,9 @@ import {
   UndoScreen
 } from "../features/ledger/screens";
 import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
+import { BackupScreen } from "../features/ledger/screens/BackupScreen";
+import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
+import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { formatVnd } from "../shared/format";
 import { IconName } from "../shared/icons/Icon";
@@ -158,6 +158,7 @@ export function IOMoneyApp() {
   // A question with more than two answers (shown as a bottom sheet of choices).
   const [choiceSheet, setChoiceSheet] = useState<ChoiceSheetState | null>(null);
   const [reviewCount, setReviewCount] = useState(0);
+  const [backupUnhealthy, setBackupUnhealthy] = useState(false);
   const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
     notifications,
@@ -193,7 +194,6 @@ export function IOMoneyApp() {
     accountBalances,
     recurringRules,
     upcomingRecurring,
-    backupSnapshots,
     debtReminders,
     reportOverview,
     monthOptions,
@@ -215,7 +215,8 @@ export function IOMoneyApp() {
     smartNotes: 0,
     cleanup: 0,
     undo: 0,
-    review: 0
+    review: 0,
+    backup: 0
   });
   const themeController = useThemeController();
   const { loadPreferences } = themeController;
@@ -327,6 +328,39 @@ export function IOMoneyApp() {
     if (!ready) return;
     refreshReviewCount();
   }, [ready, refreshReviewCount]);
+
+  const refreshBackupHealth = useCallback(async () => {
+    try {
+      const state = await getAutoBackupState();
+      setBackupUnhealthy(state.unhealthy);
+      await syncBackgroundBackup(state.enabled);
+    } catch {
+      setBackupUnhealthy(false);
+    }
+  }, []);
+
+  // Daily backup: shortly after the app opens or comes back to the foreground (once per
+  // local day; the background task is only a fallback). Delayed so it never blocks the UI.
+  useEffect(() => {
+    if (!ready) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        runAutoBackupIfDue()
+          .catch(() => undefined)
+          .finally(() => refreshBackupHealth());
+      }, 3000);
+    };
+    schedule();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") schedule();
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [ready, refreshBackupHealth]);
 
   // Once, right after a data migration: what changed, and the backup taken before it.
   useEffect(() => {
@@ -955,7 +989,7 @@ export function IOMoneyApp() {
         setSelectedTransaction(null);
         return true;
       }
-      if (tab === "sync" || tab === "cleanup" || tab === "undo") {
+      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup") {
         setTab("settings");
         return true;
       }
@@ -1179,54 +1213,6 @@ export function IOMoneyApp() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const createBackupSnapshot = async () => {
-    setBusy(true);
-    try {
-      const rows = await allTransactionsForNativeExport();
-      const [exportCounterparties, exportDebts, exportDebtPayments] = await Promise.all([
-        allCounterpartiesForExport(),
-        allDebtsForExport(),
-        allDebtPaymentsForExport()
-      ]);
-      const csv = toIOMoneyCsv(rows, categoryMetadata, exportCounterparties, exportDebts, exportDebtPayments);
-      const filename = `iomoney-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
-      const output = new File(Paths.document, filename);
-      output.write(csv);
-      await recordBackupSnapshot(filename, output.uri, rows.length);
-      await refresh();
-      notify(`Backup snapshot saved: ${filename}.`);
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Backup failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const shareBackupSnapshot = async (backup: BackupSnapshot) => {
-    try {
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(backup.uri, { mimeType: "text/csv", dialogTitle: "Share backup snapshot" });
-      }
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot share backup");
-    }
-  };
-
-  const requestDeleteBackupSnapshot = (backup: BackupSnapshot) => {
-    requestConfirmation({
-      title: "Delete backup snapshot?",
-      message: backup.filename,
-      confirmText: "Delete",
-      confirmIcon: "trash",
-      destructive: true,
-      onConfirm: async () => {
-        await deleteBackupSnapshot(backup.id);
-        await refresh();
-        notify("Backup snapshot removed.");
-      }
-    });
   };
 
   const savePlanningBudget = async (category: string, month: string, limitAmount: number) => {
@@ -1480,6 +1466,8 @@ export function IOMoneyApp() {
           onOpenCategories={() => openCategoriesForPeriod(dashboardPeriod, "dashboard")}
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
+          backupUnhealthy={backupUnhealthy}
+          onOpenBackup={() => setTab("backup")}
           scrollOffset={scrollOffsets.current.dashboard}
           onScrollOffsetChange={(offset) => saveScrollOffset("dashboard", offset)}
         />
@@ -1511,7 +1499,6 @@ export function IOMoneyApp() {
           accounts={accountBalances}
           recurringRules={recurringRules}
           upcomingRecurring={upcomingRecurring}
-          backups={backupSnapshots}
           reminders={debtReminders}
           monthOptions={monthOptions}
           categoryOptions={categoryOptions}
@@ -1523,9 +1510,6 @@ export function IOMoneyApp() {
           onDeleteAccount={requestDeleteAccount}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
-          onCreateBackup={createBackupSnapshot}
-          onShareBackup={shareBackupSnapshot}
-          onDeleteBackup={requestDeleteBackupSnapshot}
           onGenerateDebtReminders={generateDebtReminderNotifications}
           scrollOffset={scrollOffsets.current.planning}
           onScrollOffsetChange={(offset) => saveScrollOffset("planning", offset)}
@@ -1681,6 +1665,7 @@ export function IOMoneyApp() {
           }}
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
+          onOpenBackup={() => setTab("backup")}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -1700,6 +1685,21 @@ export function IOMoneyApp() {
           notify={notify}
           scrollOffset={scrollOffsets.current.review}
           onScrollOffsetChange={(offset) => saveScrollOffset("review", offset)}
+        />
+      ) : null}
+
+      {tab === "backup" ? (
+        <BackupScreen
+          onBack={() => setTab("settings")}
+          onChanged={async () => {
+            await refresh();
+            await refreshBackupHealth();
+            await refreshReviewCount();
+          }}
+          notify={notify}
+          requestConfirmation={requestConfirmation}
+          scrollOffset={scrollOffsets.current.backup}
+          onScrollOffsetChange={(offset) => saveScrollOffset("backup", offset)}
         />
       ) : null}
 

@@ -18,6 +18,10 @@
         "com.apple.security.application-groups": [
           "group.com.local.iomoney"
         ]
+      },
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {
@@ -93,7 +97,8 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "extra": {
       "eas": {

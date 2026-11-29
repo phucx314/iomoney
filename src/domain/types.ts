@@ -469,4 +469,5 @@ export type Tab =
   | "smartNotes"
   | "cleanup"
   | "undo"
-  | "review";
+  | "review"
+  | "backup";
