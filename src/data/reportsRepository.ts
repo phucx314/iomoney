@@ -1,6 +1,5 @@
 import { CashflowTrendPoint, CategorySummary, LedgerFilterSummary, MonthlySummary, PeriodFilter, ReportOverview, TransactionFilter } from "../domain/types";
 import { database } from "./database";
-import { listDebtOnlyPaymentLedgerEntries } from "./debtLedgerRepository";
 import { applyTransactionFilter, periodCondition, periodLabel } from "./queryHelpers";
 
 /**
@@ -9,8 +8,9 @@ import { applyTransactionFilter, periodCondition, periodLabel } from "./queryHel
  * - Rows marked "Exclude from report" are never counted (account balances still are).
  * - Both legs of a paired transfer move money between the user's own accounts: neither
  *   income nor expense.
- * - Debt money (lending, borrowing, repayments) is its own "debt cashflow", never
- *   mixed into income or expense.
+ * - Cash debt money (lending, borrowing, repayments; report group "debt") is its own
+ *   debt cashflow, never income or expense. Payments of pay-later debts are real
+ *   income / expense rows and count as such, on the day they are paid.
  * - Old rows still marked "transfer" but never paired keep counting as income until the
  *   user reviews them, so no number changes behind their back.
  */
@@ -21,8 +21,8 @@ const OPERATING = `${COUNTED} AND transfer_id IS NULL AND report_group IN ('inco
 const OPERATING_ROW = "(transfer_id IS NULL AND report_group IN ('income', 'gift', 'refund', 'transfer', 'expense'))";
 const IS_INFLOW = `(amount > 0 AND report_group IN ${INCOME_GROUPS})`;
 const IS_OUTFLOW = "(amount < 0 AND report_group = 'expense')";
-const DEBT_IN_GROUPS = "('borrowed', 'loan_repayment')";
-const DEBT_OUT_GROUPS = "('loan_out', 'debt_payment')";
+const IS_DEBT_IN = "(report_group = 'debt' AND amount > 0)";
+const IS_DEBT_OUT = "(report_group = 'debt' AND amount < 0)";
 
 export async function getMonthlySummary(month: string): Promise<MonthlySummary> {
   return getPeriodSummary({ mode: "month", month });
@@ -49,8 +49,8 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
        SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'transfer' THEN amount ELSE 0 END) AS transfer,
        SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_INFLOW} THEN amount ELSE 0 END) AS total_inflow,
        SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense,
-       SUM(CASE WHEN report_group IN ${DEBT_IN_GROUPS} THEN ABS(amount) ELSE 0 END) AS debt_cash_in,
-       SUM(CASE WHEN report_group IN ${DEBT_OUT_GROUPS} THEN ABS(amount) ELSE 0 END) AS debt_cash_out,
+       SUM(CASE WHEN ${IS_DEBT_IN} THEN ABS(amount) ELSE 0 END) AS debt_cash_in,
+       SUM(CASE WHEN ${IS_DEBT_OUT} THEN ABS(amount) ELSE 0 END) AS debt_cash_out,
        COUNT(*) AS count
      FROM transactions
      WHERE ${COUNTED} ${periodWhere.where ? `AND ${periodWhere.where}` : ""}`,
@@ -166,11 +166,10 @@ export async function getLedgerFilterSummary(filter: TransactionFilter): Promise
     params
   );
 
-  const debtOnlyPayments = filter.scope === "debt" ? await listDebtOnlyPaymentLedgerEntries(filter) : [];
   return {
-    earned: (row?.earned ?? 0) + debtOnlyPayments.reduce((sum, entry) => sum + (entry.amount > 0 ? entry.amount : 0), 0),
-    spent: (row?.spent ?? 0) + debtOnlyPayments.reduce((sum, entry) => sum + (entry.amount < 0 ? entry.amount : 0), 0),
-    count: (row?.count ?? 0) + debtOnlyPayments.length
+    earned: row?.earned ?? 0,
+    spent: row?.spent ?? 0,
+    count: row?.count ?? 0
   };
 }
 
@@ -179,8 +178,8 @@ export async function getReportOverview(): Promise<ReportOverview> {
   const trend = await getCashflowTrend(null);
   const debt = await db.getFirstAsync<{ debt_in: number | null; debt_out: number | null }>(
     `SELECT
-       SUM(CASE WHEN report_group IN ${DEBT_IN_GROUPS} THEN ABS(amount) ELSE 0 END) AS debt_in,
-       SUM(CASE WHEN report_group IN ${DEBT_OUT_GROUPS} THEN ABS(amount) ELSE 0 END) AS debt_out
+       SUM(CASE WHEN ${IS_DEBT_IN} THEN ABS(amount) ELSE 0 END) AS debt_in,
+       SUM(CASE WHEN ${IS_DEBT_OUT} THEN ABS(amount) ELSE 0 END) AS debt_out
      FROM transactions
      WHERE ${COUNTED}`
   );

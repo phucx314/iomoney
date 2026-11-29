@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions } from "../../../data/db";
 import { AppIcon, CATEGORY_ICON_CHOICES, categoryIcon } from "../../../domain/category";
-import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, isDebtReportGroup, normalizeReportGroup, signedDebtTransactionAmount } from "../../../domain/reportGroup";
+import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
   AmountField,
@@ -99,10 +99,6 @@ export function EditorModal({
   const updateAmount = (value: string, nextIsExpense = amountIsExpense) => {
     setAmountText(value);
     const absAmount = Math.abs(parseMoneyInput(value));
-    if (debtLinked && isDebtReportGroup(draft.reportGroup)) {
-      onChange({ ...draft, amount: signedDebtTransactionAmount(draft.reportGroup, absAmount) });
-      return;
-    }
     const amount = nextIsExpense ? -absAmount : absAmount;
     const fallback = draft.reportGroup === "expense" ? null : draft.reportGroup;
     const reportGroup = nextIsExpense ? "expense" : categoryDefaultGroup(draft.category, amount, fallback);

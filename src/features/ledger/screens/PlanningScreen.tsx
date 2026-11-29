@@ -218,7 +218,7 @@ export function PlanningScreen({
                     {overdue ? `${Math.abs(reminder.daysUntilDue)} days overdue` : `Due in ${reminder.daysUntilDue} days`} / {reminder.dueDate}
                   </Text>
                 </View>
-                <Text style={reminder.direction === "lent" ? common.amountDebtReceivable : common.amountDebtPayable}>{formatVnd(reminder.remainingAmount)}</Text>
+                <Text style={reminder.direction === "they_owe_me" ? common.amountDebtReceivable : common.amountDebtPayable}>{formatVnd(reminder.remainingAmount)}</Text>
               </PlanningRow>
             );
           })}

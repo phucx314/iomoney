@@ -113,7 +113,7 @@ function CardHeader({ icon, color, title, action }: { icon: IconName; color: str
 function debtTotals(debts: DebtSummary[]) {
   return debts.reduce(
     (acc, debt) => {
-      if (debt.direction === "lent") acc.receivable += debt.remainingAmount;
+      if (debt.direction === "they_owe_me") acc.receivable += debt.remainingAmount;
       else acc.payable += debt.remainingAmount;
       return acc;
     },

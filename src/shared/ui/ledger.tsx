@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
-import { isDebtPaymentReportGroup } from "../../domain/reportGroup";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
@@ -208,7 +207,8 @@ export function TransactionListItem({
   const amountStyle = useAmountStyle();
   const positive = tx.amount > 0;
   const amountTone = transactionFlowTone(tx);
-  const showDebtCashFlowStack = tx.debtPaymentRecordCashFlow === true && Boolean(tx.debtPaymentId) && isDebtPaymentReportGroup(tx.reportGroup);
+  // A pay-later payment is a real expense / income that also settles a debt: show both badges.
+  const showDebtCashFlowStack = Boolean(tx.debtPaymentId) && tx.debtKind === "deferred";
   return (
     <Pressable
       style={({ pressed }) => [
@@ -253,9 +253,11 @@ function TransactionTags({ tx }: { tx: Transaction }) {
   const styles = useStyles();
   const theme = useTheme();
   const upcoming = csvDateToKeyLocal(tx.date) > localDateKey();
-  if (!tx.transferId && !tx.excludeReport && !upcoming) return null;
+  const debtLabel = tx.debtPaymentId ? `Debt payment · ${tx.debtCounterpartyName ?? "debt"}` : tx.debtId ? `Debt · ${tx.debtCounterpartyName ?? "debt"}` : null;
+  if (!tx.transferId && !tx.excludeReport && !upcoming && !debtLabel) return null;
   return (
     <View style={styles.tagRow}>
+      {debtLabel ? <Tag icon="people" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
       {tx.transferId ? <Tag icon="swap" text="Transfer" color={theme.colors.accent} /> : null}
       {upcoming ? <Tag icon="calendar" text="Upcoming" color={theme.colors.warning} /> : null}
       {tx.excludeReport ? <Tag icon="chart-pie" text="Not in reports" color={theme.colors.subtle} /> : null}

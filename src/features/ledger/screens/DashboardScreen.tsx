@@ -24,7 +24,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { FrostedFill } from "../../../shared/ui/frosted";
-import { currentMonthRange } from "../../../shared/date";
+import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
@@ -43,7 +43,7 @@ type DashboardScreenProps = {
   onOpenIncome: () => void;
   onOpenExpense: () => void;
   onOpenNet: () => void;
-  onOpenDebts: (direction?: "lent" | "borrowed") => void;
+  onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
   /** Items in old data waiting for the user's decision (Review old data). */
@@ -54,6 +54,7 @@ type DashboardScreenProps = {
 };
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
+const DUE_SOON_DAYS = 14;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -143,13 +144,31 @@ export function DashboardScreen({
     const filteredDebts = debts.filter((debt) => debtMatchesPeriod(debt, period));
     return filteredDebts.reduce(
       (acc, debt) => {
-        if (debt.direction === "lent") acc.owedToMe += debt.remainingAmount;
+        if (debt.direction === "they_owe_me") acc.owedToMe += debt.remainingAmount;
         else acc.iOwe += debt.remainingAmount;
         return acc;
       },
       { owedToMe: 0, iOwe: 0 }
     );
   }, [debts, period]);
+  // Due within two weeks, or already overdue: what the user has to pay / can ask for soon.
+  const dueSoon = useMemo(() => {
+    const limit = csvDateToKey(addDaysToCsvDate(pickerDateToCsvDate(new Date()), DUE_SOON_DAYS));
+    return debts.reduce(
+      (acc, debt) => {
+        if (debt.remainingAmount <= 0 || !debt.dueDate || csvDateToKey(debt.dueDate) > limit) return acc;
+        if (debt.direction === "they_owe_me") {
+          acc.collect += debt.remainingAmount;
+          acc.collectCount += 1;
+        } else {
+          acc.pay += debt.remainingAmount;
+          acc.payCount += 1;
+        }
+        return acc;
+      },
+      { pay: 0, payCount: 0, collect: 0, collectCount: 0 }
+    );
+  }, [debts]);
   const openFilters = () => {
     setDraftPeriod(period);
     setFiltersOpen(true);
@@ -265,9 +284,18 @@ export function DashboardScreen({
 
       <SectionHeader title="Debts" actionText="Open" actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label="People owe me" value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("lent")} />
-        <Metric label="I owe them" value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("borrowed")} />
+        <Metric label="People owe me" value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+        <Metric label="I owe them" value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
       </MetricGrid>
+      {dueSoon.payCount + dueSoon.collectCount > 0 ? (
+        <>
+          <Text style={styles.debtFlowTitle}>Due in the next {DUE_SOON_DAYS} days or overdue</Text>
+          <MetricGrid>
+            <Metric label={`To pay soon (${dueSoon.payCount})`} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+            <Metric label={`To collect soon (${dueSoon.collectCount})`} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+          </MetricGrid>
+        </>
+      ) : null}
       {(summary?.debtCashIn ?? 0) > 0 || (summary?.debtCashOut ?? 0) > 0 ? (
         <>
           <Text style={styles.debtFlowTitle}>Debt cashflow in this period (not in income / expense)</Text>
@@ -387,9 +415,9 @@ function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mod
 function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
   if (period.mode === "month") {
     if (period.month === "all") return true;
-    return monthKeyFromDate(debt.startDate) === period.month;
+    return monthKeyFromDate(debt.date) === period.month;
   }
-  const debtDate = csvDateToKey(debt.startDate);
+  const debtDate = csvDateToKey(debt.date);
   const start = csvDateToKey(period.startDate);
   const end = csvDateToKey(period.endDate);
   return start <= end ? debtDate >= start && debtDate <= end : debtDate >= end && debtDate <= start;

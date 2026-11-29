@@ -40,8 +40,8 @@ import {
   listCleanupItems,
   listUndoItems,
   markSmartNoteDraftConverted,
+  OverpaymentError,
   recordDebtPayment,
-  reconcileLegacyDebtPayments,
   markTransactionsImportant,
   moveTransactionsToCategory,
   purgeCleanupItems,
@@ -75,6 +75,7 @@ import {
   DebtDraft,
   DebtPaymentDraft,
   DebtSummary,
+  OverpaymentChoice,
   PeriodFilter,
   ReportGroup,
   RecurringRule,
@@ -108,6 +109,14 @@ import {
 import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { formatVnd } from "../shared/format";
+import { IconName } from "../shared/icons/Icon";
+import { ActionOption } from "../features/ledger/components/BulkActionsToolbar";
+
+type ChoiceSheetState = {
+  title: string;
+  message: string;
+  options: Array<{ label: string; icon: IconName; destructive?: boolean; onPress: () => void }>;
+};
 import { localDateKey } from "../shared/date";
 import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
@@ -146,6 +155,8 @@ export function IOMoneyApp() {
   const [smartParserBusy, setSmartParserBusy] = useState(false);
   const [pendingSmartDraftId, setPendingSmartDraftId] = useState<number | null>(null);
   const [transferDraft, setTransferDraft] = useState<TransferDraft | null>(null);
+  // A question with more than two answers (shown as a bottom sheet of choices).
+  const [choiceSheet, setChoiceSheet] = useState<ChoiceSheetState | null>(null);
   const [reviewCount, setReviewCount] = useState(0);
   const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
@@ -649,13 +660,15 @@ export function IOMoneyApp() {
       counterpartyId: null,
       newCounterpartyName: "",
       newCounterpartyType: "person",
-      direction: "lent",
+      direction: "i_owe_them",
+      // "Note it now, pay later" is the common case.
+      kind: "deferred",
       amount: 0,
-      currency: "VND",
+      category: "",
+      account: accountBalances[0]?.name ?? "Cash",
       date: today,
       dueDate: "",
-      note: "",
-      account: "Cash"
+      note: ""
     });
   };
 
@@ -683,38 +696,53 @@ export function IOMoneyApp() {
       newCounterpartyName: "",
       newCounterpartyType: debt.counterpartyType,
       direction: debt.direction,
-      amount: debt.principalAmount,
-      currency: debt.currency,
-      date: debt.startDate,
+      kind: debt.kind,
+      amount: debt.principal,
+      category: debt.category ?? "",
+      account: debt.account ?? accountBalances[0]?.name ?? "Cash",
+      date: debt.date,
       dueDate: debt.dueDate,
-      note: debt.note,
-      account: "Cash"
+      note: debt.note
     });
   };
 
   const requestDeleteDebts = (targetDebts: DebtSummary[]) => {
     if (targetDebts.length === 0) return;
     const ids = targetDebts.map((debt) => debt.id);
-    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : `${targetDebts.length} debts / loans`;
-    requestConfirmation({
-      title: "Delete debt / loan",
-      message: `Delete ${label} and all linked debt transactions?`,
-      confirmText: "Delete",
-      confirmIcon: "trash",
-      destructive: true,
-      onConfirm: async () => {
-        setBusy(true);
-        try {
-          for (const id of ids) await deleteDebt(id);
-          await refresh();
-          await refreshMaintenance();
-          notify(targetDebts.length === 1 ? "Debt deleted." : `${targetDebts.length} debts deleted.`);
-        } catch (error) {
-          notify(error instanceof Error ? error.message : "Debt delete failed");
-        } finally {
-          setBusy(false);
-        }
+    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : `${targetDebts.length} debts`;
+    const run = async (deleteLedgerRows: boolean) => {
+      setChoiceSheet(null);
+      setBusy(true);
+      try {
+        for (const id of ids) await deleteDebt(id, deleteLedgerRows);
+        await refresh();
+        await refreshMaintenance();
+        notify(targetDebts.length === 1 ? "Debt deleted." : `${targetDebts.length} debts deleted.`);
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "Debt delete failed");
+      } finally {
+        setBusy(false);
       }
+    };
+    const hasLedgerRows = targetDebts.some((debt) => debt.kind === "cash" || debt.paymentCount > 0);
+    if (!hasLedgerRows) {
+      requestConfirmation({
+        title: "Delete debt",
+        message: `Delete ${label}? It goes to Trash.`,
+        confirmText: "Delete",
+        confirmIcon: "trash",
+        destructive: true,
+        onConfirm: () => run(false)
+      });
+      return;
+    }
+    setChoiceSheet({
+      title: `Delete ${label}?`,
+      message: "Its payments are already in your ledger. Keep those rows (your balances stay as they are), or delete them too?",
+      options: [
+        { label: "Delete debt, keep ledger rows", icon: "trash", onPress: () => run(false) },
+        { label: "Delete debt and its ledger rows", icon: "trash-forever", destructive: true, onPress: () => run(true) }
+      ]
     });
   };
 
@@ -723,9 +751,8 @@ export function IOMoneyApp() {
       debtId: debt.id,
       amount: 0,
       date: todayCsvDate(),
-      note: debt.direction === "lent" ? "Debt repayment received" : "Debt payment",
-      account: "Cash",
-      recordCashFlow: false
+      note: "",
+      account: lastPaymentAccount(debt) ?? debt.account ?? accountBalances[0]?.name ?? "Cash"
     };
     setDebtPaymentDraft(nextDraft);
     setDebtPaymentBaseline(nextDraft);
@@ -751,6 +778,24 @@ export function IOMoneyApp() {
 
   const openTransactionEdit = (transaction: Transaction) => {
     setPendingSmartDraftId(null);
+    if (transaction.debtPaymentId) {
+      const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
+      setSelectedTransaction(null);
+      if (payment) {
+        setTab("debts");
+        openDebtPaymentEdit(payment);
+      } else notify("This row is a debt payment. Edit it from Debts.");
+      return;
+    }
+    if (transaction.debtId) {
+      const debt = debts.find((item) => item.id === transaction.debtId);
+      setSelectedTransaction(null);
+      if (debt) {
+        setTab("debts");
+        openDebtEdit(debt);
+      } else notify("This row opened a debt. Edit it from Debts.");
+      return;
+    }
     if (transaction.transferId) {
       openTransferEdit(transaction.transferId);
       return;
@@ -838,20 +883,49 @@ export function IOMoneyApp() {
     });
   };
 
-  const saveDebtPayment = async () => {
+  const saveDebtPayment = async (overpayment?: OverpaymentChoice) => {
     if (!debtPaymentDraft) return;
     setBusy(true);
     try {
       const editingPayment = Boolean(debtPaymentDraft.id);
-      await recordDebtPayment(debtPaymentDraft);
+      await recordDebtPayment(debtPaymentDraft, overpayment);
+      setChoiceSheet(null);
       closeDebtPayment();
       await refresh();
       notify(editingPayment ? "Debt payment updated." : "Debt payment recorded.", { targetType: "debt", targetId: debtPaymentDraft.debtId });
     } catch (error) {
+      if (error instanceof OverpaymentError) {
+        const debt = debts.find((item) => item.id === debtPaymentDraft.debtId);
+        const theyOwe = debt?.direction === "they_owe_me";
+        setChoiceSheet({
+          title: `That is ${formatVnd(error.extra)} more than what is left`,
+          message: `Only ${formatVnd(error.remaining)} is still owed. What is the extra ${formatVnd(error.extra)}?`,
+          options: [
+            {
+              label: theyOwe ? "A new debt: now I owe them the extra" : "A new loan: now they owe me the extra",
+              icon: "people",
+              onPress: () => saveDebtPayment("new_debt")
+            },
+            {
+              label: theyOwe ? "Extra income on top" : "Extra spending on top",
+              icon: theyOwe ? "arrow-down-circle" : "arrow-up-circle",
+              onPress: () => saveDebtPayment("extra_flow")
+            },
+            { label: `Only record ${formatVnd(error.remaining)}`, icon: "check", onPress: () => saveDebtPayment("drop") }
+          ]
+        });
+        return;
+      }
       notify(error instanceof Error ? error.message : "Payment save failed");
     } finally {
       setBusy(false);
     }
+  };
+
+  /** The account last used for a payment with this person, so it is the default next time. */
+  const lastPaymentAccount = (debt: DebtSummary) => {
+    const debtIdsWithPerson = new Set(debts.filter((item) => item.counterpartyId === debt.counterpartyId).map((item) => item.id));
+    return debtPayments.find((payment) => debtIdsWithPerson.has(payment.debtId))?.account ?? null;
   };
 
   useEffect(() => {
@@ -1032,7 +1106,6 @@ export function IOMoneyApp() {
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
-      await reconcileLegacyDebtPayments();
       for (const category of parsed.categoryMetadata) {
         await upsertCategoryMetadata(category.name, normalizeAppIcon(category.icon), category.defaultReportGroup);
       }
@@ -1615,6 +1688,7 @@ export function IOMoneyApp() {
 
       {tab === "review" ? (
         <LegacyReviewScreen
+          categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
           onBack={() => {
             refreshReviewCount();
             setTab("dashboard");
@@ -1678,6 +1752,9 @@ export function IOMoneyApp() {
         visible={Boolean(debtDraft)}
         draft={debtDraft}
         counterparties={counterparties}
+        categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
+        accounts={accountBalances.map((account) => account.name)}
+        locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
         busy={busy}
         editing={Boolean(editingDebt)}
         onChange={setDebtDraft}
@@ -1738,6 +1815,12 @@ export function IOMoneyApp() {
       >
         <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
         <Field label="Name" value={profileDraft} onChangeText={setProfileDraft} />
+      </BottomSheetModal>
+      <BottomSheetModal visible={Boolean(choiceSheet)} title={choiceSheet?.title ?? ""} onClose={() => setChoiceSheet(null)}>
+        {choiceSheet?.message ? <Text style={styles.choiceMessage}>{choiceSheet.message}</Text> : null}
+        {choiceSheet?.options.map((option) => (
+          <ActionOption key={option.label} icon={option.icon} text={option.label} destructive={option.destructive} onPress={option.onPress} />
+        ))}
       </BottomSheetModal>
       <ConfirmDialog
         visible={Boolean(confirmDialog)}
@@ -1800,8 +1883,7 @@ function isDebtPaymentDirty(draft: DebtPaymentDraft, baseline: DebtPaymentDraft 
     draft.amount !== baseline.amount ||
     draft.date !== baseline.date ||
     draft.note.trim() !== baseline.note.trim() ||
-    draft.account.trim() !== baseline.account.trim() ||
-    draft.recordCashFlow !== baseline.recordCashFlow
+    draft.account.trim() !== baseline.account.trim()
   );
 }
 
@@ -1816,5 +1898,6 @@ function isDebtOnlyLedgerId(id: number) {
 const useStyles = makeStyles((t) => ({
   shell: { flex: 1, backgroundColor: t.colors.shell },
   loading: { flex: 1, alignItems: "center", justifyContent: "center", gap: t.space.md },
-  loadingText: { color: t.colors.muted, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold }
+  loadingText: { color: t.colors.muted, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold },
+  choiceMessage: { color: t.colors.subtle, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.medium, lineHeight: 20, marginBottom: t.space.sm }
 }));

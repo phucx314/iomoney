@@ -341,7 +341,8 @@ export async function listDebtReminders(windowDays = 7): Promise<DebtReminder[]>
   const rows = await db.getAllAsync<{
     debt_id: number;
     counterparty_name: string;
-    direction: "lent" | "borrowed";
+    direction: DebtReminder["direction"];
+    kind: DebtReminder["kind"];
     remaining_amount: number;
     due_date: string;
   }>(
@@ -349,22 +350,24 @@ export async function listDebtReminders(windowDays = 7): Promise<DebtReminder[]>
        debts.id AS debt_id,
        counterparties.name AS counterparty_name,
        debts.direction,
-       MAX(0, debts.principal_amount - COALESCE(SUM(debt_payments.amount), 0)) AS remaining_amount,
+       debts.kind,
+       MAX(0, debts.principal - COALESCE(SUM(debt_payments.amount), 0)) AS remaining_amount,
        debts.due_date
      FROM debts
      JOIN counterparties ON counterparties.id = debts.counterparty_id
      LEFT JOIN debt_payments ON debt_payments.debt_id = debts.id AND debt_payments.deleted_at IS NULL
      WHERE debts.deleted_at IS NULL
-       AND debts.status <> 'settled'
+       AND counterparties.deleted_at IS NULL
        AND debts.due_date <> ''
      GROUP BY debts.id
-     HAVING remaining_amount > 0`
+     HAVING remaining_amount > 0.000001`
   );
   return rows
     .map((row) => ({
       debtId: row.debt_id,
       counterpartyName: row.counterparty_name,
       direction: row.direction,
+      kind: row.kind,
       remainingAmount: row.remaining_amount,
       dueDate: row.due_date,
       daysUntilDue: daysBetween(todayCsvDate(), row.due_date)

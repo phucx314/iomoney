@@ -83,17 +83,18 @@ export function flowFilterTitle(scope: TransactionFilter["scope"]) {
   return scope === "debt" ? "Debt flow" : "Cash flow";
 }
 
-export function transactionFlowTone(transaction: Pick<Transaction, "amount" | "reportGroup">): TransactionFlowTone {
-  const debtSide = debtReportGroupTone(transaction.reportGroup);
-  if (debtSide) return debtSide;
+/**
+ * Colour of a row. Cash debt rows ("debt" group) use the debt colours: money lent out and
+ * repayments received are "receivable", money borrowed is "payable", repaying it is
+ * "payment". Payments of pay-later debts are plain income / expense.
+ */
+export function transactionFlowTone(transaction: Pick<Transaction, "amount" | "reportGroup" | "debtDirection">): TransactionFlowTone {
+  if (transaction.reportGroup === "debt") {
+    if (transaction.debtDirection === "they_owe_me") return "debtReceivable";
+    if (transaction.debtDirection === "i_owe_them") return transaction.amount > 0 ? "debtPayable" : "debtPayment";
+    return transaction.amount > 0 ? "debtReceivable" : "debtPayment";
+  }
   return transaction.amount > 0 ? "income" : "expense";
-}
-
-export function debtReportGroupTone(reportGroup: ReportGroup): TransactionFlowTone | null {
-  if (reportGroup === "loan_out" || reportGroup === "loan_repayment") return "debtReceivable";
-  if (reportGroup === "borrowed") return "debtPayable";
-  if (reportGroup === "debt_payment") return "debtPayment";
-  return null;
 }
 
 const CATEGORY_ICON_RULES: Array<{ keys: string[]; icon: AppIcon }> = [

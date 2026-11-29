@@ -1,5 +1,5 @@
 import { isReportGroup, normalizeReportGroup } from "../domain/reportGroup";
-import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtPayment, DebtStatus, NativeCsvTransaction, Transaction } from "../domain/types";
+import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtKind, DebtPayment, NativeCsvTransaction, Transaction } from "../domain/types";
 
 const HEADER = [
   "ID",
@@ -13,7 +13,12 @@ const HEADER = [
   "Exclude Report"
 ];
 
-const IOMONEY_SCHEMA_VERSION = "4";
+/**
+ * Native CSV versions: 1 transactions only; 2 + categories; 3 + counterparties and debts;
+ * 4 + debt payments; 5 = debt rework (debt kind / category / account, payment legacy flag,
+ * transfer id). Older versions still import.
+ */
+const IOMONEY_SCHEMA_VERSION = "5";
 
 const IOMONEY_V1_HEADER = [
   "schema_version",
@@ -84,7 +89,7 @@ const IOMONEY_V3_HEADER = [
   "debt_deleted_at"
 ];
 
-const IOMONEY_HEADER = [
+const IOMONEY_V4_HEADER = [
   ...IOMONEY_V3_HEADER,
   "debt_payment_uid",
   "debt_payment_debt_uid",
@@ -98,6 +103,8 @@ const IOMONEY_HEADER = [
   "debt_payment_updated_at",
   "debt_payment_deleted_at"
 ];
+
+const IOMONEY_HEADER = [...IOMONEY_V4_HEADER, "transaction_transfer_id", "debt_kind", "debt_category", "debt_account", "debt_payment_legacy"];
 
 const IOMONEY_COLUMN = IOMONEY_HEADER.reduce<Record<string, number>>((acc, name, index) => {
   acc[name] = index;
@@ -227,11 +234,12 @@ export function parseIOMoneyCsv(text: string): {
   if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
-  const validV4Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV5Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV4Header = header.length === IOMONEY_V4_HEADER.length && IOMONEY_V4_HEADER.every((name, index) => header[index] === name);
   const validV3Header = header.length === IOMONEY_V3_HEADER.length && IOMONEY_V3_HEADER.every((name, index) => header[index] === name);
   const validV2Header = header.length === IOMONEY_V2_HEADER.length && IOMONEY_V2_HEADER.every((name, index) => header[index] === name);
   const validV1Header = header.length === IOMONEY_V1_HEADER.length && IOMONEY_V1_HEADER.every((name, index) => header[index] === name);
-  if (!validV4Header && !validV3Header && !validV2Header && !validV1Header) {
+  if (!validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
     return {
       rows: [],
       categoryMetadata: [],
@@ -249,7 +257,8 @@ export function parseIOMoneyCsv(text: string): {
   const debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }> = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV4Header) parseIOMoneyV4Row(cells, rowNo, parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
+    if (validV5Header) parseIOMoneyV4Row(cells, rowNo, "5", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
+    else if (validV4Header) parseIOMoneyV4Row(cells, rowNo, "4", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV3Header) parseIOMoneyV3Row(cells, rowNo, parsed, categoryMetadata, counterparties, debts, invalidRows);
     else if (validV2Header) parseIOMoneyV2Row(cells, rowNo, parsed, categoryMetadata, invalidRows);
     else parseIOMoneyTransactionRow(cells, rowNo, 0, "1", parsed, invalidRows);
@@ -291,7 +300,9 @@ export function toIOMoneyCsv(
       "",
       "",
       tx.debtUid ?? "",
-      ...emptyCells(31)
+      ...emptyCells(31),
+      tx.transferId ?? "",
+      ...emptyCells(4)
     ]),
     ...categoryMetadata.map((category) => [
       IOMONEY_SCHEMA_VERSION,
@@ -316,7 +327,8 @@ export function toIOMoneyCsv(
       category.defaultReportGroup,
       category.createdAt ?? "",
       category.updatedAt ?? "",
-      ...emptyCells(32)
+      ...emptyCells(32),
+      ...emptyCells(5)
     ]),
     ...counterparties.map((counterparty) => [
       IOMONEY_SCHEMA_VERSION,
@@ -330,7 +342,8 @@ export function toIOMoneyCsv(
       counterparty.createdAt,
       counterparty.updatedAt,
       counterparty.deletedAt ?? "",
-      ...emptyCells(23)
+      ...emptyCells(23),
+      ...emptyCells(5)
     ]),
     ...debts.map((debt) => [
       IOMONEY_SCHEMA_VERSION,
@@ -339,16 +352,21 @@ export function toIOMoneyCsv(
       debt.uid,
       debt.counterpartyUid ?? "",
       debt.direction,
-      String(debt.principalAmount),
-      debt.currency,
-      debt.startDate,
+      String(debt.principal),
+      "VND",
+      debt.date,
       debt.dueDate,
       debt.note,
-      debt.status,
+      "",
       debt.createdAt,
       debt.updatedAt,
       debt.deletedAt ?? "",
-      ...emptyCells(11)
+      ...emptyCells(11),
+      "",
+      debt.kind,
+      debt.category ?? "",
+      debt.account ?? "",
+      ""
     ]),
     ...debtPayments.map((payment) => [
       IOMONEY_SCHEMA_VERSION,
@@ -360,11 +378,13 @@ export function toIOMoneyCsv(
       payment.date,
       payment.note,
       payment.account,
-      payment.recordCashFlow ? "True" : "False",
+      payment.legacy ? "False" : "True",
       payment.transactionUid ?? "",
       payment.createdAt,
       payment.updatedAt,
-      payment.deletedAt ?? ""
+      payment.deletedAt ?? "",
+      ...emptyCells(4),
+      payment.legacy ? "True" : "False"
     ])
   ];
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
@@ -440,7 +460,7 @@ function parseIOMoneyV3Row(
     return;
   }
   if (cells[1] === "debt") {
-    parseIOMoneyDebtRow(cells, rowNo, debts, invalidRows);
+    parseIOMoneyDebtRow(cells, rowNo, "3", debts, invalidRows);
     return;
   }
   invalidRows.push({ row: rowNo, reason: `unsupported record_type ${cells[1]}` });
@@ -449,6 +469,7 @@ function parseIOMoneyV3Row(
 function parseIOMoneyV4Row(
   cells: string[],
   rowNo: number,
+  version: "4" | "5",
   parsed: NativeCsvTransaction[],
   categoryMetadata: CategoryMetadata[],
   counterparties: Array<Omit<Counterparty, "id">>,
@@ -456,16 +477,17 @@ function parseIOMoneyV4Row(
   debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>,
   invalidRows: Array<{ row: number; reason: string }>
 ) {
-  if (cells.length !== IOMONEY_HEADER.length) {
-    invalidRows.push({ row: rowNo, reason: `expected ${IOMONEY_HEADER.length} columns, got ${cells.length}` });
+  const expected = version === "5" ? IOMONEY_HEADER.length : IOMONEY_V4_HEADER.length;
+  if (cells.length !== expected) {
+    invalidRows.push({ row: rowNo, reason: `expected ${expected} columns, got ${cells.length}` });
     return;
   }
-  if (cells[0] !== IOMONEY_SCHEMA_VERSION) {
+  if (cells[0] !== version) {
     invalidRows.push({ row: rowNo, reason: `unsupported schema version ${cells[0]}` });
     return;
   }
   if (cells[1] === "transaction") {
-    parseIOMoneyTransactionRow(cells, rowNo, 1, IOMONEY_SCHEMA_VERSION, parsed, invalidRows);
+    parseIOMoneyTransactionRow(cells, rowNo, 1, version, parsed, invalidRows);
     return;
   }
   if (cells[1] === "category") {
@@ -477,11 +499,11 @@ function parseIOMoneyV4Row(
     return;
   }
   if (cells[1] === "debt") {
-    parseIOMoneyDebtRow(cells, rowNo, debts, invalidRows);
+    parseIOMoneyDebtRow(cells, rowNo, version, debts, invalidRows);
     return;
   }
   if (cells[1] === "debt_payment") {
-    parseIOMoneyDebtPaymentRow(cells, rowNo, debtPayments, invalidRows);
+    parseIOMoneyDebtPaymentRow(cells, rowNo, version, debtPayments, invalidRows);
     return;
   }
   invalidRows.push({ row: rowNo, reason: `unsupported record_type ${cells[1]}` });
@@ -502,7 +524,9 @@ function parseIOMoneyTransactionRow(
         ? IOMONEY_V2_HEADER.length
         : schemaVersion === "3"
           ? IOMONEY_V3_HEADER.length
-          : IOMONEY_HEADER.length;
+          : schemaVersion === "4"
+            ? IOMONEY_V4_HEADER.length
+            : IOMONEY_HEADER.length;
   if (cells.length !== expectedLength) {
     invalidRows.push({ row: rowNo, reason: `expected ${expectedLength} columns, got ${cells.length}` });
     return;
@@ -537,7 +561,8 @@ function parseIOMoneyTransactionRow(
     amount,
     category: cells[5 + offset] || "Other",
     reportGroup: normalizeReportGroup(amount, cells[5 + offset] || "Other", reportGroup),
-    debtUid: schemaVersion === "3" || schemaVersion === "4" ? cells[IOMONEY_COLUMN.transaction_debt_uid] || null : null,
+    debtUid: schemaVersion === "3" || schemaVersion === "4" || schemaVersion === "5" ? cells[IOMONEY_COLUMN.transaction_debt_uid] || null : null,
+    transferId: schemaVersion === "5" ? cells[IOMONEY_COLUMN.transaction_transfer_id] || null : null,
     debtPaymentUid: null,
     account: cells[7 + offset] || "Cash",
     currency: cells[8 + offset] || "VND",
@@ -608,11 +633,11 @@ function parseIOMoneyCounterpartyRow(
 function parseIOMoneyDebtRow(
   cells: string[],
   rowNo: number,
+  version: string,
   debts: Array<Omit<Debt, "id" | "counterpartyId"> & { counterpartyUid: string }>,
   invalidRows: Array<{ row: number; reason: string }>
 ) {
-  const debtDirection = cells[IOMONEY_COLUMN.debt_direction];
-  const debtStatus = cells[IOMONEY_COLUMN.debt_status];
+  const debtDirection = toDebtDirection(cells[IOMONEY_COLUMN.debt_direction]);
   if (!cells[IOMONEY_COLUMN.debt_uid]) {
     invalidRows.push({ row: rowNo, reason: "debt_uid is required" });
     return;
@@ -621,7 +646,7 @@ function parseIOMoneyDebtRow(
     invalidRows.push({ row: rowNo, reason: "debt_counterparty_uid is required" });
     return;
   }
-  if (!isDebtDirection(debtDirection)) {
+  if (!debtDirection) {
     invalidRows.push({ row: rowNo, reason: "invalid debt_direction" });
     return;
   }
@@ -638,20 +663,23 @@ function parseIOMoneyDebtRow(
     invalidRows.push({ row: rowNo, reason: "debt_due_date must be dd/MM/yyyy" });
     return;
   }
-  if (!isDebtStatus(debtStatus)) {
-    invalidRows.push({ row: rowNo, reason: "invalid debt_status" });
+  // Before v5 every debt was "cash" (the debt row moved the account).
+  const kind: DebtKind = version === "5" && cells[IOMONEY_COLUMN.debt_kind] === "deferred" ? "deferred" : "cash";
+  if (kind === "deferred" && !cells[IOMONEY_COLUMN.debt_category]) {
+    invalidRows.push({ row: rowNo, reason: "debt_category is required for a deferred debt" });
     return;
   }
   debts.push({
     uid: cells[IOMONEY_COLUMN.debt_uid],
     counterpartyUid: cells[IOMONEY_COLUMN.debt_counterparty_uid],
     direction: debtDirection,
-    principalAmount,
-    currency: cells[IOMONEY_COLUMN.debt_currency] || "VND",
-    startDate: cells[IOMONEY_COLUMN.debt_start_date],
+    kind,
+    principal: principalAmount,
+    category: kind === "deferred" ? cells[IOMONEY_COLUMN.debt_category] : null,
+    account: kind === "cash" ? (version === "5" ? cells[IOMONEY_COLUMN.debt_account] : "") || "Cash" : null,
+    date: cells[IOMONEY_COLUMN.debt_start_date],
     dueDate: cells[IOMONEY_COLUMN.debt_due_date] || "",
     note: cells[IOMONEY_COLUMN.debt_note] || "",
-    status: debtStatus,
     createdAt: cells[IOMONEY_COLUMN.debt_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.debt_updated_at] || new Date().toISOString(),
     deletedAt: cells[IOMONEY_COLUMN.debt_deleted_at] || null
@@ -661,6 +689,7 @@ function parseIOMoneyDebtRow(
 function parseIOMoneyDebtPaymentRow(
   cells: string[],
   rowNo: number,
+  version: string,
   debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>,
   invalidRows: Array<{ row: number; reason: string }>
 ) {
@@ -688,8 +717,12 @@ function parseIOMoneyDebtPaymentRow(
     date: cells[IOMONEY_COLUMN.debt_payment_date],
     note: cells[IOMONEY_COLUMN.debt_payment_note] || "",
     account: cells[IOMONEY_COLUMN.debt_payment_account] || "Cash",
-    recordCashFlow: /^true$/i.test(cells[IOMONEY_COLUMN.debt_payment_record_cash_flow]),
-    transactionUid: cells[IOMONEY_COLUMN.debt_payment_transaction_uid] || null,
+    // v4: a payment without "record cash flow" had no ledger row (legacy). v5 names its row.
+    legacy: version === "5" ? /^true$/i.test(cells[IOMONEY_COLUMN.debt_payment_legacy]) : !/^true$/i.test(cells[IOMONEY_COLUMN.debt_payment_record_cash_flow]),
+    transactionUid:
+      version === "5" || /^true$/i.test(cells[IOMONEY_COLUMN.debt_payment_record_cash_flow])
+        ? cells[IOMONEY_COLUMN.debt_payment_transaction_uid] || null
+        : null,
     createdAt: cells[IOMONEY_COLUMN.debt_payment_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.debt_payment_updated_at] || new Date().toISOString(),
     deletedAt: cells[IOMONEY_COLUMN.debt_payment_deleted_at] || null
@@ -700,12 +733,11 @@ function isCounterpartyType(value: string): value is CounterpartyType {
   return value === "person" || value === "organization";
 }
 
-function isDebtDirection(value: string): value is DebtDirection {
-  return value === "lent" || value === "borrowed";
-}
-
-function isDebtStatus(value: string): value is DebtStatus {
-  return value === "open" || value === "partial" || value === "settled";
+/** Accepts today's values and the pre-v5 ones (lent / borrowed). */
+function toDebtDirection(value: string): DebtDirection | null {
+  if (value === "they_owe_me" || value === "lent") return "they_owe_me";
+  if (value === "i_owe_them" || value === "borrowed") return "i_owe_them";
+  return null;
 }
 
 function emptyCells(count: number) {

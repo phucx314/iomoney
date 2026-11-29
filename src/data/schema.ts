@@ -1,6 +1,5 @@
 import { database } from "./database";
-import { reconcileDebtConsistencyInside } from "./debtConsistency";
-import { runPendingMigrations } from "./migrations";
+import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
   const db = await database();
@@ -49,39 +48,9 @@ export async function initDb() {
       updated_at TEXT NOT NULL,
       deleted_at TEXT
     );
-    CREATE TABLE IF NOT EXISTS debts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      uid TEXT NOT NULL UNIQUE,
-      counterparty_id INTEGER NOT NULL,
-      direction TEXT NOT NULL,
-      principal_amount REAL NOT NULL,
-      currency TEXT NOT NULL,
-      start_date TEXT NOT NULL,
-      due_date TEXT NOT NULL DEFAULT '',
-      note TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'open',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      deleted_at TEXT,
-      FOREIGN KEY(counterparty_id) REFERENCES counterparties(id)
-    );
+    ${DEBTS_TABLE_SQL("IF NOT EXISTS debts")};
     CREATE INDEX IF NOT EXISTS idx_debts_counterparty ON debts(counterparty_id);
-    CREATE TABLE IF NOT EXISTS debt_payments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      uid TEXT NOT NULL UNIQUE,
-      debt_id INTEGER NOT NULL,
-      amount REAL NOT NULL,
-      date TEXT NOT NULL,
-      note TEXT NOT NULL DEFAULT '',
-      account TEXT NOT NULL DEFAULT 'Cash',
-      record_cash_flow INTEGER NOT NULL DEFAULT 1,
-      transaction_id INTEGER,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      deleted_at TEXT,
-      FOREIGN KEY(debt_id) REFERENCES debts(id),
-      FOREIGN KEY(transaction_id) REFERENCES transactions(id)
-    );
+    ${DEBT_PAYMENTS_TABLE_SQL("IF NOT EXISTS debt_payments")};
     CREATE INDEX IF NOT EXISTS idx_debt_payments_debt ON debt_payments(debt_id, deleted_at);
     CREATE TABLE IF NOT EXISTS undo_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -205,14 +174,9 @@ export async function initDb() {
   await ensureColumn("transactions", "transfer_id", "TEXT");
   // Rows a recurring rule made (or adopted) point at it, so the rule never makes that date twice.
   await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
-  // Data migrations run before the startup debt repair so their backup captures the data untouched.
   await runPendingMigrations(db);
-  await reconcileDebtConsistencyInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_debt_payment ON transactions(debt_payment_id)");
-  await db.execAsync(
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_debt_payments_transaction ON debt_payments(transaction_id) WHERE transaction_id IS NOT NULL"
-  );
   await db.execAsync(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_debt_payment_unique ON transactions(debt_payment_id) WHERE debt_payment_id IS NOT NULL"
   );

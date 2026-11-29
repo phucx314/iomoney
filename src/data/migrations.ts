@@ -39,6 +39,11 @@ const MIGRATIONS: Migration[] = [
     version: 1,
     name: "Recurring rules only generate due rows",
     run: async (db) => migrateRecurringDuplicates(db)
+  },
+  {
+    version: 2,
+    name: "Debt model: cash and pay-later debts, one ledger row per payment",
+    run: async (db) => migrateDebtModel(db)
   }
 ];
 
@@ -55,23 +60,28 @@ export async function runPendingMigrations(db: SQLiteDatabase) {
       "SELECT (SELECT COUNT(*) FROM transactions) + (SELECT COUNT(*) FROM debts) + (SELECT COUNT(*) FROM recurring_rules) AS total"
     ))?.total ?? 0;
 
-  // A fresh install has nothing to protect: just stamp the version.
-  if (dataRows === 0) {
-    await db.execAsync(`PRAGMA user_version = ${target}`);
-    return;
-  }
-
+  // Nothing to protect on an empty database (a fresh install): migrate without a backup.
+  // Migrations still run, because an emptied old database still has the old table layout.
   // Throws if the file cannot be written; then no migration runs this launch.
-  const backup = await writePreMigrationBackup(current, target);
+  const backup = dataRows > 0 ? await writePreMigrationBackup(db, current, target) : null;
 
+  // Rebuilding a table (drop + rename) must not trip foreign key checks. The pragma has no
+  // effect inside a transaction, so it is switched around the whole run and put back.
+  const foreignKeys = (await db.getFirstAsync<{ foreign_keys: number }>("PRAGMA foreign_keys"))?.foreign_keys ?? 0;
+  if (foreignKeys) await db.execAsync("PRAGMA foreign_keys = OFF");
   const lines: string[] = [];
-  for (const migration of pending) {
-    await db.withTransactionAsync(async () => {
-      lines.push(...(await migration.run(db)));
-      await db.execAsync(`PRAGMA user_version = ${migration.version}`);
-    });
+  try {
+    for (const migration of pending) {
+      await db.withTransactionAsync(async () => {
+        lines.push(...(await migration.run(db)));
+        await db.execAsync(`PRAGMA user_version = ${migration.version}`);
+      });
+    }
+  } finally {
+    if (foreignKeys) await db.execAsync("PRAGMA foreign_keys = ON");
   }
 
+  if (!backup) return;
   const report: MigrationReport = {
     fromVersion: current,
     toVersion: target,
@@ -253,4 +263,157 @@ function isOnCycle(rule: RuleRow, date: string) {
     if (csvDateToKeyLocal(occurrence) > target) return false;
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// v2: debt model
+// ---------------------------------------------------------------------------
+
+/** Table layout of the debt rework. schema.ts creates the same tables on a fresh install. */
+export const DEBTS_TABLE_SQL = (name: string) => `
+  CREATE TABLE ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    counterparty_id INTEGER NOT NULL,
+    direction TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'cash',
+    principal REAL NOT NULL,
+    category TEXT,
+    account TEXT,
+    date TEXT NOT NULL,
+    due_date TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    FOREIGN KEY(counterparty_id) REFERENCES counterparties(id)
+  )`;
+
+export const DEBT_PAYMENTS_TABLE_SQL = (name: string) => `
+  CREATE TABLE ${name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    debt_id INTEGER NOT NULL,
+    amount REAL NOT NULL,
+    date TEXT NOT NULL,
+    account TEXT NOT NULL DEFAULT 'Cash',
+    note TEXT NOT NULL DEFAULT '',
+    legacy INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    FOREIGN KEY(debt_id) REFERENCES debts(id)
+  )`;
+
+/**
+ * Old layout: debts had status/currency/principal_amount/start_date and 4 debt report
+ * groups; a payment pointed at its ledger row (transaction_id) and could skip the ledger
+ * (record_cash_flow = 0).
+ *
+ * New layout:
+ * - Every old debt becomes "cash" (money changed hands; its "debt" ledger row is kept).
+ *   Whether that is true is asked per debt on the Review old data screen.
+ * - The ledger row points at its payment (transactions.debt_payment_id); debt_id is kept
+ *   only on the row that opened a cash debt.
+ * - Old payments that never had a ledger row are kept and marked legacy.
+ * - The 4 debt report groups become "debt" with a signed amount.
+ * - Undo entries saved in the old layout are retired (they could not be restored safely).
+ */
+async function migrateDebtModel(db: SQLiteDatabase) {
+  const now = new Date().toISOString();
+  const debtColumns = (await db.getAllAsync<{ name: string }>("PRAGMA table_info(debts)")).map((column) => column.name);
+  if (debtColumns.includes("kind")) return [];
+
+  await db.execAsync(DEBTS_TABLE_SQL("debts_v2"));
+  await db.execAsync(`
+    INSERT INTO debts_v2 (id, uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, created_at, updated_at, deleted_at)
+    SELECT
+      d.id, d.uid, d.counterparty_id,
+      CASE d.direction WHEN 'lent' THEN 'they_owe_me' ELSE 'i_owe_them' END,
+      'cash',
+      d.principal_amount,
+      NULL,
+      COALESCE((
+        SELECT t.account FROM transactions t
+        WHERE t.debt_id = d.id AND t.report_group IN ('loan_out', 'borrowed')
+        ORDER BY t.deleted_at IS NULL DESC, t.id
+        LIMIT 1
+      ), 'Cash'),
+      d.start_date, d.due_date, d.note, d.created_at, d.updated_at, d.deleted_at
+    FROM debts d`);
+
+  await db.execAsync(DEBT_PAYMENTS_TABLE_SQL("debt_payments_v2"));
+  await db.execAsync(`
+    INSERT INTO debt_payments_v2 (id, uid, debt_id, amount, date, account, note, legacy, created_at, updated_at, deleted_at)
+    SELECT
+      p.id, p.uid, p.debt_id, ABS(p.amount), p.date, p.account, p.note,
+      CASE WHEN p.record_cash_flow = 1 AND p.transaction_id IS NOT NULL
+             AND EXISTS (SELECT 1 FROM transactions t WHERE t.id = p.transaction_id)
+           THEN 0 ELSE 1 END,
+      p.created_at, p.updated_at, p.deleted_at
+    FROM debt_payments p`);
+
+  // One-way link: the ledger row names its payment. Only links the old code itself
+  // honoured (payment.transaction_id) are carried over.
+  await db.execAsync(`
+    UPDATE transactions SET debt_payment_id = NULL WHERE debt_payment_id IS NOT NULL;
+    UPDATE transactions
+    SET debt_payment_id = (
+      SELECT p.id FROM debt_payments p
+      WHERE p.transaction_id = transactions.id AND p.record_cash_flow = 1
+      ORDER BY p.id LIMIT 1
+    )
+    WHERE id IN (SELECT transaction_id FROM debt_payments WHERE transaction_id IS NOT NULL AND record_cash_flow = 1);
+    UPDATE transactions SET debt_id = NULL WHERE debt_payment_id IS NOT NULL;
+  `);
+
+  // Four debt groups -> "debt", amount signed by money direction (updated_at untouched:
+  // this is how the row was always shown, now also how it is stored).
+  const legacyGroups = await db.getFirstAsync<{ total: number }>(
+    "SELECT COUNT(*) AS total FROM transactions WHERE report_group IN ('loan_out', 'loan_repayment', 'borrowed', 'debt_payment')"
+  );
+  await db.execAsync(`
+    UPDATE transactions SET amount = -ABS(amount) WHERE report_group IN ('loan_out', 'debt_payment');
+    UPDATE transactions SET amount = ABS(amount) WHERE report_group IN ('borrowed', 'loan_repayment');
+    UPDATE transactions SET report_group = 'debt' WHERE report_group IN ('loan_out', 'loan_repayment', 'borrowed', 'debt_payment');
+    UPDATE category_meta SET default_report_group = 'debt' WHERE default_report_group IN ('loan_out', 'loan_repayment', 'borrowed', 'debt_payment');
+    UPDATE recurring_rules SET report_group = 'debt' WHERE report_group IN ('loan_out', 'loan_repayment', 'borrowed', 'debt_payment');
+  `);
+
+  await db.execAsync(`
+    DROP TABLE debt_payments;
+    DROP TABLE debts;
+    ALTER TABLE debts_v2 RENAME TO debts;
+    ALTER TABLE debt_payments_v2 RENAME TO debt_payments;
+    CREATE INDEX IF NOT EXISTS idx_debts_counterparty ON debts(counterparty_id);
+    CREATE INDEX IF NOT EXISTS idx_debt_payments_debt ON debt_payments(debt_id, deleted_at);
+  `);
+
+  // Ask about every old debt that still exists.
+  const debts = await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE deleted_at IS NULL ORDER BY id");
+  for (const debt of debts) {
+    await db.runAsync(
+      "INSERT INTO legacy_review_items (kind, payload, created_at, resolved_at, resolution) VALUES ('legacy_debt', ?, ?, NULL, NULL)",
+      [JSON.stringify({ debtId: debt.id }), now]
+    );
+  }
+  const legacyPayments = await db.getFirstAsync<{ total: number }>(
+    "SELECT COUNT(*) AS total FROM debt_payments WHERE legacy = 1 AND deleted_at IS NULL"
+  );
+  await db.runAsync("UPDATE undo_items SET undone_at = ? WHERE undone_at IS NULL", [now]);
+
+  const lines: string[] = [];
+  if (debts.length > 0) {
+    lines.push(
+      `Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). ${debts.length} old debt${debts.length === 1 ? " was" : "s were"} kept as cash: confirm each one in Review old data.`
+    );
+  }
+  if ((legacyPayments?.total ?? 0) > 0) {
+    lines.push(`${legacyPayments?.total} old debt payment${legacyPayments?.total === 1 ? "" : "s"} had no ledger row. They are kept and marked "legacy".`);
+  }
+  if ((legacyGroups?.total ?? 0) > 0) {
+    lines.push(`${legacyGroups?.total} debt row${legacyGroups?.total === 1 ? "" : "s"} in the ledger now show under Debt cashflow, not income or expense.`);
+  }
+  lines.push("Older Undo entries were cleared because they were saved in the old format.");
+  return lines;
 }

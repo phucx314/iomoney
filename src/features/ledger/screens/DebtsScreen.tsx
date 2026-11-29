@@ -64,7 +64,7 @@ type DebtsScreenProps = {
 };
 
 const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all"];
-const DIRECTION_OPTIONS: DebtDirectionFilter[] = ["all", "lent", "borrowed"];
+const DIRECTION_OPTIONS: DebtDirectionFilter[] = ["all", "they_owe_me", "i_owe_them"];
 const SORT_OPTIONS: DebtSort[] = ["updatedDesc", "createdDesc", "principalDesc", "remainingDesc", "dueAsc"];
 const VIEW_MODE_OPTIONS: DebtViewMode[] = ["debt", "person"];
 const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "debt", status: "active", direction: "all", sort: "createdDesc" };
@@ -126,7 +126,7 @@ export function DebtsScreen({
     () =>
       debts.reduce(
         (acc, debt) => {
-          if (debt.direction === "lent") acc.owedToMe += debt.remainingAmount;
+          if (debt.direction === "they_owe_me") acc.owedToMe += debt.remainingAmount;
           else acc.iOwe += debt.remainingAmount;
           return acc;
         },
@@ -351,19 +351,19 @@ export function DebtsScreen({
               />
               <View style={common.flex}>
                 <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
-                <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "lent" ? "They owe you" : "You owe them"}</Text>
+                <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? "They owe you" : "You owe them"}</Text>
               </View>
             </View>
             <View>
-              <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principalAmount)} />
+              <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principal)} />
               <DetailRow label="Paid" value={formatVnd(selectedPaymentDebt.paidAmount)} />
               <DetailRow
                 label="Remaining"
                 value={formatVnd(selectedPaymentDebt.remainingAmount)}
-                valueStyle={selectedPaymentDebt.direction === "lent" ? common.amountDebtReceivable : common.amountDebtPayable}
+                valueStyle={selectedPaymentDebt.direction === "they_owe_me" ? common.amountDebtReceivable : common.amountDebtPayable}
               />
               <DetailRow label="Status" value={statusLabelFromDebt(selectedPaymentDebt.status)} />
-              <DetailRow label="Start date" value={selectedPaymentDebt.startDate} />
+              <DetailRow label="Start date" value={selectedPaymentDebt.date} />
               <DetailRow label="Due date" value={selectedPaymentDebt.dueDate || "-"} />
               <DetailRow label="Note" value={selectedPaymentDebt.note || "-"} />
             </View>
@@ -388,12 +388,11 @@ export function DebtsScreen({
                 <Field label="Note" value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <Field label="Account" value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
-                <CheckboxRow
-                  checked={paymentDraft.recordCashFlow}
-                  label="Record cash flow in Ledger"
-                  hint="Turn off if this payment was already entered as a transaction."
-                  onPress={() => onPaymentChange({ ...paymentDraft, recordCashFlow: !paymentDraft.recordCashFlow })}
-                />
+                <Text style={common.hint}>
+                  {selectedPaymentDebt?.kind === "deferred"
+                    ? `Saved in your ledger as ${selectedPaymentDebt.direction === "they_owe_me" ? "income" : "expense"} / ${selectedPaymentDebt.category ?? "Other"} on this date.`
+                    : "Saved in your ledger as debt money: it moves this account, but is not income or expense."}
+                </Text>
               </>
             ) : null}
           </>
@@ -432,8 +431,8 @@ function DebtRow({
   const common = useCommonStyles();
   const theme = useTheme();
   const tone = debtTone(theme, debt);
-  const progress = debt.principalAmount > 0 ? Math.min(1, debt.paidAmount / debt.principalAmount) : 0;
-  const metaParts = [debt.note || null, debt.direction === "lent" ? "Owes me" : "I owe them", statusLabelFromDebt(debt.status), debt.dueDate || "No due date"].filter(Boolean);
+  const progress = debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0;
+  const metaParts = [debt.note || null, debt.direction === "they_owe_me" ? "Owes me" : "I owe them", statusLabelFromDebt(debt.status), debt.dueDate || "No due date"].filter(Boolean);
   return (
     <View style={[!last && !nested && styles.rowDivider, nested && !last && styles.nestedDivider]}>
       <Pressable
@@ -593,14 +592,14 @@ function DebtPaymentHistoryList({
       {payments.map((payment) => (
         <Pressable key={payment.id} style={styles.historyRow} onPress={() => onOpenPaymentEdit(payment)}>
           <View style={[styles.historyIcon, { backgroundColor: colors.debtReceivableSoft }]}>
-            <Icon name={debt.direction === "lent" ? "arrow-down" : "arrow-up"} size={14} color={color} />
+            <Icon name={debt.direction === "they_owe_me" ? "arrow-down" : "arrow-up"} size={14} color={color} />
           </View>
           <View style={common.flex}>
             <Text style={styles.rowTitle} numberOfLines={2}>
               {payment.note || "Payment"}
             </Text>
             <Text style={styles.rowMeta} numberOfLines={1}>
-              {payment.date} / {payment.account} / {payment.recordCashFlow ? "Ledger" : "Debt only"}
+              {payment.date} / {payment.account} / {payment.legacy ? "Legacy, not in ledger" : "In ledger"}
             </Text>
           </View>
           <Text style={[common.amountNeutral, { color }]}>{formatVnd(payment.amount)}</Text>
@@ -662,15 +661,15 @@ function DebtFilterSheet({
 }
 
 function debtTone(theme: ThemeTokens, debt: DebtSummary) {
-  return debt.direction === "lent" ? theme.colors.debtReceivable : theme.colors.debtPayable;
+  return debt.direction === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable;
 }
 
 function debtArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" | "arrow-down" {
-  return debt.direction === "lent" ? "arrow-up" : "arrow-down";
+  return debt.direction === "they_owe_me" ? "arrow-up" : "arrow-down";
 }
 
 function debtPaymentArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" | "arrow-down" {
-  return debt.direction === "lent" ? "arrow-down" : "arrow-up";
+  return debt.direction === "they_owe_me" ? "arrow-down" : "arrow-up";
 }
 
 function statusLabel(status: DebtStatusFilter) {
@@ -686,8 +685,8 @@ function statusLabelFromDebt(status: DebtStatus) {
 }
 
 function directionLabel(direction: DebtDirectionFilter) {
-  if (direction === "lent") return "People owe me";
-  if (direction === "borrowed") return "I owe them";
+  if (direction === "they_owe_me") return "People owe me";
+  if (direction === "i_owe_them") return "I owe them";
   return "All directions";
 }
 

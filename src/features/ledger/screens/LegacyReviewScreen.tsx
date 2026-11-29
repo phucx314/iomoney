@@ -6,8 +6,10 @@ import {
   ForeignCurrencyGroup,
   getLegacyReviewState,
   keepAsIncomeOrExpense,
+  LegacyDebtReview,
   LegacyReviewState,
   pairAsTransfer,
+  resolveLegacyDebt,
   resolveRecurringDuplicate
 } from "../../../data/db";
 import {
@@ -20,6 +22,7 @@ import {
   ScrollScreen,
   SecondaryButton,
   SectionHeader,
+  SelectButton,
   SignalCard,
   TransactionListItem,
   useCommonStyles
@@ -29,6 +32,8 @@ import { parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 
 type LegacyReviewScreenProps = {
+  /** Category choices for debts that turn out to be "pay later". */
+  categories: string[];
   onBack: () => void;
   /** Called after any change so the rest of the app reloads its numbers. */
   onChanged: () => Promise<void>;
@@ -41,7 +46,7 @@ type LegacyReviewScreenProps = {
  * Old data the app does not fix on its own: the user decides each item here.
  * Every change goes through Undo, and nothing is ever hard deleted.
  */
-export function LegacyReviewScreen({ onBack, onChanged, notify, scrollOffset, onScrollOffsetChange }: LegacyReviewScreenProps) {
+export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scrollOffset, onScrollOffsetChange }: LegacyReviewScreenProps) {
   const common = useCommonStyles();
   const s = useReviewStyles();
   const { colors } = useTheme();
@@ -83,12 +88,34 @@ export function LegacyReviewScreen({ onBack, onChanged, notify, scrollOffset, on
           </Card>
         ) : null}
 
+        {state && state.legacyDebts.length > 0 ? (
+          <>
+            <SectionHeader
+              title="Old debts"
+              subtitle="Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did."
+              first
+            />
+            {state.legacyDebts.map((review) => (
+              <LegacyDebtCard
+                key={review.itemId}
+                review={review}
+                categories={categories}
+                busy={busy}
+                onCash={() => act(() => resolveLegacyDebt(review.itemId, "cash"), "Kept: money moved.")}
+                onDeferred={(category) =>
+                  act(() => resolveLegacyDebt(review.itemId, "deferred", category), `Now "pay later": payments count as ${category}.`)
+                }
+              />
+            ))}
+          </>
+        ) : null}
+
         {state && state.recurringDuplicates.length > 0 ? (
           <>
             <SectionHeader
               title="Repeated twice"
               subtitle="An older version added these repeating rows twice. You edited one copy, so the app kept both."
-              first
+              first={state.legacyDebts.length === 0}
             />
             {state.recurringDuplicates.map((review) => (
               <ListCard key={review.itemId} style={common.spaced}>
@@ -123,7 +150,7 @@ export function LegacyReviewScreen({ onBack, onChanged, notify, scrollOffset, on
             <SectionHeader
               title="Possible transfers"
               subtitle="Same amount, out of one account and into another within a day. A transfer is not income or expense."
-              first={state.recurringDuplicates.length === 0}
+              first={state.legacyDebts.length === 0 && state.recurringDuplicates.length === 0}
             />
             {state.transferSuggestions.map((pair) => (
               <ListCard key={`${pair.out.id}-${pair.into.id}`} style={common.spaced}>
@@ -157,7 +184,7 @@ export function LegacyReviewScreen({ onBack, onChanged, notify, scrollOffset, on
             <SectionHeader
               title="Transfers with no other side"
               subtitle="Marked transfer, so reports still count them as income. No matching money-out row was found."
-              first={state.recurringDuplicates.length === 0 && state.transferSuggestions.length === 0}
+              first={state.legacyDebts.length === 0 && state.recurringDuplicates.length === 0 && state.transferSuggestions.length === 0}
             />
             <ListCard>
               {state.unpairedTransfers.map((row, index) => (
@@ -201,6 +228,67 @@ export function LegacyReviewScreen({ onBack, onChanged, notify, scrollOffset, on
         ) : null}
       </ScrollScreen>
     </View>
+  );
+}
+
+function LegacyDebtCard({
+  review,
+  categories,
+  busy,
+  onCash,
+  onDeferred
+}: {
+  review: LegacyDebtReview;
+  categories: string[];
+  busy: boolean;
+  onCash: () => void;
+  onDeferred: (category: string) => void;
+}) {
+  const common = useCommonStyles();
+  const s = useReviewStyles();
+  const { debt } = review;
+  const [choosing, setChoosing] = useState(false);
+  const [category, setCategory] = useState(categories[0] ?? "Other");
+  const theyOwe = debt.direction === "they_owe_me";
+  return (
+    <Card style={common.spaced}>
+      <Text style={common.rowTitle}>
+        {theyOwe ? `${debt.counterpartyName} owes you` : `You owe ${debt.counterpartyName}`} {formatVnd(debt.principal)}
+      </Text>
+      <Text style={common.rowMeta}>
+        {debt.date}
+        {debt.note ? ` / ${debt.note}` : ""} / paid {formatVnd(debt.paidAmount)}
+        {debt.legacyPaymentCount > 0 ? ` / ${debt.legacyPaymentCount} old payment${debt.legacyPaymentCount === 1 ? "" : "s"} not in the ledger` : ""}
+      </Text>
+      <Text style={[common.hint, s.actionTop]}>
+        {theyOwe ? "When you saved it, did you actually hand over the money?" : "When you saved it, did you actually receive the money?"}
+      </Text>
+      {choosing ? (
+        <>
+          <SelectButton title="What did you spend it on? (category of the payments)" options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} />
+          <Text style={common.hint}>
+            The opening debt row goes to Trash. Payments already made become {theyOwe ? "income" : "expense"} in this category on the day they were paid.
+          </Text>
+          <View style={[common.buttonRow, s.actionTop]}>
+            <View style={common.flex}>
+              <SecondaryButton icon="close" text="Back" disabled={busy} onPress={() => setChoosing(false)} />
+            </View>
+            <View style={common.flex}>
+              <PrimaryButton icon="check" text="Pay later" disabled={busy} onPress={() => onDeferred(category)} />
+            </View>
+          </View>
+        </>
+      ) : (
+        <View style={[common.buttonRow, s.actionTop]}>
+          <View style={common.flex}>
+            <SecondaryButton icon="calendar" text="No, pay later" disabled={busy} onPress={() => setChoosing(true)} />
+          </View>
+          <View style={common.flex}>
+            <PrimaryButton icon="cash" text="Yes, money moved" disabled={busy} onPress={onCash} />
+          </View>
+        </View>
+      )}
+    </Card>
   );
 }
 

@@ -1,5 +1,6 @@
-import { Transaction } from "../domain/types";
+import { DebtSummary, Transaction } from "../domain/types";
 import { database } from "./database";
+import { convertDebtToDeferred, getDebtSummary } from "./debtRepository";
 import { captureTransactionUndoInside } from "./maintenanceRepository";
 import { DbTransaction, fromDb } from "./queryHelpers";
 import { makeTransferId } from "./transferRepository";
@@ -27,7 +28,14 @@ export type ForeignCurrencyGroup = {
   total: number;
 };
 
+export type LegacyDebtReview = {
+  itemId: number;
+  debt: DebtSummary;
+};
+
 export type LegacyReviewState = {
+  /** Old debts: "did money really change hands when it was made?" */
+  legacyDebts: LegacyDebtReview[];
   recurringDuplicates: RecurringDuplicateReview[];
   transferSuggestions: TransferSuggestion[];
   /** Rows still marked "transfer" with no matching other leg. */
@@ -56,19 +64,62 @@ const DATE_KEY = (table: string) =>
   `substr(${table}.date, 7, 4) || '-' || substr(${table}.date, 4, 2) || '-' || substr(${table}.date, 1, 2)`;
 
 export async function getLegacyReviewState(): Promise<LegacyReviewState> {
-  const [recurringDuplicates, transfers, foreignCurrencies] = await Promise.all([
+  const [legacyDebts, recurringDuplicates, transfers, foreignCurrencies] = await Promise.all([
+    listLegacyDebtReviews(),
     listRecurringDuplicateReviews(),
     listTransferReview(),
     listForeignCurrencies()
   ]);
   return {
+    legacyDebts,
     recurringDuplicates,
     transferSuggestions: transfers.suggestions,
     unpairedTransfers: transfers.unpaired,
     foreignCurrencies,
     total:
+      legacyDebts.length +
       recurringDuplicates.length + transfers.suggestions.length + transfers.unpaired.length + foreignCurrencies.length
   };
+}
+
+// ---------- Old debts ----------
+
+async function listLegacyDebtReviews(): Promise<LegacyDebtReview[]> {
+  const db = await database();
+  const items = await db.getAllAsync<{ id: number; payload: string }>(
+    "SELECT id, payload FROM legacy_review_items WHERE kind = 'legacy_debt' AND resolved_at IS NULL ORDER BY id"
+  );
+  const reviews: LegacyDebtReview[] = [];
+  for (const item of items) {
+    const { debtId } = JSON.parse(item.payload) as { debtId: number };
+    const debt = await getDebtSummary(debtId);
+    if (!debt || debt.deletedAt) {
+      await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = 'gone' WHERE id = ?", [new Date().toISOString(), item.id]);
+      continue;
+    }
+    reviews.push({ itemId: item.id, debt });
+  }
+  return reviews;
+}
+
+/**
+ * Answers "did money really change hands when this debt was made?".
+ * - "cash" (yes): the debt stays as it is.
+ * - "deferred" (no, pay later): with a category, the debt is converted (its opening row to
+ *   Trash, payment rows become real expense / income in that category).
+ */
+export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferred", category?: string) {
+  const db = await database();
+  const item = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM legacy_review_items WHERE id = ? AND resolved_at IS NULL", [itemId]);
+  if (!item) throw new Error("This item was already answered.");
+  const { debtId } = JSON.parse(item.payload) as { debtId: number };
+  if (answer === "deferred") {
+    const debt = await getDebtSummary(debtId);
+    if (!debt) throw new Error("Debt not found.");
+    if (category?.trim()) await convertDebtToDeferred(debtId, category);
+    else if (debt.kind !== "deferred") throw new Error("Choose a category for the payments.");
+  }
+  await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = ? WHERE id = ?", [new Date().toISOString(), answer, itemId]);
 }
 
 // ---------- Recurring duplicates the migration could not settle ----------

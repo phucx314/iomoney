@@ -14,9 +14,14 @@ export {
   listCounterparties,
   listDebtPaymentHistory,
   listDebtPaymentNoteSuggestions,
+  convertDebtToDeferred,
+  DEBT_CATEGORY,
+  debtStatus,
+  getDebtSummary,
   listDebtSummaries,
+  OverpaymentError,
   recordDebtPayment,
-  reconcileLegacyDebtPayments,
+  settleAllWithCounterparty,
   updateDebt
 } from "./debtRepository";
 export { getSetting, setSetting } from "./settingsRepository";
@@ -92,9 +97,10 @@ export {
   getLegacyReviewState,
   keepAsIncomeOrExpense,
   pairAsTransfer,
+  resolveLegacyDebt,
   resolveRecurringDuplicate
 } from "./legacyReviewRepository";
-export type { ForeignCurrencyGroup, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
+export type { ForeignCurrencyGroup, LegacyDebtReview, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
 export { MIGRATION_REPORT_SETTING } from "./migrations";
 export type { MigrationReport } from "./migrations";
 export {
