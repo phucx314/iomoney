@@ -1,6 +1,7 @@
 import { TransferDraft } from "../domain/types";
 import { database } from "./database";
 import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from "./maintenanceRepository";
+import { t } from "../i18n";
 
 /**
  * A transfer moves money between two of the user's own accounts. It is stored as two
@@ -28,13 +29,13 @@ export async function createTransfer(draft: TransferDraft) {
       );
       ids.push(Number(result.lastInsertRowId));
     }
-    await captureTransactionCreateUndoInside(db, ids, `Transfer ${draft.fromAccount} to ${draft.toAccount}`);
+    await captureTransactionCreateUndoInside(db, ids, t("Transfer {{from}} to {{to}}", { from: draft.fromAccount, to: draft.toAccount }));
   });
   return transferId;
 }
 
 export async function updateTransfer(draft: TransferDraft) {
-  if (!draft.transferId) throw new Error("Transfer is missing.");
+  if (!draft.transferId) throw new Error(t("Transfer is missing."));
   validateTransfer(draft);
   const db = await database();
   const now = new Date().toISOString();
@@ -42,13 +43,13 @@ export async function updateTransfer(draft: TransferDraft) {
     const legs = await legRowsInside(db, draft.transferId!);
     const out = legs.find((leg) => leg.amount < 0);
     const into = legs.find((leg) => leg.amount >= 0);
-    if (!out || !into) throw new Error("This transfer is missing one of its two rows.");
+    if (!out || !into) throw new Error(t("This transfer is missing one of its two rows."));
     const [fromLeg, toLeg] = legsOf(draft);
     for (const [row, leg] of [
       [out, fromLeg],
       [into, toLeg]
     ] as const) {
-      await captureTransactionUndoInside(db, "update", row.id, "Edited transfer");
+      await captureTransactionUndoInside(db, "update", row.id, t("Edited transfer"));
       await db.runAsync(
         "UPDATE transactions SET note = ?, amount = ?, account = ?, date = ?, updated_at = ? WHERE id = ?",
         [draft.note.trim(), leg.amount, leg.account, draft.date, now, row.id]
@@ -80,7 +81,7 @@ export async function deleteTransfer(transferId: string) {
   await db.withTransactionAsync(async () => {
     const legs = await legRowsInside(db, transferId);
     for (const leg of legs) {
-      await captureTransactionUndoInside(db, "delete", leg.id, "Deleted transfer");
+      await captureTransactionUndoInside(db, "delete", leg.id, t("Deleted transfer"));
       await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, leg.id]);
     }
   });
@@ -117,9 +118,9 @@ function legsOf(draft: TransferDraft) {
 }
 
 function validateTransfer(draft: TransferDraft) {
-  if (!draft.fromAccount.trim() || !draft.toAccount.trim()) throw new Error("Choose both accounts.");
-  if (draft.fromAccount.trim() === draft.toAccount.trim()) throw new Error("Choose two different accounts.");
-  if (!Number.isFinite(draft.amount) || Math.abs(draft.amount) <= 0) throw new Error("Amount must be more than zero.");
+  if (!draft.fromAccount.trim() || !draft.toAccount.trim()) throw new Error(t("Choose both accounts."));
+  if (draft.fromAccount.trim() === draft.toAccount.trim()) throw new Error(t("Choose two different accounts."));
+  if (!Number.isFinite(draft.amount) || Math.abs(draft.amount) <= 0) throw new Error(t("Amount must be more than zero."));
 }
 
 export function makeTransferId() {

@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { CleanupItem } from "../../../domain/types";
 import { DangerButton, EmptyState, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, SelectionMark, useCommonStyles } from "../../../shared/components";
 import { makeStyles } from "../../../theme";
+import { t } from "../../../i18n";
 
 type CleanupScreenProps = {
   items: CleanupItem[];
@@ -37,11 +38,11 @@ export function CleanupScreen({ items, busy, onBack, onRefresh, onPurge, scrollO
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Deleted items" subtitle="Soft-deleted records you can purge" onBack={onBack} />
+      <ScreenHeader title={t("Deleted items")} subtitle={t("Soft-deleted records you can purge")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-        <SectionHeader title="Soft-deleted records" subtitle={`${items.length} items / ${selectedItems.length} selected`} first />
+        <SectionHeader title={t("Soft-deleted records")} subtitle={t("{{count}} items / {{selected}} selected", { count: items.length, selected: selectedItems.length })} first />
         <ListCard>
-          {items.length === 0 ? <EmptyState variant="generic" title="Nothing to clean up" text="Deleted records show up here before they are purged." /> : null}
+          {items.length === 0 ? <EmptyState variant="generic" title={t("Nothing to clean up")} text={t("Deleted records show up here before they are purged.")} /> : null}
           {items.map((item, index) => {
             const selected = selectedKeys.includes(item.key);
             return (
@@ -61,8 +62,8 @@ export function CleanupScreen({ items, busy, onBack, onRefresh, onPurge, scrollO
           })}
         </ListCard>
         <View style={[common.buttonStack, common.spacedLarge]}>
-          <SecondaryButton icon="refresh" text="Refresh preview" onPress={onRefresh} disabled={busy} />
-          <DangerButton icon="trash-forever" text={`Purge selected (${selectedItems.length})`} onPress={() => onPurge(selectedItems)} disabled={busy || selectedItems.length === 0} />
+          <SecondaryButton icon="refresh" text={t("Refresh preview")} onPress={onRefresh} disabled={busy} />
+          <DangerButton icon="trash-forever" text={t("Purge selected ({{count}})", { count: selectedItems.length })} onPress={() => onPurge(selectedItems)} disabled={busy || selectedItems.length === 0} />
         </View>
       </ScrollScreen>
     </View>
@@ -70,9 +71,9 @@ export function CleanupScreen({ items, busy, onBack, onRefresh, onPurge, scrollO
 }
 
 function recordTypeLabel(type: CleanupItem["type"]) {
-  if (type === "debt") return "Debt";
-  if (type === "counterparty") return "Counterparty";
-  return "Transaction";
+  if (type === "debt") return t("Debt");
+  if (type === "counterparty") return t("Counterparty");
+  return t("Transaction");
 }
 
 function shortTime(value: string) {

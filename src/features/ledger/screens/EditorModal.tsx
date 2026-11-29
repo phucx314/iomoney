@@ -24,6 +24,7 @@ import {
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { t } from "../../../i18n";
 
 type EditorModalProps = {
   visible: boolean;
@@ -138,28 +139,28 @@ export function EditorModal({
   return (
     <PageModal
       visible={visible}
-      title={editing ? "Edit transaction" : "New transaction"}
+      title={editing ? t("Edit transaction") : t("New transaction")}
       onClose={onClose}
-      closeLabel="Close editor"
+      closeLabel={t("Close editor")}
       footer={
         <>
-          <SecondaryButton text="Cancel" icon="close" onPress={onClose} />
-          <PrimaryButton text="Save" icon="save" onPress={onSave} disabled={busy} />
+          <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
+          <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={busy} />
         </>
       }
     >
       <Card>
         <AmountField
-          label="Amount"
+          label={t("Amount")}
           value={amountText}
           onChangeText={updateAmount}
           onBlur={() => setAmountText(formatMoneyInput(Math.abs(draft.amount)))}
           calculatorValue={Math.abs(draft.amount)}
           onCalculatorApply={(amount) => updateAmount(formatMoneyInput(amount))}
-          hint="Use the sign button for outcome/income. Zero is allowed for notes."
+          hint={t("Use the sign button for outcome/income. Zero is allowed for notes.")}
           sign={
             <Pressable
-              accessibilityLabel={amountIsExpense ? "Switch to income" : "Switch to expense"}
+              accessibilityLabel={amountIsExpense ? t("Switch to income") : t("Switch to expense")}
               style={[styles.signButton, { backgroundColor: amountIsExpense ? colors.expenseSoft : colors.incomeSoft }, debtLinked && common.disabled]}
               onPress={toggleAmountSign}
               disabled={debtLinked}
@@ -168,66 +169,66 @@ export function EditorModal({
             </Pressable>
           }
         />
-        <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder="What was it for?" />
+        <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("What was it for?")} />
         <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
-        <DateField label="Date" value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
+        <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
       </Card>
 
       <Card>
-        <Text style={common.fieldLabel}>Category</Text>
+        <Text style={common.fieldLabel}>{t("Category")}</Text>
         <Pressable style={styles.categoryButton} onPress={() => setCategorySheetOpen(true)}>
           <CategoryIcon category={draft.category} size={42} />
           <View style={common.flex}>
             <Text style={styles.categoryName} numberOfLines={1}>
-              {draft.category || "Choose category"}
+              {draft.category || t("Choose category")}
             </Text>
-            <Text style={common.rowMeta}>Tap to change</Text>
+            <Text style={common.rowMeta}>{t("Tap to change")}</Text>
           </View>
           <Icon name="chevron-down" size={18} color={colors.muted} />
         </Pressable>
         {debtLinked ? (
-          <LockedGroup label="Debt / loan" hint="Debt transactions are managed from the Debts page." />
+          <LockedGroup label={t("Debt / loan")} hint={t("Debt transactions are managed from the Debts page.")} />
         ) : amountIsExpense ? (
-          <LockedGroup label="Expense" hint="Expense is controlled by the minus sign." />
+          <LockedGroup label={t("Expense")} hint={t("Expense is controlled by the minus sign.")} />
         ) : (
-          <SegmentedControl title="Report group" options={INCOME_REPORT_GROUPS} value={editableReportGroup} onChange={updateReportGroup} label={reportGroupChipLabel} />
+          <SegmentedControl title={t("Report group")} options={INCOME_REPORT_GROUPS} value={editableReportGroup} onChange={updateReportGroup} label={reportGroupChipLabel} />
         )}
       </Card>
 
       <Card>
-        <Field label="Account" value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
-        <Field label="Event" value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
+        <Field label={t("Account")} value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
+        <Field label={t("Event")} value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>
 
       <Card>
         {!editing ? (
           <>
-            <CheckboxRow checked={recurrence.enabled} label="Repeat this transaction" onPress={() => onRecurrenceChange({ ...recurrence, enabled: !recurrence.enabled })} />
+            <CheckboxRow checked={recurrence.enabled} label={t("Repeat this transaction")} onPress={() => onRecurrenceChange({ ...recurrence, enabled: !recurrence.enabled })} />
             {recurrence.enabled ? (
               <View style={styles.recurrence}>
                 <SelectButton
-                  title="Cycle"
+                  title={t("Cycle")}
                   options={["weekly", "monthly", "yearly"]}
                   value={recurrence.frequency}
                   onChange={(frequency) => onRecurrenceChange({ ...recurrence, frequency: frequency as RecurrenceFrequency })}
-                  label={(frequency) => (frequency === "weekly" ? "Weekly" : frequency === "monthly" ? "Monthly" : "Yearly")}
+                  label={(frequency) => (frequency === "weekly" ? t("Weekly") : frequency === "monthly" ? t("Monthly") : t("Yearly"))}
                 />
-                <Text style={common.hint}>Each row is added on its day, never ahead of time. Upcoming ones show as planned in Planning.</Text>
+                <Text style={common.hint}>{t("Each row is added on its day, never ahead of time. Upcoming ones show as planned in Planning.")}</Text>
               </View>
             ) : null}
           </>
         ) : null}
-        <CheckboxRow checked={draft.excludeReport} label="Exclude from reports" onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })} />
-        {draft.excludeReport ? <Text style={common.hint}>Still counts in the account balance, but not in income, expense, budgets or charts.</Text> : null}
-        <CheckboxRow checked={draft.important} label="Important" onPress={() => onChange({ ...draft, important: !draft.important })} />
+        <CheckboxRow checked={draft.excludeReport} label={t("Exclude from reports")} onPress={() => onChange({ ...draft, excludeReport: !draft.excludeReport })} />
+        {draft.excludeReport ? <Text style={common.hint}>{t("Still counts in the account balance, but not in income, expense, budgets or charts.")}</Text> : null}
+        <CheckboxRow checked={draft.important} label={t("Important")} onPress={() => onChange({ ...draft, important: !draft.important })} />
       </Card>
 
-      <BottomSheetModal visible={categorySheetOpen} title="Category" onClose={closeCategorySheet}>
-        <ActionOption icon="add-circle" text="Add category" onPress={startAddCategory} />
+      <BottomSheetModal visible={categorySheetOpen} title={t("Category")} onClose={closeCategorySheet}>
+        <ActionOption icon="add-circle" text={t("Add category")} onPress={startAddCategory} />
         {addingCategory ? (
           <View style={styles.createPanel}>
-            <Field label="Category name" value={newCategoryName} onChangeText={setNewCategoryName} />
-            <Text style={common.fieldLabel}>Icon</Text>
+            <Field label={t("Category name")} value={newCategoryName} onChangeText={setNewCategoryName} />
+            <Text style={common.fieldLabel}>{t("Icon")}</Text>
             <View style={styles.iconGrid}>
               {CATEGORY_ICON_CHOICES.map((icon) => {
                 const active = newCategoryIcon === icon;
@@ -238,7 +239,7 @@ export function EditorModal({
                 );
               })}
             </View>
-            <PrimaryButton icon="check" text="Add category" onPress={createCategory} disabled={!newCategoryName.trim()} />
+            <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
         {categories.map((category) => (
@@ -264,7 +265,7 @@ function LockedGroup({ label, hint }: { label: string; hint: string }) {
   const { colors } = useTheme();
   return (
     <View style={common.field}>
-      <Text style={common.fieldLabel}>Report group</Text>
+      <Text style={common.fieldLabel}>{t("Report group")}</Text>
       <View style={styles.locked}>
         <Icon name="lock" size={16} color={colors.subtle} />
         <Text style={styles.lockedText}>{label}</Text>
@@ -281,9 +282,9 @@ function reportGroupFromIcon(icon: AppIcon): ReportGroup | null {
 }
 
 function reportGroupChipLabel(reportGroup: ReportGroup) {
-  if (reportGroup === "income") return "Earned";
-  if (reportGroup === "gift") return "Gift";
-  return REPORT_GROUP_LABEL[reportGroup];
+  if (reportGroup === "income") return t("Earned");
+  if (reportGroup === "gift") return t("Gift");
+  return t(REPORT_GROUP_LABEL[reportGroup]);
 }
 
 const useStyles = makeStyles((t) => {

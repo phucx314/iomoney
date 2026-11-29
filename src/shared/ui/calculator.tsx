@@ -5,6 +5,7 @@ import { Icon } from "../icons/Icon";
 import { calculateMoneyExpression, formatCalculatorNumber } from "../moneyCalculator";
 import { PrimaryButton, SecondaryButton } from "./buttons";
 import { BottomSheetModal } from "./sheets";
+import { t } from "../../i18n";
 
 const CALCULATOR_KEYS = ["C", "back", "÷", "×", "7", "8", "9", "-", "4", "5", "6", "+", "1", "2", "3", "=", "0", ".", "00"] as const;
 type CalculatorKey = (typeof CALCULATOR_KEYS)[number];
@@ -76,7 +77,7 @@ export function AmountCalculatorButton({ value, onApply, disabled }: { value: nu
   return (
     <>
       <Pressable
-        accessibilityLabel="Open amount calculator"
+        accessibilityLabel={t("Open amount calculator")}
         style={[styles.trigger, disabled && styles.disabled]}
         onPress={openCalculator}
         disabled={disabled}
@@ -85,12 +86,12 @@ export function AmountCalculatorButton({ value, onApply, disabled }: { value: nu
       </Pressable>
       <BottomSheetModal
         visible={open}
-        title="Calculator"
+        title={t("Calculator")}
         onClose={() => setOpen(false)}
         footer={
           <>
-            <SecondaryButton icon="close" text="Cancel" onPress={() => setOpen(false)} />
-            <PrimaryButton icon="check" text="Use amount" onPress={applyResult} disabled={result === null} />
+            <SecondaryButton icon="close" text={t("Cancel")} onPress={() => setOpen(false)} />
+            <PrimaryButton icon="check" text={t("Use amount")} onPress={applyResult} disabled={result === null} />
           </>
         }
       >
@@ -99,7 +100,7 @@ export function AmountCalculatorButton({ value, onApply, disabled }: { value: nu
             {expression || "0"}
           </Text>
           <Text style={[styles.result, result === null && styles.resultInvalid]} numberOfLines={1} adjustsFontSizeToFit>
-            {result === null ? "Invalid" : formatCalculatorPreview(result)}
+            {result === null ? t("Invalid") : formatCalculatorPreview(result)}
           </Text>
         </View>
         <View style={styles.grid}>
@@ -110,7 +111,7 @@ export function AmountCalculatorButton({ value, onApply, disabled }: { value: nu
             return (
               <Pressable
                 key={key}
-                accessibilityLabel={key === "back" ? "Delete last digit" : key}
+                accessibilityLabel={key === "back" ? t("Delete last digit") : key}
                 style={({ pressed }) => [
                   styles.key,
                   operator && styles.keyOperator,

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, Text } from "react-native";
 import { makeStyles, useTheme } from "../../theme";
 import { Icon } from "../icons/Icon";
+import { t } from "../../i18n";
 
 export type UndoToastState = {
   /** Changes every time a toast is shown, so the same message can show twice. */
@@ -34,7 +35,7 @@ export function UndoToast({ toast, bottom, onDismiss }: { toast: UndoToastState 
         {toast.message}
       </Text>
       <Pressable
-        accessibilityLabel="Undo"
+        accessibilityLabel={t("Undo")}
         hitSlop={8}
         style={styles.undo}
         onPress={() => {
@@ -43,7 +44,7 @@ export function UndoToast({ toast, bottom, onDismiss }: { toast: UndoToastState 
         }}
       >
         <Icon name="undo" size={16} color={colors.onAccent} />
-        <Text style={styles.undoText}>Undo</Text>
+        <Text style={styles.undoText}>{t("Undo")}</Text>
       </Pressable>
     </Animated.View>
   );

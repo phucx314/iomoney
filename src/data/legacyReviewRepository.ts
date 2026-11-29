@@ -4,6 +4,7 @@ import { convertDebtToDeferred, getDebtSummary } from "./debtRepository";
 import { captureTransactionUndoInside } from "./maintenanceRepository";
 import { DbTransaction, fromDb } from "./queryHelpers";
 import { makeTransferId } from "./transferRepository";
+import { t } from "../i18n";
 
 /**
  * "Review old data": things in data saved by older versions that the app will not
@@ -111,13 +112,13 @@ async function listLegacyDebtReviews(): Promise<LegacyDebtReview[]> {
 export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferred", category?: string) {
   const db = await database();
   const item = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM legacy_review_items WHERE id = ? AND resolved_at IS NULL", [itemId]);
-  if (!item) throw new Error("This item was already answered.");
+  if (!item) throw new Error(t("This item was already answered."));
   const { debtId } = JSON.parse(item.payload) as { debtId: number };
   if (answer === "deferred") {
     const debt = await getDebtSummary(debtId);
-    if (!debt) throw new Error("Debt not found.");
+    if (!debt) throw new Error(t("Debt not found."));
     if (category?.trim()) await convertDebtToDeferred(debtId, category);
-    else if (debt.kind !== "deferred") throw new Error("Choose a category for the payments.");
+    else if (debt.kind !== "deferred") throw new Error(t("Choose a category for the payments."));
   }
   await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = ? WHERE id = ?", [new Date().toISOString(), answer, itemId]);
 }
@@ -152,11 +153,11 @@ export async function resolveRecurringDuplicate(itemId: number, trashId: number 
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const item = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM legacy_review_items WHERE id = ?", [itemId]);
-    if (!item) throw new Error("Review item not found.");
+    if (!item) throw new Error(t("Review item not found."));
     const payload = JSON.parse(item.payload) as { ruleId: number; keepIds: number[] };
     if (trashId !== null) {
-      if (!payload.keepIds.includes(trashId)) throw new Error("That row is not part of this review.");
-      await captureTransactionUndoInside(db, "delete", trashId, "Removed recurring duplicate");
+      if (!payload.keepIds.includes(trashId)) throw new Error(t("That row is not part of this review."));
+      await captureTransactionUndoInside(db, "delete", trashId, t("Removed recurring duplicate"));
       await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, trashId]);
     }
     const kept = payload.keepIds.filter((id) => id !== trashId);
@@ -245,14 +246,14 @@ export async function pairAsTransfer(outId: number, intoId: number) {
     );
     const out = rows.find((row) => row.id === outId);
     const into = rows.find((row) => row.id === intoId);
-    if (!out || !into) throw new Error("One of these rows no longer exists.");
-    if (out.transfer_id || into.transfer_id) throw new Error("One of these rows is already part of a transfer.");
+    if (!out || !into) throw new Error(t("One of these rows no longer exists."));
+    if (out.transfer_id || into.transfer_id) throw new Error(t("One of these rows is already part of a transfer."));
     if (Math.abs(out.amount) !== Math.abs(into.amount) || out.amount >= 0 || into.amount <= 0) {
-      throw new Error("A transfer needs one money-out row and one money-in row of the same amount.");
+      throw new Error(t("A transfer needs one money-out row and one money-in row of the same amount."));
     }
     const transferId = makeTransferId();
     for (const id of [outId, intoId]) {
-      await captureTransactionUndoInside(db, "update", id, "Paired as transfer");
+      await captureTransactionUndoInside(db, "update", id, t("Paired as transfer"));
       await db.runAsync("UPDATE transactions SET report_group = 'transfer', transfer_id = ?, updated_at = ? WHERE id = ?", [transferId, now, id]);
     }
   });
@@ -273,7 +274,7 @@ export async function keepAsIncomeOrExpense(ids: number[]) {
     );
     for (const row of rows) {
       if (row.report_group !== "transfer") continue;
-      await captureTransactionUndoInside(db, "update", row.id, "Kept as income / expense");
+      await captureTransactionUndoInside(db, "update", row.id, t("Kept as income / expense"));
       await db.runAsync("UPDATE transactions SET report_group = ?, updated_at = ? WHERE id = ?", [
         row.amount < 0 ? "expense" : "income",
         now,
@@ -311,7 +312,7 @@ async function listForeignCurrencies(): Promise<ForeignCurrencyGroup[]> {
  * and currency are added to the note so nothing is lost.
  */
 export async function convertCurrencyToVnd(currency: string, rate: number) {
-  if (!Number.isFinite(rate) || rate <= 0) throw new Error("Rate must be more than zero.");
+  if (!Number.isFinite(rate) || rate <= 0) throw new Error(t("Rate must be more than zero."));
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
@@ -320,7 +321,7 @@ export async function convertCurrencyToVnd(currency: string, rate: number) {
       [currency.toUpperCase()]
     );
     for (const row of rows) {
-      await captureTransactionUndoInside(db, "update", row.id, `Converted ${row.currency} to VND`);
+      await captureTransactionUndoInside(db, "update", row.id, t("Converted {{currency}} to VND", { currency: row.currency }));
       const original = `[orig ${row.amount} ${row.currency.trim()} @ ${rate}]`;
       await db.runAsync("UPDATE transactions SET amount = ?, currency = 'VND', note = ?, updated_at = ? WHERE id = ?", [
         Math.round(row.amount * rate),
@@ -342,7 +343,7 @@ export async function excludeCurrencyFromReports(currency: string) {
       [currency.toUpperCase()]
     );
     for (const row of rows) {
-      await captureTransactionUndoInside(db, "update", row.id, `Excluded ${currency} from reports`);
+      await captureTransactionUndoInside(db, "update", row.id, t("Excluded {{currency}} from reports", { currency }));
       await db.runAsync("UPDATE transactions SET exclude_report = 1, updated_at = ? WHERE id = ?", [now, row.id]);
     }
   });

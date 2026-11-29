@@ -1,5 +1,6 @@
 import { Counterparty, DebtSummary } from "../domain/types";
-import { formatVnd } from "../shared/format";
+import { currentLanguage, Language, t } from "../i18n";
+import { formatVndIn } from "../shared/format";
 import { database } from "./database";
 import { listCounterparties } from "./debtRepository";
 import { recordUndoItemInside } from "./maintenanceRepository";
@@ -90,7 +91,7 @@ export function matchContact(contact: ContactSnapshot, people: Counterparty[]): 
 /** The contact is already linked to someone else; the caller may offer to merge. */
 export class ContactLinkedElsewhereError extends Error {
   constructor(public readonly other: Counterparty) {
-    super(`This contact is already linked to ${other.name}.`);
+    super(t("This contact is already linked to {{name}}.", { name: other.name }));
     this.name = "ContactLinkedElsewhereError";
   }
 }
@@ -210,13 +211,13 @@ export async function mergePeople(fromId: number, intoId: number) {
       "SELECT id, name, phone, email, contact_id, avatar_uri, last_reminded_at FROM counterparties WHERE id = ? AND deleted_at IS NULL",
       [intoId]
     );
-    if (!from || !into) throw new Error("Person not found.");
+    if (!from || !into) throw new Error(t("Person not found."));
     const debtIds = (await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE counterparty_id = ?", [fromId])).map((row) => row.id);
     await recordUndoItemInside(db, {
       action: "update",
       targetType: "counterparty_merge",
       targetId: fromId,
-      label: `Merged ${from.name} into ${into.name}`,
+      label: t("Merged {{from}} into {{into}}", { from: from.name, into: into.name }),
       payload: { mergedPerson: from, intoId, debtIds, intoBefore: into }
     });
     await db.runAsync("UPDATE debts SET counterparty_id = ?, updated_at = ? WHERE counterparty_id = ?", [intoId, now, fromId]);
@@ -245,12 +246,41 @@ export const REMINDER_TEMPLATE_SETTING = "debtReminderTemplate";
 export const DEFAULT_REMINDER_TEMPLATE_VI =
   "Chào {ten}, mình nhắn nhẹ về khoản {tong} bạn còn nợ mình:\n{cac_khoan}\n{han_tra}Khi nào tiện bạn chuyển giúp mình nhé. Cảm ơn bạn nhiều!";
 
-export const REMINDER_VARIABLES = ["{ten}", "{tong}", "{cac_khoan}", "{han_tra}"] as const;
+export const DEFAULT_REMINDER_TEMPLATE_EN =
+  "Hi {name}, just a gentle reminder about the {total} you still owe me:\n{items}\n{due}Please send it over whenever it suits you. Thanks a lot!";
 
-export async function getReminderTemplate() {
+/**
+ * Variables per language. Both sets work in any template; the English names also switch the
+ * generated parts (debt lines, due date, money) to English, the Vietnamese names to Vietnamese.
+ */
+const VARIABLES = {
+  vi: { name: "{ten}", total: "{tong}", items: "{cac_khoan}", due: "{han_tra}" },
+  en: { name: "{name}", total: "{total}", items: "{items}", due: "{due}" }
+} as const;
+
+export function reminderVariables(language: Language = currentLanguage()) {
+  const set = VARIABLES[language];
+  return [set.name, set.total, set.items, set.due];
+}
+
+/** The built-in template for a language. */
+export function defaultReminderTemplate(language: Language = currentLanguage()) {
+  return language === "vi" ? DEFAULT_REMINDER_TEMPLATE_VI : DEFAULT_REMINDER_TEMPLATE_EN;
+}
+
+function isDefaultTemplate(template: string) {
+  const trimmed = template.trim();
+  return trimmed === "" || trimmed === DEFAULT_REMINDER_TEMPLATE_VI || trimmed === DEFAULT_REMINDER_TEMPLATE_EN;
+}
+
+/**
+ * The user's own template when they changed it; otherwise the default for the current
+ * language (a default is stored as empty, so switching language switches it too).
+ */
+export async function getReminderTemplate(language: Language = currentLanguage()) {
   const db = await database();
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = ?", [REMINDER_TEMPLATE_SETTING]);
-  return row?.value?.trim() ? row.value : DEFAULT_REMINDER_TEMPLATE_VI;
+  return row?.value && !isDefaultTemplate(row.value) ? row.value : defaultReminderTemplate(language);
 }
 
 export async function setReminderTemplate(template: string) {
@@ -258,8 +288,14 @@ export async function setReminderTemplate(template: string) {
   await db.runAsync(
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    [REMINDER_TEMPLATE_SETTING, template.trim() === DEFAULT_REMINDER_TEMPLATE_VI ? "" : template, new Date().toISOString()]
+    [REMINDER_TEMPLATE_SETTING, isDefaultTemplate(template) ? "" : template, new Date().toISOString()]
   );
+}
+
+/** Language of the generated parts: English when the template uses an English variable. */
+function templateLanguage(template: string): Language {
+  const en = VARIABLES.en;
+  return [en.name, en.total, en.items, en.due].some((variable) => template.includes(variable)) ? "en" : "vi";
 }
 
 /** What a person owes the user right now, net of what the user owes them. */
@@ -273,25 +309,28 @@ export function netOwedBy(debts: DebtSummary[]) {
 
 /**
  * Fills the template:
- * {ten} name, {tong} net still owed, {cac_khoan} one line per open debt they owe
- * ("- note or category (dd/MM): left"), plus a line taking off what the user owes them;
- * {han_tra} "Hạn gần nhất: dd/MM." and a new line, or nothing when no due date.
+ * {ten}/{name} name, {tong}/{total} net still owed, {cac_khoan}/{items} one line per open debt
+ * they owe ("- note or category (dd/MM): left"), plus a line taking off what the user owes them;
+ * {han_tra}/{due} "Hạn gần nhất: dd/MM." (English: "Nearest due date: dd/MM.") and a new line,
+ * or nothing when no due date. The generated parts follow the template's language.
  */
 export function renderReminder(template: string, personName: string, debts: DebtSummary[]) {
+  const language = templateLanguage(template);
+  const money = (value: number) => formatVndIn(value, language);
+  const words =
+    language === "en"
+      ? { debt: "Debt", offset: "Minus what I owe you", due: "Nearest due date" }
+      : { debt: "Khoản nợ", offset: "Trừ khoản mình nợ bạn", due: "Hạn gần nhất" };
   const { theyOwe, offset, net } = netOwedBy(debts);
-  const lines = theyOwe.map((debt) => `- ${debt.note || debt.category || "Khoản nợ"} (${debt.date.slice(0, 5)}): ${formatVnd(debt.remainingAmount)}`);
-  if (offset > 0) lines.push(`- Trừ khoản mình nợ bạn: -${formatVnd(offset)}`);
+  const lines = theyOwe.map((debt) => `- ${debt.note || debt.category || words.debt} (${debt.date.slice(0, 5)}): ${money(debt.remainingAmount)}`);
+  if (offset > 0) lines.push(`- ${words.offset}: -${money(offset)}`);
   const dueDates = theyOwe.map((debt) => debt.dueDate).filter(Boolean).sort((a, b) => dateKey(a).localeCompare(dateKey(b)));
-  const due = dueDates.length > 0 ? `Hạn gần nhất: ${dueDates[0].slice(0, 5)}.\n` : "";
-  return template
-    .split("{ten}")
-    .join(personName)
-    .split("{tong}")
-    .join(formatVnd(net))
-    .split("{cac_khoan}")
-    .join(lines.join("\n"))
-    .split("{han_tra}")
-    .join(due);
+  const due = dueDates.length > 0 ? `${words.due}: ${dueDates[0].slice(0, 5)}.\n` : "";
+  let text = template;
+  for (const set of [VARIABLES.vi, VARIABLES.en]) {
+    text = text.split(set.name).join(personName).split(set.total).join(money(net)).split(set.items).join(lines.join("\n")).split(set.due).join(due);
+  }
+  return text;
 }
 
 function dateKey(date: string) {

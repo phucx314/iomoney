@@ -28,6 +28,7 @@ import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
+import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
   period: PeriodFilter;
@@ -205,7 +206,7 @@ export function DashboardScreen({
             </View>
           ) : null}
           <View style={styles.heroTop}>
-            <Pressable accessibilityLabel="Change period" style={styles.periodChip} onPress={openFilters}>
+            <Pressable accessibilityLabel={t("Change period")} style={styles.periodChip} onPress={openFilters}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
               <Icon name="calendar" size={15} color={colors.onHero} />
               <Text style={styles.periodText} numberOfLines={1}>
@@ -214,13 +215,13 @@ export function DashboardScreen({
               <Icon name="chevron-down" size={14} color={colors.onHero} />
             </Pressable>
             {periodIsFiltered ? (
-              <Pressable accessibilityLabel="Reset period" style={styles.resetChip} onPress={resetPeriodNow}>
+              <Pressable accessibilityLabel={t("Reset period")} style={styles.resetChip} onPress={resetPeriodNow}>
                 <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
                 <Icon name="filter-reset" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
           </View>
-          <Text style={styles.heroLabel}>Net cashflow / VND</Text>
+          <Text style={styles.heroLabel}>{t("Net cashflow / VND")}</Text>
           <View style={styles.heroValueRow}>
             <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
               <Text
@@ -233,7 +234,7 @@ export function DashboardScreen({
                 {formatSignedNumber(net)}
               </Text>
             </Pressable>
-            <Pressable accessibilityLabel="Show net breakdown" style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
+            <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
               <Icon name="help" size={16} color={colors.onHero} />
             </Pressable>
@@ -243,8 +244,8 @@ export function DashboardScreen({
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
-                <Text style={styles.flowLabel}>Income</Text>
-                <Pressable accessibilityLabel="Show income breakdown" hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
+                <Text style={styles.flowLabel}>{t("Income")}</Text>
+                <Pressable accessibilityLabel={t("Show income breakdown")} hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
                   <Icon name="info" size={14} color={colors.onHeroMuted} />
                 </Pressable>
               </View>
@@ -260,7 +261,7 @@ export function DashboardScreen({
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-up-circle" size={15} color={colors.onHero} />
-                <Text style={styles.flowLabel}>Expense</Text>
+                <Text style={styles.flowLabel}>{t("Expense")}</Text>
               </View>
               <FitText
                 text={formatSignedNumber(summary ? -summary.expense : 0)}
@@ -276,49 +277,49 @@ export function DashboardScreen({
       </View>
 
       {backupUnhealthy ? (
-        <Pressable onPress={onOpenBackup} accessibilityLabel="Open Backup">
+        <Pressable onPress={onOpenBackup} accessibilityLabel={t("Open Backup")}>
           <SignalCard
             icon="warning"
             color={colors.expense}
-            title="Backup is failing"
-            text="Your daily backup has not worked for a while. Tap to fix it."
+            title={t("Backup is failing")}
+            text={t("Your daily backup has not worked for a while. Tap to fix it.")}
             style={common.spacedLarge}
           />
         </Pressable>
       ) : null}
 
       {reviewCount > 0 ? (
-        <Pressable onPress={onOpenReview} accessibilityLabel="Open Review old data">
+        <Pressable onPress={onOpenReview} accessibilityLabel={t("Open Review old data")}>
           <SignalCard
             icon="warning"
             color={colors.warning}
-            title="Review old data"
-            text={`${reviewCount} item${reviewCount === 1 ? "" : "s"} from older versions need${reviewCount === 1 ? "s" : ""} your decision. Tap to review.`}
+            title={t("Review old data")}
+            text={t("{{count}} items from older versions need your decision. Tap to review.", { count: reviewCount })}
             style={common.spacedLarge}
           />
         </Pressable>
       ) : null}
 
-      <SectionHeader title="Debts" actionText="Open" actionIcon="chevron-right" onAction={() => onOpenDebts()} />
+      <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label="People owe me" value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
-        <Metric label="I owe them" value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
       </MetricGrid>
       {dueSoon.payCount + dueSoon.collectCount > 0 ? (
         <>
           <Text style={styles.debtFlowTitle}>Due in the next {DUE_SOON_DAYS} days or overdue</Text>
           <MetricGrid>
-            <Metric label={`To pay soon (${dueSoon.payCount})`} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
-            <Metric label={`To collect soon (${dueSoon.collectCount})`} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+            <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+            <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
           </MetricGrid>
         </>
       ) : null}
       {(summary?.debtCashIn ?? 0) > 0 || (summary?.debtCashOut ?? 0) > 0 ? (
         <>
-          <Text style={styles.debtFlowTitle}>Debt cashflow in this period (not in income / expense)</Text>
+          <Text style={styles.debtFlowTitle}>{t("Debt cashflow in this period (not in income / expense)")}</Text>
           <MetricGrid>
-            <Metric label="Debt money in" value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
-            <Metric label="Debt money out" value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
+            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
           </MetricGrid>
         </>
       ) : null}
@@ -332,41 +333,41 @@ export function DashboardScreen({
         onOpenCategories={onOpenCategories}
       />
 
-      <SectionHeader title="Recent" actionText="All" actionIcon="list" onAction={onOpenTransactions} />
+      <SectionHeader title={t("Recent")} actionText={t("All")} actionIcon="list" onAction={onOpenTransactions} />
       <ListCard>
         {recent.map((tx) => (
           <TransactionListItem key={tx.id} tx={tx} onPress={() => onOpenTransaction(tx)} />
         ))}
         {recent.length === 0 ? (
-          <EmptyState variant="ledger" title="Nothing growing yet" text="Import a CSV or add your first transaction to plant the ledger." />
+          <EmptyState variant="ledger" title={t("Nothing growing yet")} text={t("Import a CSV or add your first transaction to plant the ledger.")} />
         ) : null}
         <Pressable style={styles.viewAll} onPress={onOpenTransactions}>
-          <Text style={styles.viewAllText}>View all transactions</Text>
+          <Text style={styles.viewAllText}>{t("View all transactions")}</Text>
           <Icon name="chevron-right" size={16} color={colors.accent} />
         </Pressable>
       </ListCard>
 
       <BottomSheetModal
         visible={filtersOpen}
-        title="Dashboard period"
+        title={t("Dashboard period")}
         onClose={() => setFiltersOpen(false)}
         footer={
           <>
-            <SecondaryButton icon="filter-reset" text="Reset" onPress={() => setDraftPeriod(DEFAULT_DASHBOARD_PERIOD)} />
-            <PrimaryButton icon="check" text="Apply" onPress={applyFilters} />
+            <SecondaryButton icon="filter-reset" text={t("Reset")} onPress={() => setDraftPeriod(DEFAULT_DASHBOARD_PERIOD)} />
+            <PrimaryButton icon="check" text={t("Apply")} onPress={applyFilters} />
           </>
         }
       >
         <SegmentedControl
-          title="Period type"
+          title={t("Period type")}
           options={periodModeOptions}
           value={draftPeriod.mode}
           onChange={(mode) => setDraftPeriod(mode === "month" ? { mode, month: "all" } : draftPeriod.mode === "range" ? draftPeriod : currentMonthRange())}
-          label={(mode) => (mode === "month" ? "Month" : "Date range")}
+          label={(mode) => (mode === "month" ? t("Month") : t("Date range"))}
         />
         {draftPeriod.mode === "month" ? (
           <SelectButton
-            title="Period"
+            title={t("Period")}
             options={monthOptions}
             value={draftPeriod.month}
             onChange={(month) => setDraftPeriod({ mode: "month", month })}
@@ -376,36 +377,36 @@ export function DashboardScreen({
         {draftRangePeriod ? <RangeFields period={draftRangePeriod} onChange={setDraftPeriod} /> : null}
       </BottomSheetModal>
 
-      <BottomSheetModal visible={incomeBreakdownOpen} title="Income breakdown" onClose={() => setIncomeBreakdownOpen(false)}>
-        <BreakdownRow label="Earned income" value={summary?.income ?? 0} />
+      <BottomSheetModal visible={incomeBreakdownOpen} title={t("Income breakdown")} onClose={() => setIncomeBreakdownOpen(false)}>
+        <BreakdownRow label={t("Earned income")} value={summary?.income ?? 0} />
         <BreakdownRow label="Gifts/Support" value={summary?.gift ?? 0} />
-        <BreakdownRow label="Refund" value={summary?.refund ?? 0} />
-        {(summary?.transfer ?? 0) > 0 ? <BreakdownRow label="Unpaired transfers (review)" value={summary?.transfer ?? 0} /> : null}
-        <BreakdownRow label="Total income" value={summary?.totalInflow ?? 0} strong />
-        <Text style={styles.formulaText}>Transfers between your accounts and debt money are not income.</Text>
+        <BreakdownRow label={t("Refund")} value={summary?.refund ?? 0} />
+        {(summary?.transfer ?? 0) > 0 ? <BreakdownRow label={t("Unpaired transfers (review)")} value={summary?.transfer ?? 0} /> : null}
+        <BreakdownRow label={t("Total income")} value={summary?.totalInflow ?? 0} strong />
+        <Text style={styles.formulaText}>{t("Transfers between your accounts and debt money are not income.")}</Text>
       </BottomSheetModal>
 
       <BottomSheetModal
         visible={netBreakdownOpen}
-        title="Net breakdown"
+        title={t("Net breakdown")}
         onClose={() => {
           setNetBreakdownOpen(false);
           setNetFormulaOpen(false);
         }}
-        headerAction={<IconButton icon="help" onPress={() => setNetFormulaOpen((open) => !open)} label="Show net formula" />}
+        headerAction={<IconButton icon="help" onPress={() => setNetFormulaOpen((open) => !open)} label={t("Show net formula")} />}
       >
-        <BreakdownRow label="Net" value={net} tone={net >= 0 ? "income" : "expense"} strong />
+        <BreakdownRow label={t("Net")} value={net} tone={net >= 0 ? "income" : "expense"} strong />
         <BreakdownRow
-          label="Net excl. Gifts/Support"
+          label={t("Net excl. Gifts/Support")}
           value={net - (summary?.gift ?? 0)}
           tone={net - (summary?.gift ?? 0) >= 0 ? "income" : "expense"}
           strong
         />
         {netFormulaOpen ? (
           <View style={styles.formulaPanel}>
-            <Text style={styles.formulaText}>Net = Total cash in - Cash out.</Text>
-            <Text style={styles.formulaText}>Net excl. Gifts/Support = Net - Gifts/Support.</Text>
-            <Text style={styles.formulaText}>Debt money, transfers between your accounts and rows excluded from reports are not counted.</Text>
+            <Text style={styles.formulaText}>{t("Net = Total cash in - Cash out.")}</Text>
+            <Text style={styles.formulaText}>{t("Net excl. Gifts/Support = Net - Gifts/Support.")}</Text>
+            <Text style={styles.formulaText}>{t("Debt money, transfers between your accounts and rows excluded from reports are not counted.")}</Text>
           </View>
         ) : null}
       </BottomSheetModal>
@@ -423,8 +424,8 @@ function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mod
   const common = useCommonStyles();
   return (
     <View style={common.rangeGrid}>
-      <DateField label="From" style={common.flex} value={period.startDate} onChange={(startDate) => onChange({ mode: "range", startDate, endDate: period.endDate })} />
-      <DateField label="To" style={common.flex} value={period.endDate} onChange={(endDate) => onChange({ mode: "range", startDate: period.startDate, endDate })} />
+      <DateField label={t("From")} style={common.flex} value={period.startDate} onChange={(startDate) => onChange({ mode: "range", startDate, endDate: period.endDate })} />
+      <DateField label={t("To")} style={common.flex} value={period.endDate} onChange={(endDate) => onChange({ mode: "range", startDate: period.startDate, endDate })} />
     </View>
   );
 }

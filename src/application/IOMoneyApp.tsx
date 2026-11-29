@@ -150,6 +150,7 @@ import { useLedgerData } from "./hooks/useLedgerData";
 import { useNotifications } from "./hooks/useNotifications";
 import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
+import { Language, setLanguage, t, useI18n } from "../i18n";
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
@@ -250,6 +251,8 @@ export function IOMoneyApp() {
     contacts: 0
   });
   const themeController = useThemeController();
+  // Re-renders the whole app when the language changes (Settings > Language).
+  const { language } = useI18n();
   const { loadPreferences } = themeController;
   const theme = useTheme();
   const styles = useStyles();
@@ -285,7 +288,7 @@ export function IOMoneyApp() {
       setCleanupItems(deletedRows);
       setUndoItems(undoRows);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Maintenance refresh failed");
+      notify(error instanceof Error ? error.message : t("Maintenance refresh failed"));
     }
   }, [notify]);
   const {
@@ -318,16 +321,16 @@ export function IOMoneyApp() {
 
   useEffect(() => {
     if (!ready) return;
-    refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : "Cannot load notifications"));
-    refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : "Cannot load smart notes"));
-    loadPreferences().catch((error) => notify(error instanceof Error ? error.message : "Cannot load theme"));
+    refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
+    refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
+    loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
     Promise.all([getSetting("displayName"), getSetting("smartParserSettings")])
       .then(([savedDisplayName, savedSmartParserSettings]) => {
         setDisplayName(savedDisplayName ?? "");
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
       .catch((error) => {
-        notify(error instanceof Error ? error.message : "Cannot load settings");
+        notify(error instanceof Error ? error.message : t("Cannot load settings"));
       });
   }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
@@ -341,10 +344,10 @@ export function IOMoneyApp() {
         await setSetting("recurring_last_run", today);
         if (created > 0) {
           await refresh();
-          notify(`Generated ${created} recurring transaction${created === 1 ? "" : "s"}.`);
+          notify(t("Generated {{count}} recurring transactions.", { count: created }));
         }
       })
-      .catch((error) => notify(error instanceof Error ? error.message : "Recurring check failed"));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Recurring check failed")));
   }, [notify, ready, refresh]);
 
   const refreshReviewCount = useCallback(async () => {
@@ -402,24 +405,24 @@ export function IOMoneyApp() {
         await setSetting(MIGRATION_REPORT_SETTING, "");
         const report = JSON.parse(raw) as MigrationReport;
         const lines = [
-          "Your data was updated for this version. A full CSV backup was saved first.",
+          t("Your data was updated for this version. A full CSV backup was saved first."),
           ...report.lines
         ];
         requestConfirmation({
-          title: "Data updated",
+          title: t("Data updated"),
           message: lines.join("\n\n"),
-          confirmText: "Share backup",
+          confirmText: t("Share backup"),
           confirmIcon: "share",
-          cancelText: "Done",
+          cancelText: t("Done"),
           onConfirm: async () => {
             if (report.backupUri && (await Sharing.isAvailableAsync())) {
-              await Sharing.shareAsync(report.backupUri, { mimeType: "text/csv", dialogTitle: "Backup before update" });
+              await Sharing.shareAsync(report.backupUri, { mimeType: "text/csv", dialogTitle: t("Backup before update") });
             }
           }
         });
         if (report.lines.length > 0) notify(report.lines[0]);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : "Cannot read update report"));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot read update report")));
   }, [notify, ready, requestConfirmation]);
 
   // Once: tell the user how many rows are left out of reports, so hidden totals are never a surprise.
@@ -431,7 +434,7 @@ export function IOMoneyApp() {
         const excluded = await getExcludedReportSummary();
         await setSetting("exclude_report_notice_shown", localDateKey());
         if (excluded.count > 0) {
-          notify(`${excluded.count} transaction${excluded.count === 1 ? " is" : "s are"} not counted in reports (total ${formatVnd(excluded.total)}).`);
+          notify(t("{{count}} transactions are not counted in reports (total {{total}}).", { count: excluded.count, total: formatVnd(excluded.total) }));
         }
       })
       .catch(() => undefined);
@@ -445,10 +448,10 @@ export function IOMoneyApp() {
         if (lastRun === today) return;
         const overdue = debtReminders.filter((reminder) => reminder.daysUntilDue < 0).length;
         const upcoming = debtReminders.length - overdue;
-        notify(`${overdue} overdue and ${upcoming} upcoming debt reminder${debtReminders.length === 1 ? "" : "s"}.`);
+        notify(t("{{overdue}} overdue and {{upcoming}} upcoming debt reminders.", { overdue, upcoming }));
         await setSetting("debt_reminder_last_run", today);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : "Debt reminder check failed"));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Debt reminder check failed")));
   }, [debtReminders, notify, ready]);
 
   useEffect(() => {
@@ -460,10 +463,10 @@ export function IOMoneyApp() {
       .then(async (lastRun) => {
         if (lastRun === today) return;
         const over = riskyBudgets.filter((budget) => budget.usageRatio >= 1).length;
-        notify(`${over} over budget and ${riskyBudgets.length - over} near budget limit.`);
+        notify(t("{{over}} over budget and {{near}} near budget limit.", { over, near: riskyBudgets.length - over }));
         await setSetting("budget_warning_last_run", today);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : "Budget warning check failed"));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Budget warning check failed")));
   }, [budgetStatuses, notify, ready]);
 
   const openProfile = () => {
@@ -495,9 +498,9 @@ export function IOMoneyApp() {
         discardAvatarFile(previous);
       }
       setProfileOpen(false);
-      notify("Profile updated.");
+      notify(t("Profile updated."));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Profile save failed");
+      notify(error instanceof Error ? error.message : t("Profile save failed"));
     } finally {
       setBusy(false);
     }
@@ -507,7 +510,15 @@ export function IOMoneyApp() {
     try {
       await themeController.setMode(mode);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Theme save failed");
+      notify(error instanceof Error ? error.message : t("Theme save failed"));
+    }
+  };
+
+  const updateLanguage = async (next: Language) => {
+    try {
+      await setLanguage(next);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Language save failed"));
     }
   };
 
@@ -515,7 +526,7 @@ export function IOMoneyApp() {
     try {
       await themeController.setThemeId(id);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Theme save failed");
+      notify(error instanceof Error ? error.message : t("Theme save failed"));
     }
   };
 
@@ -545,11 +556,11 @@ export function IOMoneyApp() {
       const source = result[0]?.source ?? smartParserSettings.provider;
       notify(
         `${result.length} smart draft${result.length === 1 ? "" : "s"} ${editingSmartNoteId ? "updated" : "parsed"} ${source === "online" ? "online" : "locally"}.${
-          saved && saved.duplicateCount > 0 ? " Similar note exists." : ""
+          saved && saved.duplicateCount > 0 ? ` ${t("Similar note exists.")}` : ""
         }`
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Smart note parse failed");
+      notify(error instanceof Error ? error.message : t("Smart note parse failed"));
     } finally {
       setSmartParserBusy(false);
     }
@@ -564,12 +575,12 @@ export function IOMoneyApp() {
     setBusy(true);
     try {
       const transactionId = await upsertTransaction(transactionInputFromSmartDraft(smartDraft));
-      if (!transactionId) throw new Error("Transaction was not created.");
+      if (!transactionId) throw new Error(t("Transaction was not created."));
       await markSmartNoteDraftConverted(smartDraft.id, transactionId);
       await Promise.all([refresh(), refreshSmartNotes()]);
-      notify("Smart draft accepted.", { targetType: "transaction", targetId: transactionId });
+      notify(t("Smart draft accepted."), { targetType: "transaction", targetId: transactionId });
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot accept smart draft");
+      notify(error instanceof Error ? error.message : t("Cannot accept smart draft"));
     } finally {
       setBusy(false);
     }
@@ -581,9 +592,9 @@ export function IOMoneyApp() {
       return;
     }
     requestConfirmation({
-      title: "Potential duplicate",
-      message: `${smartDraft.payload.note} looks similar to ${smartDraft.duplicateCount} existing record${smartDraft.duplicateCount === 1 ? "" : "s"}. Accept anyway?`,
-      confirmText: "Accept",
+      title: t("Potential duplicate"),
+      message: t("{{note}} looks similar to {{count}} existing records. Accept anyway?", { note: smartDraft.payload.note, count: smartDraft.duplicateCount }),
+      confirmText: t("Accept"),
       confirmIcon: "check",
       onConfirm: () => acceptSmartDraftNow(smartDraft)
     });
@@ -591,17 +602,17 @@ export function IOMoneyApp() {
 
   const requestIgnoreSmartDraft = (smartDraft: SmartNoteDraft) => {
     requestConfirmation({
-      title: "Ignore smart draft?",
+      title: t("Ignore smart draft?"),
       message: smartDraft.payload.note,
-      confirmText: "Ignore",
+      confirmText: t("Ignore"),
       confirmIcon: "minus-circle",
       onConfirm: async () => {
         try {
           await ignoreSmartNoteDraft(smartDraft.id);
           await refreshSmartNotes();
-          notify("Smart draft ignored.");
+          notify(t("Smart draft ignored."));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Cannot ignore smart draft");
+          notify(error instanceof Error ? error.message : t("Cannot ignore smart draft"));
         }
       }
     });
@@ -609,17 +620,17 @@ export function IOMoneyApp() {
 
   const requestIgnoreSmartNote = (smartNote: SmartNote) => {
     requestConfirmation({
-      title: "Ignore remaining drafts?",
+      title: t("Ignore remaining drafts?"),
       message: smartNote.content,
-      confirmText: "Ignore",
+      confirmText: t("Ignore"),
       confirmIcon: "check-done",
       onConfirm: async () => {
         try {
           await ignoreSmartNote(smartNote.id);
           await refreshSmartNotes();
-          notify("Smart note closed.");
+          notify(t("Smart note closed."));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Cannot close smart note");
+          notify(error instanceof Error ? error.message : t("Cannot close smart note"));
         }
       }
     });
@@ -627,7 +638,7 @@ export function IOMoneyApp() {
 
   const editSmartNote = (smartNote: SmartNote) => {
     if (smartNote.convertedCount > 0) {
-      notify("Cannot edit a smart note after drafts were converted.");
+      notify(t("Cannot edit a smart note after drafts were converted."));
       return;
     }
     setEditingSmartNoteId(smartNote.id);
@@ -641,9 +652,9 @@ export function IOMoneyApp() {
 
   const requestSoftDeleteSmartNote = (smartNote: SmartNote) => {
     requestConfirmation({
-      title: "Delete smart note?",
-      message: "This only removes the raw note and draft records from the inbox. Converted transactions stay untouched.",
-      confirmText: "Delete",
+      title: t("Delete smart note?"),
+      message: t("This only removes the raw note and draft records from the inbox. Converted transactions stay untouched."),
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
@@ -651,9 +662,9 @@ export function IOMoneyApp() {
           await softDeleteSmartNote(smartNote.id);
           if (editingSmartNoteId === smartNote.id) cancelSmartNoteEdit();
           await refreshSmartNotes();
-          notify("Smart note deleted.");
+          notify(t("Smart note deleted."));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Cannot delete smart note");
+          notify(error instanceof Error ? error.message : t("Cannot delete smart note"));
         }
       }
     });
@@ -661,9 +672,9 @@ export function IOMoneyApp() {
 
   const requestHardDeleteSmartNote = (smartNote: SmartNote) => {
     requestConfirmation({
-      title: "Permanently delete smart note?",
-      message: "This removes the smart note history permanently. Converted transactions stay untouched.",
-      confirmText: "Delete forever",
+      title: t("Permanently delete smart note?"),
+      message: t("This removes the smart note history permanently. Converted transactions stay untouched."),
+      confirmText: t("Delete forever"),
       confirmIcon: "trash-forever",
       destructive: true,
       onConfirm: async () => {
@@ -671,9 +682,9 @@ export function IOMoneyApp() {
           await hardDeleteSmartNote(smartNote.id);
           if (editingSmartNoteId === smartNote.id) cancelSmartNoteEdit();
           await refreshSmartNotes();
-          notify("Smart note permanently deleted.");
+          notify(t("Smart note permanently deleted."));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Cannot permanently delete smart note");
+          notify(error instanceof Error ? error.message : t("Cannot permanently delete smart note"));
         }
       }
     });
@@ -712,10 +723,10 @@ export function IOMoneyApp() {
     return () => subscription.remove();
   }, [ready]);
 
-  // Widgets use the theme's colors: redraw them when the theme or mode changes.
+  // Widgets use the theme's colors and the app's language: redraw them when either changes.
   useEffect(() => {
     if (ready) refreshWidgets();
-  }, [ready, themeController.themeId, themeController.mode]);
+  }, [ready, themeController.themeId, themeController.mode, language]);
 
   /** Asks a question with several answers in a bottom sheet; resolves with the chosen key (null = dismissed). */
   const askChoice = (title: string, message: string, options: Array<{ key: string; label: string; icon: IconName; destructive?: boolean }>) =>
@@ -746,11 +757,11 @@ export function IOMoneyApp() {
     if (access === "granted") return true;
     if (access === "ask") {
       const answer = await askChoice(
-        "Use your contacts?",
-        "IOMoney reads the name, phone number, email and photo of the person you pick, to attach them to debts. It stays on this phone and is never sent anywhere.",
+        t("Use your contacts?"),
+        t("IOMoney reads the name, phone number, email and photo of the person you pick, to attach them to debts. It stays on this phone and is never sent anywhere."),
         [
-          { key: "continue", label: "Continue", icon: "check" },
-          { key: "no", label: "Not now", icon: "close" }
+          { key: "continue", label: t("Continue"), icon: "check" },
+          { key: "no", label: t("Not now"), icon: "close" }
         ]
       );
       if (answer !== "continue") return false;
@@ -758,13 +769,13 @@ export function IOMoneyApp() {
       if (access === "granted") return true;
     }
     if (access === "blocked") {
-      const answer = await askChoice("Contacts are turned off", "Allow Contacts for IOMoney in the phone's Settings. You can still type phone numbers by hand.", [
-        { key: "settings", label: "Open Settings", icon: "settings" }
+      const answer = await askChoice(t("Contacts are turned off"), t("Allow Contacts for IOMoney in the phone's Settings. You can still type phone numbers by hand."), [
+        { key: "settings", label: t("Open Settings"), icon: "settings" }
       ]);
       if (answer === "settings") Linking.openSettings();
       return false;
     }
-    notify("You can still type phone numbers by hand.");
+    notify(t("You can still type phone numbers by hand."));
     return false;
   };
 
@@ -777,9 +788,9 @@ export function IOMoneyApp() {
       if (!(error instanceof ContactLinkedElsewhereError)) throw error;
       const person = counterparties.find((item) => item.id === personId);
       const answer = await askChoice(
-        `Already linked to ${error.other.name}`,
-        `This contact is already linked to ${error.other.name}. Merge ${person?.name ?? "this person"} into ${error.other.name}?`,
-        [{ key: "merge", label: `Merge into ${error.other.name}`, icon: "swap" }]
+        t("Already linked to {{name}}", { name: error.other.name }),
+        t("This contact is already linked to {{other}}. Merge {{person}} into {{other}}?", { other: error.other.name, person: person?.name ?? t("this person") }),
+        [{ key: "merge", label: t("Merge into {{name}}", { name: error.other.name }), icon: "swap" }]
       );
       if (answer !== "merge") return personId;
       await mergePeople(personId, error.other.id);
@@ -795,7 +806,7 @@ export function IOMoneyApp() {
     // Latest phone / email / photo from the address book (never the name).
     const contact = await readContact(person.contactId).catch(() => null);
     const stillThere = await refreshFromContact(personId, contact, person.phone);
-    if (!stillThere) notify("This contact is no longer in your address book. Saved details are kept.");
+    if (!stillThere) notify(t("This contact is no longer in your address book. Saved details are kept."));
     setPersonContact(contact);
     await refresh();
   };
@@ -808,7 +819,7 @@ export function IOMoneyApp() {
     await refresh();
     setPersonContact(contact);
     if (id !== person.id) setPersonSheetId(id);
-    notify("Contact linked.");
+    notify(t("Contact linked."));
   };
 
   const openReminder = async (personId: number) => {
@@ -829,14 +840,14 @@ export function IOMoneyApp() {
       const undo = (await listUndoItems())[0];
       setUndoToast({
         id: Date.now(),
-        message: `Merged ${from.name} into ${into.name}.`,
+        message: t("Merged {{from}} into {{into}}.", { from: from.name, into: into.name }),
         onUndo: async () => {
           if (undo) await undoMaintenanceItem(undo.id);
           await refresh();
         }
       });
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Merge failed");
+      notify(error instanceof Error ? error.message : t("Merge failed"));
     }
   };
 
@@ -871,7 +882,7 @@ export function IOMoneyApp() {
         }
       }
       await refresh();
-      notify(`Linked ${linked}, added ${created} ${created === 1 ? "person" : "people"}.`);
+      notify(t("Linked {{linked}}, added {{count}} people.", { linked, count: created }));
     } finally {
       setBusy(false);
     }
@@ -888,7 +899,7 @@ export function IOMoneyApp() {
         if (!(await refreshFromContact(person.id, contact, person.phone))) gone += 1;
       }
       await refresh();
-      notify(`Refreshed ${people.length - gone} ${people.length - gone === 1 ? "person" : "people"}${gone > 0 ? `, ${gone} no longer in contacts` : ""}.`);
+      notify(gone > 0 ? t("Refreshed {{count}} people, {{gone}} no longer in contacts.", { count: people.length - gone, gone }) : t("Refreshed {{count}} people.", { count: people.length - gone }));
     } finally {
       setBusy(false);
     }
@@ -896,16 +907,16 @@ export function IOMoneyApp() {
 
   const requestClearContactData = () => {
     requestConfirmation({
-      title: "Clear contact data?",
-      message: "Phone numbers, emails, photos and contact links of every person are removed. People and debts stay.",
-      confirmText: "Clear",
+      title: t("Clear contact data?"),
+      message: t("Phone numbers, emails, photos and contact links of every person are removed. People and debts stay."),
+      confirmText: t("Clear"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         const photos = await clearContactData();
         photos.forEach(deletePhoto);
         await refresh();
-        notify("Contact data cleared.");
+        notify(t("Contact data cleared."));
       }
     });
   };
@@ -970,13 +981,13 @@ export function IOMoneyApp() {
     try {
       await createDebt(debtDraft);
       await refresh();
-      notify("Debt added.");
+      notify(t("Debt added."));
       // Same person, same way, same kind: only the amount and note are new.
       setDebtDraft({ ...debtDraft, amount: 0, note: "", dueDate: "", date: todayCsvDate() });
       setDebtFormFocusAmount(true);
       setDebtFormKey((key) => key + 1);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Debt save failed");
+      notify(error instanceof Error ? error.message : t("Debt save failed"));
     } finally {
       setBusy(false);
     }
@@ -998,17 +1009,17 @@ export function IOMoneyApp() {
       const total = target.debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
       setUndoToast({
         id: Date.now(),
-        message: target.debts.length === 1 ? `Settled ${formatVnd(total)} with ${target.personName}.` : `Settled ${target.debts.length} debts with ${target.personName}.`,
+        message: target.debts.length === 1 ? t("Settled {{amount}} with {{name}}.", { amount: formatVnd(total), name: target.personName }) : t("Settled {{count}} debts with {{name}}.", { count: target.debts.length, name: target.personName }),
         onUndo: async () => {
           await deleteDebtPayments(paymentIds);
           await refresh();
-          notify("Settlement undone.");
+          notify(t("Settlement undone."));
         }
       });
     } catch (error) {
       // Some payments may have gone through: show them as they are now.
       await refresh();
-      notify(error instanceof Error ? error.message : "Settle failed");
+      notify(error instanceof Error ? error.message : t("Settle failed"));
     } finally {
       setBusy(false);
     }
@@ -1023,9 +1034,9 @@ export function IOMoneyApp() {
       setDebtDraft(null);
       setEditingDebt(null);
       await refresh();
-      notify(editingDebt ? "Debt updated." : "Debt added.", editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined);
+      notify(editingDebt ? t("Debt updated.") : t("Debt added."), editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Debt save failed");
+      notify(error instanceof Error ? error.message : t("Debt save failed"));
     } finally {
       setBusy(false);
     }
@@ -1051,7 +1062,7 @@ export function IOMoneyApp() {
   const requestDeleteDebts = (targetDebts: DebtSummary[]) => {
     if (targetDebts.length === 0) return;
     const ids = targetDebts.map((debt) => debt.id);
-    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : `${targetDebts.length} debts`;
+    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : t("{{count}} debts", { count: targetDebts.length });
     const run = async (deleteLedgerRows: boolean) => {
       setChoiceSheet(null);
       setBusy(true);
@@ -1059,9 +1070,9 @@ export function IOMoneyApp() {
         for (const id of ids) await deleteDebt(id, deleteLedgerRows);
         await refresh();
         await refreshMaintenance();
-        notify(targetDebts.length === 1 ? "Debt deleted." : `${targetDebts.length} debts deleted.`);
+        notify(t("{{count}} debts deleted.", { count: targetDebts.length }));
       } catch (error) {
-        notify(error instanceof Error ? error.message : "Debt delete failed");
+        notify(error instanceof Error ? error.message : t("Debt delete failed"));
       } finally {
         setBusy(false);
       }
@@ -1069,9 +1080,9 @@ export function IOMoneyApp() {
     const hasLedgerRows = targetDebts.some((debt) => debt.kind === "cash" || debt.paymentCount > 0);
     if (!hasLedgerRows) {
       requestConfirmation({
-        title: "Delete debt",
-        message: `Delete ${label}? It goes to Trash.`,
-        confirmText: "Delete",
+        title: t("Delete debt"),
+        message: t("Delete {{label}}? It goes to Trash.", { label }),
+        confirmText: t("Delete"),
         confirmIcon: "trash",
         destructive: true,
         onConfirm: () => run(false)
@@ -1079,11 +1090,11 @@ export function IOMoneyApp() {
       return;
     }
     setChoiceSheet({
-      title: `Delete ${label}?`,
-      message: "Its payments are already in your ledger. Keep those rows (your balances stay as they are), or delete them too?",
+      title: t("Delete {{label}}?", { label }),
+      message: t("Its payments are already in your ledger. Keep those rows (your balances stay as they are), or delete them too?"),
       options: [
-        { label: "Delete debt, keep ledger rows", icon: "trash", onPress: () => run(false) },
-        { label: "Delete debt and its ledger rows", icon: "trash-forever", destructive: true, onPress: () => run(true) }
+        { label: t("Delete debt, keep ledger rows"), icon: "trash", onPress: () => run(false) },
+        { label: t("Delete debt and its ledger rows"), icon: "trash-forever", destructive: true, onPress: () => run(true) }
       ]
     });
   };
@@ -1113,7 +1124,7 @@ export function IOMoneyApp() {
         setTab("debts");
         openDebtPayment(debt);
         setUndoToast(null);
-        notify("Edit this in Debts; the opening row follows the debt.");
+        notify(t("Edit this in Debts; the opening row follows the debt."));
         return;
       }
     }
@@ -1136,7 +1147,7 @@ export function IOMoneyApp() {
       if (payment) {
         setTab("debts");
         openDebtPaymentEdit(payment);
-      } else notify("This row is a debt payment. Edit it from Debts.");
+      } else notify(t("This row is a debt payment. Edit it from Debts."));
       return;
     }
     if (transaction.debtId) {
@@ -1145,7 +1156,7 @@ export function IOMoneyApp() {
       if (debt) {
         setTab("debts");
         openDebtEdit(debt);
-      } else notify("This row opened a debt. Edit it from Debts.");
+      } else notify(t("This row opened a debt. Edit it from Debts."));
       return;
     }
     if (transaction.transferId) {
@@ -1173,12 +1184,12 @@ export function IOMoneyApp() {
     getTransferDraft(transferId)
       .then((loaded) => {
         if (!loaded) {
-          notify("This transfer is missing one of its two rows.");
+          notify(t("This transfer is missing one of its two rows."));
           return;
         }
         setTransferDraft(loaded);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : "Cannot open transfer"));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot open transfer")));
   };
 
   const saveTransferDraft = async () => {
@@ -1189,9 +1200,9 @@ export function IOMoneyApp() {
       else await createTransfer(transferDraft);
       setTransferDraft(null);
       await refresh();
-      notify(transferDraft.transferId ? "Transfer updated." : "Transfer saved.");
+      notify(transferDraft.transferId ? t("Transfer updated.") : t("Transfer saved."));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Transfer save failed");
+      notify(error instanceof Error ? error.message : t("Transfer save failed"));
     } finally {
       setBusy(false);
     }
@@ -1201,16 +1212,16 @@ export function IOMoneyApp() {
     if (!transferDraft?.transferId) return;
     const transferId = transferDraft.transferId;
     requestConfirmation({
-      title: "Delete transfer",
-      message: "Both rows of this transfer go to Trash.",
-      confirmText: "Delete",
+      title: t("Delete transfer"),
+      message: t("Both rows of this transfer go to Trash."),
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         setTransferDraft(null);
         await deleteTransfer(transferId);
         await refresh();
-        notify("Transfer deleted.");
+        notify(t("Transfer deleted."));
       }
     });
   };
@@ -1226,10 +1237,10 @@ export function IOMoneyApp() {
       return;
     }
     requestConfirmation({
-      title: "Discard payment changes?",
-      message: "This debt payment has unsaved changes.",
-      confirmText: "Discard",
-      cancelText: "Keep editing",
+      title: t("Discard payment changes?"),
+      message: t("This debt payment has unsaved changes."),
+      confirmText: t("Discard"),
+      cancelText: t("Keep editing"),
       destructive: true,
       onConfirm: closeDebtPayment
     });
@@ -1244,31 +1255,31 @@ export function IOMoneyApp() {
       setChoiceSheet(null);
       closeDebtPayment();
       await refresh();
-      notify(editingPayment ? "Debt payment updated." : "Debt payment recorded.", { targetType: "debt", targetId: debtPaymentDraft.debtId });
+      notify(editingPayment ? t("Debt payment updated.") : t("Debt payment recorded."), { targetType: "debt", targetId: debtPaymentDraft.debtId });
     } catch (error) {
       if (error instanceof OverpaymentError) {
         const debt = debts.find((item) => item.id === debtPaymentDraft.debtId);
         const theyOwe = debt?.direction === "they_owe_me";
         setChoiceSheet({
-          title: `That is ${formatVnd(error.extra)} more than what is left`,
-          message: `Only ${formatVnd(error.remaining)} is still owed. What is the extra ${formatVnd(error.extra)}?`,
+          title: t("That is {{amount}} more than what is left", { amount: formatVnd(error.extra) }),
+          message: t("Only {{remaining}} is still owed. What is the extra {{extra}}?", { remaining: formatVnd(error.remaining), extra: formatVnd(error.extra) }),
           options: [
             {
-              label: theyOwe ? "A new debt: now I owe them the extra" : "A new loan: now they owe me the extra",
+              label: theyOwe ? t("A new debt: now I owe them the extra") : t("A new loan: now they owe me the extra"),
               icon: "people",
               onPress: () => saveDebtPayment("new_debt")
             },
             {
-              label: theyOwe ? "Extra income on top" : "Extra spending on top",
+              label: theyOwe ? t("Extra income on top") : t("Extra spending on top"),
               icon: theyOwe ? "arrow-down-circle" : "arrow-up-circle",
               onPress: () => saveDebtPayment("extra_flow")
             },
-            { label: `Only record ${formatVnd(error.remaining)}`, icon: "check", onPress: () => saveDebtPayment("drop") }
+            { label: t("Only record {{amount}}", { amount: formatVnd(error.remaining) }), icon: "check", onPress: () => saveDebtPayment("drop") }
           ]
         });
         return;
       }
-      notify(error instanceof Error ? error.message : "Payment save failed");
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
     } finally {
       setBusy(false);
     }
@@ -1341,9 +1352,9 @@ export function IOMoneyApp() {
       }
 
       requestConfirmation({
-        title: "Exit IOMoney?",
-        message: "Close the app now?",
-        confirmText: "Exit",
+        title: t("Exit IOMoney?"),
+        message: t("Close the app now?"),
+        confirmText: t("Exit"),
         destructive: true,
         onConfirm: () => BackHandler.exitApp()
       });
@@ -1368,9 +1379,9 @@ export function IOMoneyApp() {
       const moved = transactionIds.length;
       setSelectedTransactionIds([]);
       await refresh();
-      notify(`Moved ${moved} transactions to ${category}.`);
+      notify(t("Moved {{count}} transactions to {{category}}.", { count: moved, category }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Move failed");
+      notify(error instanceof Error ? error.message : t("Move failed"));
     } finally {
       setBusy(false);
     }
@@ -1385,9 +1396,9 @@ export function IOMoneyApp() {
       const changed = transactionIds.length;
       setSelectedTransactionIds([]);
       await refresh();
-      notify(important ? `Marked ${changed} transactions as important.` : `Removed important from ${changed} transactions.`);
+      notify(important ? t("Marked {{count}} transactions as important.", { count: changed }) : t("Removed important from {{count}} transactions.", { count: changed }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Update important failed");
+      notify(error instanceof Error ? error.message : t("Update important failed"));
     } finally {
       setBusy(false);
     }
@@ -1399,9 +1410,9 @@ export function IOMoneyApp() {
     const debtPaymentIds = selectedTransactionIds.filter(isDebtOnlyLedgerId).map((id) => -id);
     const selectedCount = transactionIds.length + debtPaymentIds.length;
     requestConfirmation({
-      title: "Delete selected records",
-      message: `Delete ${selectedCount} selected ledger record${selectedCount === 1 ? "" : "s"}?`,
-      confirmText: "Delete",
+      title: t("Delete selected records"),
+      message: t("Delete {{count}} selected ledger records?", { count: selectedCount }),
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
@@ -1412,9 +1423,9 @@ export function IOMoneyApp() {
             setSelectedTransactionIds([]);
             await refresh();
             await refreshMaintenance();
-            notify(`Deleted ${selectedCount} selected record${selectedCount === 1 ? "" : "s"}.`);
+            notify(t("Deleted {{count}} selected records.", { count: selectedCount }));
           } catch (error) {
-            notify(error instanceof Error ? error.message : "Delete failed");
+            notify(error instanceof Error ? error.message : t("Delete failed"));
           } finally {
             setBusy(false);
           }
@@ -1434,7 +1445,7 @@ export function IOMoneyApp() {
       const text = await new File(file.uri).text();
       const parsed = parseMoneyLoverCsv(text);
       if (parsed.invalidRows.length > 0 && parsed.rows.length === 0) {
-        notify(`Import blocked: ${parsed.invalidRows[0].reason}`);
+        notify(t("Import blocked: {{reason}}", { reason: parsed.invalidRows[0].reason }));
         return;
       }
       const result = await importTransactions(parsed.rows);
@@ -1445,7 +1456,7 @@ export function IOMoneyApp() {
         }.`
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Import failed");
+      notify(error instanceof Error ? error.message : t("Import failed"));
     } finally {
       setBusy(false);
     }
@@ -1463,7 +1474,7 @@ export function IOMoneyApp() {
       const text = await new File(file.uri).text();
       const parsed = parseIOMoneyCsv(text);
       if (parsed.invalidRows.length > 0 && parsed.rows.length === 0) {
-        notify(`IOMoney import blocked: ${parsed.invalidRows[0].reason}`);
+        notify(t("IOMoney import blocked: {{reason}}", { reason: parsed.invalidRows[0].reason }));
         return;
       }
       await importNativeCounterparties(parsed.counterparties);
@@ -1480,7 +1491,7 @@ export function IOMoneyApp() {
         }.`
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : "IOMoney import failed");
+      notify(error instanceof Error ? error.message : t("IOMoney import failed"));
     } finally {
       setBusy(false);
     }
@@ -1495,11 +1506,11 @@ export function IOMoneyApp() {
       const output = new File(Paths.document, filename);
       output.write(csv);
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(output.uri, { mimeType: "text/csv", dialogTitle: "Export CSV" });
+        await Sharing.shareAsync(output.uri, { mimeType: "text/csv", dialogTitle: t("Export CSV") });
       }
-      notify(`Exported ${rows.length} records to ${filename}.`);
+      notify(t("Exported {{count}} records to {{file}}.", { count: rows.length, file: filename }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Export failed");
+      notify(error instanceof Error ? error.message : t("Export failed"));
     } finally {
       setBusy(false);
     }
@@ -1507,16 +1518,16 @@ export function IOMoneyApp() {
 
   const clearAll = async () => {
     requestConfirmation({
-      title: "Clear local database",
-      message: "This only deletes local app data, not your CSV files.",
-      confirmText: "Clear",
+      title: t("Clear local database"),
+      message: t("This only deletes local app data, not your CSV files."),
+      confirmText: t("Clear"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
           await clearTransactions();
           await clearDebtData();
           await refresh();
-          notify("Local database cleared.");
+          notify(t("Local database cleared."));
       }
     });
   };
@@ -1535,11 +1546,11 @@ export function IOMoneyApp() {
       const output = new File(Paths.document, filename);
       output.write(csv);
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(output.uri, { mimeType: "text/csv", dialogTitle: "Export IOMoney CSV" });
+        await Sharing.shareAsync(output.uri, { mimeType: "text/csv", dialogTitle: t("Export IOMoney CSV") });
       }
-      notify(`Exported ${rows.length} native records to ${filename}.`);
+      notify(t("Exported {{count}} native records to {{file}}.", { count: rows.length, file: filename }));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "IOMoney export failed");
+      notify(error instanceof Error ? error.message : t("IOMoney export failed"));
     } finally {
       setBusy(false);
     }
@@ -1550,9 +1561,9 @@ export function IOMoneyApp() {
     try {
       await saveBudgetLimit(category, month, limitAmount);
       await refresh();
-      notify("Budget saved.");
+      notify(t("Budget saved."));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot save budget");
+      notify(error instanceof Error ? error.message : t("Cannot save budget"));
     } finally {
       setBusy(false);
     }
@@ -1560,15 +1571,15 @@ export function IOMoneyApp() {
 
   const requestDeleteBudget = (budget: BudgetStatus) => {
     requestConfirmation({
-      title: "Delete budget?",
+      title: t("Delete budget?"),
       message: `${budget.category} / ${budget.month}`,
-      confirmText: "Delete",
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteBudgetLimit(budget.id);
         await refresh();
-        notify("Budget deleted.");
+        notify(t("Budget deleted."));
       }
     });
   };
@@ -1578,9 +1589,9 @@ export function IOMoneyApp() {
     try {
       await saveAccount(name, openingBalance);
       await refresh();
-      notify("Account saved.");
+      notify(t("Account saved."));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot save account");
+      notify(error instanceof Error ? error.message : t("Cannot save account"));
     } finally {
       setBusy(false);
     }
@@ -1588,15 +1599,15 @@ export function IOMoneyApp() {
 
   const requestDeleteAccount = (account: AccountBalance) => {
     requestConfirmation({
-      title: "Delete account?",
-      message: `${account.name}. Existing transactions keep their account text.`,
-      confirmText: "Delete",
+      title: t("Delete account?"),
+      message: t("{{name}}. Existing transactions keep their account text.", { name: account.name }),
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteAccount(account.id);
         await refresh();
-        notify("Account deleted.");
+        notify(t("Account deleted."));
       }
     });
   };
@@ -1604,32 +1615,32 @@ export function IOMoneyApp() {
   const toggleRecurringRule = async (rule: RecurringRule) => {
     await setRecurringRuleActive(rule.id, !rule.active);
     await refresh();
-    notify(rule.active ? "Recurring rule paused." : "Recurring rule resumed.");
+    notify(rule.active ? t("Recurring rule paused.") : t("Recurring rule resumed."));
   };
 
   const requestDeleteRecurringRule = (rule: RecurringRule) => {
     requestConfirmation({
-      title: "Delete recurring rule?",
+      title: t("Delete recurring rule?"),
       message: rule.note,
-      confirmText: "Delete",
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteRecurringRule(rule.id);
         await refresh();
-        notify("Recurring rule deleted.");
+        notify(t("Recurring rule deleted."));
       }
     });
   };
 
   const generateDebtReminderNotifications = async () => {
     if (debtReminders.length === 0) {
-      notify("No due debt reminders.");
+      notify(t("No due debt reminders."));
       return;
     }
     for (const reminder of debtReminders) {
       notify(
-        `${reminder.counterpartyName}: ${reminder.daysUntilDue < 0 ? `${Math.abs(reminder.daysUntilDue)} days overdue` : `due in ${reminder.daysUntilDue} days`}.`,
+        `${reminder.counterpartyName}: ${reminder.daysUntilDue < 0 ? t("{{count}} days overdue", { count: Math.abs(reminder.daysUntilDue) }) : t("due in {{count}} days", { count: reminder.daysUntilDue })}.`,
         { targetType: "debt", targetId: reminder.debtId }
       );
     }
@@ -1638,20 +1649,20 @@ export function IOMoneyApp() {
   const clearNotifications = () => {
     if (notifications.length === 0) return;
     requestConfirmation({
-      title: "Clear notifications",
-      message: `Clear ${notifications.length} notifications?`,
-      confirmText: "Clear",
+      title: t("Clear notifications"),
+      message: t("Clear {{count}} notifications?", { count: notifications.length }),
+      confirmText: t("Clear"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: () => {
-        clearNotificationsNow().catch((error) => notify(error instanceof Error ? error.message : "Clear notifications failed"));
+        clearNotificationsNow().catch((error) => notify(error instanceof Error ? error.message : t("Clear notifications failed")));
       }
     });
   };
 
   const openNotifications = () => {
     setTab("notifications");
-    markAllRead().catch((error) => notify(error instanceof Error ? error.message : "Cannot mark notifications read"));
+    markAllRead().catch((error) => notify(error instanceof Error ? error.message : t("Cannot mark notifications read")));
   };
 
   const openNotificationTarget = async (notification: AppNotification) => {
@@ -1663,7 +1674,7 @@ export function IOMoneyApp() {
           recent.find((item) => item.id === notification.targetId) ??
           (await getTransactionById(notification.targetId));
         if (!tx) {
-          notify("Notification target is no longer available");
+          notify(t("Notification target is no longer available"));
           return;
         }
         setSelectedTransaction(tx);
@@ -1672,14 +1683,14 @@ export function IOMoneyApp() {
       if (notification.targetType === "debt") {
         const debt = debts.find((item) => item.id === notification.targetId);
         if (!debt) {
-          notify("Notification target is no longer available");
+          notify(t("Notification target is no longer available"));
           return;
         }
         setTab("debts");
         openDebtPayment(debt);
       }
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot open notification target");
+      notify(error instanceof Error ? error.message : t("Cannot open notification target"));
     }
   };
 
@@ -1704,9 +1715,9 @@ export function IOMoneyApp() {
   const requestPurgeCleanupItems = (items: CleanupItem[]) => {
     if (items.length === 0) return;
     requestConfirmation({
-      title: "Permanently delete items?",
-      message: `Purge ${items.length} selected deleted item${items.length === 1 ? "" : "s"}? This also clears undo history.`,
-      confirmText: "Purge",
+      title: t("Permanently delete items?"),
+      message: t("Purge {{count}} selected deleted items? This also clears undo history.", { count: items.length }),
+      confirmText: t("Purge"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
@@ -1715,9 +1726,9 @@ export function IOMoneyApp() {
           await purgeCleanupItems(items.map((item) => ({ type: item.type, id: item.id })));
           await refresh();
           await refreshMaintenance();
-          notify(`Purged ${items.length} deleted item${items.length === 1 ? "" : "s"}.`);
+          notify(t("Purged {{count}} deleted items.", { count: items.length }));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Purge failed");
+          notify(error instanceof Error ? error.message : t("Purge failed"));
         } finally {
           setBusy(false);
         }
@@ -1727,9 +1738,9 @@ export function IOMoneyApp() {
 
   const requestUndoItem = (item: UndoItem) => {
     requestConfirmation({
-      title: "Undo this action?",
+      title: t("Undo this action?"),
       message: item.label,
-      confirmText: "Undo",
+      confirmText: t("Undo"),
       confirmIcon: "undo",
       onConfirm: async () => {
         setBusy(true);
@@ -1737,9 +1748,9 @@ export function IOMoneyApp() {
           await undoMaintenanceItem(item.id);
           await refresh();
           await refreshMaintenance();
-          notify("Undo applied.");
+          notify(t("Undo applied."));
         } catch (error) {
-          notify(error instanceof Error ? error.message : "Undo failed");
+          notify(error instanceof Error ? error.message : t("Undo failed"));
         } finally {
           setBusy(false);
         }
@@ -1754,7 +1765,7 @@ export function IOMoneyApp() {
         <View style={styles.loading}>
           <theme.artwork.EmptyArt size={132} variant="generic" />
           <ActivityIndicator size="small" color={theme.colors.accent} />
-          <Text style={styles.loadingText}>Loading local database</Text>
+          <Text style={styles.loadingText}>{t("Loading local database")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -1965,20 +1976,20 @@ export function IOMoneyApp() {
           onAddLegacyToLedger={(payment) => {
             const debt = debts.find((item) => item.id === payment.debtId);
             requestConfirmation({
-              title: "Add to ledger?",
+              title: t("Add to ledger?"),
               message:
                 debt?.kind === "deferred"
-                  ? `Saves ${formatVnd(payment.amount)} on ${payment.date} as ${debt.direction === "they_owe_me" ? "income" : "an expense"} in ${debt.category ?? "Other"}.`
-                  : `Saves ${formatVnd(payment.amount)} on ${payment.date} as debt money in ${payment.account}. Not counted as income or expense.`,
-              confirmText: "Add",
+                  ? t(debt.direction === "they_owe_me" ? "Saves {{amount}} on {{date}} as income in {{category}}." : "Saves {{amount}} on {{date}} as an expense in {{category}}.", { amount: formatVnd(payment.amount), date: payment.date, category: debt.category ?? t("Other") })
+                  : t("Saves {{amount}} on {{date}} as debt money in {{account}}. Not counted as income or expense.", { amount: formatVnd(payment.amount), date: payment.date, account: payment.account }),
+              confirmText: t("Add"),
               confirmIcon: "add",
               onConfirm: async () => {
                 try {
                   await addLegacyPaymentToLedger(payment.id);
                   await refresh();
-                  notify("Old payment added to the ledger.");
+                  notify(t("Old payment added to the ledger."));
                 } catch (error) {
-                  notify(error instanceof Error ? error.message : "Could not add the payment");
+                  notify(error instanceof Error ? error.message : t("Could not add the payment"));
                 }
               }
             });
@@ -2008,6 +2019,7 @@ export function IOMoneyApp() {
           onEditProfile={openProfile}
           onThemeModeChange={updateThemeMode}
           onThemeChange={updateThemeId}
+          onLanguageChange={updateLanguage}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
           onOpenSmartNotes={() => setTab("smartNotes")}
@@ -2169,9 +2181,9 @@ export function IOMoneyApp() {
               }
             ]}
           >
-            <SpeedDialAction icon="receipt" title="Transaction" subtitle="Regular income or outcome" onPress={openTransactionCreate} />
-            <SpeedDialAction icon="swap" title="Transfer" subtitle="Move money between your accounts" onPress={openTransferCreate} />
-            <SpeedDialAction icon="people" title="Debt / loan" subtitle="Money owed to you or by you" onPress={() => openDebtCreate()} />
+            <SpeedDialAction icon="receipt" title={t("Transaction")} subtitle={t("Regular income or outcome")} onPress={openTransactionCreate} />
+            <SpeedDialAction icon="swap" title={t("Transfer")} subtitle={t("Move money between your accounts")} onPress={openTransferCreate} />
+            <SpeedDialAction icon="people" title={t("Debt / loan")} subtitle={t("Money owed to you or by you")} onPress={() => openDebtCreate()} />
           </Animated.View>
           {/* The tab bar again, above the backdrop, so it stays visible and usable while the menu is open. */}
           <TabBar
@@ -2188,12 +2200,12 @@ export function IOMoneyApp() {
       </Modal>
       <BottomSheetModal
         visible={profileOpen}
-        title="Profile"
+        title={t("Profile")}
         onClose={closeProfile}
-        footer={<PrimaryButton icon="save" text="Save profile" onPress={saveProfile} disabled={busy} />}
+        footer={<PrimaryButton icon="save" text={t("Save profile")} onPress={saveProfile} disabled={busy} />}
       >
         <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
-        <Field label="Name" value={profileDraft} onChangeText={setProfileDraft} />
+        <Field label={t("Name")} value={profileDraft} onChangeText={setProfileDraft} />
       </BottomSheetModal>
       <QuickSettleSheet
         target={quickSettle}
@@ -2259,7 +2271,7 @@ export function IOMoneyApp() {
         visible={Boolean(confirmDialog)}
         title={confirmDialog?.title ?? ""}
         message={confirmDialog?.message ?? ""}
-        confirmText={confirmDialog?.confirmText ?? "Confirm"}
+        confirmText={confirmDialog?.confirmText ?? t("Confirm")}
         cancelText={confirmDialog?.cancelText}
         confirmIcon={confirmDialog?.confirmIcon}
         destructive={confirmDialog?.destructive}

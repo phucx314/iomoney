@@ -2,6 +2,7 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { initDb } from "../data/db";
 import { runAutoBackupIfDue } from "../data/autoBackup";
+import { loadSavedLanguage } from "../i18n";
 
 /**
  * Fallback for the daily backup: Android WorkManager wakes the app roughly every 12 hours.
@@ -15,6 +16,7 @@ export const AUTO_BACKUP_TASK = "iomoney-auto-backup";
 TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
   try {
     await initDb();
+    await loadSavedLanguage();
     await runAutoBackupIfDue();
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {

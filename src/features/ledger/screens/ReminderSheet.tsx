@@ -8,6 +8,7 @@ import { BottomSheetModal, Field, PrimaryButton, SecondaryButton, useCommonStyle
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { t } from "../../../i18n";
 
 type ReminderSheetProps = {
   person: Counterparty | null;
@@ -56,7 +57,7 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
       await SMS.sendSMSAsync([person.phone], message);
       onReminded(person);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot open the SMS app");
+      notify(error instanceof Error ? error.message : t("Cannot open the SMS app"));
     }
   };
   const shareElsewhere = async () => {
@@ -65,14 +66,14 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
   };
   const copy = async () => {
     await Clipboard.setStringAsync(message);
-    notify("Message copied.");
+    notify(t("Message copied."));
     onReminded(person);
   };
 
   return (
     <BottomSheetModal visible title={`Remind ${person.name}`} onClose={onClose}>
       <Text style={common.rowMeta}>
-        {person.phone ? `To ${person.phone}` : "No phone number yet"} · owes you {formatVnd(net)}
+        {person.phone ? t("To {{phone}}", { phone: person.phone }) : t("No phone number yet")} · {t("owes you {{amount}}", { amount: formatVnd(net) })}
       </Text>
       <TextInput
         value={message}
@@ -80,18 +81,18 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
         multiline
         style={styles.message}
         placeholderTextColor={colors.placeholder}
-        accessibilityLabel="Reminder message"
+        accessibilityLabel={t("Reminder message")}
       />
       {person.phone && smsAvailable ? (
-        <PrimaryButton icon="bell" text="Send SMS" onPress={sendSms} />
+        <PrimaryButton icon="bell" text={t("Send SMS")} onPress={sendSms} />
       ) : !person.phone ? (
         addingPhone ? (
           enteringPhone ? (
             <>
-              <Field label="Phone number" value={phoneText} onChangeText={setPhoneText} keyboardType="phone-pad" />
+              <Field label={t("Phone number")} value={phoneText} onChangeText={setPhoneText} keyboardType="phone-pad" />
               <PrimaryButton
                 icon="check"
-                text="Save number"
+                text={t("Save number")}
                 disabled={phoneText.replace(/\D/g, "").length < 8}
                 onPress={async () => {
                   await onSavePhone(person, phoneText);
@@ -101,23 +102,23 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
             </>
           ) : (
             <>
-              <ActionOption icon="people" text="Choose from contacts" onPress={() => onPickPhoneFromContacts(person)} />
-              <ActionOption icon="edit" text="Enter number" onPress={() => setEnteringPhone(true)} />
+              <ActionOption icon="people" text={t("Choose from contacts")} onPress={() => onPickPhoneFromContacts(person)} />
+              <ActionOption icon="edit" text={t("Enter number")} onPress={() => setEnteringPhone(true)} />
             </>
           )
         ) : (
-          <PrimaryButton icon="add" text="Add phone number" onPress={() => setAddingPhone(true)} />
+          <PrimaryButton icon="add" text={t("Add phone number")} onPress={() => setAddingPhone(true)} />
         )
       ) : null}
       <View style={[common.buttonRow, styles.gap]}>
         <View style={common.flex}>
-          <SecondaryButton icon="share" text="Other app" onPress={shareElsewhere} />
+          <SecondaryButton icon="share" text={t("Other app")} onPress={shareElsewhere} />
         </View>
         <View style={common.flex}>
-          <SecondaryButton icon="copy" text="Copy" onPress={copy} />
+          <SecondaryButton icon="copy" text={t("Copy")} onPress={copy} />
         </View>
       </View>
-      <Text style={common.hint}>Nothing is sent until you press send in the app that opens.</Text>
+      <Text style={common.hint}>{t("Nothing is sent until you press send in the app that opens.")}</Text>
     </BottomSheetModal>
   );
 }
@@ -126,9 +127,9 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
 export function remindedAgo(iso: string | null | undefined) {
   if (!iso) return null;
   const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
-  if (days <= 0) return "Reminded today";
-  if (days === 1) return "Reminded yesterday";
-  return `Reminded ${days} days ago`;
+  if (days <= 0) return t("Reminded today");
+  if (days === 1) return t("Reminded yesterday");
+  return t("Reminded {{count}} days ago", { count: days });
 }
 
 const useStyles = makeStyles((t) => ({

@@ -1,3 +1,4 @@
+import { tk } from "../i18n";
 import { ReportGroup } from "./types";
 
 /**
@@ -11,12 +12,12 @@ import { ReportGroup } from "./types";
  * "Pay later" debts have no debt rows: each payment is a normal income or expense row.
  */
 export const REPORT_GROUP_LABEL: Record<ReportGroup, string> = {
-  income: "Earned income",
-  gift: "Gift / support",
-  refund: "Refund",
-  transfer: "Transfer",
-  expense: "Expense",
-  debt: "Debt"
+  income: tk("Earned income"),
+  gift: tk("Gift / support"),
+  refund: tk("Refund"),
+  transfer: tk("Transfer"),
+  expense: tk("Expense"),
+  debt: tk("Debt")
 };
 
 export const INCOME_REPORT_GROUPS: ReportGroup[] = ["income", "gift", "refund"];

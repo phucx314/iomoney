@@ -3,11 +3,11 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import {
   ContactMatch,
   ContactSnapshot,
-  DEFAULT_REMINDER_TEMPLATE_VI,
+  defaultReminderTemplate,
   getReminderTemplate,
   matchContact,
   normalizeName,
-  REMINDER_VARIABLES,
+  reminderVariables,
   renderReminder,
   setReminderTemplate
 } from "../../../data/contactsRepository";
@@ -27,6 +27,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { t, useI18n } from "../../../i18n";
 
 /** One row of the bulk import: the contact, how it matches, and what to do with it. */
 export type ImportChoice = { contact: ContactSnapshot; targetId: number | null };
@@ -53,17 +54,19 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
   const [template, setTemplate] = useState("");
   const [importing, setImporting] = useState<ContactSnapshot[] | null>(null);
   const linkedCount = people.filter((person) => person.contactId).length;
+  const { language } = useI18n();
 
+  // Reloaded when the language changes: an unchanged default follows the language.
   useEffect(() => {
-    getReminderTemplate().then(setTemplate).catch(() => setTemplate(DEFAULT_REMINDER_TEMPLATE_VI));
-  }, []);
+    getReminderTemplate(language).then(setTemplate).catch(() => setTemplate(defaultReminderTemplate(language)));
+  }, [language]);
 
   const sample: DebtSummary[] = useMemo(() => {
     const base = {
       uid: "",
       counterpartyId: 0,
       kind: "deferred" as const,
-      category: "Food & Beverage",
+      category: t("Food & Beverage"),
       account: null,
       createdAt: "",
       updatedAt: "",
@@ -76,10 +79,10 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
       legacyPaymentCount: 0
     };
     return [
-      { ...base, id: 1, direction: "they_owe_me", principal: 150000, remainingAmount: 150000, date: "02/12/2026", dueDate: "05/12/2026", note: "Ăn trưa" },
-      { ...base, id: 2, direction: "they_owe_me", principal: 200000, remainingAmount: 200000, date: "28/11/2026", dueDate: "", note: "Vé xem phim" }
+      { ...base, id: 1, direction: "they_owe_me", principal: 150000, remainingAmount: 150000, date: "02/12/2026", dueDate: "05/12/2026", note: t("Lunch") },
+      { ...base, id: 2, direction: "they_owe_me", principal: 200000, remainingAmount: 200000, date: "28/11/2026", dueDate: "", note: t("Movie tickets") }
     ];
-  }, []);
+  }, [language]);
 
   const saveTemplate = async (next: string) => {
     setTemplate(next);
@@ -88,13 +91,13 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Contacts" subtitle="Phone numbers for debt reminders" onBack={onBack} />
+      <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         <Card>
           <NavRow
             icon="people"
-            title="Import from contacts"
-            subtitle={`${linkedCount} ${linkedCount === 1 ? "person is" : "people are"} linked. Only people you tick are saved.`}
+            title={t("Import from contacts")}
+            subtitle={t("{{count}} people are linked. Only people you tick are saved.", { count: linkedCount })}
             onPress={
               busy
                 ? undefined
@@ -104,29 +107,29 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
                   }
             }
           />
-          <NavRow icon="refresh" title="Refresh all" subtitle="Update phone numbers, emails and photos from contacts" onPress={busy ? undefined : onRefreshAll} />
-          <NavRow icon="trash" title="Clear contact data" subtitle="Remove phone numbers, emails and photos. Debts stay." onPress={busy ? undefined : onClearContactData} last />
-          <Text style={common.hint}>Contact details stay on this phone. Nothing is uploaded.</Text>
+          <NavRow icon="refresh" title={t("Refresh all")} subtitle={t("Update phone numbers, emails and photos from contacts")} onPress={busy ? undefined : onRefreshAll} />
+          <NavRow icon="trash" title={t("Clear contact data")} subtitle={t("Remove phone numbers, emails and photos. Debts stay.")} onPress={busy ? undefined : onClearContactData} last />
+          <Text style={common.hint}>{t("Contact details stay on this phone. Nothing is uploaded.")}</Text>
         </Card>
 
-        <SectionHeader title="Reminder message" subtitle="Used by Remind to pay. Edit it freely, e.g. add your bank account." />
+        <SectionHeader title={t("Reminder message")} subtitle={t("Used by Remind to pay. Edit it freely, e.g. add your bank account.")} />
         <Card>
-          <TextInput value={template} onChangeText={setTemplate} onBlur={() => saveTemplate(template)} multiline style={styles.template} accessibilityLabel="Reminder message template" />
+          <TextInput value={template} onChangeText={setTemplate} onBlur={() => saveTemplate(template)} multiline style={styles.template} accessibilityLabel={t("Reminder message template")} />
           <View style={styles.chips}>
-            {REMINDER_VARIABLES.map((variable) => (
+            {reminderVariables(language).map((variable) => (
               <Pressable key={variable} style={styles.chip} onPress={() => saveTemplate(`${template}${variable}`)}>
                 <Text style={styles.chipText}>{variable}</Text>
               </Pressable>
             ))}
           </View>
-          <Text style={common.fieldLabel}>Preview</Text>
-          <Text style={styles.preview}>{renderReminder(template || DEFAULT_REMINDER_TEMPLATE_VI, "Lan", sample)}</Text>
+          <Text style={common.fieldLabel}>{t("Preview")}</Text>
+          <Text style={styles.preview}>{renderReminder(template || defaultReminderTemplate(language), "Lan", sample)}</Text>
           <SecondaryButton
             icon="undo"
-            text="Reset to default"
+            text={t("Reset to default")}
             onPress={async () => {
-              await saveTemplate(DEFAULT_REMINDER_TEMPLATE_VI);
-              notify("Reminder message reset.");
+              await saveTemplate(defaultReminderTemplate(language));
+              notify(t("Reminder message reset."));
             }}
           />
         </Card>
@@ -198,12 +201,12 @@ function ContactImportModal({
   return (
     <PageModal
       visible
-      title="Import from contacts"
+      title={t("Import from contacts")}
       onClose={onClose}
-      closeLabel="Close import"
+      closeLabel={t("Close import")}
       footer={
         <>
-          <SecondaryButton icon="close" text="Cancel" onPress={onClose} />
+          <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
           <PrimaryButton
             icon="check"
             text={`Import ${chosen.length}`}
@@ -213,21 +216,21 @@ function ContactImportModal({
         </>
       }
     >
-      <SearchBox value={query} onChangeText={setQuery} placeholder="Search contacts" />
+      <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search contacts")} />
       <Card>
-        {visible.length === 0 ? <Text style={common.muted}>No contacts to show.</Text> : null}
+        {visible.length === 0 ? <Text style={common.muted}>{t("No contacts to show.")}</Text> : null}
         {visible.slice(0, 300).map(({ contact, match }) => {
           const target = ticked[contact.id];
           const isTicked = target !== undefined;
           const defaultTarget = match.status === "sure" ? match.counterparty.id : match.status === "new" ? null : match.candidates[0].id;
           const status =
             match.status === "sure"
-              ? `Matches ${match.counterparty.name} (${debtCount(match.counterparty.id)} debts)`
+              ? t("Matches {{name}} ({{count}} debts)", { name: match.counterparty.name, count: debtCount(match.counterparty.id) })
               : match.status === "suggest"
-                ? `Maybe ${match.candidates.map((item) => item.name).join(" / ")}?`
+                ? t("Maybe {{names}}?", { names: match.candidates.map((item) => item.name).join(" / ") })
                 : match.status === "choose"
-                  ? "Several people with this name: choose one"
-                  : "New person";
+                  ? t("Several people with this name: choose one")
+                  : t("New person");
           return (
             <View key={contact.id} style={styles.row}>
               <Pressable style={styles.rowMain} onPress={() => toggle(contact.id, defaultTarget)}>
@@ -247,7 +250,7 @@ function ContactImportModal({
                   options={[...match.candidates.map((item) => item.id), -1]}
                   value={target ?? -1}
                   onChange={(id) => setTicked((current) => ({ ...current, [contact.id]: id === -1 ? null : id }))}
-                  label={(id) => (id === -1 ? "New person" : match.candidates.find((item) => item.id === id)?.name ?? "")}
+                  label={(id) => (id === -1 ? t("New person") : match.candidates.find((item) => item.id === id)?.name ?? "")}
                 />
               ) : null}
             </View>

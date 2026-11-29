@@ -27,9 +27,10 @@ import {
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
-import { formatVnd } from "../../../shared/format";
+import { formatNumber, formatVnd } from "../../../shared/format";
 import { parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type LegacyReviewScreenProps = {
   /** Category choices for debts that turn out to be "pay later". */
@@ -57,7 +58,7 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
     try {
       setState(await getLegacyReviewState());
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot load review items");
+      notify(error instanceof Error ? error.message : t("Cannot load review items"));
     }
   }, [notify]);
 
@@ -72,7 +73,7 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
       await Promise.all([load(), onChanged()]);
       notify(message);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Change failed");
+      notify(error instanceof Error ? error.message : t("Change failed"));
     } finally {
       setBusy(false);
     }
@@ -80,19 +81,19 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Review old data" subtitle="Things only you can decide" onBack={onBack} />
+      <ScreenHeader title={t("Review old data")} subtitle={t("Things only you can decide")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         {state && state.total === 0 ? (
           <Card>
-            <EmptyState variant="generic" title="All clear" text="Nothing in your old data needs a decision." />
+            <EmptyState variant="generic" title={t("All clear")} text={t("Nothing in your old data needs a decision.")} />
           </Card>
         ) : null}
 
         {state && state.legacyDebts.length > 0 ? (
           <>
             <SectionHeader
-              title="Old debts"
-              subtitle="Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did."
+              title={t("Old debts")}
+              subtitle={t("Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did.")}
               first
             />
             {state.legacyDebts.map((review) => (
@@ -101,9 +102,9 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
                 review={review}
                 categories={categories}
                 busy={busy}
-                onCash={() => act(() => resolveLegacyDebt(review.itemId, "cash"), "Kept: money moved.")}
+                onCash={() => act(() => resolveLegacyDebt(review.itemId, "cash"), t("Kept: money moved."))}
                 onDeferred={(category) =>
-                  act(() => resolveLegacyDebt(review.itemId, "deferred", category), `Now "pay later": payments count as ${category}.`)
+                  act(() => resolveLegacyDebt(review.itemId, "deferred", category), t("Now pay later: payments count as {{category}}.", { category }))
                 }
               />
             ))}
@@ -113,8 +114,8 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
         {state && state.recurringDuplicates.length > 0 ? (
           <>
             <SectionHeader
-              title="Repeated twice"
-              subtitle="An older version added these repeating rows twice. You edited one copy, so the app kept both."
+              title={t("Repeated twice")}
+              subtitle={t("An older version added these repeating rows twice. You edited one copy, so the app kept both.")}
               first={state.legacyDebts.length === 0}
             />
             {state.recurringDuplicates.map((review) => (
@@ -125,9 +126,9 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
                     <View style={s.actionRow}>
                       <SecondaryButton
                         icon="trash"
-                        text="Move this copy to Trash"
+                        text={t("Move this copy to Trash")}
                         disabled={busy}
-                        onPress={() => act(() => resolveRecurringDuplicate(review.itemId, row.id), "Copy moved to Trash.")}
+                        onPress={() => act(() => resolveRecurringDuplicate(review.itemId, row.id), t("Copy moved to Trash."))}
                       />
                     </View>
                   </View>
@@ -135,9 +136,9 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
                 <View style={s.actionRow}>
                   <SecondaryButton
                     icon="check"
-                    text="Keep both"
+                    text={t("Keep both")}
                     disabled={busy}
-                    onPress={() => act(() => resolveRecurringDuplicate(review.itemId, null), "Both rows kept.")}
+                    onPress={() => act(() => resolveRecurringDuplicate(review.itemId, null), t("Both rows kept."))}
                   />
                 </View>
               </ListCard>
@@ -148,8 +149,8 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
         {state && state.transferSuggestions.length > 0 ? (
           <>
             <SectionHeader
-              title="Possible transfers"
-              subtitle="Same amount, out of one account and into another within a day. A transfer is not income or expense."
+              title={t("Possible transfers")}
+              subtitle={t("Same amount, out of one account and into another within a day. A transfer is not income or expense.")}
               first={state.legacyDebts.length === 0 && state.recurringDuplicates.length === 0}
             />
             {state.transferSuggestions.map((pair) => (
@@ -160,17 +161,17 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
                   <View style={common.flex}>
                     <SecondaryButton
                       icon="close"
-                      text="Keep as is"
+                      text={t("Keep as is")}
                       disabled={busy}
-                      onPress={() => act(() => keepAsIncomeOrExpense([pair.out.id, pair.into.id]), "Kept as income / expense.")}
+                      onPress={() => act(() => keepAsIncomeOrExpense([pair.out.id, pair.into.id]), t("Kept as income / expense."))}
                     />
                   </View>
                   <View style={common.flex}>
                     <PrimaryButton
                       icon="swap"
-                      text="Pair as transfer"
+                      text={t("Pair as transfer")}
                       disabled={busy}
-                      onPress={() => act(() => pairAsTransfer(pair.out.id, pair.into.id), "Paired as one transfer.")}
+                      onPress={() => act(() => pairAsTransfer(pair.out.id, pair.into.id), t("Paired as one transfer."))}
                     />
                   </View>
                 </View>
@@ -182,8 +183,8 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
         {state && state.unpairedTransfers.length > 0 ? (
           <>
             <SectionHeader
-              title="Transfers with no other side"
-              subtitle="Marked transfer, so reports still count them as income. No matching money-out row was found."
+              title={t("Transfers with no other side")}
+              subtitle={t("Marked transfer, so reports still count them as income. No matching money-out row was found.")}
               first={state.legacyDebts.length === 0 && state.recurringDuplicates.length === 0 && state.transferSuggestions.length === 0}
             />
             <ListCard>
@@ -194,9 +195,9 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
             <View style={[common.buttonStack, common.spaced]}>
               <SecondaryButton
                 icon="check"
-                text={`Keep all ${state.unpairedTransfers.length} as income`}
+                text={t("Keep all {{count}} as income", { count: state.unpairedTransfers.length })}
                 disabled={busy}
-                onPress={() => act(() => keepAsIncomeOrExpense(state.unpairedTransfers.map((row) => row.id)), "Kept as income.")}
+                onPress={() => act(() => keepAsIncomeOrExpense(state.unpairedTransfers.map((row) => row.id)), t("Kept as income."))}
               />
             </View>
           </>
@@ -204,14 +205,14 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
 
         {state && state.foreignCurrencies.length > 0 ? (
           <>
-            <SectionHeader title="Other currencies" subtitle="IOMoney now uses VND only. Convert these rows, or keep them out of reports." />
+            <SectionHeader title={t("Other currencies")} subtitle={t("IOMoney now uses VND only. Convert these rows, or keep them out of reports.")} />
             {state.foreignCurrencies.map((group) => (
               <CurrencyCard
                 key={group.currency}
                 group={group}
                 busy={busy}
-                onConvert={(rate) => act(() => convertCurrencyToVnd(group.currency, rate), `${group.currency} rows converted to VND.`)}
-                onExclude={() => act(() => excludeCurrencyFromReports(group.currency), `${group.currency} rows left out of reports.`)}
+                onConvert={(rate) => act(() => convertCurrencyToVnd(group.currency, rate), t("{{currency}} rows converted to VND.", { currency: group.currency }))}
+                onExclude={() => act(() => excludeCurrencyFromReports(group.currency), t("{{currency}} rows left out of reports.", { currency: group.currency }))}
               />
             ))}
           </>
@@ -221,8 +222,8 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, scro
           <SignalCard
             icon="info"
             color={colors.accent}
-            title="Nothing is lost"
-            text="Every change here can be undone from Undo, and rows only ever go to Trash."
+            title={t("Nothing is lost")}
+            text={t("Every change here can be undone from Undo, and rows only ever go to Trash.")}
             style={common.spacedLarge}
           />
         ) : null}
@@ -253,38 +254,40 @@ function LegacyDebtCard({
   return (
     <Card style={common.spaced}>
       <Text style={common.rowTitle}>
-        {theyOwe ? `${debt.counterpartyName} owes you` : `You owe ${debt.counterpartyName}`} {formatVnd(debt.principal)}
+        {theyOwe ? t("{{name}} owes you", { name: debt.counterpartyName }) : t("You owe {{name}}", { name: debt.counterpartyName })} {formatVnd(debt.principal)}
       </Text>
       <Text style={common.rowMeta}>
         {debt.date}
-        {debt.note ? ` / ${debt.note}` : ""} / paid {formatVnd(debt.paidAmount)}
-        {debt.legacyPaymentCount > 0 ? ` / ${debt.legacyPaymentCount} old payment${debt.legacyPaymentCount === 1 ? "" : "s"} not in the ledger` : ""}
+        {debt.note ? ` / ${debt.note}` : ""} / {t("paid {{amount}}", { amount: formatVnd(debt.paidAmount) })}
+        {debt.legacyPaymentCount > 0 ? ` / ${t("{{count}} old payments not in the ledger", { count: debt.legacyPaymentCount })}` : ""}
       </Text>
       <Text style={[common.hint, s.actionTop]}>
-        {theyOwe ? "When you saved it, did you actually hand over the money?" : "When you saved it, did you actually receive the money?"}
+        {theyOwe ? t("When you saved it, did you actually hand over the money?") : t("When you saved it, did you actually receive the money?")}
       </Text>
       {choosing ? (
         <>
-          <SelectButton title="What did you spend it on? (category of the payments)" options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} />
+          <SelectButton title={t("What did you spend it on? (category of the payments)")} options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} />
           <Text style={common.hint}>
-            The opening debt row goes to Trash. Payments already made become {theyOwe ? "income" : "expense"} in this category on the day they were paid.
+            {theyOwe
+              ? t("The opening debt row goes to Trash. Payments already made become income in this category on the day they were paid.")
+              : t("The opening debt row goes to Trash. Payments already made become expense in this category on the day they were paid.")}
           </Text>
           <View style={[common.buttonRow, s.actionTop]}>
             <View style={common.flex}>
-              <SecondaryButton icon="close" text="Back" disabled={busy} onPress={() => setChoosing(false)} />
+              <SecondaryButton icon="close" text={t("Back")} disabled={busy} onPress={() => setChoosing(false)} />
             </View>
             <View style={common.flex}>
-              <PrimaryButton icon="check" text="Pay later" disabled={busy} onPress={() => onDeferred(category)} />
+              <PrimaryButton icon="check" text={t("Pay later")} disabled={busy} onPress={() => onDeferred(category)} />
             </View>
           </View>
         </>
       ) : (
         <View style={[common.buttonRow, s.actionTop]}>
           <View style={common.flex}>
-            <SecondaryButton icon="calendar" text="No, pay later" disabled={busy} onPress={() => setChoosing(true)} />
+            <SecondaryButton icon="calendar" text={t("No, pay later")} disabled={busy} onPress={() => setChoosing(true)} />
           </View>
           <View style={common.flex}>
-            <PrimaryButton icon="cash" text="Yes, money moved" disabled={busy} onPress={onCash} />
+            <PrimaryButton icon="cash" text={t("Yes, money moved")} disabled={busy} onPress={onCash} />
           </View>
         </View>
       )}
@@ -310,25 +313,25 @@ function CurrencyCard({
   return (
     <Card style={common.spaced}>
       <Text style={common.rowTitle}>
-        {group.count} row{group.count === 1 ? "" : "s"} in {group.currency}
+        {t("{{count}} rows in {{currency}}", { count: group.count, currency: group.currency })}
       </Text>
       <Text style={common.rowMeta}>
-        Total {group.total.toLocaleString("en-US")} {group.currency}
+        {t("Total {{amount}}", { amount: `${formatNumber(group.total)} ${group.currency}` })}
         {rate > 0 ? ` = ${formatVnd(Math.round(group.total * rate))}` : ""}
       </Text>
       <Field
-        label={`VND for 1 ${group.currency}`}
+        label={t("VND for 1 {{currency}}", { currency: group.currency })}
         value={rateText}
         onChangeText={setRateText}
         keyboardType="decimal-pad"
-        hint="The original amount is added to each note."
+        hint={t("The original amount is added to each note.")}
       />
       <View style={[common.buttonRow, s.actionTop]}>
         <View style={common.flex}>
-          <SecondaryButton icon="chart-pie" text="Leave out of reports" disabled={busy} onPress={onExclude} />
+          <SecondaryButton icon="chart-pie" text={t("Leave out of reports")} disabled={busy} onPress={onExclude} />
         </View>
         <View style={common.flex}>
-          <PrimaryButton icon="check" text="Convert" disabled={busy || !(rate > 0)} onPress={() => onConvert(rate)} />
+          <PrimaryButton icon="check" text={t("Convert")} disabled={busy || !(rate > 0)} onPress={() => onConvert(rate)} />
         </View>
       </View>
     </Card>

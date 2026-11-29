@@ -1,5 +1,7 @@
 import { CleanupItem, CleanupRecordType, UndoItem } from "../domain/types";
 import { database } from "./database";
+import { formatVnd } from "../shared/format";
+import { t } from "../i18n";
 
 type DbExecutor = Awaited<ReturnType<typeof database>>;
 
@@ -54,7 +56,7 @@ export async function listCleanupItems(): Promise<CleanupItem[]> {
       key: cleanupKey("transaction", item.id),
       type: "transaction" as const,
       id: item.id,
-      title: item.note || "Transaction",
+      title: item.note || t("Transaction"),
       subtitle: `${item.date} / ${formatSigned(item.amount)}`,
       deletedAt: item.deleted_at
     })),
@@ -63,7 +65,7 @@ export async function listCleanupItems(): Promise<CleanupItem[]> {
       type: "debt" as const,
       id: item.id,
       title: item.counterparty_name,
-      subtitle: `Debt / ${formatSigned(item.principal_amount)}`,
+      subtitle: `${t("Debt")} / ${formatSigned(item.principal_amount)}`,
       deletedAt: item.deleted_at
     })),
     ...counterparties.map((item) => ({
@@ -140,7 +142,7 @@ export async function undoItem(undoId: number) {
       "SELECT id, action, target_type, payload FROM undo_items WHERE id = ? AND undone_at IS NULL",
       [undoId]
     );
-    if (!item) throw new Error("Undo item not found.");
+    if (!item) throw new Error(t("Undo item not found."));
     const payload = JSON.parse(item.payload) as UndoPayload;
 
     if ("transaction" in payload) {
@@ -334,5 +336,5 @@ function cleanupKey(type: CleanupRecordType, id: number) {
 }
 
 function formatSigned(amount: number) {
-  return `${amount >= 0 ? "+" : "-"}${Math.abs(amount).toLocaleString("en-US", { maximumFractionDigits: 6 })} VND`;
+  return `${amount >= 0 ? "+" : "-"}${formatVnd(Math.abs(amount))}`;
 }

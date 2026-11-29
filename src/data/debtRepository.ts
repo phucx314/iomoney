@@ -20,6 +20,8 @@ import {
   captureTransactionCreateUndoInside
 } from "./maintenanceRepository";
 import { pickerDateToCsvDate } from "../shared/date";
+import { formatVnd } from "../shared/format";
+import { t } from "../i18n";
 
 const todayCsvDate = () => pickerDateToCsvDate(new Date());
 
@@ -110,7 +112,7 @@ export class OverpaymentError extends Error {
     public readonly remaining: number,
     public readonly extra: number
   ) {
-    super(`This is ${extra} more than what is still owed.`);
+    super(t("This is {{amount}} more than what is still owed.", { amount: extra }));
     this.name = "OverpaymentError";
   }
 }
@@ -216,7 +218,7 @@ export async function createDebt(draft: DebtDraft): Promise<number> {
       note: draft.note.trim(),
       now
     });
-    await captureDebtCreateUndoInside(db, debtId, draft.direction === "they_owe_me" ? "Added money owed to you" : "Added money you owe");
+    await captureDebtCreateUndoInside(db, debtId, draft.direction === "they_owe_me" ? t("Added money owed to you") : t("Added money you owe"));
   });
   return debtId;
 }
@@ -272,15 +274,15 @@ export async function updateDebt(debtId: number, draft: DebtDraft): Promise<void
   validateDebtDraft(draft);
   await db.withTransactionAsync(async () => {
     const existing = await getDebtSummaryInside(db, debtId);
-    if (!existing || existing.deletedAt) throw new Error("Debt not found.");
+    if (!existing || existing.deletedAt) throw new Error(t("Debt not found."));
     const principal = Math.abs(draft.amount);
     if (principal + EPSILON < existing.paidAmount) {
-      throw new Error(`The amount cannot be less than what is already paid (${existing.paidAmount}).`);
+      throw new Error(t("The amount cannot be less than what is already paid ({{amount}}).", { amount: formatVnd(existing.paidAmount) }));
     }
-    if (existing.paymentCount > 0 && draft.kind !== existing.kind) throw new Error("This debt already has payments, so its kind cannot change.");
-    if (existing.paymentCount > 0 && draft.direction !== existing.direction) throw new Error("This debt already has payments, so its direction cannot change.");
+    if (existing.paymentCount > 0 && draft.kind !== existing.kind) throw new Error(t("This debt already has payments, so its kind cannot change."));
+    if (existing.paymentCount > 0 && draft.direction !== existing.direction) throw new Error(t("This debt already has payments, so its direction cannot change."));
 
-    await captureDebtUndoInside(db, "update", debtId, "Edited debt");
+    await captureDebtUndoInside(db, "update", debtId, t("Edited debt"));
     const counterpartyId = draft.counterpartyId ?? (await createCounterpartyInside(db, draft.newCounterpartyName, draft.newCounterpartyType, now));
     const category = draft.kind === "deferred" ? draft.category.trim() : null;
     await db.runAsync(
@@ -321,7 +323,7 @@ export async function deleteDebt(debtId: number, deleteLedgerRows = false): Prom
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
-    await captureDebtUndoInside(db, "delete", debtId, "Deleted debt");
+    await captureDebtUndoInside(db, "delete", debtId, t("Deleted debt"));
     await db.runAsync("UPDATE debts SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, debtId]);
     if (deleteLedgerRows) {
       await db.runAsync(
@@ -352,12 +354,12 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
   const db = await database();
   const now = new Date().toISOString();
   const requested = Math.abs(draft.amount);
-  if (!Number.isFinite(requested) || requested <= 0) throw new Error("Payment amount must be more than zero.");
+  if (!Number.isFinite(requested) || requested <= 0) throw new Error(t("Payment amount must be more than zero."));
   let paymentId = 0;
 
   await db.withTransactionAsync(async () => {
     const debt = await getDebtSummaryInside(db, draft.debtId);
-    if (!debt || debt.deletedAt) throw new Error("Debt not found.");
+    if (!debt || debt.deletedAt) throw new Error(t("Debt not found."));
     const existing = draft.id
       ? await db.getFirstAsync<{ id: number; amount: number; legacy: number }>(
           "SELECT id, amount, legacy FROM debt_payments WHERE id = ? AND debt_id = ? AND deleted_at IS NULL",
@@ -365,7 +367,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
         )
       : null;
     const remaining = debt.principal - (debt.paidAmount - (existing?.amount ?? 0));
-    if (remaining <= EPSILON) throw new Error("This debt is already fully paid.");
+    if (remaining <= EPSILON) throw new Error(t("This debt is already fully paid."));
 
     let amount = requested;
     const extra = requested - remaining;
@@ -377,7 +379,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
     const account = draft.account.trim() || debt.account || "Cash";
 
     if (existing) {
-      await captureDebtPaymentUndoInside(db, "update", existing.id, "Edited debt payment");
+      await captureDebtPaymentUndoInside(db, "update", existing.id, t("Edited debt payment"));
       // Editing a legacy payment keeps it out of the ledger; "Add to ledger" is its own choice.
       await db.runAsync("UPDATE debt_payments SET amount = ?, date = ?, account = ?, note = ?, updated_at = ? WHERE id = ?", [
         amount,
@@ -398,7 +400,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
     }
     const transactionId = existing?.legacy === 1 ? null : await writePaymentRowInside(db, paymentId, now);
     if (!existing && transactionId) {
-      await captureTransactionCreateUndoInside(db, [transactionId], debt.direction === "they_owe_me" ? "Recorded money received" : "Recorded debt payment");
+      await captureTransactionCreateUndoInside(db, [transactionId], debt.direction === "they_owe_me" ? t("Recorded money received") : t("Recorded debt payment"));
     }
 
     if (extra > EPSILON && overpayment === "new_debt") {
@@ -411,10 +413,10 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
         account,
         date,
         dueDate: "",
-        note: `Overpaid on ${debt.note || "a debt"}`,
+        note: t("Overpaid on {{debt}}", { debt: debt.note || t("a debt") }),
         now
       });
-      await captureDebtCreateUndoInside(db, newDebtId, "Added overpayment as new debt");
+      await captureDebtCreateUndoInside(db, newDebtId, t("Added overpayment as new debt"));
     }
     if (extra > EPSILON && overpayment === "extra_flow") {
       const income = debt.direction === "they_owe_me";
@@ -424,7 +426,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
          VALUES (?, NULL, ?, ?, ?, ?, ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
         [
           makeUid("tx"),
-          `Extra on top of debt payment · ${debt.counterpartyName}`,
+          `${t("Extra on top of debt payment")} · ${debt.counterpartyName}`,
           income ? extra : -extra,
           debt.category || "Other",
           income ? "income" : "expense",
@@ -434,7 +436,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
           now
         ]
       );
-      await captureTransactionCreateUndoInside(db, [Number(result.lastInsertRowId)], "Added extra payment");
+      await captureTransactionCreateUndoInside(db, [Number(result.lastInsertRowId)], t("Added extra payment"));
     }
   });
   return paymentId;
@@ -449,9 +451,9 @@ export async function addLegacyPaymentToLedger(paymentId: number) {
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const payment = await db.getFirstAsync<{ id: number; legacy: number }>("SELECT id, legacy FROM debt_payments WHERE id = ? AND deleted_at IS NULL", [paymentId]);
-    if (!payment) throw new Error("Payment not found.");
+    if (!payment) throw new Error(t("Payment not found."));
     if (payment.legacy !== 1) return;
-    await captureDebtPaymentUndoInside(db, "update", paymentId, "Added old payment to ledger");
+    await captureDebtPaymentUndoInside(db, "update", paymentId, t("Added old payment to ledger"));
     await db.runAsync("UPDATE debt_payments SET legacy = 0, updated_at = ? WHERE id = ?", [now, paymentId]);
     await writePaymentRowInside(db, paymentId, now);
   });
@@ -473,7 +475,7 @@ export async function deleteDebtPaymentsInside(db: Db, ids: number[], now: strin
   for (const id of ids) {
     const payment = await db.getFirstAsync<{ id: number }>("SELECT id FROM debt_payments WHERE id = ? AND deleted_at IS NULL", [id]);
     if (!payment) continue;
-    await captureDebtPaymentUndoInside(db, "delete", id, "Deleted debt payment");
+    await captureDebtPaymentUndoInside(db, "delete", id, t("Deleted debt payment"));
     await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_payment_id = ? AND deleted_at IS NULL", [now, now, id]);
     await db.runAsync("UPDATE debt_payments SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
   }
@@ -503,13 +505,13 @@ export async function settleAllWithCounterparty(counterpartyId: number, date: st
  */
 export async function convertDebtToDeferred(debtId: number, category: string) {
   const cleanCategory = category.trim();
-  if (!cleanCategory) throw new Error("Choose a category.");
+  if (!cleanCategory) throw new Error(t("Choose a category."));
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const debt = await getDebtSummaryInside(db, debtId);
-    if (!debt || debt.deletedAt) throw new Error("Debt not found.");
-    await captureDebtUndoInside(db, "update", debtId, "Changed old debt to pay later");
+    if (!debt || debt.deletedAt) throw new Error(t("Debt not found."));
+    await captureDebtUndoInside(db, "update", debtId, t("Changed old debt to pay later"));
     await db.runAsync("UPDATE debts SET kind = 'deferred', category = ?, account = NULL, updated_at = ? WHERE id = ?", [cleanCategory, now, debtId]);
     await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_id = ? AND deleted_at IS NULL", [now, now, debtId]);
     await refreshPaymentRowsInside(db, debtId, now);
@@ -528,7 +530,7 @@ async function writeOpeningRowInside(db: Db, debtId: number, now: string) {
   );
   if (!debt) return;
   const lent = debt.direction === "they_owe_me";
-  const note = debt.note || (lent ? `Lent to ${debt.counterparty_name}` : `Borrowed from ${debt.counterparty_name}`);
+  const note = debt.note || (lent ? t("Lent to {{name}}", { name: debt.counterparty_name }) : t("Borrowed from {{name}}", { name: debt.counterparty_name }));
   const amount = lent ? -Math.abs(debt.principal) : Math.abs(debt.principal);
   const existing = await db.getFirstAsync<{ id: number }>(
     "SELECT id FROM transactions WHERE debt_id = ? ORDER BY deleted_at IS NULL DESC, id LIMIT 1",
@@ -563,14 +565,14 @@ function paymentRowFields(
       amount,
       category: DEBT_CATEGORY,
       reportGroup: "debt",
-      note: payment.note || (received ? `Repaid by ${debt.counterparty_name}` : `Repaid to ${debt.counterparty_name}`)
+      note: payment.note || (received ? t("Repaid by {{name}}", { name: debt.counterparty_name }) : t("Repaid to {{name}}", { name: debt.counterparty_name }))
     };
   }
   return {
     amount,
     category: debt.category || "Other",
     reportGroup: received ? "income" : "expense",
-    note: payment.note || `Debt payment · ${debt.counterparty_name}`
+    note: payment.note || `${t("Debt payment")} · ${debt.counterparty_name}`
   };
 }
 
@@ -835,14 +837,14 @@ export async function clearDebtData(): Promise<void> {
 
 function validateDebtDraft(draft: DebtDraft) {
   const amount = Math.abs(draft.amount);
-  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Debt amount must be more than zero.");
-  if (draft.kind === "deferred" && !draft.category.trim()) throw new Error("Choose a category: it is what each payment counts as.");
-  if (!draft.counterpartyId && !draft.newCounterpartyName.trim()) throw new Error("Choose who this debt is with.");
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error(t("Debt amount must be more than zero."));
+  if (draft.kind === "deferred" && !draft.category.trim()) throw new Error(t("Choose a category: it is what each payment counts as."));
+  if (!draft.counterpartyId && !draft.newCounterpartyName.trim()) throw new Error(t("Choose who this debt is with."));
 }
 
 async function createCounterpartyInside(db: Db, name: string, type: CounterpartyType, now: string) {
   const cleanName = name.trim();
-  if (!cleanName) throw new Error("Choose who this debt is with.");
+  if (!cleanName) throw new Error(t("Choose who this debt is with."));
   const existing = await db.getFirstAsync<{ id: number }>(
     "SELECT id FROM counterparties WHERE lower(name) = lower(?) AND deleted_at IS NULL",
     [cleanName]

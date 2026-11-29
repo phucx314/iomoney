@@ -21,6 +21,7 @@ import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../.
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type DebtEditorModalProps = {
   visible: boolean;
@@ -182,35 +183,35 @@ export function DebtEditorModal({
   return (
     <PageModal
       visible={visible}
-      title={editing ? "Edit debt" : "New debt"}
+      title={editing ? t("Edit debt") : t("New debt")}
       onClose={onClose}
-      closeLabel="Close debt editor"
+      closeLabel={t("Close debt editor")}
       footer={
         <>
           {editing ? (
-            <SecondaryButton text="Cancel" icon="close" onPress={onClose} />
+            <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
           ) : (
-            <SecondaryButton text="Save & add another" icon="add" onPress={onSaveAndAddAnother} disabled={!canSave} />
+            <SecondaryButton text={t("Save & add another")} icon="add" onPress={onSaveAndAddAnother} disabled={!canSave} />
           )}
-          <PrimaryButton text="Save" icon="save" onPress={onSave} disabled={!canSave} />
+          <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={!canSave} />
         </>
       }
     >
       <Card>
-        <Text style={common.fieldLabel}>Who</Text>
+        <Text style={common.fieldLabel}>{t("Who")}</Text>
         <View style={styles.nameRow}>
           <Icon name="person" size={18} color={colors.subtle} />
           <TextInput
             value={personQuery}
             onChangeText={typePerson}
             style={styles.nameInput}
-            placeholder="Name"
+            placeholder={t("Name")}
             placeholderTextColor={colors.placeholder}
             autoFocus={!editing && !draft.counterpartyId && !focusAmount}
           />
-          <Pressable accessibilityLabel="Choose from contacts" style={styles.contactsButton} onPress={onPickFromContacts}>
+          <Pressable accessibilityLabel={t("Choose from contacts")} style={styles.contactsButton} onPress={onPickFromContacts}>
             <Icon name="people" size={16} color={colors.accent} />
-            <Text style={styles.contactsText}>Contacts</Text>
+            <Text style={styles.contactsText}>{t("Contacts")}</Text>
           </Pressable>
         </View>
         {matches.length > 0 ? (
@@ -221,29 +222,29 @@ export function DebtEditorModal({
         {!draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>New person: {draft.newCounterpartyName.trim()}</Text> : null}
 
         <SegmentedControl
-          title="Which way"
+          title={t("Which way")}
           options={DIRECTIONS}
           value={draft.direction}
           onChange={(direction) => {
             if (!locked) onChange({ ...draft, direction });
           }}
-          label={(direction) => (direction === "i_owe_them" ? "I owe them" : "They owe me")}
+          label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
         />
         <SegmentedControl
-          title="Did money change hands now?"
+          title={t("Did money change hands now?")}
           options={KINDS}
           value={draft.kind}
           onChange={(kind) => {
             if (!locked) onChange({ ...draft, kind });
           }}
-          label={(kind) => (kind === "deferred" ? (theyOwe ? "No, record income when paid" : "No, record expense when paid") : "Yes, money moved")}
+          label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
         />
-        {locked ? <Text style={common.hint}>This debt has payments, so its direction and kind stay as they are.</Text> : null}
+        {locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null}
       </Card>
 
       <Card>
         <AmountField
-          label="Amount"
+          label={t("Amount")}
           value={amountText}
           onChangeText={setAmount}
           onBlur={() => setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "")}
@@ -256,45 +257,45 @@ export function DebtEditorModal({
         <Text style={common.hint}>
           {draft.kind === "deferred"
             ? theyOwe
-              ? `Nothing moves now. When they pay, ${formatVnd(draft.amount)} is saved as income.`
-              : `Nothing moves now. When you pay, ${formatVnd(draft.amount)} is saved as an expense.`
+              ? t("Nothing moves now. When they pay, {{amount}} is saved as income.", { amount: formatVnd(draft.amount) })
+              : t("Nothing moves now. When you pay, {{amount}} is saved as an expense.", { amount: formatVnd(draft.amount) })
             : theyOwe
-              ? `${formatVnd(draft.amount)} leaves your account now. Not counted as expense.`
-              : `${formatVnd(draft.amount)} comes into your account now. Not counted as income.`}
+              ? t("{{amount}} leaves your account now. Not counted as expense.", { amount: formatVnd(draft.amount) })
+              : t("{{amount}} comes into your account now. Not counted as income.", { amount: formatVnd(draft.amount) })}
         </Text>
 
         {draft.kind === "deferred" ? (
           categoryOptions.length > 0 ? (
-            <SelectButton title="Category (what it was for)" options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} />
+            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} />
           ) : (
-            <Field label="Category (what it was for)" value={draft.category} onChangeText={(category) => onChange({ ...draft, category })} />
+            <Field label={t("Category (what it was for)")} value={draft.category} onChangeText={(category) => onChange({ ...draft, category })} />
           )
         ) : (
-          <SelectButton title="Account" options={accountOptions} value={draft.account || accountOptions[0]} onChange={(account) => onChange({ ...draft, account })} />
+          <SelectButton title={t("Account")} options={accountOptions} value={draft.account || accountOptions[0]} onChange={(account) => onChange({ ...draft, account })} />
         )}
       </Card>
 
       <Card>
-        <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder="Lunch, tickets, rent..." />
+        <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Lunch, tickets, rent...")} />
         <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
-        <Text style={common.fieldLabel}>Date</Text>
-        <ChipGroup options={["today", "yesterday", "pick"] as DateChoice[]} value={dateChoice} onChange={pickDate} label={(choice) => (choice === "today" ? "Today" : choice === "yesterday" ? "Yesterday" : "Other day")} />
-        {dateChoice === "pick" ? <DateField label="Date" value={draft.date} onChange={(date) => onChange({ ...draft, date })} /> : null}
+        <Text style={common.fieldLabel}>{t("Date")}</Text>
+        <ChipGroup options={["today", "yesterday", "pick"] as DateChoice[]} value={dateChoice} onChange={pickDate} label={(choice) => (choice === "today" ? t("Today") : choice === "yesterday" ? t("Yesterday") : t("Other day"))} />
+        {dateChoice === "pick" ? <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} /> : null}
 
-        <Pressable style={styles.more} onPress={() => setMoreOpen((open) => !open)} accessibilityLabel={moreOpen ? "Hide more options" : "Show more options"}>
-          <Text style={styles.moreText}>More</Text>
+        <Pressable style={styles.more} onPress={() => setMoreOpen((open) => !open)} accessibilityLabel={moreOpen ? t("Hide more options") : t("Show more options")}>
+          <Text style={styles.moreText}>{t("More")}</Text>
           <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.accent} />
         </Pressable>
         {moreOpen ? (
           <>
-            <Text style={common.fieldLabel}>Due date</Text>
+            <Text style={common.fieldLabel}>{t("Due date")}</Text>
             <ChipGroup
               options={["none", "week", "month_end", "month", "pick"] as DueChoice[]}
               value={dueChoice}
               onChange={pickDue}
-              label={(choice) => (choice === "none" ? "None" : choice === "week" ? "1 week" : choice === "month_end" ? "End of month" : choice === "month" ? "1 month" : "Pick")}
+              label={(choice) => (choice === "none" ? t("None") : choice === "week" ? t("1 week") : choice === "month_end" ? t("End of month") : choice === "month" ? t("1 month") : t("Pick"))}
             />
-            {draft.dueDate ? <DateField label="Due date" value={draft.dueDate} onChange={(dueDate) => onChange({ ...draft, dueDate })} /> : null}
+            {draft.dueDate ? <DateField label={t("Due date")} value={draft.dueDate} onChange={(dueDate) => onChange({ ...draft, dueDate })} /> : null}
           </>
         ) : null}
       </Card>

@@ -1,15 +1,30 @@
 import { monthKeyFromDate } from "../data/csv";
+import { currentLanguage, t } from "../i18n";
 import { paletteColor } from "../theme/color";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Plain number in the current language: 300,000 (English) or 300.000 (Vietnamese). */
+export function formatNumber(value: number) {
+  return formatNumberIn(value, currentLanguage());
+}
+
+/** Grouping done by hand (swap , and .) so it does not depend on the phone's Intl data. */
+function formatNumberIn(value: number, language: "en" | "vi") {
+  const english = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value);
+  return language === "vi" ? english.replace(/[,.]/g, (mark) => (mark === "," ? "." : ",")) : english;
+}
+
+/** 300,000 VND in English, 300.000đ in Vietnamese. */
 export function formatVnd(value: number) {
-  const abs = Math.abs(value);
-  const formatted = new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 6
-  }).format(abs);
-  if (value < 0) return `-${formatted} VND`;
-  return `${formatted} VND`;
+  return formatVndIn(value, currentLanguage());
+}
+
+/** formatVnd in a given language (a reminder message follows its template's language). */
+export function formatVndIn(value: number, language: "en" | "vi") {
+  const formatted = formatNumberIn(Math.abs(value), language);
+  const money = language === "vi" ? `${formatted}đ` : `${formatted} VND`;
+  return value < 0 ? `-${money}` : money;
 }
 
 export function formatSignedVnd(value: number) {
@@ -19,25 +34,34 @@ export function formatSignedVnd(value: number) {
 
 /** Signed amount without the currency suffix, for places that label the currency once. */
 export function formatSignedNumber(value: number) {
-  const formatted = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(Math.abs(value));
+  const formatted = formatNumber(Math.abs(value));
   if (value > 0) return `+${formatted}`;
   if (value < 0) return `-${formatted}`;
   return formatted;
 }
 
+/** Short amount for charts and widgets: 1.5M / 300K in English, 1,5tr / 300k in Vietnamese. */
 export function compactVnd(value: number) {
   const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);
-  if (abs >= 1_000_000_000_000) return `${sign}${trim(abs / 1_000_000_000_000)}T`;
-  if (abs >= 1_000_000_000) return `${sign}${trim(abs / 1_000_000_000)}B`;
-  if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;
-  if (abs >= 1_000) return `${sign}${trim(abs / 1_000)}K`;
-  return `${sign}${trim(abs)}`;
+  const vi = currentLanguage() === "vi";
+  const units: [number, string, string][] = [
+    [1_000_000_000_000, "T", " nghìn tỷ"],
+    [1_000_000_000, "B", " tỷ"],
+    [1_000_000, "M", "tr"],
+    [1_000, "K", "k"]
+  ];
+  for (const [size, en, viUnit] of units) {
+    if (abs >= size) return `${sign}${trim(abs / size, vi)}${vi ? viUnit : en}`;
+  }
+  return `${sign}${trim(abs, vi)}`;
 }
 
+/** "Nov 2026" in English, "Th11 2026" in Vietnamese. */
 export function monthLabel(month: string) {
-  if (month === "all") return "All time";
+  if (month === "all") return t("All time");
   const [year, mm] = month.split("-");
+  if (currentLanguage() === "vi") return `Th${Number(mm)} ${year}`;
   return `${MONTH_NAMES[Number(mm) - 1] ?? mm} ${year}`;
 }
 
@@ -50,6 +74,7 @@ export function categoryColor(category: string, palette: string[]) {
   return paletteColor(category, palette);
 }
 
-function trim(value: number) {
-  return value.toFixed(value >= 10 ? 0 : 1).replace(/\.0$/, "");
+function trim(value: number, decimalComma = false) {
+  const text = value.toFixed(value >= 10 ? 0 : 1).replace(/\.0$/, "");
+  return decimalComma ? text.replace(".", ",") : text;
 }

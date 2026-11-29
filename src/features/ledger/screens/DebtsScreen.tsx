@@ -34,6 +34,7 @@ import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
+import { t } from "../../../i18n";
 
 type DebtStatusFilter = "active" | "completed" | "all";
 type DebtDirectionFilter = "all" | DebtDirection;
@@ -255,14 +256,14 @@ export function DebtsScreen({
     <LegacyPaymentAction.Provider value={onAddLegacyToLedger}>
     <View style={common.content}>
       <View style={headerStyles.panel}>
-        <SearchBox value={searchText} onChangeText={setSearchText} placeholder="Search counterparty or note" />
-        <FilterButton label="Filter" value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
+        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search counterparty or note")} />
+        <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
         {selectionMode ? (
           <SelectionToolbar count={selectedDebtIds.length} onClear={() => setSelectedDebtIds([])}>
             {selectedDebts.length === 1 ? (
               <IconButton
                 icon="copy"
-                label="Duplicate debt"
+                label={t("Duplicate debt")}
                 color={colors.accent}
                 style={styles.toolbarButton}
                 onPress={() => {
@@ -274,7 +275,7 @@ export function DebtsScreen({
             {selectedDebts.length === 1 ? (
               <IconButton
                 icon="edit"
-                label="Edit debt"
+                label={t("Edit debt")}
                 color={colors.accent}
                 style={styles.toolbarButton}
                 onPress={() => {
@@ -285,7 +286,7 @@ export function DebtsScreen({
             ) : null}
             <IconButton
               icon="trash"
-              label="Delete selected debts"
+              label={t("Delete selected debts")}
               color={colors.danger}
               style={styles.toolbarButton}
               onPress={() => {
@@ -304,17 +305,17 @@ export function DebtsScreen({
         scrollEventThrottle={100}
       >
         <View style={headerStyles.summaryRow}>
-          <SummaryTile label="People owe me" value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" />
-          <SummaryTile label="I owe them" value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" />
+          <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" />
+          <SummaryTile label={t("I owe them")} value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" />
         </View>
 
         <SectionHeader
-          title={filters.viewMode === "person" ? "By person" : "Debts and loans"}
+          title={filters.viewMode === "person" ? t("By person") : t("Debts and loans")}
           subtitle={`${visibleDebts.length} ${visibleDebts.length === 1 ? "record" : "records"} / ${statusLabel(filters.status).toLowerCase()}`}
         />
         <ListCard>
           {visibleDebts.length === 0 ? (
-            <EmptyState variant="debts" title="No matching debts" text="Lend or borrow from the add button, or change the filters." />
+            <EmptyState variant="debts" title={t("No matching debts")} text={t("Lend or borrow from the add button, or change the filters.")} />
           ) : null}
           {filters.viewMode === "person"
             ? visibleGroups.map((group, index) => (
@@ -369,15 +370,15 @@ export function DebtsScreen({
 
       <BottomSheetModal
         visible={Boolean(paymentDraft)}
-        title="Debt details"
+        title={t("Debt details")}
         onClose={onClosePayment}
         footer={
           selectedPaymentDebt?.status === "settled" && !paymentDraft?.id ? (
-            <SecondaryButton icon="close" text="Close" onPress={onClosePayment} />
+            <SecondaryButton icon="close" text={t("Close")} onPress={onClosePayment} />
           ) : (
             <>
-              <SecondaryButton icon="close" text="Cancel" onPress={onClosePayment} />
-              <PrimaryButton icon="check" text="Save payment" onPress={onSavePayment} disabled={busy || !paymentDraft?.amount} />
+              <SecondaryButton icon="close" text={t("Cancel")} onPress={onClosePayment} />
+              <PrimaryButton icon="check" text={t("Save payment")} onPress={onSavePayment} disabled={busy || !paymentDraft?.amount} />
             </>
           )
         }
@@ -395,29 +396,29 @@ export function DebtsScreen({
               />
               <View style={common.flex}>
                 <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
-                <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? "They owe you" : "You owe them"}</Text>
+                <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? t("They owe you") : t("You owe them")}</Text>
               </View>
               {selectedPaymentDebt.direction === "they_owe_me" && selectedPaymentDebt.remainingAmount > 0 ? (
                 <IconButton icon="bell" label={`Remind ${selectedPaymentDebt.counterpartyName}`} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
               ) : null}
             </View>
             <View>
-              <DetailRow label="Principal" value={formatVnd(selectedPaymentDebt.principal)} />
-              <DetailRow label="Paid" value={formatVnd(selectedPaymentDebt.paidAmount)} />
+              <DetailRow label={t("Principal")} value={formatVnd(selectedPaymentDebt.principal)} />
+              <DetailRow label={t("Paid")} value={formatVnd(selectedPaymentDebt.paidAmount)} />
               <DetailRow
-                label="Remaining"
+                label={t("Remaining")}
                 value={formatVnd(selectedPaymentDebt.remainingAmount)}
                 valueStyle={selectedPaymentDebt.direction === "they_owe_me" ? common.amountDebtReceivable : common.amountDebtPayable}
               />
-              <DetailRow label="Status" value={statusLabelFromDebt(selectedPaymentDebt.status)} />
-              <DetailRow label="Start date" value={selectedPaymentDebt.date} />
-              <DetailRow label="Due date" value={selectedPaymentDebt.dueDate || "-"} />
-              <DetailRow label="Note" value={selectedPaymentDebt.note || "-"} />
+              <DetailRow label={t("Status")} value={statusLabelFromDebt(selectedPaymentDebt.status)} />
+              <DetailRow label={t("Start date")} value={selectedPaymentDebt.date} />
+              <DetailRow label={t("Due date")} value={selectedPaymentDebt.dueDate || "-"} />
+              <DetailRow label={t("Note")} value={selectedPaymentDebt.note || "-"} />
             </View>
             {selectedPaymentDebt.status !== "settled" || paymentDraft.id ? (
               <>
                 <AmountField
-                  label="Payment amount"
+                  label={t("Payment amount")}
                   value={paymentAmountText}
                   sign={<Icon name={debtPaymentArrowIcon(selectedPaymentDebt)} size={18} color={debtTone(theme, selectedPaymentDebt)} />}
                   onChangeText={(value) => {
@@ -431,14 +432,14 @@ export function DebtsScreen({
                     onPaymentChange({ ...paymentDraft, amount });
                   }}
                 />
-                <DateField label="Date" value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
-                <Field label="Note" value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
+                <DateField label={t("Date")} value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
+                <Field label={t("Note")} value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
-                <Field label="Account" value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
+                <Field label={t("Account")} value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
                 <Text style={common.hint}>
                   {selectedPaymentDebt?.kind === "deferred"
-                    ? `Saved in your ledger as ${selectedPaymentDebt.direction === "they_owe_me" ? "income" : "expense"} / ${selectedPaymentDebt.category ?? "Other"} on this date.`
-                    : "Saved in your ledger as debt money: it moves this account, but is not income or expense."}
+                    ? t(selectedPaymentDebt.direction === "they_owe_me" ? "Saved in your ledger as income / {{category}} on this date." : "Saved in your ledger as expense / {{category}} on this date.", { category: selectedPaymentDebt.category ?? "Other" })
+                    : t("Saved in your ledger as debt money: it moves this account, but is not income or expense.")}
                 </Text>
               </>
             ) : null}
@@ -486,7 +487,7 @@ function DebtRow({
   const theme = useTheme();
   const tone = debtTone(theme, debt);
   const progress = debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0;
-  const metaParts = [debt.note || null, debt.direction === "they_owe_me" ? "Owes me" : "I owe them", statusLabelFromDebt(debt.status), debt.dueDate || "No due date"].filter(Boolean);
+  const metaParts = [debt.note || null, debt.direction === "they_owe_me" ? t("Owes me") : t("I owe them"), statusLabelFromDebt(debt.status), debt.dueDate || t("No due date")].filter(Boolean);
   return (
     <View style={[!last && !nested && styles.rowDivider, nested && !last && styles.nestedDivider]}>
       <Pressable
@@ -509,7 +510,7 @@ function DebtRow({
           <ProgressBar ratio={progress} color={tone} style={styles.progress} />
           {!selectionMode && debt.remainingAmount > 0 ? (
             <Pressable
-              accessibilityLabel={`${debt.direction === "they_owe_me" ? "Collect all" : "Pay all"}. Long press to pay part.`}
+              accessibilityLabel={`${debt.direction === "they_owe_me" ? t("Collect all") : t("Pay all")}. ${t("Long press to pay part.")}`}
               style={({ pressed }) => [styles.settlePill, { borderColor: tone }, pressed && styles.pressed]}
               onPress={(event) => {
                 event.stopPropagation();
@@ -521,12 +522,12 @@ function DebtRow({
               }}
             >
               <Icon name="check" size={13} color={tone} />
-              <Text style={[styles.settlePillText, { color: tone }]}>{debt.direction === "they_owe_me" ? "Collect all" : "Pay all"}</Text>
+              <Text style={[styles.settlePillText, { color: tone }]}>{debt.direction === "they_owe_me" ? t("Collect all") : t("Pay all")}</Text>
             </Pressable>
           ) : null}
         </View>
         <Pressable
-          accessibilityLabel={expanded ? "Hide payment history" : "Show payment history"}
+          accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
           hitSlop={6}
           style={styles.expandButton}
           onPress={(event) => {
@@ -592,8 +593,12 @@ function CounterpartyDebtGroupRow({
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
   const metaParts = hasBothDirections
-    ? [`Owed ${compactVnd(group.receivable)}`, `I owe ${compactVnd(group.payable)}`, `${group.activeCount} active`]
-    : [`${group.debts.length} debts`, `${group.activeCount} active`, group.completedCount > 0 ? `${group.completedCount} completed` : null].filter(Boolean);
+    ? [t("Owed {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
+    : [
+        t("{{count}} debts", { count: group.debts.length }),
+        t("{{count}} active", { count: group.activeCount }),
+        group.completedCount > 0 ? t("{{count}} completed", { count: group.completedCount }) : null
+      ].filter(Boolean);
 
   return (
     <View style={!last && styles.rowDivider}>
@@ -625,7 +630,7 @@ function CounterpartyDebtGroupRow({
         </View>
         {!selectionMode ? (
           <Pressable
-            accessibilityLabel={`New debt with ${group.counterpartyName}`}
+            accessibilityLabel={t("New debt with {{name}}", { name: group.counterpartyName })}
             hitSlop={6}
             style={styles.expandButton}
             onPress={(event) => {
@@ -651,7 +656,7 @@ function CounterpartyDebtGroupRow({
         ) : null}
         {!selectionMode && openDebts.length > 0 ? (
           <Pressable
-            accessibilityLabel={`Settle with ${group.counterpartyName}`}
+            accessibilityLabel={t("Settle with {{name}}", { name: group.counterpartyName })}
             hitSlop={6}
             style={styles.expandButton}
             onPress={(event) => {
@@ -721,7 +726,7 @@ function DebtPaymentHistoryList({
   const common = useCommonStyles();
   const { colors } = useTheme();
   if (payments.length === 0) {
-    return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>No payment history.</Text>;
+    return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>{t("No payment history.")}</Text>;
   }
   const color = colors.debtReceivable;
   const addToLedger = useContext(LegacyPaymentAction);
@@ -734,17 +739,17 @@ function DebtPaymentHistoryList({
           </View>
           <View style={common.flex}>
             <Text style={styles.rowTitle} numberOfLines={2}>
-              {payment.note || "Payment"}
+              {payment.note || t("Payment")}
             </Text>
             <Text style={styles.rowMeta} numberOfLines={1}>
-              {payment.date} / {payment.account} / {payment.legacy ? "Legacy, not in ledger" : "In ledger"}
+              {payment.date} / {payment.account} / {payment.legacy ? t("Legacy, not in ledger") : t("In ledger")}
             </Text>
           </View>
           <View style={styles.historyEnd}>
             <Text style={[common.amountNeutral, { color }]}>{formatVnd(payment.amount)}</Text>
             {payment.legacy ? (
               <Pressable
-                accessibilityLabel="Add this old payment to the ledger"
+                accessibilityLabel={t("Add this old payment to the ledger")}
                 style={[styles.settlePill, { borderColor: colors.accent, marginTop: 4 }]}
                 onPress={(event) => {
                   event.stopPropagation();
@@ -752,7 +757,7 @@ function DebtPaymentHistoryList({
                 }}
               >
                 <Icon name="add" size={12} color={colors.accent} />
-                <Text style={[styles.settlePillText, { color: colors.accent }]}>Add to ledger</Text>
+                <Text style={[styles.settlePillText, { color: colors.accent }]}>{t("Add to ledger")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -778,37 +783,37 @@ function DebtFilterSheet({
   return (
     <BottomSheetModal
       visible={visible}
-      title="Debt filters"
+      title={t("Debt filters")}
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="filter-reset" text="Reset" onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
-          <PrimaryButton icon="check" text="Apply filters" onPress={onApply} />
+          <SecondaryButton icon="filter-reset" text={t("Reset")} onPress={() => onChange(DEFAULT_DEBT_FILTERS)} />
+          <PrimaryButton icon="check" text={t("Apply filters")} onPress={onApply} />
         </>
       }
     >
       <SegmentedControl
-        title="View"
+        title={t("View")}
         options={VIEW_MODE_OPTIONS}
         value={filters.viewMode}
         onChange={(viewMode) => onChange({ ...filters, viewMode })}
         label={viewModeLabel}
       />
       <SegmentedControl
-        title="Status"
+        title={t("Status")}
         options={STATUS_OPTIONS}
         value={filters.status}
         onChange={(status) => onChange({ ...filters, status })}
         label={statusLabel}
       />
       <SegmentedControl
-        title="Direction"
+        title={t("Direction")}
         options={DIRECTION_OPTIONS}
         value={filters.direction}
         onChange={(direction) => onChange({ ...filters, direction })}
         label={directionLabel}
       />
-      <SelectButton title="Sort by" options={SORT_OPTIONS} value={filters.sort} onChange={(sort) => onChange({ ...filters, sort })} label={sortLabel} />
+      <SelectButton title={t("Sort by")} options={SORT_OPTIONS} value={filters.sort} onChange={(sort) => onChange({ ...filters, sort })} label={sortLabel} />
     </BottomSheetModal>
   );
 }
@@ -826,33 +831,33 @@ function debtPaymentArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" 
 }
 
 function statusLabel(status: DebtStatusFilter) {
-  if (status === "active") return "Active";
-  if (status === "completed") return "Completed";
-  return "All";
+  if (status === "active") return t("Active");
+  if (status === "completed") return t("Completed");
+  return t("All");
 }
 
 function statusLabelFromDebt(status: DebtStatus) {
-  if (status === "settled") return "Completed";
-  if (status === "partial") return "Partial";
-  return "Open";
+  if (status === "settled") return t("Completed");
+  if (status === "partial") return t("Partial");
+  return t("Open");
 }
 
 function directionLabel(direction: DebtDirectionFilter) {
-  if (direction === "they_owe_me") return "People owe me";
-  if (direction === "i_owe_them") return "I owe them";
-  return "All directions";
+  if (direction === "they_owe_me") return t("People owe me");
+  if (direction === "i_owe_them") return t("I owe them");
+  return t("All directions");
 }
 
 function viewModeLabel(viewMode: DebtViewMode) {
-  return viewMode === "person" ? "By person" : "By debt";
+  return viewMode === "person" ? t("By person") : t("By debt");
 }
 
 function sortLabel(sort: DebtSort) {
-  if (sort === "createdDesc") return "Created newest";
-  if (sort === "principalDesc") return "Principal high to low";
-  if (sort === "remainingDesc") return "Remaining high to low";
-  if (sort === "dueAsc") return "Due date nearest";
-  return "Updated newest";
+  if (sort === "createdDesc") return t("Created newest");
+  if (sort === "principalDesc") return t("Principal high to low");
+  if (sort === "remainingDesc") return t("Remaining high to low");
+  if (sort === "dueAsc") return t("Due date nearest");
+  return t("Updated newest");
 }
 
 const useStyles = makeStyles((t) => {

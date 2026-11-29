@@ -5,6 +5,7 @@ import { Transaction } from "../../../domain/types";
 import { BottomSheetModal, CategoryIcon, DangerButton, DetailRow, Pill, PrimaryButton, useAmountStyle, useCommonStyles } from "../../../shared/components";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type TransactionDetailsModalProps = {
   transaction: Transaction | null;
@@ -31,12 +32,12 @@ export function TransactionDetailsModal({ transaction, onClose, onEdit, onDelete
   return (
     <BottomSheetModal
       visible={Boolean(transaction)}
-      title="Transaction details"
+      title={t("Transaction details")}
       onClose={onClose}
       footer={
         <>
-          <DangerButton icon="trash" text="Delete" onPress={() => onDelete(transaction)} />
-          <PrimaryButton icon="edit" text="Edit" onPress={() => onEdit(transaction)} />
+          <DangerButton icon="trash" text={t("Delete")} onPress={() => onDelete(transaction)} />
+          <PrimaryButton icon="edit" text={t("Edit")} onPress={() => onEdit(transaction)} />
         </>
       }
     >
@@ -46,20 +47,20 @@ export function TransactionDetailsModal({ transaction, onClose, onEdit, onDelete
           <Text style={styles.title}>{transaction.note}</Text>
           <Text style={[amountStyle(amountTone), styles.amount]}>{formatSignedVnd(transaction.amount)}</Text>
           <View style={styles.pills}>
-            {transaction.important ? <Pill text="Important" icon="star-filled" color={colors.warning} background={colors.warningSoft} /> : null}
-            {transaction.excludeReport ? <Pill text="Excluded" icon="minus-circle" color={colors.subtle} background={colors.neutralSoft} /> : null}
+            {transaction.important ? <Pill text={t("Important")} icon="star-filled" color={colors.warning} background={colors.warningSoft} /> : null}
+            {transaction.excludeReport ? <Pill text={t("Excluded")} icon="minus-circle" color={colors.subtle} background={colors.neutralSoft} /> : null}
           </View>
         </View>
       </View>
       <View>
-        <DetailRow label="Date" value={transaction.date} />
-        <DetailRow label="Category" value={transaction.category} />
-        <DetailRow label="Report group" value={REPORT_GROUP_LABEL[transaction.reportGroup]} />
-        <DetailRow label="Account" value={transaction.account} />
-        <DetailRow label="Currency" value={transaction.currency} />
-        <DetailRow label="Event" value={transaction.event || "-"} />
-        <DetailRow label="Exclude report" value={transaction.excludeReport ? "Yes" : "No"} />
-        <DetailRow label="Important" value={transaction.important ? "Yes" : "No"} />
+        <DetailRow label={t("Date")} value={transaction.date} />
+        <DetailRow label={t("Category")} value={transaction.category} />
+        <DetailRow label={t("Report group")} value={t(REPORT_GROUP_LABEL[transaction.reportGroup])} />
+        <DetailRow label={t("Account")} value={transaction.account} />
+        <DetailRow label={t("Currency")} value={transaction.currency} />
+        <DetailRow label={t("Event")} value={transaction.event || "-"} />
+        <DetailRow label={t("Exclude report")} value={transaction.excludeReport ? t("Yes") : t("No")} />
+        <DetailRow label={t("Important")} value={transaction.important ? t("Yes") : t("No")} />
       </View>
     </BottomSheetModal>
   );

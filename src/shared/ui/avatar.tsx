@@ -6,6 +6,7 @@ import { makeStyles, useTheme, useThemeController } from "../../theme";
 import { AVATAR_PRESETS, findAvatarPreset, PresetAvatarArt } from "../../theme/avatars";
 import { Icon } from "../icons/Icon";
 import { GhostButton, SecondaryButton } from "./buttons";
+import { t } from "../../i18n";
 
 /**
  * Profile avatar. The saved value is "" (the theme's own avatar),
@@ -112,7 +113,7 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (va
       if (result.canceled || !result.assets[0]) return;
       onChange(keepPhoto(result.assets[0].uri));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Cannot open the photo library");
+      setError(cause instanceof Error ? cause.message : t("Cannot open the photo library"));
     }
   };
 
@@ -123,12 +124,12 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (va
           <AvatarImage value={value} size={88} />
         </View>
         <View style={styles.actions}>
-          <GhostButton icon="image" text="From phone" onPress={pickPhoto} />
-          <SecondaryButton icon="refresh" text="Theme default" onPress={() => onChange("")} disabled={value === ""} />
+          <GhostButton icon="image" text={t("From phone")} onPress={pickPhoto} />
+          <SecondaryButton icon="refresh" text={t("Theme default")} onPress={() => onChange("")} disabled={value === ""} />
         </View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </View>
-      <Text style={styles.sectionLabel}>Or pick one</Text>
+      <Text style={styles.sectionLabel}>{t("Or pick one")}</Text>
       <View style={styles.grid}>
         {AVATAR_PRESETS.map((preset) => {
           const id = `${PRESET_PREFIX}${preset.id}`;
@@ -137,7 +138,7 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (va
             <Pressable
               key={preset.id}
               accessibilityRole="radio"
-              accessibilityLabel={preset.name}
+              accessibilityLabel={t(preset.name)}
               accessibilityState={{ selected: active }}
               style={[styles.cell, active && styles.cellActive]}
               onPress={() => onChange(id)}

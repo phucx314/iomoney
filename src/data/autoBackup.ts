@@ -8,6 +8,7 @@ import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, impor
 import { buildNativeCsv } from "./nativeBackup";
 import { createNotification } from "./notificationRepository";
 import { importNativeTransactionsInside } from "./transactionsRepository";
+import { t } from "../i18n";
 
 /**
  * Daily CSV backup into a folder the user picks (Android: Storage Access Framework, so
@@ -114,7 +115,7 @@ export function folderLabel(uri: string) {
   const decoded = decodeURIComponent(uri);
   const tree = decoded.split("/tree/").pop() ?? decoded;
   const path = tree.includes(":") ? tree.slice(tree.indexOf(":") + 1) : tree;
-  return path.replace(/\/document\/.*$/, "") || "Selected folder";
+  return path.replace(/\/document\/.*$/, "") || t("Selected folder");
 }
 
 export async function setAutoBackupEnabled(enabled: boolean) {
@@ -169,19 +170,19 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
   const now = new Date();
   const runningAt = await getSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt);
   if (kind === "auto" && runningAt && now.getTime() - Date.parse(runningAt) < LOCK_MS) {
-    return { at: now.toISOString(), status: "skipped", message: "Another backup is running.", recordCount: 0 };
+    return { at: now.toISOString(), status: "skipped", message: t("Another backup is running."), recordCount: 0 };
   }
   await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, now.toISOString());
   try {
     const stamp = await dataStamp(db);
     if (kind === "auto" && stamp === (await getSettingInside(db, AUTO_BACKUP_SETTINGS.lastStamp))) {
-      const status: BackupRunStatus = { at: now.toISOString(), status: "no_changes", message: "No changes since the last backup.", recordCount: 0 };
+      const status: BackupRunStatus = { at: now.toISOString(), status: "no_changes", message: t("No changes since the last backup."), recordCount: 0 };
       await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastSuccessDate, localDateKey(now));
       await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastStatus, JSON.stringify(status));
       return status;
     }
     const dirUri = await getSettingInside(db, AUTO_BACKUP_SETTINGS.dirUri);
-    if (!dirUri) return await recordFailure(db, kind, "No backup folder chosen.", now);
+    if (!dirUri) return await recordFailure(db, kind, t("No backup folder chosen."), now);
     const result = await writeBackupFile(db, dirUri, kind, note, now);
     if (!result.ok) return await recordFailure(db, kind, result.message, now);
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastStamp, stamp);
@@ -191,7 +192,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
     await pruneOldBackups(db, dirUri);
     return status;
   } catch (error) {
-    return recordFailure(db, kind, error instanceof Error ? error.message : "Backup failed.", now);
+    return recordFailure(db, kind, error instanceof Error ? error.message : t("Backup failed."), now);
   } finally {
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, "");
   }
@@ -202,12 +203,12 @@ async function writeBackupFile(db: Db, dirUri: string, kind: BackupKind, note: s
   try {
     const { csv, recordCount } = await buildNativeCsv();
     const directory = new Directory(dirUri);
-    if (!directory.exists) return { ok: false as const, message: "Lost access to the backup folder. Choose it again." };
+    if (!directory.exists) return { ok: false as const, message: t("Lost access to the backup folder. Choose it again.") };
     file = directory.createFile(backupFileName(now), "text/csv");
     file.write(csv);
     const expected = utf8Length(csv);
     const size = new File(file.uri).size ?? 0;
-    if (size !== expected) throw new Error(`Backup file is ${size} bytes, expected ${expected}.`);
+    if (size !== expected) throw new Error(t("Backup file is {{size}} bytes, expected {{expected}}.", { size, expected }));
     // SAF may rename a clash to "name (1).csv": record the real name.
     const filename = file.name;
     await db.runAsync(
@@ -235,15 +236,15 @@ async function recordFailure(db: Db, kind: BackupKind, message: string, now: Dat
   const status: BackupRunStatus = { at: now.toISOString(), status: "error", message, recordCount: 0 };
   await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastStatus, JSON.stringify(status));
   // Errors are kept as an in-app warning; a successful backup never notifies.
-  await createNotification({ type: "warning", message: `Backup failed: ${message}` });
+  await createNotification({ type: "warning", message: t("Backup failed: {{reason}}", { reason: message }) });
   return status;
 }
 
 function describeWriteError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  if (/permission|security|denied/i.test(message)) return "Lost access to the backup folder. Choose it again.";
-  if (/space|ENOSPC|full/i.test(message)) return "Not enough storage space.";
-  return message || "Could not write the backup file.";
+  if (/permission|security|denied/i.test(message)) return t("Lost access to the backup folder. Choose it again.");
+  if (/space|ENOSPC|full/i.test(message)) return t("Not enough storage space.");
+  return message || t("Could not write the backup file.");
 }
 
 /**
@@ -315,7 +316,7 @@ export async function listBackups(limit = 60): Promise<Array<BackupSnapshot & { 
 export async function moveLegacySnapshotsToFolder() {
   const db = await database();
   const dirUri = await getSettingInside(db, AUTO_BACKUP_SETTINGS.dirUri);
-  if (!dirUri) throw new Error("Choose a backup folder first.");
+  if (!dirUri) throw new Error(t("Choose a backup folder first."));
   const rows = await db.getAllAsync<{ id: number; filename: string; uri: string; created_at: string }>(
     "SELECT id, filename, uri, created_at FROM backup_snapshots WHERE deleted_at IS NULL AND dir_uri IS NULL AND status = 'ok' ORDER BY created_at"
   );
@@ -403,13 +404,13 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
   const version = iomoneyCsvVersion(text);
   const parsed = parseIOMoneyCsv(text);
   if (!version || (parsed.rows.length === 0 && parsed.debts.length === 0)) {
-    throw new Error(parsed.invalidRows[0]?.reason ?? "This file has no IOMoney data.");
+    throw new Error(parsed.invalidRows[0]?.reason ?? t("This file has no IOMoney data."));
   }
   if (parsed.invalidRows.length > 0 && !options.acceptInvalidRows) {
-    throw new Error(`${parsed.invalidRows.length} rows cannot be read. Confirm to restore without them.`);
+    throw new Error(t("{{count}} rows cannot be read. Confirm to restore without them.", { count: parsed.invalidRows.length }));
   }
-  const safety = await runBackup("pre_restore", "Before restore");
-  if (safety.status !== "ok") throw new Error(`Could not back up the current data first (${safety.message}). Nothing was changed.`);
+  const safety = await runBackup("pre_restore", t("Before restore"));
+  if (safety.status !== "ok") throw new Error(t("Could not back up the current data first ({{reason}}). Nothing was changed.", { reason: safety.message }));
 
   const db = await database();
   await db.withTransactionAsync(async () => {
@@ -427,7 +428,7 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);
     for (const category of parsed.categoryMetadata) await upsertCategoryMetadataInside(db, category.name, category.icon, category.defaultReportGroup);
-    if (result.invalidRows.length > 0 && result.inserted === 0) throw new Error("The backup could not be read. Nothing was changed.");
+    if (result.invalidRows.length > 0 && result.inserted === 0) throw new Error(t("The backup could not be read. Nothing was changed."));
     // A file from before the debt rework: every debt comes in as "cash", so ask about each
     // one again, exactly as the migration does for old data.
     if (Number(version) < 5) {

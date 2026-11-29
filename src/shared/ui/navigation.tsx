@@ -6,6 +6,7 @@ import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { UserAvatar } from "./avatar";
 import { FrostedFill } from "./frosted";
+import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -132,12 +133,12 @@ export function TabBar({
     <View style={[styles.tabBar, { paddingBottom: Math.max(space.md, bottomInset) }]} pointerEvents="box-none">
       <View style={styles.tabPill}>
         <FrostedFill intensity={50} live />
-        <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label="Home" />
-        <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label="Ledger" />
-        <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label="Debts" />
-        <TabButton tab="smartNotes" current={tab} setTab={setTab} icon="sprout" label="Notes" />
+        <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label={t("Home")} />
+        <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label={t("Ledger")} />
+        <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label={t("Debts")} />
+        <TabButton tab="smartNotes" current={tab} setTab={setTab} icon="sprout" label={t("Notes")} />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={addOpen ? "Close add menu" : "Open add menu"} style={styles.addButton} onPress={onAdd}>
+      <Pressable accessibilityRole="button" accessibilityLabel={addOpen ? t("Close add menu") : t("Open add menu")} style={styles.addButton} onPress={onAdd}>
         <TabAddIcon open={addOpen} />
       </Pressable>
     </View>
@@ -200,7 +201,7 @@ export function AppHeader({
           <art.HeaderArt width={width} height={sizing.appHeader} />
         </View>
       ) : null}
-      <Pressable accessibilityLabel="Edit profile" style={styles.avatarButton} onPress={onProfile}>
+      <Pressable accessibilityLabel={t("Edit profile")} style={styles.avatarButton} onPress={onProfile}>
         <UserAvatar size={46} />
       </Pressable>
       <View style={styles.greetingBox}>
@@ -208,19 +209,19 @@ export function AppHeader({
           {greetingForNow()}
         </Text>
         <Text style={styles.greetingName} numberOfLines={1}>
-          {displayName || "my friend"}
+          {displayName || t("my friend")}
         </Text>
       </View>
       <View style={styles.headerActions}>
         <View>
-          <IconButton icon="bell" onPress={onNotifications} label="Notifications" bordered />
+          <IconButton icon="bell" onPress={onNotifications} label={t("Notifications")} bordered />
           {unreadCount > 0 ? (
             <View style={styles.badge} pointerEvents="none">
               <Text style={styles.badgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
             </View>
           ) : null}
         </View>
-        <IconButton icon="settings" onPress={onSettings} label="Settings" bordered />
+        <IconButton icon="settings" onPress={onSettings} label={t("Settings")} bordered />
       </View>
     </View>
   );
@@ -228,10 +229,10 @@ export function AppHeader({
 
 function greetingForNow() {
   const hour = new Date().getHours();
-  if (hour < 5) return "Good night,";
-  if (hour < 12) return "Good morning,";
-  if (hour < 18) return "Good afternoon,";
-  return "Good evening,";
+  if (hour < 5) return t("Good night,");
+  if (hour < 12) return t("Good morning,");
+  if (hour < 18) return t("Good afternoon,");
+  return t("Good evening,");
 }
 
 export function SpeedDialAction({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {

@@ -21,6 +21,7 @@ import {
 } from "../../../shared/components";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type SmartNotesScreenProps = {
   notes: SmartNote[];
@@ -127,63 +128,63 @@ export function SmartNotesScreen({
   return (
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
-        {showBack ? <IconButton icon="chevron-left" label="Back" onPress={onBack} bordered /> : null}
+        {showBack ? <IconButton icon="chevron-left" label={t("Back")} onPress={onBack} bordered /> : null}
         <View style={common.flex}>
-          <Text style={styles.title}>Smart Notes</Text>
-          <Text style={common.rowMeta}>Capture first, review later</Text>
+          <Text style={styles.title}>{t("Smart Notes")}</Text>
+          <Text style={common.rowMeta}>{t("Capture first, review later")}</Text>
         </View>
       </View>
 
       <Card>
         <View style={common.field}>
-          <Text style={common.fieldLabel}>Natural note</Text>
+          <Text style={common.fieldLabel}>{t("Natural note")}</Text>
           <TextInput
             value={text}
             onChangeText={onTextChange}
             multiline
             textAlignVertical="top"
             style={styles.composerInput}
-            placeholder="e.g. salary 30M, pho 53k, hotel 3M"
+            placeholder={t("e.g. salary 30M, pho 53k, hotel 3M")}
             placeholderTextColor={colors.placeholder}
           />
         </View>
         <SegmentedControl
-          title="Parser"
+          title={t("Parser")}
           options={PROVIDERS}
           value={settings.provider}
           onChange={(provider) => onSettingsChange({ ...settings, provider })}
-          label={(provider) => (provider === "local" ? "Local" : "Online")}
+          label={(provider) => (provider === "local" ? t("Local") : t("Online"))}
         />
         <SelectButton
-          title="Default account"
+          title={t("Default account")}
           options={accountOptions}
           value={settings.defaultAccount && accounts.includes(settings.defaultAccount) ? settings.defaultAccount : "__first__"}
           onChange={(account) => onSettingsChange({ ...settings, defaultAccount: account === "__first__" ? "" : account })}
-          label={(account) => (account === "__first__" ? "Use first account" : account)}
+          label={(account) => (account === "__first__" ? t("Use first account") : account)}
         />
         {settings.provider === "online" ? (
           <>
-            <Field label="Endpoint" value={settings.endpoint} onChangeText={(endpoint) => onSettingsChange({ ...settings, endpoint })} />
-            <Field label="Model" value={settings.model} onChangeText={(model) => onSettingsChange({ ...settings, model })} />
-            <Field label="API key" value={settings.apiKey} onChangeText={(apiKey) => onSettingsChange({ ...settings, apiKey })} secureTextEntry />
+            <Field label={t("Endpoint")} value={settings.endpoint} onChangeText={(endpoint) => onSettingsChange({ ...settings, endpoint })} />
+            <Field label={t("Model")} value={settings.model} onChangeText={(model) => onSettingsChange({ ...settings, model })} />
+            <Field label={t("API key")} value={settings.apiKey} onChangeText={(apiKey) => onSettingsChange({ ...settings, apiKey })} secureTextEntry />
           </>
         ) : null}
         <View style={styles.composerActions}>
-          {editingNoteId ? <SecondaryButton icon="close" text="Cancel edit" onPress={onCancelEdit} disabled={busy} /> : null}
-          <PrimaryButton icon="sparkles" text={editingNoteId ? "Update note" : "Parse and save note"} onPress={onParse} disabled={busy || !text.trim()} />
+          {editingNoteId ? <SecondaryButton icon="close" text={t("Cancel edit")} onPress={onCancelEdit} disabled={busy} /> : null}
+          <PrimaryButton icon="sparkles" text={editingNoteId ? t("Update note") : t("Parse and save note")} onPress={onParse} disabled={busy || !text.trim()} />
         </View>
       </Card>
 
       <StatRow style={common.spaced}>
-        <StatTile label="Notes" value={String(notes.length)} />
-        <StatTile label="Pending" value={String(pendingDrafts)} color={pendingDrafts > 0 ? colors.highlight : undefined} />
-        <StatTile label="Duplicates" value={String(duplicateNotes)} color={duplicateNotes > 0 ? colors.warning : undefined} />
+        <StatTile label={t("Notes")} value={String(notes.length)} />
+        <StatTile label={t("Pending")} value={String(pendingDrafts)} color={pendingDrafts > 0 ? colors.highlight : undefined} />
+        <StatTile label={t("Duplicates")} value={String(duplicateNotes)} color={duplicateNotes > 0 ? colors.warning : undefined} />
       </StatRow>
 
-      <SectionHeader title="Inbox" subtitle={pendingDrafts > 0 ? `${pendingDrafts} drafts waiting for review` : undefined} />
+      <SectionHeader title={t("Inbox")} subtitle={pendingDrafts > 0 ? t("{{count}} drafts waiting for review", { count: pendingDrafts }) : undefined} />
       {notes.length === 0 ? (
         <Card>
-          <EmptyState variant="notes" title="No smart notes yet" text="Write what you spent in plain words above. Drafts will sprout here for review." />
+          <EmptyState variant="notes" title={t("No smart notes yet")} text={t("Write what you spent in plain words above. Drafts will sprout here for review.")} />
         </Card>
       ) : (
         <View style={styles.inbox}>
@@ -238,7 +239,7 @@ function SmartNoteCard({
             {draftTitle || note.content}
           </Text>
           <Text style={common.rowMeta}>
-            {note.parserProvider === "online" ? note.parserModel || "Online parser" : "Local parser"} / {note.convertedCount}/{note.parsedCount} converted
+            {note.parserProvider === "online" ? note.parserModel || t("Online parser") : t("Local parser")} / {t("{{done}}/{{total}} converted", { done: note.convertedCount, total: note.parsedCount })}
           </Text>
           <Text style={styles.raw} numberOfLines={2}>
             {note.content}
@@ -247,15 +248,15 @@ function SmartNoteCard({
         <StatusPill status={note.status} pendingCount={pendingCount} />
       </View>
       <View style={styles.manageRow}>
-        <ManageButton icon="edit" text="Edit raw" color={colors.accent} onPress={() => onEditNote(note)} />
-        <ManageButton icon="trash" text="Delete" color={colors.muted} onPress={() => onSoftDeleteNote(note)} />
-        <ManageButton icon="trash-forever" text="Hard delete" color={colors.danger} onPress={() => onHardDeleteNote(note)} />
+        <ManageButton icon="edit" text={t("Edit raw")} color={colors.accent} onPress={() => onEditNote(note)} />
+        <ManageButton icon="trash" text={t("Delete")} color={colors.muted} onPress={() => onSoftDeleteNote(note)} />
+        <ManageButton icon="trash-forever" text={t("Hard delete")} color={colors.danger} onPress={() => onHardDeleteNote(note)} />
       </View>
       {note.duplicateCount > 0 ? (
         <View style={styles.warningRow}>
           <Icon name="copy" size={16} color={colors.warning} />
           <Text style={styles.warningText}>
-            Similar raw note exists {note.duplicateCount} time{note.duplicateCount === 1 ? "" : "s"}.
+            {t("Similar raw note exists {{count}} times.", { count: note.duplicateCount })}
           </Text>
         </View>
       ) : null}
@@ -273,7 +274,7 @@ function SmartNoteCard({
       </View>
       {pendingCount > 0 ? (
         <View style={styles.composerActions}>
-          <SecondaryButton icon="check-done" text="Ignore remaining" onPress={() => onIgnoreNote(note)} />
+          <SecondaryButton icon="check-done" text={t("Ignore remaining")} onPress={() => onIgnoreNote(note)} />
         </View>
       ) : null}
     </Card>
@@ -305,7 +306,7 @@ function DraftRow({ draft, last, onReview, onAccept, onIgnore }: { draft: SmartN
           {draft.duplicateCount > 0 ? <Icon name="copy" size={14} color={colors.warning} /> : null}
         </View>
         <Text style={common.rowMeta} numberOfLines={1}>
-          {draft.payload.date} / {draft.payload.category} / {REPORT_GROUP_LABEL[draft.payload.reportGroup]}
+          {draft.payload.date} / {draft.payload.category} / {t(REPORT_GROUP_LABEL[draft.payload.reportGroup])}
         </Text>
         {draft.duplicateCount > 0 ? (
           <Text style={styles.duplicate}>
@@ -316,8 +317,8 @@ function DraftRow({ draft, last, onReview, onAccept, onIgnore }: { draft: SmartN
       <Text style={draft.payload.amount >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(draft.payload.amount)}</Text>
       {pending ? (
         <View style={styles.draftActions}>
-          <IconButton icon="check" label="Accept draft" color={colors.accent} size={17} style={styles.draftButton} onPress={onAccept} />
-          <IconButton icon="minus-circle" label="Ignore draft" color={colors.muted} size={17} style={styles.draftButton} onPress={onIgnore} />
+          <IconButton icon="check" label={t("Accept draft")} color={colors.accent} size={17} style={styles.draftButton} onPress={onAccept} />
+          <IconButton icon="minus-circle" label={t("Ignore draft")} color={colors.muted} size={17} style={styles.draftButton} onPress={onIgnore} />
         </View>
       ) : (
         <Icon name={draft.status === "converted" ? "check-circle" : "minus-circle"} size={18} color={draft.status === "converted" ? colors.accent : colors.muted} />
@@ -328,8 +329,8 @@ function DraftRow({ draft, last, onReview, onAccept, onIgnore }: { draft: SmartN
 
 function StatusPill({ status, pendingCount }: { status: SmartNote["status"]; pendingCount: number }) {
   const { colors } = useTheme();
-  if (status === "converted") return <Pill text="Done" icon="check" color={colors.income} background={colors.incomeSoft} />;
-  if (status === "ignored") return <Pill text="Ignored" color={colors.muted} background={colors.neutralSoft} />;
+  if (status === "converted") return <Pill text={t("Done")} icon="check" color={colors.income} background={colors.incomeSoft} />;
+  if (status === "ignored") return <Pill text={t("Ignored")} color={colors.muted} background={colors.neutralSoft} />;
   if (pendingCount > 0) return <Pill text={`${pendingCount} pending`} icon="sprout" color={colors.highlight} background={colors.highlightSoft} />;
-  return <Pill text="Parsed" color={colors.sync} background={colors.syncSoft} />;
+  return <Pill text={t("Parsed")} color={colors.sync} background={colors.syncSoft} />;
 }

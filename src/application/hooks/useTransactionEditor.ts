@@ -3,6 +3,7 @@ import { isDdMmYyyy } from "../../data/csv";
 import { createRecurringRule, deleteTransaction, makeBlankTransaction, todayCsvDate, upsertTransaction } from "../../data/db";
 import { AppNotificationTargetType, RecurrenceDraft, Transaction, TransactionInput } from "../../domain/types";
 import { ConfirmDialogState } from "../confirmDialog";
+import { t } from "../../i18n";
 
 const DEFAULT_RECURRENCE: RecurrenceDraft = {
   enabled: false,
@@ -80,10 +81,10 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
     }
 
     requestConfirmation({
-      title: "Discard changes?",
-      message: "This transaction has unsaved changes.",
-      confirmText: "Discard",
-      cancelText: "Keep editing",
+      title: t("Discard changes?"),
+      message: t("This transaction has unsaved changes."),
+      confirmText: t("Discard"),
+      cancelText: t("Keep editing"),
       destructive: true,
       onConfirm: closeEditor
     });
@@ -92,15 +93,15 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
   const saveDraft = async () => {
     if (!draft) return;
     if (!draft.note.trim()) {
-      notify("Note is required.");
+      notify(t("Note is required."));
       return;
     }
     if (!Number.isFinite(draft.amount)) {
-      notify("Amount must be a valid number.");
+      notify(t("Amount must be a valid number."));
       return;
     }
     if (!isDdMmYyyy(draft.date)) {
-      notify("Date must be dd/MM/yyyy.");
+      notify(t("Date must be dd/MM/yyyy."));
       return;
     }
     setBusy(true);
@@ -119,14 +120,14 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
       await refresh();
       notify(
         editing
-          ? "Transaction updated."
+          ? t("Transaction updated.")
           : recurrence.enabled
-            ? "Repeating transaction saved. Each row is added on its day."
-            : "Transaction added.",
+            ? t("Repeating transaction saved. Each row is added on its day.")
+            : t("Transaction added."),
         editing ? { targetType: "transaction", targetId: editing.id } : undefined
       );
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Save failed");
+      notify(error instanceof Error ? error.message : t("Save failed"));
     } finally {
       setBusy(false);
     }
@@ -134,15 +135,15 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
 
   const removeTransaction = async (tx: Transaction) => {
     requestConfirmation({
-      title: "Delete transaction",
+      title: t("Delete transaction"),
       message: tx.note,
-      confirmText: "Delete",
+      confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
       onConfirm: async () => {
         await deleteTransaction(tx.id);
         await refresh();
-        notify("Transaction deleted.");
+        notify(t("Transaction deleted."));
       }
     });
   };

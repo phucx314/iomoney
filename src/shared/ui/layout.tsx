@@ -17,6 +17,7 @@ import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { useCommonStyles } from "./common";
 import { FrostedFill } from "./frosted";
+import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -202,7 +203,7 @@ export function ScreenHeader({
         </View>
       ) : null}
       {onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={6} style={styles.backButton} onPress={onBack}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Back")} hitSlop={6} style={styles.backButton} onPress={onBack}>
           <FrostedFill />
           <Icon name="chevron-left" size={20} color={colors.text} />
         </Pressable>

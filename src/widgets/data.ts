@@ -1,4 +1,5 @@
 import { getMonthlySummary, getSetting, listTransactionsForPeriod } from "../data/db";
+import { monthLabel } from "../shared/format";
 import { findTheme } from "../theme/registry";
 import type { ColorScheme, MascotOutfit, ThemePalette } from "../theme/types";
 
@@ -14,8 +15,6 @@ export type WidgetData = {
   palettes: { light: ThemePalette; dark: ThemePalette | null };
   outfit: MascotOutfit;
 };
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function currentMonthKey(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -33,7 +32,7 @@ export async function loadWidgetData(): Promise<WidgetData> {
   const fixed: ColorScheme | null = mode === "light" || mode === "dark" ? mode : null;
   const now = new Date();
   return {
-    monthLabel: `${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
+    monthLabel: monthLabel(currentMonthKey(now)),
     net: summary.net,
     income: summary.totalInflow,
     expense: summary.expense,

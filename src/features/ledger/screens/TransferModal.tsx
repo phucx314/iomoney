@@ -15,6 +15,7 @@ import {
 } from "../../../shared/components";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type TransferModalProps = {
   visible: boolean;
@@ -49,34 +50,34 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
   return (
     <PageModal
       visible={visible}
-      title={draft.transferId ? "Edit transfer" : "New transfer"}
+      title={draft.transferId ? t("Edit transfer") : t("New transfer")}
       onClose={onClose}
-      closeLabel="Close transfer"
+      closeLabel={t("Close transfer")}
       footer={
         <>
-          {draft.transferId && onDelete ? <SecondaryButton text="Delete" icon="trash" onPress={onDelete} /> : <SecondaryButton text="Cancel" icon="close" onPress={onClose} />}
-          <PrimaryButton text="Save" icon="save" onPress={onSave} disabled={busy || sameAccount || draft.amount <= 0} />
+          {draft.transferId && onDelete ? <SecondaryButton text={t("Delete")} icon="trash" onPress={onDelete} /> : <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />}
+          <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={busy || sameAccount || draft.amount <= 0} />
         </>
       }
     >
       <Card>
         <AmountField
-          label="Amount"
+          label={t("Amount")}
           value={amountText}
           onChangeText={updateAmount}
           onBlur={() => setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "")}
           calculatorValue={draft.amount}
           onCalculatorApply={(amount) => updateAmount(formatMoneyInput(amount))}
-          hint="Moves money between your own accounts. Not counted as income or expense."
+          hint={t("Moves money between your own accounts. Not counted as income or expense.")}
         />
         {accountOptions.length > 0 ? (
-          <SelectButton title="From account" options={accountOptions} value={draft.fromAccount} onChange={(fromAccount) => onChange({ ...draft, fromAccount })} />
+          <SelectButton title={t("From account")} options={accountOptions} value={draft.fromAccount} onChange={(fromAccount) => onChange({ ...draft, fromAccount })} />
         ) : (
-          <Field label="From account" value={draft.fromAccount} onChangeText={(fromAccount) => onChange({ ...draft, fromAccount })} />
+          <Field label={t("From account")} value={draft.fromAccount} onChangeText={(fromAccount) => onChange({ ...draft, fromAccount })} />
         )}
         <View style={styles.swapRow}>
           <Pressable
-            accessibilityLabel="Swap accounts"
+            accessibilityLabel={t("Swap accounts")}
             style={styles.swapButton}
             onPress={() => onChange({ ...draft, fromAccount: draft.toAccount, toAccount: draft.fromAccount })}
           >
@@ -84,15 +85,15 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
           </Pressable>
         </View>
         {accountOptions.length > 0 ? (
-          <SelectButton title="To account" options={accountOptions} value={draft.toAccount} onChange={(toAccount) => onChange({ ...draft, toAccount })} />
+          <SelectButton title={t("To account")} options={accountOptions} value={draft.toAccount} onChange={(toAccount) => onChange({ ...draft, toAccount })} />
         ) : (
-          <Field label="To account" value={draft.toAccount} onChangeText={(toAccount) => onChange({ ...draft, toAccount })} />
+          <Field label={t("To account")} value={draft.toAccount} onChangeText={(toAccount) => onChange({ ...draft, toAccount })} />
         )}
-        {sameAccount ? <Text style={[common.hint, { color: colors.expense }]}>Choose two different accounts.</Text> : null}
+        {sameAccount ? <Text style={[common.hint, { color: colors.expense }]}>{t("Choose two different accounts.")}</Text> : null}
       </Card>
       <Card>
-        <Field label="Note" value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder="Optional" />
-        <DateField label="Date" value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
+        <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Optional")} />
+        <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
       </Card>
     </PageModal>
   );

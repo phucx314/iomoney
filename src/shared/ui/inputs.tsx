@@ -8,6 +8,7 @@ import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
 import { useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
+import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -233,7 +234,7 @@ export function SearchBox({ value, onChangeText, placeholder }: { value: string;
         placeholderTextColor={colors.placeholder}
       />
       {value ? (
-        <Pressable accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChangeText("")}>
+        <Pressable accessibilityLabel={t("Clear search")} hitSlop={8} onPress={() => onChangeText("")}>
           <Icon name="close" size={16} color={colors.muted} />
         </Pressable>
       ) : null}
@@ -342,7 +343,7 @@ export function SelectButton<T extends string>({
           <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
             <View style={styles.dropdownHeader}>
               <Text style={styles.dropdownTitle}>{title}</Text>
-              <IconButton icon="close" onPress={() => setOpen(false)} label="Close dropdown" />
+              <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
             </View>
             <FlatList
               data={options}
@@ -364,7 +365,7 @@ export function SelectButton<T extends string>({
                   </Pressable>
                 );
               }}
-              ListEmptyComponent={<Text style={styles.emptyOptions}>No options.</Text>}
+              ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
             />
           </Pressable>
         </Pressable>

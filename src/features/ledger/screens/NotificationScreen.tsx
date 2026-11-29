@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppNotification } from "../../../domain/types";
 import { EmptyState, Icon, IconName, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type NotificationScreenProps = {
   notifications: AppNotification[];
@@ -81,8 +82,8 @@ export function NotificationScreen({ notifications, onClear, onOpenNotification,
   return (
     <View style={common.content}>
       <View style={styles.header}>
-        <Text style={styles.title}>Notifications</Text>
-        {notifications.length ? <SecondaryButton icon="trash" text="Clear" onPress={onClear} compact /> : null}
+        <Text style={styles.title}>{t("Notifications")}</Text>
+        {notifications.length ? <SecondaryButton icon="trash" text={t("Clear")} onPress={onClear} compact /> : null}
       </View>
       <SectionList
         ref={listRef}
@@ -107,13 +108,13 @@ export function NotificationScreen({ notifications, onClear, onOpenNotification,
               {item.targetType ? (
                 <Pressable style={styles.cta} onPress={() => onOpenNotification(item)}>
                   <Icon name="open" size={13} color={theme.colors.accent} />
-                  <Text style={styles.ctaText}>Open</Text>
+                  <Text style={styles.ctaText}>{t("Open")}</Text>
                 </Pressable>
               ) : null}
             </Pressable>
           );
         }}
-        ListEmptyComponent={<EmptyState variant="notifications" title="All quiet in the canopy" text="Reminders, imports and budget warnings will bloom here." />}
+        ListEmptyComponent={<EmptyState variant="notifications" title={t("All quiet in the canopy")} text={t("Reminders, imports and budget warnings will bloom here.")} />}
       />
     </View>
   );
@@ -121,10 +122,10 @@ export function NotificationScreen({ notifications, onClear, onOpenNotification,
 
 function notificationSections(notifications: AppNotification[]) {
   const buckets = [
-    { title: "Today", data: [] as AppNotification[] },
-    { title: "This week", data: [] as AppNotification[] },
-    { title: "This month", data: [] as AppNotification[] },
-    { title: "Older", data: [] as AppNotification[] }
+    { title: t("Today"), data: [] as AppNotification[] },
+    { title: t("This week"), data: [] as AppNotification[] },
+    { title: t("This month"), data: [] as AppNotification[] },
+    { title: t("Older"), data: [] as AppNotification[] }
   ];
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

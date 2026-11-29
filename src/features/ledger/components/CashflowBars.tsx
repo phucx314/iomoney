@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { CashflowTrendPoint } from "../../../domain/types";
 import { compactVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 const BAR_MAX_HEIGHT = 92;
 
@@ -78,7 +79,7 @@ function barHeight(value: number, max: number) {
 }
 
 export function shortMonthLabel(month: string) {
-  if (month === "all") return "All";
+  if (month === "all") return t("All");
   const [year, mm] = month.split("-");
   return `${Number(mm)}/${year.slice(2)}`;
 }

@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { addCycleToCsvDate, csvDateToKeyLocal, daysBetweenCsvDates, pickerDateToCsvDate } from "../shared/date";
 import { formatVnd } from "../shared/format";
 import { writePreMigrationBackup } from "./nativeBackup";
+import { t } from "../i18n";
 
 /**
  * Data migrations, run once each, in order, keyed by SQLite's `PRAGMA user_version`.
@@ -241,13 +242,13 @@ async function migrateRecurringDuplicates(db: SQLiteDatabase) {
   const lines: string[] = [];
   if (trashed.length > 0) {
     const total = trashed.reduce((sum, row) => sum + Math.abs(row.amount), 0);
-    lines.push(`Moved ${trashed.length} duplicate recurring row${trashed.length === 1 ? "" : "s"} to Trash (total ${formatVnd(total)}).`);
+    lines.push(t("Moved {{count}} duplicate recurring rows to Trash (total {{total}}).", { count: trashed.length, total: formatVnd(total) }));
   }
   if (reviewCount > 0) {
-    lines.push(`Kept both copies of ${reviewCount} repeated row${reviewCount === 1 ? "" : "s"} you had edited. Choose which to keep in Review old data.`);
+    lines.push(t("Kept both copies of {{count}} repeated rows you had edited. Choose which to keep in Review old data.", { count: reviewCount }));
   }
   if (rules.length > 0) {
-    lines.push("Recurring rules now add each row on its day. Upcoming ones show as planned in Planning.");
+    lines.push(t("Recurring rules now add each row on its day. Upcoming ones show as planned in Planning."));
   }
   void linkedCount;
   return lines;
@@ -405,15 +406,15 @@ async function migrateDebtModel(db: SQLiteDatabase) {
   const lines: string[] = [];
   if (debts.length > 0) {
     lines.push(
-      `Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). ${debts.length} old debt${debts.length === 1 ? " was" : "s were"} kept as cash: confirm each one in Review old data.`
+      t('Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as cash: confirm each one in Review old data.', { count: debts.length })
     );
   }
   if ((legacyPayments?.total ?? 0) > 0) {
-    lines.push(`${legacyPayments?.total} old debt payment${legacyPayments?.total === 1 ? "" : "s"} had no ledger row. They are kept and marked "legacy".`);
+    lines.push(t('{{count}} old debt payments had no ledger row. They are kept and marked "legacy".', { count: legacyPayments?.total ?? 0 }));
   }
   if ((legacyGroups?.total ?? 0) > 0) {
-    lines.push(`${legacyGroups?.total} debt row${legacyGroups?.total === 1 ? "" : "s"} in the ledger now show under Debt cashflow, not income or expense.`);
+    lines.push(t("{{count}} debt rows in the ledger now show under Debt cashflow, not income or expense.", { count: legacyGroups?.total ?? 0 }));
   }
-  lines.push("Older Undo entries were cleared because they were saved in the old format.");
+  lines.push(t("Older Undo entries were cleared because they were saved in the old format."));
   return lines;
 }

@@ -6,6 +6,7 @@ import { deleteDebtPaymentsInside } from "./debtRepository";
 import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from "./maintenanceRepository";
 import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DATE_KEY } from "./queryHelpers";
 import { expandTransferIdsInside } from "./transferRepository";
+import { t } from "../i18n";
 
 const ACCOUNT_DEFAULT = "Cash";
 const TRANSACTION_ORDER = `${SQL_DATE_KEY} DESC, created_at DESC, id DESC`;
@@ -256,11 +257,11 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
       [id]
     );
     // Editing one leg alone would unbalance the pair; transfers are edited as a whole.
-    if (linkedPayment?.transfer_id) throw new Error("This row is part of a transfer. Edit it from the transfer form.");
+    if (linkedPayment?.transfer_id) throw new Error(t("This row is part of a transfer. Edit it from the transfer form."));
     // Debt rows follow their debt or payment; they change from the Debts page.
-    if (linkedPayment?.debt_payment_id) throw new Error("This row is a debt payment. Edit the payment from Debts.");
-    if (linkedPayment?.debt_id) throw new Error("This row opened a debt. Edit the debt from Debts.");
-    await captureTransactionUndoInside(db, "update", id, `Edited ${input.note || "transaction"}`);
+    if (linkedPayment?.debt_payment_id) throw new Error(t("This row is a debt payment. Edit the payment from Debts."));
+    if (linkedPayment?.debt_id) throw new Error(t("This row opened a debt. Edit the debt from Debts."));
+    await captureTransactionUndoInside(db, "update", id, t("Edited {{name}}", { name: input.note || t("transaction") }));
     await db.runAsync(
       `UPDATE transactions
        SET external_id = ?, note = ?, amount = ?, category = ?, account = ?, currency = ?,
@@ -307,7 +308,7 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
         now
       ]
     );
-    if (result.lastInsertRowId) await captureTransactionCreateUndoInside(db, [result.lastInsertRowId], `Added ${input.note || "transaction"}`);
+    if (result.lastInsertRowId) await captureTransactionCreateUndoInside(db, [result.lastInsertRowId], t("Added {{name}}", { name: input.note || t("transaction") }));
     return result.lastInsertRowId ? Number(result.lastInsertRowId) : null;
   }
 }
@@ -352,7 +353,7 @@ export async function createTransactions(inputs: TransactionInput[]) {
       );
       if (result.changes > 0 && result.lastInsertRowId) createdIds.push(result.lastInsertRowId);
     }
-    await captureTransactionCreateUndoInside(db, createdIds, createdIds.length > 1 ? `Added ${createdIds.length} recurring transactions` : "Added transaction");
+    await captureTransactionCreateUndoInside(db, createdIds, createdIds.length > 1 ? t("Added {{count}} recurring transactions", { count: createdIds.length }) : t("Added transaction"));
   });
 }
 
@@ -363,7 +364,7 @@ export async function moveTransactionsToCategory(ids: number[], category: string
   const incomeReportGroup = normalizeReportGroup(1, category);
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
-      await captureTransactionUndoInside(db, "update", id, `Moved transaction to ${category}`);
+      await captureTransactionUndoInside(db, "update", id, t("Moved transaction to {{category}}", { category }));
       await db.runAsync(
         "UPDATE transactions SET category = ?, report_group = CASE WHEN amount < 0 THEN 'expense' ELSE ? END, updated_at = ? WHERE id = ? AND debt_id IS NULL AND debt_payment_id IS NULL AND transfer_id IS NULL",
         [category, incomeReportGroup, now, id]
@@ -378,7 +379,7 @@ export async function markTransactionsImportant(ids: number[], important: boolea
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
-      await captureTransactionUndoInside(db, "update", id, important ? "Marked important" : "Removed important");
+      await captureTransactionUndoInside(db, "update", id, important ? t("Marked important") : t("Removed important"));
       await db.runAsync("UPDATE transactions SET important = ?, updated_at = ? WHERE id = ?", [important ? 1 : 0, now, id]);
     }
   });
@@ -396,14 +397,14 @@ export async function deleteTransactions(requestedIds: number[]) {
       ids
     );
     if (linked.some((row) => row.debt_id !== null)) {
-      throw new Error("A selected row opened a debt. Delete that debt from Debts instead.");
+      throw new Error(t("A selected row opened a debt. Delete that debt from Debts instead."));
     }
     // A debt payment's row goes together with the payment (Undo restores both).
     const paymentIds = linked.map((row) => row.debt_payment_id).filter((id): id is number => id !== null);
     await deleteDebtPaymentsInside(db, paymentIds, now);
     for (const id of ids) {
       if (linked.find((row) => row.id === id)?.debt_payment_id) continue;
-      await captureTransactionUndoInside(db, "delete", id, "Deleted transaction");
+      await captureTransactionUndoInside(db, "delete", id, t("Deleted transaction"));
       await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
     }
   });

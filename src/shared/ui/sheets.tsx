@@ -6,6 +6,7 @@ import { Icon, IconName } from "../icons/Icon";
 import { useKeyboardBuffer } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
 import { ModalDepthProvider, useModalBackdrop } from "./frosted";
+import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -125,7 +126,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
         <View style={[styles.overlay, { backgroundColor: backdrop }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close sheet" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("Close sheet")} />
           <View style={styles.sheet} {...panResponder.panHandlers}>
             <View style={styles.handle} />
             <View style={styles.header}>
@@ -134,7 +135,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
               </Text>
               <View style={styles.headerActions}>
                 {headerAction}
-                <IconButton icon="close" onPress={onClose} label="Close sheet" />
+                <IconButton icon="close" onPress={onClose} label={t("Close sheet")} />
               </View>
             </View>
             <ScrollView
@@ -176,7 +177,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmText,
-  cancelText = "Cancel",
+  cancelText = t("Cancel"),
   confirmIcon,
   destructive,
   onCancel,

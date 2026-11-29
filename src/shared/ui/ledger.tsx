@@ -8,6 +8,7 @@ import { formatSignedVnd } from "../format";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
 import { SelectionMark } from "./layout";
+import { t, useI18n } from "../../i18n";
 
 export type MetricTone = "income" | "expense" | "neutral" | "warning" | "debtReceivable" | "debtPayable";
 
@@ -214,6 +215,8 @@ export function TransactionListItem({
   last?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  // Rows sit in a memoized list: subscribe so a language change redraws them.
+  useI18n();
   const styles = useStyles();
   const common = useCommonStyles();
   const theme = useTheme();
@@ -244,7 +247,7 @@ export function TransactionListItem({
         </Text>
         <View style={styles.txMeta}>
           <Text style={styles.txMetaText} numberOfLines={1}>
-            {tx.transferId ? `${tx.amount < 0 ? "From" : "To"} ${tx.account}` : tx.category}
+            {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : tx.category}
           </Text>
           <View style={styles.txDot} />
           <Text style={styles.txMetaText} numberOfLines={1}>
@@ -266,14 +269,14 @@ function TransactionTags({ tx }: { tx: Transaction }) {
   const styles = useStyles();
   const theme = useTheme();
   const upcoming = csvDateToKeyLocal(tx.date) > localDateKey();
-  const debtLabel = tx.debtPaymentId ? `Debt payment · ${tx.debtCounterpartyName ?? "debt"}` : tx.debtId ? `Debt · ${tx.debtCounterpartyName ?? "debt"}` : null;
+  const debtLabel = tx.debtPaymentId ? `${t("Debt payment")} · ${tx.debtCounterpartyName ?? t("debt")}` : tx.debtId ? `${t("Debt")} · ${tx.debtCounterpartyName ?? t("debt")}` : null;
   if (!tx.transferId && !tx.excludeReport && !upcoming && !debtLabel) return null;
   return (
     <View style={styles.tagRow}>
       {debtLabel ? <Tag icon="people" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
-      {tx.transferId ? <Tag icon="swap" text="Transfer" color={theme.colors.accent} /> : null}
-      {upcoming ? <Tag icon="calendar" text="Upcoming" color={theme.colors.warning} /> : null}
-      {tx.excludeReport ? <Tag icon="chart-pie" text="Not in reports" color={theme.colors.subtle} /> : null}
+      {tx.transferId ? <Tag icon="swap" text={t("Transfer")} color={theme.colors.accent} /> : null}
+      {upcoming ? <Tag icon="calendar" text={t("Upcoming")} color={theme.colors.warning} /> : null}
+      {tx.excludeReport ? <Tag icon="chart-pie" text={t("Not in reports")} color={theme.colors.subtle} /> : null}
     </View>
   );
 }

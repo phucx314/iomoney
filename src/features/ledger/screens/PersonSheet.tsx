@@ -7,6 +7,7 @@ import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { remindedAgo } from "./ReminderSheet";
+import { t } from "../../../i18n";
 
 type PersonSheetProps = {
   person: Counterparty | null;
@@ -49,22 +50,22 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
       <View style={styles.head}>
         <CounterpartyIcon type={person.type} color={colors.accent} size={56} photoUri={person.avatarUri} name={person.name} />
         <View style={common.flex}>
-          <Text style={common.rowTitle}>{net > 0 ? `Owes you ${formatVnd(net)}` : net < 0 ? `You owe ${formatVnd(-net)}` : "All settled"}</Text>
+          <Text style={common.rowTitle}>{net > 0 ? t("Owes you {{amount}}", { amount: formatVnd(net) }) : net < 0 ? t("You owe {{amount}}", { amount: formatVnd(-net) }) : t("All settled")}</Text>
           <Text style={common.rowMeta}>
-            {mine.length} debt{mine.length === 1 ? "" : "s"}
+            {t("{{count}} debts", { count: mine.length })}
             {reminded ? ` · ${reminded}` : ""}
           </Text>
         </View>
       </View>
 
-      <DetailRow label="Phone" value={person.phone || "None"} />
-      {person.email ? <DetailRow label="Email" value={person.email} /> : null}
-      <DetailRow label="Contact" value={person.contactId ? "Linked" : "Not linked"} />
+      <DetailRow label={t("Phone")} value={person.phone || t("None")} />
+      {person.email ? <DetailRow label={t("Email")} value={person.email} /> : null}
+      <DetailRow label={t("Contact")} value={person.contactId ? t("Linked") : t("Not linked")} />
 
       {phones.length >= 2 ? (
         choosingPhone ? (
           <SelectButton
-            title="Number for messages"
+            title={t("Number for messages")}
             options={phones.map((phone) => phone.number)}
             value={phones.find((phone) => normalizePhone(phone.number) === normalizePhone(person.phone))?.number ?? phones[0].number}
             onChange={(phone) => {
@@ -77,28 +78,28 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
             }}
           />
         ) : (
-          <ActionOption icon="edit" text={`Number for messages: ${person.phone || "none"} (change)`} onPress={() => setChoosingPhone(true)} />
+          <ActionOption icon="edit" text={t("Number for messages: {{phone}} (change)", { phone: person.phone || t("none") })} onPress={() => setChoosingPhone(true)} />
         )
       ) : null}
 
-      {net > 0 ? <ActionOption icon="bell" text="Remind to pay" onPress={() => onRemind(person)} /> : null}
-      <ActionOption icon="people" text={person.contactId ? "Link a different contact" : "Choose from contacts"} onPress={() => onLinkContact(person)} />
-      {person.contactId ? <ActionOption icon="close" text="Unlink contact" onPress={() => onUnlinkContact(person)} /> : null}
+      {net > 0 ? <ActionOption icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} /> : null}
+      <ActionOption icon="people" text={person.contactId ? t("Link a different contact") : t("Choose from contacts")} onPress={() => onLinkContact(person)} />
+      {person.contactId ? <ActionOption icon="close" text={t("Unlink contact")} onPress={() => onUnlinkContact(person)} /> : null}
 
       {others.length > 0 ? (
         merging ? (
           <View style={styles.merge}>
             <SelectButton
-              title={`Merge ${person.name} into`}
+              title={t("Merge {{name}} into", { name: person.name })}
               options={["", ...others.map((item) => String(item.id))]}
               value={mergeTarget}
               onChange={setMergeTarget}
-              label={(id) => (id ? others.find((item) => String(item.id) === id)?.name ?? "" : "Choose a person")}
+              label={(id) => (id ? others.find((item) => String(item.id) === id)?.name ?? "" : t("Choose a person"))}
             />
             <Text style={common.hint}>Their debts move to that person and {person.name} goes to Trash. You can undo it.</Text>
             <SecondaryButton
               icon="check"
-              text="Merge"
+              text={t("Merge")}
               disabled={!mergeTarget}
               onPress={() => {
                 const target = others.find((item) => String(item.id) === mergeTarget);
@@ -107,7 +108,7 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
             />
           </View>
         ) : (
-          <ActionOption icon="swap" text="Merge with another person" onPress={() => setMerging(true)} />
+          <ActionOption icon="swap" text={t("Merge with another person")} onPress={() => setMerging(true)} />
         )
       ) : null}
     </BottomSheetModal>

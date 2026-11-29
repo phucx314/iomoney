@@ -6,6 +6,7 @@ import { BottomSheetModal, Checkbox, DateField, PrimaryButton, SecondaryButton, 
 import { currentMonthRange } from "../../../shared/date";
 import { monthLabel } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
+import { t } from "../../../i18n";
 
 const FLOW_OPTIONS: TransactionFilter["flow"][] = ["all", "expense", "income"];
 const PERIOD_MODE_OPTIONS: PeriodFilter["mode"][] = ["month", "range"];
@@ -57,12 +58,12 @@ export function TransactionFilterSheet({
   return (
     <BottomSheetModal
       visible={visible}
-      title="Transaction filters"
+      title={t("Transaction filters")}
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="filter-reset" text="Reset" onPress={resetFilters} />
-          <PrimaryButton icon="check" text="Apply filters" onPress={() => onApply(draftFilter)} />
+          <SecondaryButton icon="filter-reset" text={t("Reset")} onPress={resetFilters} />
+          <PrimaryButton icon="check" text={t("Apply filters")} onPress={() => onApply(draftFilter)} />
         </>
       }
     >
@@ -74,7 +75,7 @@ export function TransactionFilterSheet({
         label={(flow) => flowLabel(flow, draftFilter.scope)}
       />
       <SegmentedControl
-        title="Period type"
+        title={t("Period type")}
         options={PERIOD_MODE_OPTIONS}
         value={draftFilter.period.mode}
         onChange={(mode) =>
@@ -82,11 +83,11 @@ export function TransactionFilterSheet({
             mode === "month" ? { mode, month: "all" } : draftFilter.period.mode === "range" ? draftFilter.period : currentMonthRange()
           )
         }
-        label={(mode) => (mode === "month" ? "Month" : "Date range")}
+        label={(mode) => (mode === "month" ? t("Month") : t("Date range"))}
       />
       {draftFilter.period.mode === "month" ? (
         <SelectButton
-          title="Period"
+          title={t("Period")}
           options={monthOptions}
           value={draftFilter.period.month}
           onChange={(month) => setDraftPeriod({ mode: "month", month })}
@@ -97,29 +98,29 @@ export function TransactionFilterSheet({
         <View style={common.rangeGrid}>
           <DateField
             style={common.flex}
-            label="From"
+            label={t("From")}
             value={draftRangePeriod.startDate}
             onChange={(startDate) => setDraftPeriod({ mode: "range", startDate, endDate: draftRangePeriod.endDate })}
           />
           <DateField
             style={common.flex}
-            label="To"
+            label={t("To")}
             value={draftRangePeriod.endDate}
             onChange={(endDate) => setDraftPeriod({ mode: "range", startDate: draftRangePeriod.startDate, endDate })}
           />
         </View>
       ) : null}
       <SelectButton
-        title="Sort by"
+        title={t("Sort by")}
         options={SORT_OPTIONS}
         value={draftFilter.sort}
         onChange={(sort) => setDraftFilter({ ...draftFilter, sort })}
         label={sortLabel}
       />
       <View style={common.field}>
-        <Text style={common.fieldLabel}>Categories</Text>
+        <Text style={common.fieldLabel}>{t("Categories")}</Text>
         <View style={styles.panel}>
-          <CategoryOption label="All categories" active={draftFilter.categories.length === 0} onPress={() => setDraftFilter({ ...draftFilter, categories: [] })} />
+          <CategoryOption label={t("All categories")} active={draftFilter.categories.length === 0} onPress={() => setDraftFilter({ ...draftFilter, categories: [] })} />
           {selectableCategories.map((category) => (
             <CategoryOption
               key={category}
@@ -128,7 +129,7 @@ export function TransactionFilterSheet({
               onPress={() => toggleDraftCategory(category)}
             />
           ))}
-          {selectableCategories.length === 0 ? <Text style={styles.empty}>No categories yet.</Text> : null}
+          {selectableCategories.length === 0 ? <Text style={styles.empty}>{t("No categories yet.")}</Text> : null}
         </View>
       </View>
     </BottomSheetModal>
@@ -136,11 +137,11 @@ export function TransactionFilterSheet({
 }
 
 export function sortLabel(sort: TransactionFilter["sort"]) {
-  if (sort === "createdDesc") return "Created newest";
-  if (sort === "updatedDesc") return "Updated newest";
-  if (sort === "amountDesc") return "Amount high to low";
-  if (sort === "amountAsc") return "Amount low to high";
-  return "Date newest";
+  if (sort === "createdDesc") return t("Created newest");
+  if (sort === "updatedDesc") return t("Updated newest");
+  if (sort === "amountDesc") return t("Amount high to low");
+  if (sort === "amountAsc") return t("Amount low to high");
+  return t("Date newest");
 }
 
 function CategoryOption({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {

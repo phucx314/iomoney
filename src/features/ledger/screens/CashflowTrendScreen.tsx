@@ -16,6 +16,7 @@ import {
 } from "../../../shared/components";
 import { compactVnd, formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { t, useI18n } from "../../../i18n";
 
 type CashflowRange = "6" | "12" | "all";
 
@@ -54,27 +55,29 @@ export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scro
     const rows = range === "all" ? trend : trend.slice(-Number(range));
     return [...rows].reverse();
   }, [range, trend]);
-  const totals = useMemo(() => summarizeTrend(visibleTrend), [visibleTrend]);
+  // The summary holds translated text: rebuilt when the language changes.
+  const { language } = useI18n();
+  const totals = useMemo(() => summarizeTrend(visibleTrend), [visibleTrend, language]);
   const maxFlow = Math.max(1, ...visibleTrend.flatMap((point) => [point.cashIn, point.cashOut]));
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Cashflow trend" subtitle="Tap a month to see its categories" onBack={onBack} />
+      <ScreenHeader title={t("Cashflow trend")} subtitle={t("Tap a month to see its categories")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         <SegmentedControl options={RANGE_OPTIONS} value={range} onChange={setRange} label={rangeLabel} />
         <View style={common.spaced}>
           <MetricGrid>
-            <Metric label="Cash in" value={totals.cashIn} icon="arrow-down-circle" tone="income" />
-            <Metric label="Cash out" value={-totals.cashOut} icon="arrow-up-circle" tone="expense" />
-            <Metric label="Net" value={totals.net} icon="pulse" tone={totals.net >= 0 ? "income" : "expense"} />
-            <Metric label="Avg. net" value={Math.round(totals.averageNet)} icon="chart-bar" tone={totals.averageNet >= 0 ? "income" : "expense"} />
+            <Metric label={t("Cash in")} value={totals.cashIn} icon="arrow-down-circle" tone="income" />
+            <Metric label={t("Cash out")} value={-totals.cashOut} icon="arrow-up-circle" tone="expense" />
+            <Metric label={t("Net")} value={totals.net} icon="pulse" tone={totals.net >= 0 ? "income" : "expense"} />
+            <Metric label={t("Avg. net")} value={Math.round(totals.averageNet)} icon="chart-bar" tone={totals.averageNet >= 0 ? "income" : "expense"} />
           </MetricGrid>
         </View>
 
-        <SectionHeader title="Monthly comparison" />
+        <SectionHeader title={t("Monthly comparison")} />
         <Card style={styles.card}>
           {visibleTrend.length === 0 ? (
-            <EmptyState variant="planning" size={96} title="No cashflow data yet" text="Add or import records to compare months." />
+            <EmptyState variant="planning" size={96} title={t("No cashflow data yet")} text={t("Add or import records to compare months.")} />
           ) : (
             visibleTrend.map((point, index) => (
               <Pressable
@@ -128,7 +131,7 @@ function summarizeTrend(trend: CashflowTrendPoint[]) {
   const worst = [...trend].sort((a, b) => a.net - b.net)[0];
 
   if (!best || !worst) {
-    return { cashIn, cashOut, net, averageNet, signalTitle: "Waiting for data", signalText: "Add or import records to compare monthly cashflow." };
+    return { cashIn, cashOut, net, averageNet, signalTitle: t("Waiting for data"), signalText: t("Add or import records to compare monthly cashflow.") };
   }
 
   return {
@@ -136,13 +139,13 @@ function summarizeTrend(trend: CashflowTrendPoint[]) {
     cashOut,
     net,
     averageNet,
-    signalTitle: net >= 0 ? "Cashflow is positive" : "Cashflow is negative",
-    signalText: `Best month: ${monthLabel(best.month)} (${formatSignedVnd(best.net)}). Weakest month: ${monthLabel(worst.month)} (${formatSignedVnd(worst.net)}).`
+    signalTitle: net >= 0 ? t("Cashflow is positive") : t("Cashflow is negative"),
+    signalText: t("Best month: {{best}} ({{bestNet}}). Weakest month: {{worst}} ({{worstNet}}).", { best: monthLabel(best.month), bestNet: formatSignedVnd(best.net), worst: monthLabel(worst.month), worstNet: formatSignedVnd(worst.net) })
   };
 }
 
 function rangeLabel(range: CashflowRange) {
-  if (range === "all") return "All time";
+  if (range === "all") return t("All time");
   return `${range} months`;
 }
 

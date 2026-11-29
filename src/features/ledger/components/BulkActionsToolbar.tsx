@@ -2,6 +2,7 @@ import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 type BulkActionsToolbarProps = {
   selectedCount: number;
@@ -58,7 +59,7 @@ export function SelectionToolbar({ count, onClear, children }: { count: number; 
     <View style={styles.toolbar}>
       <Text style={styles.title}>{count} selected</Text>
       <Pressable style={styles.clear} onPress={onClear}>
-        <Text style={styles.clearText}>Clear</Text>
+        <Text style={styles.clearText}>{t("Clear")}</Text>
       </Pressable>
       {children}
     </View>
@@ -87,12 +88,12 @@ export function BulkActionsToolbar({
   return (
     <>
       <SelectionToolbar count={selectedCount} onClear={onClearSelection}>
-        <IconButton icon="more" onPress={() => setActionsOpen(true)} label="Bulk actions" style={styles.toolbarButton} />
+        <IconButton icon="more" onPress={() => setActionsOpen(true)} label={t("Bulk actions")} style={styles.toolbarButton} />
       </SelectionToolbar>
-      <BottomSheetModal visible={actionsOpen} title="Bulk actions" onClose={() => setActionsOpen(false)}>
+      <BottomSheetModal visible={actionsOpen} title={t("Bulk actions")} onClose={() => setActionsOpen(false)}>
         <ActionOption
           icon="folder"
-          text="Move transaction category"
+          text={t("Move transaction category")}
           trailing
           disabled={!hasSelectedTransactions}
           onPress={() => {
@@ -102,7 +103,7 @@ export function BulkActionsToolbar({
         />
         <ActionOption
           icon="star-filled"
-          text="Mark important"
+          text={t("Mark important")}
           iconColor={colors.warning}
           disabled={!hasSelectedTransactions}
           onPress={() => {
@@ -112,7 +113,7 @@ export function BulkActionsToolbar({
         />
         <ActionOption
           icon="star"
-          text="Remove important"
+          text={t("Remove important")}
           iconColor={colors.muted}
           disabled={!hasSelectedTransactions}
           onPress={() => {
@@ -122,7 +123,7 @@ export function BulkActionsToolbar({
         />
         <ActionOption
           icon="trash"
-          text="Delete selected records"
+          text={t("Delete selected records")}
           iconColor={colors.danger}
           destructive
           onPress={() => {
@@ -131,16 +132,16 @@ export function BulkActionsToolbar({
           }}
         />
       </BottomSheetModal>
-      <BottomSheetModal visible={moveOpen} title="Move selected" onClose={() => setMoveOpen(false)}>
+      <BottomSheetModal visible={moveOpen} title={t("Move selected")} onClose={() => setMoveOpen(false)}>
         <SelectButton
-          title="Category"
+          title={t("Category")}
           options={moveCategories}
           value={moveCategories[0] ?? ""}
           onChange={(category) => {
             onMoveSelected(category);
             setMoveOpen(false);
           }}
-          label={(category) => category || "Choose category"}
+          label={(category) => category || t("Choose category")}
         />
       </BottomSheetModal>
     </>

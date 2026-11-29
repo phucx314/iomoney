@@ -41,6 +41,7 @@ import {
   TransactionFilter,
   UpcomingRecurringRow
 } from "../../domain/types";
+import { loadSavedLanguage, t } from "../../i18n";
 
 export const EMPTY_FILTER: TransactionFilter = {
   query: "",
@@ -163,21 +164,23 @@ export function useLedgerData(notify: (message: string) => void) {
     try {
       setTransactions(await listTransactions(filter, ledgerLimit.current));
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot load more transactions");
+      notify(error instanceof Error ? error.message : t("Cannot load more transactions"));
     }
   }, [filter, notify]);
 
   useEffect(() => {
-    initDb()
+    // The saved language first, so even the first screen and migration notes use it.
+    loadSavedLanguage()
+      .then(() => initDb())
       .then(() => setReady(true))
       .catch((error) => {
-        notify(error instanceof Error ? error.message : "Cannot initialize database");
+        notify(error instanceof Error ? error.message : t("Cannot initialize database"));
         setReady(true);
       });
   }, [notify]);
 
   useEffect(() => {
-    if (ready) refresh().catch((error) => notify(error instanceof Error ? error.message : "Refresh failed"));
+    if (ready) refresh().catch((error) => notify(error instanceof Error ? error.message : t("Refresh failed")));
   }, [notify, ready, refresh]);
 
   return {

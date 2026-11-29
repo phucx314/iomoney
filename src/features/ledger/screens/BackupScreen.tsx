@@ -37,6 +37,8 @@ import {
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { formatNumber } from "../../../shared/format";
+import { t } from "../../../i18n";
 
 type Backup = Awaited<ReturnType<typeof listBackups>>[number];
 
@@ -68,7 +70,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
       setState(nextState);
       setBackups(nextBackups);
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot load backups");
+      notify(error instanceof Error ? error.message : t("Cannot load backups"));
     }
   }, [notify]);
 
@@ -81,7 +83,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
     try {
       await work();
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Backup action failed");
+      notify(error instanceof Error ? error.message : t("Backup action failed"));
     } finally {
       setBusy(false);
       await load();
@@ -109,14 +111,14 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
   const offerLegacyMove = (count: number) => {
     if (count === 0) return;
     requestConfirmation({
-      title: "Move old backups?",
-      message: `${count} backup${count === 1 ? " is" : "s are"} stored inside the app, where uninstalling deletes them. Move ${count === 1 ? "it" : "them"} to the new folder?`,
-      confirmText: "Move",
+      title: t("Move old backups?"),
+      message: t("{{count}} backups are stored inside the app, where uninstalling deletes them. Move them to the new folder?", { count }),
+      confirmText: t("Move"),
       confirmIcon: "folder",
       onConfirm: () =>
         busyRun(async () => {
           const moved = await moveLegacySnapshotsToFolder();
-          notify(`Moved ${moved} old backup${moved === 1 ? "" : "s"}.`);
+          notify(t("Moved {{count}} old backups.", { count: moved }));
         })
     });
   };
@@ -132,20 +134,20 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
       await setAutoBackupEnabled(true);
       await syncBackgroundBackup(true);
       const result = await runAutoBackupIfDue();
-      if (result?.status === "error") notify(`Backup failed: ${result.message}`);
+      if (result?.status === "error") notify(t("Backup failed: {{reason}}", { reason: result.message }));
       offerLegacyMove(state?.legacySandboxCount ?? 0);
     });
 
   const changeFolder = () =>
     busyRun(async () => {
-      if (await chooseFolder()) notify("Backup folder changed.");
+      if (await chooseFolder()) notify(t("Backup folder changed."));
     });
 
   const backupNow = () =>
     busyRun(async () => {
       if (!state?.dirUri && !(await chooseFolder())) return;
       const result = await runBackup("manual");
-      notify(result.status === "ok" ? `Backed up ${result.recordCount} records.` : `Backup failed: ${result.message}`);
+      notify(result.status === "ok" ? t("Backed up {{count}} records.", { count: result.recordCount }) : t("Backup failed: {{reason}}", { reason: result.message }));
     });
 
   const openRestore = async () => {
@@ -159,7 +161,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
       const text = await readText();
       setPreview({ name, text, info: await previewBackupText(text) });
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Cannot read this file");
+      notify(error instanceof Error ? error.message : t("Cannot read this file"));
     }
   };
 
@@ -174,11 +176,15 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
     if (!preview) return;
     const chosen = preview;
     requestConfirmation({
-      title: "Replace your data?",
-      message: `Your current data will be replaced by "${chosen.name}". A backup of what you have now is saved first.${
-        chosen.info.invalidRows > 0 ? ` ${chosen.info.invalidRows} rows in the file cannot be read and will be left out.` : ""
-      } Settings, budgets, accounts and recurring rules stay as they are.`,
-      confirmText: "Restore",
+      title: t("Replace your data?"),
+      message: [
+        t('Your current data will be replaced by "{{name}}". A backup of what you have now is saved first.', { name: chosen.name }),
+        chosen.info.invalidRows > 0 ? t("{{count}} rows in the file cannot be read and will be left out.", { count: chosen.info.invalidRows }) : "",
+        t("Settings, budgets, accounts and recurring rules stay as they are.")
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirmText: t("Restore"),
       confirmIcon: "refresh",
       destructive: true,
       onConfirm: () =>
@@ -186,66 +192,69 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
           const result = await restoreFromBackupText(chosen.text, { acceptInvalidRows: true });
           setRestoreOpen(false);
           setPreview(null);
-          notify(`Restored ${result.transactions} transactions and ${result.debts} debts.`);
+          notify(t("Restored {{transactions}} transactions and {{debts}} debts.", { transactions: result.transactions, debts: result.debts }));
         })
     });
   };
 
   const status = state?.lastStatus;
   const statusText = !status
-    ? "No backup yet."
+    ? t("No backup yet.")
     : status.status === "error"
-      ? `Error: ${status.message}`
-      : `Last: ${formatWhen(status.at)}${status.status === "ok" ? ` · ${status.recordCount.toLocaleString("en-US")} records · Done` : status.status === "no_changes" ? " · No changes" : ""}`;
+      ? t("Error: {{reason}}", { reason: status.message })
+      : [
+          t("Last: {{when}}", { when: formatWhen(status.at) }),
+          ...(status.status === "ok" ? [t("{{count}} records", { count: formatNumber(status.recordCount) }), t("Done")] : status.status === "no_changes" ? [t("No changes")] : [])
+        ].join(" · ");
 
   return (
     <View style={common.content}>
-      <ScreenHeader title="Backup" subtitle="A CSV copy of your data, every day" onBack={onBack} />
+      <ScreenHeader title={t("Backup")} subtitle={t("A CSV copy of your data, every day")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         <Card>
           <CheckboxRow
             checked={Boolean(state?.enabled)}
-            label="Back up every day"
-            hint="Runs the first time you open the app each day, and skips days with no changes."
+            label={t("Back up every day")}
+            hint={t("Runs the first time you open the app each day, and skips days with no changes.")}
             onPress={busy ? () => undefined : toggleAuto}
           />
           <NavRow
             icon="folder"
-            title={state?.dirName ?? "No folder chosen"}
-            subtitle={Platform.OS === "ios" ? "In the Files app, On My iPhone > IOMoney" : "Tip: a folder such as Documents/IOMoney Backup, or a synced Google Drive folder"}
+            title={state?.dirName ?? t("No folder chosen")}
+            subtitle={Platform.OS === "ios" ? t("In the Files app, On My iPhone > IOMoney") : t("Tip: a folder such as Documents/IOMoney Backup, or a synced Google Drive folder")}
             onPress={busy ? undefined : changeFolder}
-            trailing={<Text style={styles.link}>Change</Text>}
+            trailing={<Text style={styles.link}>{t("Change")}</Text>}
             last
           />
           <Text style={[styles.status, status?.status === "error" && { color: colors.expense }]}>{statusText}</Text>
           <Text style={common.hint}>Keeps the {BACKUP_KEEP} newest backups. Only files this app created are ever removed.</Text>
-          <Text style={common.hint}>Backup files include phone numbers. Keep them somewhere safe.</Text>
+          <Text style={common.hint}>{t("Backup files include phone numbers. Keep them somewhere safe.")}</Text>
           <View style={[common.buttonRow, styles.actions]}>
             <View style={common.flex}>
               <SecondaryButton icon="refresh" text="Restore..." onPress={openRestore} disabled={busy} />
             </View>
             <View style={common.flex}>
-              <PrimaryButton icon="save" text="Back up now" onPress={backupNow} disabled={busy} />
+              <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} />
             </View>
           </View>
         </Card>
 
         {status?.status === "error" ? (
-          <SignalCard icon="warning" color={colors.warning} title="Backup needs attention" text={status.message} style={common.spaced} />
+          <SignalCard icon="warning" color={colors.warning} title={t("Backup needs attention")} text={status.message} style={common.spaced} />
         ) : null}
 
-        <SectionHeader title="Backups" subtitle="Newest first" />
+        <SectionHeader title={t("Backups")} subtitle={t("Newest first")} />
         <ListCard>
-          {backups.length === 0 ? <Text style={[common.muted, styles.empty]}>No backups yet.</Text> : null}
+          {backups.length === 0 ? <Text style={[common.muted, styles.empty]}>{t("No backups yet.")}</Text> : null}
           {backups.map((backup, index) => (
             <View key={backup.id} style={[styles.row, index < backups.length - 1 && styles.rowDivider]}>
               <Text style={common.rowTitle} numberOfLines={1}>
-                {backup.status === "error" ? "Failed" : backup.filename}
+                {backup.status === "error" ? t("Failed") : backup.filename}
               </Text>
               <Text style={common.rowMeta} numberOfLines={2}>
                 {formatWhen(backup.createdAt)} · {kindLabel(backup.kind)}
-                {backup.status === "ok" ? ` · ${backup.recordCount.toLocaleString("en-US")} records` : ""}
-                {backup.status === "lost" ? " · File missing" : ""}
+                {backup.status === "ok" ? ` · ${t("{{count}} records", { count: formatNumber(backup.recordCount) })}` : ""}
+                {backup.status === "lost" ? ` · ${t("File missing")}` : ""}
                 {backup.status === "error" ? ` · ${backup.note}` : ""}
               </Text>
             </View>
@@ -253,32 +262,32 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
         </ListCard>
       </ScrollScreen>
 
-      <BottomSheetModal visible={restoreOpen} title={preview ? "Restore this backup?" : "Restore"} onClose={() => setRestoreOpen(false)}>
+      <BottomSheetModal visible={restoreOpen} title={preview ? t("Restore this backup?") : t("Restore")} onClose={() => setRestoreOpen(false)}>
         {preview ? (
           <>
             <Text style={common.rowTitle}>{preview.name}</Text>
             <Text style={common.rowMeta}>
-              {preview.info.transactions} transactions · {preview.info.debts} debts · {preview.info.counterparties} people
-              {preview.info.invalidRows > 0 ? ` · ${preview.info.invalidRows} unreadable rows` : ""}
+              {t("{{transactions}} transactions · {{debts}} debts · {{people}} people", { transactions: preview.info.transactions, debts: preview.info.debts, people: preview.info.counterparties })}
+              {preview.info.invalidRows > 0 ? ` · ${t("{{count}} unreadable rows", { count: preview.info.invalidRows })}` : ""}
             </Text>
-            {!preview.info.version ? <Text style={[common.hint, { color: colors.expense }]}>This is not an IOMoney backup file.</Text> : null}
-            <Text style={[common.hint, styles.actions]}>Your current data will be replaced by this backup. What you have now is backed up first.</Text>
+            {!preview.info.version ? <Text style={[common.hint, { color: colors.expense }]}>{t("This is not an IOMoney backup file.")}</Text> : null}
+            <Text style={[common.hint, styles.actions]}>{t("Your current data will be replaced by this backup. What you have now is backed up first.")}</Text>
             <View style={[common.buttonRow, styles.actions]}>
               <View style={common.flex}>
-                <SecondaryButton icon="chevron-left" text="Back" onPress={() => setPreview(null)} disabled={busy} />
+                <SecondaryButton icon="chevron-left" text={t("Back")} onPress={() => setPreview(null)} disabled={busy} />
               </View>
               <View style={common.flex}>
-                <PrimaryButton icon="refresh" text="Restore" onPress={confirmRestore} disabled={busy || !preview.info.version || (preview.info.transactions === 0 && preview.info.debts === 0)} />
+                <PrimaryButton icon="refresh" text={t("Restore")} onPress={confirmRestore} disabled={busy || !preview.info.version || (preview.info.transactions === 0 && preview.info.debts === 0)} />
               </View>
             </View>
           </>
         ) : (
           <>
-            {folderFiles.length === 0 ? <Text style={common.muted}>No backups found in the backup folder.</Text> : null}
+            {folderFiles.length === 0 ? <Text style={common.muted}>{t("No backups found in the backup folder.")}</Text> : null}
             {folderFiles.map((file) => (
               <ActionOption key={file.uri} icon="document" text={file.name} onPress={() => pickForRestore(file.name, () => readBackupFile(file.uri))} />
             ))}
-            <ActionOption icon="folder" text="Choose another file" onPress={pickOtherFile} />
+            <ActionOption icon="folder" text={t("Choose another file")} onPress={pickOtherFile} />
           </>
         )}
       </BottomSheetModal>
@@ -287,9 +296,9 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
 }
 
 function kindLabel(kind: string) {
-  if (kind === "auto") return "Daily";
-  if (kind === "pre_restore") return "Before restore";
-  return "Manual";
+  if (kind === "auto") return t("Daily");
+  if (kind === "pre_restore") return t("Before restore");
+  return t("Manual");
 }
 
 function formatWhen(iso: string) {
@@ -297,7 +306,7 @@ function formatWhen(iso: string) {
   const today = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  if (date.toDateString() === today.toDateString()) return `Today ${time}`;
+  if (date.toDateString() === today.toDateString()) return t("Today {{time}}", { time });
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${time}`;
 }
 

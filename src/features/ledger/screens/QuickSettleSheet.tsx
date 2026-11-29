@@ -5,6 +5,7 @@ import { BottomSheetModal, ChipGroup, DateField, PrimaryButton, SecondaryButton,
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
 
 /** One debt ("Pay all" on a row) or every open debt with one person ("Settle with X"). */
 export type QuickSettleTarget = { personName: string; debts: DebtSummary[] };
@@ -46,12 +47,16 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
   const collect = open.filter((debt) => debt.direction === "they_owe_me").reduce((sum, debt) => sum + debt.remainingAmount, 0);
   const pay = open.filter((debt) => debt.direction === "i_owe_them").reduce((sum, debt) => sum + debt.remainingAmount, 0);
   const date = dateChoice === "today" ? today : dateChoice === "yesterday" ? addDaysToCsvDate(today, -1) : pickedDate;
-  const dayWord = dateChoice === "today" ? "today" : dateChoice === "yesterday" ? "yesterday" : `on ${date}`;
+  const dayWord = dateChoice === "today" ? t("today") : dateChoice === "yesterday" ? t("yesterday") : t("on {{date}}", { date });
   const accountOptions = Array.from(new Set([account, ...accounts, "Cash"].filter(Boolean)));
   const single = open.length === 1 ? open[0] : null;
-  const verb = collect > 0 && pay === 0 ? "Collect" : pay > 0 && collect === 0 ? "Pay" : "Settle";
+  const verb = collect > 0 && pay === 0 ? t("Collect") : pay > 0 && collect === 0 ? t("Pay") : t("Settle");
   const net = collect - pay;
-  const title = single ? (single.direction === "they_owe_me" ? `Collect from ${target.personName}` : `Pay ${target.personName}`) : `Settle with ${target.personName}`;
+  const title = single
+    ? single.direction === "they_owe_me"
+      ? t("Collect from {{name}}", { name: target.personName })
+      : t("Pay {{name}}", { name: target.personName })
+    : t("Settle with {{name}}", { name: target.personName });
 
   return (
     <BottomSheetModal
@@ -60,7 +65,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="close" text="Cancel" onPress={onClose} />
+          <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
           <PrimaryButton
             icon="check"
             text={verb === "Settle" ? `Settle ${formatVnd(Math.abs(net))}` : `${verb} ${formatVnd(collect + pay)}`}
@@ -71,7 +76,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
       }
     >
       <View style={styles.amountBlock}>
-        <Text style={styles.amountLabel}>{open.length === 1 ? "Still owed" : `${open.length} open debts`}</Text>
+        <Text style={styles.amountLabel}>{open.length === 1 ? t("Still owed") : t("{{count}} open debts", { count: open.length })}</Text>
         {collect > 0 ? <Text style={[styles.amount, { color: colors.debtReceivable }]}>They owe you {formatVnd(collect)}</Text> : null}
         {pay > 0 ? <Text style={[styles.amount, { color: colors.debtPayable }]}>You owe {formatVnd(pay)}</Text> : null}
       </View>
@@ -85,16 +90,16 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
       </View>
 
       <View style={common.field}>
-        <Text style={common.fieldLabel}>Date</Text>
+        <Text style={common.fieldLabel}>{t("Date")}</Text>
         <ChipGroup
           options={["today", "yesterday", "pick"] as DateChoice[]}
           value={dateChoice}
           onChange={setDateChoice}
-          label={(choice) => (choice === "today" ? "Today" : choice === "yesterday" ? "Yesterday" : "Pick date")}
+          label={(choice) => (choice === "today" ? t("Today") : choice === "yesterday" ? t("Yesterday") : t("Pick date"))}
         />
       </View>
-      {dateChoice === "pick" ? <DateField label="Paid on" value={pickedDate} onChange={setPickedDate} /> : null}
-      <SelectButton title="Account" options={accountOptions} value={account} onChange={setAccount} />
+      {dateChoice === "pick" ? <DateField label={t("Paid on")} value={pickedDate} onChange={setPickedDate} /> : null}
+      <SelectButton title={t("Account")} options={accountOptions} value={account} onChange={setAccount} />
     </BottomSheetModal>
   );
 }
@@ -102,10 +107,10 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
 function effectLine(debt: DebtSummary, account: string, dayWord: string) {
   const amount = formatVnd(debt.remainingAmount);
   if (debt.kind === "deferred") {
-    const flow = debt.direction === "they_owe_me" ? "Income" : "Expense";
-    return `Will record ${flow} · ${debt.category ?? "Other"} · ${amount} in your ledger ${dayWord}.`;
+    const flow = debt.direction === "they_owe_me" ? t("Income") : t("Expense");
+    return t("Will record {{flow}} · {{category}} · {{amount}} in your ledger {{day}}.", { flow, category: debt.category ?? "Other", amount, day: dayWord });
   }
-  return `Will record ${amount} ${debt.direction === "they_owe_me" ? "into" : "from"} ${account}, not counted as income or expense.`;
+  return t(debt.direction === "they_owe_me" ? "Will record {{amount}} into {{account}}, not counted as income or expense." : "Will record {{amount}} from {{account}}, not counted as income or expense.", { amount, account });
 }
 
 const useStyles = makeStyles((t) => ({

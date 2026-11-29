@@ -6,6 +6,7 @@ import { listCategoryMetadata } from "./categoryRepository";
 import { toIOMoneyCsv } from "./csv";
 import { allCounterpartiesForExport, allDebtPaymentsForExport, allDebtsForExport } from "./debtRepository";
 import { allTransactionsForNativeExport } from "./transactionsRepository";
+import { t } from "../i18n";
 
 /** Everything in the database as one IOMoney native CSV (deleted rows included). */
 export async function buildNativeCsv() {
@@ -35,7 +36,7 @@ export async function writePreMigrationBackup(db: SQLiteDatabase, fromVersion: n
   const { csv, recordCount } = (await isCurrentDebtSchema(db)) ? await buildNativeCsv() : await buildCsvFromOldSchema(db);
   const file = new File(dir, `${base}.csv`);
   file.write(csv);
-  if (!file.exists || file.size === 0) throw new Error("Pre-migration backup could not be written.");
+  if (!file.exists || file.size === 0) throw new Error(t("Pre-migration backup could not be written."));
 
   // Raw database copy: best effort on top of the CSV (the CSV alone is enough to restore).
   try {

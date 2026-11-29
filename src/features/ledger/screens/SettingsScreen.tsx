@@ -4,6 +4,7 @@ import { Pressable, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from 
 import { Card, Icon, IconName, NavRow, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, ThemeDefinition, ThemeModePreference, useTheme, useThemeController, withAlpha } from "../../../theme";
+import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
 function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style: StyleProp<ViewStyle> }) {
@@ -22,9 +23,9 @@ function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style
 }
 
 const MODE_OPTIONS: { mode: ThemeModePreference; label: string; icon: IconName }[] = [
-  { mode: "system", label: "System", icon: "contrast" },
-  { mode: "light", label: "Light", icon: "sun" },
-  { mode: "dark", label: "Dark", icon: "moon" }
+  { mode: "system", label: tk("System"), icon: "contrast" },
+  { mode: "light", label: tk("Light"), icon: "sun" },
+  { mode: "dark", label: tk("Dark"), icon: "moon" }
 ];
 
 type SettingsScreenProps = {
@@ -38,6 +39,7 @@ type SettingsScreenProps = {
   onEditProfile: () => void;
   onThemeModeChange: (mode: ThemeModePreference) => void;
   onThemeChange: (id: string) => void;
+  onLanguageChange: (language: Language) => void;
   onOpenPlanning: () => void;
   onOpenReports: () => void;
   onOpenSmartNotes: () => void;
@@ -96,7 +98,8 @@ const useStyles = makeStyles((t) => {
     },
     modeTileActive: { borderColor: c.accent, backgroundColor: c.selection },
     modeLabel: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
-    modeLabelActive: { color: c.accent }
+    modeLabelActive: { color: c.accent },
+    languageLabel: { marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider }
   };
 });
 
@@ -111,6 +114,7 @@ export function SettingsScreen({
   onEditProfile,
   onThemeModeChange,
   onThemeChange,
+  onLanguageChange,
   onOpenPlanning,
   onOpenReports,
   onOpenSmartNotes,
@@ -128,24 +132,25 @@ export function SettingsScreen({
   const common = useCommonStyles();
   const { colors } = useTheme();
   const { blurEnabled, setBlurEnabled } = useThemeController();
+  const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
 
   return (
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-      <SectionHeader title="Settings" first />
+      <SectionHeader title={t("Settings")} first />
       <Card>
         <View style={styles.profileRow}>
           <UserAvatar size={52} />
           <View style={common.flex}>
-            <Text style={styles.profileName}>{displayName.trim() || "No name set"}</Text>
-            <Text style={common.rowMeta}>Personal profile</Text>
+            <Text style={styles.profileName}>{displayName.trim() || t("No name set")}</Text>
+            <Text style={common.rowMeta}>{t("Personal profile")}</Text>
           </View>
-          <SecondaryButton icon="edit" text="Edit" onPress={onEditProfile} compact />
+          <SecondaryButton icon="edit" text={t("Edit")} onPress={onEditProfile} compact />
         </View>
       </Card>
 
-      <SectionHeader title="Appearance" />
+      <SectionHeader title={t("Appearance")} />
       <Card>
         <Pressable
           accessibilityRole="button"
@@ -155,9 +160,9 @@ export function SettingsScreen({
         >
           <ThemeSwatch definition={currentTheme} style={styles.smallSwatch} />
           <View style={common.flex}>
-            <Text style={styles.rowLabel}>Theme</Text>
+            <Text style={styles.rowLabel}>{t("Theme")}</Text>
             <Text style={styles.rowValue} numberOfLines={1}>
-              {currentTheme.name}
+              {t(currentTheme.name)}
             </Text>
           </View>
           <Icon name={themesOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
@@ -179,8 +184,8 @@ export function SettingsScreen({
                 >
                   <ThemeSwatch definition={item} style={styles.swatch} />
                   <View style={common.flex}>
-                    <Text style={styles.themeName}>{item.name}</Text>
-                    <Text style={styles.themeDescription}>{item.description}</Text>
+                    <Text style={styles.themeName}>{t(item.name)}</Text>
+                    <Text style={styles.themeDescription}>{t(item.description)}</Text>
                   </View>
                   {active ? (
                     <View style={styles.check}>
@@ -192,7 +197,7 @@ export function SettingsScreen({
             })}
           </View>
         ) : null}
-        <Text style={styles.rowLabel}>Mode</Text>
+        <Text style={styles.rowLabel}>{t("Mode")}</Text>
         <View style={[styles.modeRow, styles.appearanceDivider]}>
           {MODE_OPTIONS.map((option) => {
             const active = option.mode === themeMode;
@@ -205,15 +210,15 @@ export function SettingsScreen({
                 onPress={() => onThemeModeChange(option.mode)}
               >
                 <Icon name={option.icon} size={18} color={active ? colors.accent : colors.subtle} />
-                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
+                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{t(option.label)}</Text>
               </Pressable>
             );
           })}
         </View>
         <View style={styles.appearanceRow}>
           <View style={common.flex}>
-            <Text style={styles.rowValue}>Frosted blur</Text>
-            <Text style={common.rowMeta}>{blurEnabled ? "Glass effect on bars, chips and dialogs" : "Off: solid surfaces, lighter on slow phones"}</Text>
+            <Text style={styles.rowValue}>{t("Frosted blur")}</Text>
+            <Text style={common.rowMeta}>{blurEnabled ? t("Glass effect on bars, chips and dialogs") : t("Off: solid surfaces, lighter on slow phones")}</Text>
           </View>
           <Switch
             value={blurEnabled}
@@ -225,33 +230,50 @@ export function SettingsScreen({
             ios_backgroundColor={colors.controlStrong}
           />
         </View>
+        <Text style={[styles.rowLabel, styles.languageLabel]}>{t("Language")}</Text>
+        <View style={styles.modeRow}>
+          {LANGUAGES.map((option) => {
+            const active = option.id === language;
+            return (
+              <Pressable
+                key={option.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.modeTile, active && styles.modeTileActive]}
+                onPress={() => onLanguageChange(option.id)}
+              >
+                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Card>
 
-      <SectionHeader title="Money tools" />
+      <SectionHeader title={t("Money tools")} />
       <Card>
-        <NavRow icon="calendar" title="Planning" subtitle="Budgets, accounts, recurring rules, reminders, backups" onPress={onOpenPlanning} />
-        <NavRow icon="chart-bar" title="Reports" subtitle="Cashflow, categories, best and weakest months" onPress={onOpenReports} tint={colors.sync} />
-        <NavRow icon="sprout" title="Smart Notes" subtitle="Natural language capture, parsed drafts, duplicate checks" onPress={onOpenSmartNotes} tint={colors.highlight} last />
+        <NavRow icon="calendar" title={t("Planning")} subtitle={t("Budgets, accounts, recurring rules, reminders, backups")} onPress={onOpenPlanning} />
+        <NavRow icon="chart-bar" title={t("Reports")} subtitle={t("Cashflow, categories, best and weakest months")} onPress={onOpenReports} tint={colors.sync} />
+        <NavRow icon="sprout" title={t("Smart Notes")} subtitle={t("Natural language capture, parsed drafts, duplicate checks")} onPress={onOpenSmartNotes} tint={colors.highlight} last />
       </Card>
 
-      <SectionHeader title="Local data" />
+      <SectionHeader title={t("Local data")} />
       <Card>
-        <NavRow icon="people" title="Contacts" subtitle="Import people, reminder message, contact data" onPress={onOpenContacts} tint={colors.debtReceivable} />
-        <NavRow icon="save" title="Backup" subtitle="Daily CSV backup to a folder you choose, and restore" onPress={onOpenBackup} tint={colors.sync} />
-        <NavRow icon="swap" title="CSV sync" subtitle="Import, export, backup, clear local data" onPress={onOpenSync} />
+        <NavRow icon="people" title={t("Contacts")} subtitle={t("Import people, reminder message, contact data")} onPress={onOpenContacts} tint={colors.debtReceivable} />
+        <NavRow icon="save" title={t("Backup")} subtitle={t("Daily CSV backup to a folder you choose, and restore")} onPress={onOpenBackup} tint={colors.sync} />
+        <NavRow icon="swap" title={t("CSV sync")} subtitle={t("Import, export, backup, clear local data")} onPress={onOpenSync} />
         <NavRow
           icon="warning"
-          title="Review old data"
-          subtitle={reviewCount > 0 ? `${reviewCount} item${reviewCount === 1 ? "" : "s"} need your decision` : "Transfers, duplicates and currencies from older versions"}
+          title={t("Review old data")}
+          subtitle={reviewCount > 0 ? t("{{count}} items need your decision", { count: reviewCount }) : t("Transfers, duplicates and currencies from older versions")}
           onPress={onOpenReview}
           tint={colors.warning}
         />
-        <NavRow icon="undo" title="Undo history" subtitle="Restore up to 10 recent create, edit, or delete actions" onPress={onOpenUndo} tint={colors.debtPayable} />
-        <NavRow icon="trash-forever" title="Deleted items" subtitle="Preview and permanently purge soft-deleted records" onPress={onOpenCleanup} tint={colors.danger} last />
+        <NavRow icon="undo" title={t("Undo history")} subtitle={t("Restore up to 10 recent create, edit, or delete actions")} onPress={onOpenUndo} tint={colors.debtPayable} />
+        <NavRow icon="trash-forever" title={t("Deleted items")} subtitle={t("Preview and permanently purge soft-deleted records")} onPress={onOpenCleanup} tint={colors.danger} last />
         <StatRow>
-          <StatTile label="Records" value={String(total)} />
-          <StatTile label="Categories" value={String(categories)} />
-          <StatTile label="Months" value={String(months)} />
+          <StatTile label={t("Records")} value={String(total)} />
+          <StatTile label={t("Categories")} value={String(categories)} />
+          <StatTile label={t("Months")} value={String(months)} />
         </StatRow>
       </Card>
     </ScrollScreen>
