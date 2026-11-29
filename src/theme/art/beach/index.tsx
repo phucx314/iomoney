@@ -5,7 +5,7 @@ import { PalmFrond, place } from "../jungle/primitives";
 
 /**
  * Summer Beach artwork. Palette mapping (ArtPalette):
- * leaf / leafDeep / frond = palm fronds, stem = palm trunk, fern = shallow sea,
+ * leaf / leafDeep = palm fronds, frond = sky, stem = palm trunk, fern = shallow sea,
  * moss = deep sea, vein = wave foam, ground = sand, leafPale = faint backdrop,
  * flower = coral shell, flowerAlt = sun (moon at night), flowerCenter = sun glow,
  * pot / potShade = umbrella and bucket red, leafLight = shell flourish on icons.
@@ -126,6 +126,32 @@ function Gull({ color, size = 1 }: { color: string; size?: number }) {
   return <Path d="M-8,0 Q-4,-5 0,0 Q4,-5 8,0" stroke={color} strokeWidth={1.6 / size} strokeLinecap="round" fill="none" transform={`scale(${size})`} />;
 }
 
+/** Puffy cloud, ~44 wide, its flat base on (0, 0). */
+function Cloud({ color, opacity = 1 }: { color: string; opacity?: number }) {
+  return (
+    <Path
+      d="M-22,0 A8,8 0 0 1 -16,-11 A11,11 0 0 1 2,-15 A9,9 0 0 1 17,-9 A7,7 0 0 1 22,0 Z"
+      fill={color}
+      opacity={opacity}
+    />
+  );
+}
+
+/** Clouds by day only. */
+function Clouds({ spots }: { spots: [number, number, number][] }) {
+  const { dark } = useTheme();
+  if (dark) return null;
+  return (
+    <G>
+      {spots.map(([x, y, s]) => (
+        <G key={`${x}-${y}`} transform={place(x, y, 0, s)}>
+          <Cloud color="#FFFFFF" opacity={0.9} />
+        </G>
+      ))}
+    </G>
+  );
+}
+
 /** Sun with short rays by day, a full moon with stars by night. */
 function SkyBody({ x, y, r }: { x: number; y: number; r: number }) {
   const { art, dark } = useTheme();
@@ -164,13 +190,13 @@ function SkyBody({ x, y, r }: { x: number; y: number; r: number }) {
 }
 
 /** Gulls by day, a few stars by night. */
-function SkyLife({ spots }: { spots: [number, number, number][] }) {
+function SkyLife({ spots, gullColor }: { spots: [number, number, number][]; gullColor?: string }) {
   const { art, colors, dark } = useTheme();
   return (
     <G>
       {spots.map(([x, y, s]) => (
         <G key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
-          {dark ? <Sparkle color={art.flowerCenter} size={s * 0.5} /> : <Gull color={colors.muted} size={s} />}
+          {dark ? <Sparkle color={art.flowerCenter} size={s * 0.5} /> : <Gull color={gullColor ?? colors.muted} size={s} />}
         </G>
       ))}
     </G>
@@ -189,6 +215,7 @@ function HeaderArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.fern} stopOpacity={0.6} />
         </LinearGradient>
       </Defs>
+      <Clouds spots={[[width - 218, 30, 0.55]]} />
       <SkyBody x={width - 150} y={19} r={8} />
       <SkyLife
         spots={[
@@ -205,17 +232,25 @@ function HeaderArt({ width, height }: ArtSizeProps) {
 }
 
 function BackdropArt({ width, height }: ArtSizeProps) {
-  const { art } = useTheme();
+  const { art, dark } = useTheme();
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none" opacity={art.backdropOpacity}>
-      <Path d={wavePath(-10, width + 10, height * 0.86, 6, 48, height)} fill={art.leafPale} />
-      <Path d={waveLine(-10, width + 10, height * 0.86 + 7, 3, 48)} stroke={art.vein} strokeWidth={2} fill="none" opacity={0.6} />
-      <Path d={`M0,${height * 0.93} C${width * 0.3},${height * 0.91} ${width * 0.6},${height * 0.94} ${width},${height * 0.915} V${height} H0 Z`} fill={art.ground} opacity={0.5} />
+      <Defs>
+        <LinearGradient id="beachBackdropSky" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={art.frond} stopOpacity={dark ? 0.35 : 0.55} />
+          <Stop offset="1" stopColor={art.frond} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={width} height={height * 0.32} fill="url(#beachBackdropSky)" />
+      <Path d={wavePath(-10, width + 10, height * 0.84, 6, 48, height)} fill={art.leafPale} />
+      <Path d={wavePath(-34, width + 10, height * 0.885, 4, 40, height)} fill={art.fern} opacity={0.35} />
+      <Path d={waveLine(-34, width + 10, height * 0.885 + 6, 2.4, 40)} stroke={art.vein} strokeWidth={2} fill="none" opacity={0.7} />
+      <Path d={`M0,${height * 0.93} C${width * 0.3},${height * 0.91} ${width * 0.6},${height * 0.94} ${width},${height * 0.915} V${height} H0 Z`} fill={art.ground} opacity={0.85} />
       <G transform={place(width * 0.12, height * 0.95, -2, 1.25)}>
-        <PalmTree trunk={art.leafPale} frond={art.leafPale} shade={art.leafPale} nut={art.leafPale} />
+        <PalmTree trunk={art.leafPale} frond={art.leafPale} shade={art.leafPale} nut={art.leafPale} opacity={0.8} />
       </G>
       <G transform={place(width * 0.82, height * 0.965, -18, 0.9)}>
-        <Starfish color={art.leafPale} shade={art.leafPale} />
+        <Starfish color={art.flower} shade={art.potShade} />
       </G>
     </Svg>
   );
@@ -232,17 +267,24 @@ function HeroArt({ width, height }: ArtSizeProps) {
         </RadialGradient>
       </Defs>
       <G opacity={art.heroOpacity}>
-        <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={art.flowerCenter} opacity={dark ? 0.08 : 0.14} />
-        <Circle cx={width - 70} cy={height * 0.3} r={dark ? 24 : 30} fill="url(#beachHeroSun)" opacity={dark ? 0.8 : 0.95} />
         {/* Kept below the card's footer line ("N records in this period") so the foam never crosses text. */}
-        <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.25} />
-        <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.55} />
-        <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.2} fill="none" opacity={0.3} />
+        <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.3} />
+        <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.6} />
+        <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
+        <Path d={`M${width - 150},${height} C${width - 110},${height - 16} ${width - 60},${height - 22} ${width},${height - 26} V${height} Z`} fill={art.ground} />
       </G>
+      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
+      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 24 : 30} fill="url(#beachHeroSun)" opacity={dark ? 0.85 : 1} />
+      <Clouds
+        spots={[
+          [width * 0.5, 34, 0.7],
+          [width - 128, 66, 0.5]
+        ]}
+      />
       <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
         <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
       </G>
-      <SkyLife
+      <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
         spots={[
           [width * 0.55, 26, 1],
           [width * 0.63, 40, 0.7],

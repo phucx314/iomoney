@@ -26,7 +26,7 @@ const useStyles = makeStyles((t) => {
     mixSegment: { height: "100%", borderRadius: radius.round },
     mixRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     mixLabel: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: f.semiBold },
-    mixValue: { color: c.text, fontSize: type.size.body, fontFamily: f.numeric },
+    mixValue: { color: c.text, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
     mixShare: { minWidth: 40, textAlign: "right", color: c.muted, fontSize: type.size.label, fontFamily: f.bold }
   };
 });

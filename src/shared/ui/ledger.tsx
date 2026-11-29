@@ -88,7 +88,7 @@ const useStyles = makeStyles((t) => {
     metricIcon: { width: 34, height: 34, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     metricLabel: { flex: 1, color: c.muted, fontSize: type.size.label, fontFamily: f.bold },
     metricAction: { width: 28, height: 28, borderRadius: radius.round, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSoft },
-    metricValue: { fontSize: type.size.title + 1, fontFamily: f.numeric, letterSpacing: type.letterSpacing.tight },
+    metricValue: { fontSize: type.size.title + 1, fontFamily: f.numeric, fontVariant: ["lining-nums" as const], letterSpacing: type.letterSpacing.tight },
     metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.md }
   };
 });

@@ -97,7 +97,7 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center",
       gap: 2
     },
-    statValue: { color: c.text, fontSize: type.size.heading, fontFamily: f.numeric, letterSpacing: type.letterSpacing.tight },
+    statValue: { color: c.text, fontSize: type.size.heading, fontFamily: f.numeric, fontVariant: ["lining-nums" as const], letterSpacing: type.letterSpacing.tight },
     statLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     statRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     checkboxRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },

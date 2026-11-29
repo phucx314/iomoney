@@ -68,9 +68,9 @@ through `useTheme()` or `makeStyles()`.
 - Icons are an in-house SVG set in `src/shared/icons`; no emoji are used in the UI.
   Each theme sets the icon stroke width and the small accent drawn on category
   icons (`icon.flourish`: leaf, shell, diamond or sparkle).
-- Money amounts use the `numeric` font token. It matches `extraBold` except in
-  Noir & Gold, whose serif titles have old-style figures, so amounts stay in
-  the sans and line up.
+- Money amounts use the `numeric` font token (the same as `extraBold` in most
+  themes) and ask for lining figures, so a serif with old-style figures, like
+  Noir & Gold's Playfair Display, still lines amounts up.
 
 To add a theme, create one file `src/theme/themes/<id>.theme.tsx` that
 default-exports a `ThemeDefinition` (see `jungle.theme.tsx`). It is discovered

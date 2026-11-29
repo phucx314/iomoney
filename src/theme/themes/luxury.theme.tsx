@@ -5,10 +5,13 @@ import { baseSizing, baseSpace, baseTypography, bricolageFonts, softShadows } fr
 import type { ThemeDefinition } from "../types";
 
 /**
- * Noir & Gold: ink black and gold on ivory marble, with jewel tones for categories.
- * Titles and headings are set in Playfair Display (full Vietnamese). Body text and
- * money amounts stay in the app's sans: Playfair's figures are old-style, which
- * makes columns of amounts uneven. Corners are crisper than the other themes.
+ * Noir & Gold: ink black and gold on ivory marble. The palette stays narrow on
+ * purpose (black, gold, ivory, metal tones for categories, muted signal colors),
+ * with gold hairline borders and a black-and-gold active tab.
+ * Titles, headings and money amounts are set in Playfair Display (full Vietnamese).
+ * Its default figures are old-style, so amount styles ask for lining figures
+ * (`fontVariant: "lining-nums"`). Body text stays in the app's sans.
+ * Corners are crisper than the other themes.
  */
 const luxuryTheme: ThemeDefinition = {
   id: "luxury",
@@ -21,7 +24,8 @@ const luxuryTheme: ThemeDefinition = {
     fontFamily: {
       ...baseTypography.fontFamily,
       extraBold: "PlayfairDisplay_700Bold",
-      display: "PlayfairDisplay_700Bold"
+      display: "PlayfairDisplay_700Bold",
+      numeric: "PlayfairDisplay_700Bold"
     },
     letterSpacing: { tight: -0.1, normal: 0, wide: 1.2 }
   },
@@ -35,34 +39,34 @@ const luxuryTheme: ThemeDefinition = {
   palettes: {
     light: {
       colors: {
-        shell: "#F5F2EC",
-        background: "#F5F2EC",
-        surface: "#FFFDF9",
+        shell: "#F6F3EE",
+        background: "#F6F3EE",
+        surface: "#FFFEFB",
         surfaceRaised: "#FFFFFF",
-        surfaceSoft: "#F0ECE3",
+        surfaceSoft: "#F4F0E8",
         surfaceSunken: "#E9E4D9",
         control: "#ECE7DC",
         controlStrong: "#D9D1C1",
-        border: "#E4DDCF",
-        borderStrong: "#CFC4AE",
-        divider: "#EEE9DF",
+        border: "#E6D9B8",
+        borderStrong: "#C9B37E",
+        divider: "#F1EADB",
 
-        text: "#1A1814",
+        text: "#14120F",
         muted: "#75705F",
         subtle: "#3F3B32",
         placeholder: "#A9A291",
 
         accent: "#1A1814",
         accentStrong: "#000000",
-        accentSoft: "#F0E6CC",
+        accentSoft: "#F3EBD6",
         onAccent: "#EBCF85",
         highlight: "#A8822E",
         highlightSoft: "#F4EAD0",
         onHighlight: "#FFFDF9",
 
-        income: "#2F7A4F",
+        income: "#2E6B4E",
         incomeSoft: "#DDEEE2",
-        expense: "#A8322D",
+        expense: "#9E2F2A",
         expenseSoft: "#F5DEDB",
         neutral: "#3F3B32",
         neutralSoft: "#ECE7DC",
@@ -70,8 +74,8 @@ const luxuryTheme: ThemeDefinition = {
         warningSoft: "#F4EAD0",
         debtReceivable: "#A8782A",
         debtReceivableSoft: "#F4EAD0",
-        debtPayable: "#5B4A8A",
-        debtPayableSoft: "#E7E2F1",
+        debtPayable: "#34506E",
+        debtPayableSoft: "#E1E7EE",
         danger: "#A8322D",
         dangerSoft: "#F5DEDB",
         dangerText: "#7E1F1B",
@@ -89,13 +93,13 @@ const luxuryTheme: ThemeDefinition = {
         onHero: "#F7EEDA",
         onHeroMuted: "rgba(247, 238, 218, 0.7)",
         heroChip: "rgba(235, 207, 133, 0.14)",
-        onHeroPositive: "#A9E6B8",
-        onHeroNegative: "#FF9F94",
+        onHeroPositive: "#C3DBA8",
+        onHeroNegative: "#EBA295",
 
         tabBar: "rgba(255, 253, 249, 0.97)",
-        tabBarBorder: "#E0D8C6",
-        tabActive: "#1A1814",
-        tabActiveBackground: "#F0E6CC",
+        tabBarBorder: "#E6D9B8",
+        tabActive: "#E6C97A",
+        tabActiveBackground: "#14120F",
         tabInactive: "#8E8775",
 
         overlay: "rgba(20, 18, 14, 0.38)",
@@ -110,7 +114,7 @@ const luxuryTheme: ThemeDefinition = {
         heroFrosted: "rgba(0, 0, 0, 0.25)",
         blurBackdrop: "rgba(20, 18, 14, 0.2)"
       },
-      categoryPalette: ["#A8822E", "#1F6B52", "#8E2C3B", "#2E4E7A", "#5B4A8A", "#9C5B2E", "#3F3B32", "#2F7A70", "#A04560", "#7A6A3A"],
+      categoryPalette: ["#A8822E", "#3A352B", "#8A6534", "#B8964F", "#5E584A", "#7A5A2A", "#C2A35E", "#4A4335", "#96793F", "#6F6656"],
       art: {
         leafDeep: "#1A1814",
         leaf: "#B8923A",
@@ -141,8 +145,8 @@ const luxuryTheme: ThemeDefinition = {
         surfaceSunken: "#100F0C",
         control: "#23211B",
         controlStrong: "#36322A",
-        border: "#2A271F",
-        borderStrong: "#3D382D",
+        border: "#2E2818",
+        borderStrong: "#4A3E22",
         divider: "#201E18",
 
         text: "#F4ECDA",
@@ -158,9 +162,9 @@ const luxuryTheme: ThemeDefinition = {
         highlightSoft: "#2E2817",
         onHighlight: "#17130A",
 
-        income: "#8FD6A6",
+        income: "#A6CF9E",
         incomeSoft: "#17301F",
-        expense: "#FF8F86",
+        expense: "#E8968C",
         expenseSoft: "#3A1A17",
         neutral: "#D9CFB8",
         neutralSoft: "#23211B",
@@ -168,9 +172,9 @@ const luxuryTheme: ThemeDefinition = {
         warningSoft: "#352C14",
         debtReceivable: "#E6BE5A",
         debtReceivableSoft: "#352C14",
-        debtPayable: "#BFA8F0",
-        debtPayableSoft: "#2A2340",
-        danger: "#FF8F86",
+        debtPayable: "#9DB4D6",
+        debtPayableSoft: "#1C2633",
+        danger: "#E8968C",
         dangerSoft: "#3A1A17",
         dangerText: "#FFC1BA",
         sync: "#8FBDF0",
@@ -187,19 +191,19 @@ const luxuryTheme: ThemeDefinition = {
         onHero: "#F7EEDA",
         onHeroMuted: "rgba(247, 238, 218, 0.7)",
         heroChip: "rgba(217, 182, 94, 0.14)",
-        onHeroPositive: "#A9E6B8",
-        onHeroNegative: "#FF9F94",
+        onHeroPositive: "#C3DBA8",
+        onHeroNegative: "#EBA295",
 
         tabBar: "rgba(21, 20, 16, 0.97)",
-        tabBarBorder: "#2E2A21",
-        tabActive: "#D9B65E",
-        tabActiveBackground: "#2C2516",
+        tabBarBorder: "#3A3220",
+        tabActive: "#14120F",
+        tabActiveBackground: "#D9B65E",
         tabInactive: "#8A826E",
 
         overlay: "rgba(0, 0, 0, 0.68)",
         confirmOverlay: "rgba(0, 0, 0, 0.74)",
         floatingSurface: "rgba(27, 25, 20, 0.97)",
-        floatingBorder: "rgba(217, 182, 94, 0.28)",
+        floatingBorder: "rgba(217, 182, 94, 0.32)",
         bottomCueStart: "rgba(21, 20, 16, 0)",
         bottomCueEnd: "#151410",
         categoryStroke: "#151410",
@@ -208,7 +212,7 @@ const luxuryTheme: ThemeDefinition = {
         heroFrosted: "rgba(247, 238, 218, 0.08)",
         blurBackdrop: "rgba(0, 0, 0, 0.42)"
       },
-      categoryPalette: ["#D9B65E", "#5FC7A0", "#E07A8A", "#7FA8E8", "#BFA8F0", "#E0A070", "#D9CFB8", "#62C2B6", "#E890B0", "#C8B070"],
+      categoryPalette: ["#D9B65E", "#EBD9A8", "#B8935A", "#C9B8A0", "#E6C97A", "#A88A5A", "#F3E2B3", "#9C927C", "#CBA968", "#D8CBB0"],
       art: {
         leafDeep: "#0B0A08",
         leaf: "#D9B65E",

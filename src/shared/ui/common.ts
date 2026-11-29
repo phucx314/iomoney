@@ -10,7 +10,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     fontSize: type.size.body,
     fontFamily: f.numeric,
     letterSpacing: type.letterSpacing.tight,
-    fontVariant: ["tabular-nums" as const]
+    fontVariant: ["tabular-nums" as const, "lining-nums" as const]
   });
   return {
     flex: { flex: 1 },
