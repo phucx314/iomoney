@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
@@ -35,6 +35,7 @@ import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
+import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
 import type { IconName } from "../../../shared/icons/Icon";
@@ -84,6 +85,8 @@ const DIRECTION_OPTIONS: DebtDirectionFilter[] = ["all", "they_owe_me", "i_owe_t
 const SORT_OPTIONS: DebtSort[] = ["updatedDesc", "createdDesc", "principalDesc", "remainingDesc", "dueAsc"];
 const VIEW_MODE_OPTIONS: DebtViewMode[] = ["debt", "person"];
 const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "person", status: "active", direction: "all", sort: "createdDesc" };
+/** Rows drawn in the tab's first frame; the rest follow right after, in the background. */
+const FIRST_PAINT_ROWS = 8;
 
 export function DebtsScreen({
   debts,
@@ -228,25 +231,27 @@ export function DebtsScreen({
     onScrollOffsetChange(event.nativeEvent.contentOffset.y);
   };
 
-  const toggleDebtSelection = (debtId: number) => {
+  // Stable, so the memoized list and its rows skip renders that do not concern them
+  // (a keystroke in the payment sheet, the sheet opening or closing).
+  const toggleDebtSelection = useCallback((debtId: number) => {
     setSelectedDebtIds((selected) =>
       selected.includes(debtId) ? selected.filter((selectedId) => selectedId !== debtId) : [...selected, debtId]
     );
-  };
-  const toggleDebtHistory = (debtId: number) => {
+  }, []);
+  const toggleDebtHistory = useCallback((debtId: number) => {
     setExpandedDebtIds((expanded) => (expanded.includes(debtId) ? expanded.filter((id) => id !== debtId) : [...expanded, debtId]));
-  };
-  const toggleCounterpartyGroup = (key: string) => {
+  }, []);
+  const toggleCounterpartyGroup = useCallback((key: string) => {
     setExpandedCounterpartyKeys((expanded) => (expanded.includes(key) ? expanded.filter((id) => id !== key) : [...expanded, key]));
-  };
-  const toggleCounterpartySelection = (group: DebtCounterpartyGroup) => {
+  }, []);
+  const toggleCounterpartySelection = useCallback((group: DebtCounterpartyGroup) => {
     const groupIds = group.debts.map((debt) => debt.id);
-    const allSelected = groupIds.every((id) => selectedDebtSet.has(id));
     setSelectedDebtIds((selected) => {
+      const allSelected = groupIds.every((id) => selected.includes(id));
       if (allSelected) return selected.filter((id) => !groupIds.includes(id));
       return Array.from(new Set([...selected, ...groupIds]));
     });
-  };
+  }, []);
 
   const applyFilters = () => {
     setFilters(draftFilters);
@@ -331,61 +336,31 @@ export function DebtsScreen({
           title={filters.viewMode === "person" ? t("By person") : t("Debts and loans")}
           subtitle={`${t("{{count}} records", { count: visibleDebts.length })} / ${statusLabel(filters.status).toLowerCase()}`}
         />
-        <ListCard>
-          {visibleDebts.length === 0 ? (
-            <EmptyState variant="debts" title={t("No matching debts")} text={t("Lend or borrow from the add button, or change the filters.")} />
-          ) : null}
-          {filters.viewMode === "person"
-            ? visibleGroups.map((group, index) => (
-                <CounterpartyDebtGroupRow
-                  key={group.key}
-                  group={group}
-                  last={index === visibleGroups.length - 1}
-                  selectedDebtSet={selectedDebtSet}
-                  selectionMode={selectionMode}
-                  expanded={expandedCounterpartyKeys.includes(group.key)}
-                  expandedDebtIds={expandedDebtIds}
-                  paymentsByDebtId={paymentsByDebtId}
-                  onPress={() => toggleCounterpartyGroup(group.key)}
-                  onLongPress={() => toggleCounterpartySelection(group)}
-                  onDebtPress={onOpenPayment}
-                  onDebtLongPress={toggleDebtSelection}
-                  onQuickSettle={onQuickSettle}
-                  onAddDebtForPerson={onAddDebtForPerson}
-                  person={peopleById.get(group.debts[0].counterpartyId)}
-                  displayName={nameOf(group.debts[0].counterpartyId, group.counterpartyName)}
-                  remindable={canRemind(group.debts[0].counterpartyId, debts)}
-                  allOpenDebts={openDebtsByPerson.get(group.debts[0].counterpartyId) ?? []}
-                  onOpenPerson={onOpenPerson}
-                  onRemindPerson={onRemindPerson}
-                  peopleById={peopleById}
-                  onToggleDebtHistory={toggleDebtHistory}
-                  onOpenPaymentEdit={onOpenPaymentEdit}
-                />
-              ))
-            : visibleDebts.map((debt, index) => (
-                <DebtRow
-                  key={debt.id}
-                  debt={debt}
-                  last={index === visibleDebts.length - 1}
-                  selected={selectedDebtSet.has(debt.id)}
-                  selectionMode={selectionMode}
-                  payments={paymentsByDebtId.get(debt.id) ?? []}
-                  expanded={expandedDebtIds.includes(debt.id)}
-                  onToggleHistory={() => toggleDebtHistory(debt.id)}
-                  onOpenPaymentEdit={onOpenPaymentEdit}
-                  onLongPress={() => toggleDebtSelection(debt.id)}
-                  onPress={() => {
-                    if (selectionMode) toggleDebtSelection(debt.id);
-                    else onOpenPayment(debt);
-                  }}
-                  onQuickSettle={() => onQuickSettle([debt], nameOf(debt.counterpartyId, debt.counterpartyName))}
-                  onPartialPayment={() => onOpenPayment(debt)}
-                  photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
-                  displayName={nameOf(debt.counterpartyId, debt.counterpartyName)}
-                />
-              ))}
-        </ListCard>
+        <DebtList
+          viewMode={filters.viewMode}
+          debts={debts}
+          visibleDebts={visibleDebts}
+          visibleGroups={visibleGroups}
+          selectedDebtSet={selectedDebtSet}
+          selectionMode={selectionMode}
+          expandedCounterpartyKeys={expandedCounterpartyKeys}
+          expandedDebtIds={expandedDebtIds}
+          paymentsByDebtId={paymentsByDebtId}
+          peopleById={peopleById}
+          nameExtras={nameExtras}
+          openDebtsByPerson={openDebtsByPerson}
+          firstPaintOnly={scrollOffset < 300}
+          onToggleGroup={toggleCounterpartyGroup}
+          onSelectGroup={toggleCounterpartySelection}
+          onToggleDebtSelection={toggleDebtSelection}
+          onToggleDebtHistory={toggleDebtHistory}
+          onOpenPayment={onOpenPayment}
+          onOpenPaymentEdit={onOpenPaymentEdit}
+          onQuickSettle={onQuickSettle}
+          onAddDebtForPerson={onAddDebtForPerson}
+          onOpenPerson={onOpenPerson}
+          onRemindPerson={onRemindPerson}
+        />
       </ScrollView>
 
       <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
@@ -472,6 +447,128 @@ export function DebtsScreen({
     </LegacyPaymentAction.Provider>
   );
 }
+
+type DebtListProps = {
+  viewMode: DebtViewMode;
+  debts: DebtSummary[];
+  visibleDebts: DebtSummary[];
+  visibleGroups: DebtCounterpartyGroup[];
+  selectedDebtSet: Set<number>;
+  selectionMode: boolean;
+  expandedCounterpartyKeys: string[];
+  expandedDebtIds: number[];
+  paymentsByDebtId: Map<number, DebtPaymentHistory[]>;
+  peopleById: Map<number, Counterparty>;
+  nameExtras: ReturnType<typeof nameDisambiguators>;
+  openDebtsByPerson: Map<number, DebtSummary[]>;
+  /** Draw only the first rows in the tab's first frame (when it opens near the top). */
+  firstPaintOnly: boolean;
+  onToggleGroup: (key: string) => void;
+  onSelectGroup: (group: DebtCounterpartyGroup) => void;
+  onToggleDebtSelection: (debtId: number) => void;
+  onToggleDebtHistory: (debtId: number) => void;
+  onOpenPayment: (debt: DebtSummary) => void;
+  onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  onAddDebtForPerson: (counterpartyId: number) => void;
+  onOpenPerson: (counterpartyId: number) => void;
+  onRemindPerson: (counterpartyId: number) => void;
+};
+
+/** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
+const DebtList = memo(function DebtList({
+  viewMode,
+  debts,
+  visibleDebts,
+  visibleGroups,
+  selectedDebtSet,
+  selectionMode,
+  expandedCounterpartyKeys,
+  expandedDebtIds,
+  paymentsByDebtId,
+  peopleById,
+  nameExtras,
+  openDebtsByPerson,
+  firstPaintOnly,
+  onToggleGroup,
+  onSelectGroup,
+  onToggleDebtSelection,
+  onToggleDebtHistory,
+  onOpenPayment,
+  onOpenPaymentEdit,
+  onQuickSettle,
+  onAddDebtForPerson,
+  onOpenPerson,
+  onRemindPerson
+}: DebtListProps) {
+  // Opening the tab draws the rows on screen first and the rest right after, as a
+  // low-priority render, so the tab switch is not held up by rows below the fold.
+  const allRows = useAfterFirstFrame(firstPaintOnly);
+  const limit = allRows ? Infinity : FIRST_PAINT_ROWS;
+  const nameOf = (counterpartyId: number, fallback: string) => {
+    const person = peopleById.get(counterpartyId);
+    return person ? personLabel(person, nameExtras) : fallback;
+  };
+  return (
+    <ListCard>
+      {visibleDebts.length === 0 ? (
+        <EmptyState variant="debts" title={t("No matching debts")} text={t("Lend or borrow from the add button, or change the filters.")} />
+      ) : null}
+      {viewMode === "person"
+        ? visibleGroups.slice(0, limit).map((group, index) => (
+            <CounterpartyDebtGroupRow
+              key={group.key}
+              group={group}
+              last={index === visibleGroups.length - 1}
+              selectedDebtSet={selectedDebtSet}
+              selectionMode={selectionMode}
+              expanded={expandedCounterpartyKeys.includes(group.key)}
+              expandedDebtIds={expandedDebtIds}
+              paymentsByDebtId={paymentsByDebtId}
+              onToggleGroup={onToggleGroup}
+              onSelectGroup={onSelectGroup}
+              onDebtPress={onOpenPayment}
+              onDebtLongPress={onToggleDebtSelection}
+              onQuickSettle={onQuickSettle}
+              onAddDebtForPerson={onAddDebtForPerson}
+              person={peopleById.get(group.debts[0].counterpartyId)}
+              displayName={nameOf(group.debts[0].counterpartyId, group.counterpartyName)}
+              remindable={canRemind(group.debts[0].counterpartyId, debts)}
+              allOpenDebts={openDebtsByPerson.get(group.debts[0].counterpartyId) ?? NO_DEBTS}
+              onOpenPerson={onOpenPerson}
+              onRemindPerson={onRemindPerson}
+              peopleById={peopleById}
+              onToggleDebtHistory={onToggleDebtHistory}
+              onOpenPaymentEdit={onOpenPaymentEdit}
+            />
+          ))
+        : visibleDebts.slice(0, limit).map((debt, index) => (
+            <DebtRow
+              key={debt.id}
+              debt={debt}
+              last={index === visibleDebts.length - 1}
+              selected={selectedDebtSet.has(debt.id)}
+              selectionMode={selectionMode}
+              payments={paymentsByDebtId.get(debt.id) ?? []}
+              expanded={expandedDebtIds.includes(debt.id)}
+              onToggleHistory={() => onToggleDebtHistory(debt.id)}
+              onOpenPaymentEdit={onOpenPaymentEdit}
+              onLongPress={() => onToggleDebtSelection(debt.id)}
+              onPress={() => {
+                if (selectionMode) onToggleDebtSelection(debt.id);
+                else onOpenPayment(debt);
+              }}
+              onQuickSettle={() => onQuickSettle([debt], nameOf(debt.counterpartyId, debt.counterpartyName))}
+              onPartialPayment={() => onOpenPayment(debt)}
+              photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
+              displayName={nameOf(debt.counterpartyId, debt.counterpartyName)}
+            />
+          ))}
+    </ListCard>
+  );
+});
+
+const NO_DEBTS: DebtSummary[] = [];
 
 function DebtRow({
   debt,
@@ -563,7 +660,7 @@ function DebtRow({
   );
 }
 
-function CounterpartyDebtGroupRow({
+const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   group,
   last,
   selectedDebtSet,
@@ -571,8 +668,8 @@ function CounterpartyDebtGroupRow({
   expanded,
   expandedDebtIds,
   paymentsByDebtId,
-  onPress,
-  onLongPress,
+  onToggleGroup,
+  onSelectGroup,
   onDebtPress,
   onDebtLongPress,
   onToggleDebtHistory,
@@ -604,8 +701,8 @@ function CounterpartyDebtGroupRow({
   expanded: boolean;
   expandedDebtIds: number[];
   paymentsByDebtId: Map<number, DebtPaymentHistory[]>;
-  onPress: () => void;
-  onLongPress: () => void;
+  onToggleGroup: (key: string) => void;
+  onSelectGroup: (group: DebtCounterpartyGroup) => void;
   onDebtPress: (debt: DebtSummary) => void;
   onDebtLongPress: (debtId: number) => void;
   onToggleDebtHistory: (debtId: number) => void;
@@ -617,6 +714,8 @@ function CounterpartyDebtGroupRow({
   const common = useCommonStyles();
   const { colors } = useTheme();
   const openDebts = allOpenDebts;
+  const onPress = () => onToggleGroup(group.key);
+  const onLongPress = () => onSelectGroup(group);
   const allSelected = group.debts.every((debt) => selectedDebtSet.has(debt.id));
   const someSelected = group.debts.some((debt) => selectedDebtSet.has(debt.id));
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
@@ -724,7 +823,7 @@ function CounterpartyDebtGroupRow({
       ) : null}
     </View>
   );
-}
+});
 
 /**
  * Name and amount of a debt row. They share a line only when both fit whole;
