@@ -882,7 +882,7 @@ export const vi: Record<string, string> = {
   "Frosted blur": "Hiệu ứng kính mờ",
   "Theme animations": "Hiệu ứng động của giao diện",
   "Off: the theme art stays still": "Tắt: hình trang trí đứng yên",
-  "The theme art moves: swaying branches, twinkling stars, falling snow": "Hình trang trí chuyển động: cành lá đu đưa, sao nháy, tuyết rơi",
+  "Snow, petals, sand or bubbles drift through the Home card": "Tuyết, cánh hoa, cát hoặc bong bóng bay trong thẻ ở Trang chủ",
   "Paused while your phone's reduce motion setting is on": "Đang tạm dừng vì điện thoại bật giảm chuyển động",
   "Glass effect on bars, chips and dialogs": "Hiệu ứng kính trên thanh, nhãn và hộp thoại",
   "Off: solid surfaces, lighter on slow phones": "Tắt: nền đặc, nhẹ hơn cho máy yếu",

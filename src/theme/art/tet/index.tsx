@@ -2,7 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { MovingArt, Part } from "../../ambience/movingArt";
+import { MovingArt } from "../../ambience/movingArt";
 import { FallingPetals } from "../../ambience/scenes";
 
 /**
@@ -215,29 +215,21 @@ function HeroArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.flowerCenter} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Part motion={{ kind: "pulse", x: width - 50, y: height * 0.26, scale: 1.12, dim: 0.65, duration: 3000 }}>
-        <Circle cx={width - 50} cy={height * 0.26} r={78} fill="url(#tetGlow)" opacity={art.heroOpacity} />
-      </Part>
-      <Part motion={{ kind: "sway", x: width + 10, y: -6, degrees: 1.6, duration: 4200 }}>
-        <G transform={place(width + 10, -6, 168, 0.95)}>
-          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 36, y: height * 0.28, degrees: 5, duration: 2600 }}>
-        <G transform={place(width - 36, height * 0.28, 0, 0.62)}>
-          <Lantern body={art.flowerAlt} trim={art.potShade} length={10} />
-        </G>
-      </Part>
+      <Circle cx={width - 50} cy={height * 0.26} r={78} fill="url(#tetGlow)" opacity={art.heroOpacity} />
+      <G transform={place(width + 10, -6, 168, 0.95)}>
+        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} />
+      </G>
+      <G transform={place(width - 36, height * 0.28, 0, 0.62)}>
+        <Lantern body={art.flowerAlt} trim={art.potShade} length={10} />
+      </G>
       {[
         [width * 0.5, 30],
         [width * 0.62, 62],
         [width * 0.76, height - 30]
-      ].map(([x, y], index) => (
-        <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.3, dim: 0.2, duration: 1700 + index * 450, delay: index * 650 }}>
-          <G transform={place(x, y, 0, 0.6)}>
-            <Sparkle color={art.flowerCenter} />
-          </G>
-        </Part>
+      ].map(([x, y]) => (
+        <G key={`${x}`} transform={place(x, y, 0, 0.6)}>
+          <Sparkle color={art.flowerCenter} />
+        </G>
       ))}
       <FallingPetals width={width} height={height} count={5} seed={97} colors={[art.flowerAlt, art.flower]} from={0.35} />
     </MovingArt>

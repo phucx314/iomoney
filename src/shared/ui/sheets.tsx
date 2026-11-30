@@ -2,7 +2,7 @@ import { ComponentType, ReactNode, useMemo, useRef, useState } from "react";
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { makeStyles, mixColor, StillArt, useTheme } from "../../theme";
+import { makeStyles, mixColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { FIELD_KEYBOARD_GAP, useKeepFocusedFieldVisible, useKeyboardVisible } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
@@ -301,10 +301,7 @@ function PageHeader({
     <View style={styles.pageHeader} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {width > 0 ? (
         <View style={styles.pageHeaderArt} pointerEvents="none">
-          {/* Sheets and modal pages keep their art still. */}
-          <StillArt>
-            <Art width={width} height={height} />
-          </StillArt>
+          <Art width={width} height={height} />
         </View>
       ) : null}
       <Text style={styles.pageTitle} numberOfLines={1}>

@@ -78,7 +78,7 @@ function useCycle(duration: number, phase: number) {
 }
 
 /** 0 <-> 1, eased, back and forth forever; starts after `delay`. */
-export function usePingPong(duration: number, delay = 0) {
+function usePingPong(duration: number, delay = 0) {
   const value = useSharedValue(0);
   useEffect(() => {
     value.value = withDelay(delay, withRepeat(withTiming(1, { duration, easing: Easing.inOut(Easing.sin) }), -1, true));
@@ -138,7 +138,7 @@ export function Mover({
   return <Animated.View style={[base, style]}>{children}</Animated.View>;
 }
 
-/** Fades and grows a little, then dims again: stars, sparkles, fireflies. */
+/** Fades in and out on the spot (opacity only, it never moves): twinkling stars. */
 export function Twinkle({
   x,
   y,
@@ -159,52 +159,8 @@ export function Twinkle({
   children: ReactNode;
 }) {
   const glow = usePingPong(duration, delay);
-  const style = useAnimatedStyle(() => ({
-    opacity: min + (max - min) * glow.value,
-    transform: [{ scale: 0.7 + 0.3 * glow.value }]
-  }));
+  const style = useAnimatedStyle(() => ({ opacity: min + (max - min) * glow.value }));
   return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, opacity: min }, style]}>{children}</Animated.View>;
-}
-
-/** A streak that crosses by (dx, dy) in `flight` ms, then waits `pause` ms before the next one. */
-export function Shooter({
-  x,
-  y,
-  dx,
-  dy,
-  size,
-  flight,
-  pause,
-  delay = 0,
-  children
-}: {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  size: number;
-  flight: number;
-  pause: number;
-  delay?: number;
-  children: ReactNode;
-}) {
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    progress.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(withTiming(1, { duration: flight, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 0 }), withDelay(pause, withTiming(0, { duration: 0 }))),
-        -1,
-        false
-      )
-    );
-    return () => cancelAnimation(progress);
-  }, [delay, flight, pause, progress]);
-  const style = useAnimatedStyle(() => ({
-    opacity: progress.value <= 0 ? 0 : Math.sin(progress.value * Math.PI),
-    transform: [{ translateX: progress.value * dx }, { translateY: progress.value * dy }]
-  }));
-  return <Animated.View style={[{ position: "absolute", left: x, top: y, width: size, height: size, opacity: 0 }, style]}>{children}</Animated.View>;
 }
 
 /** A plain round dot (snow, sand, dust): cheaper than an SVG. */

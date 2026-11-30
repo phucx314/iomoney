@@ -2,7 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { Berries, FernFrond, Hibiscus, MonsteraLeaf, PalmFrond, place, Plumeria, Pot, SimpleLeaf } from "./primitives";
-import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
+import { MovingArt } from "../../ambience/movingArt";
 import { FallingPetals } from "../../ambience/scenes";
 
 /** Canopy hanging into the top-right corner of the app header. */
@@ -55,34 +55,25 @@ function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
     <MovingArt width={width} height={height}>
-      <ArtGroup opacity={art.heroOpacity}>
-        <Part motion={{ kind: "sway", x: width + 30, y: -40, degrees: 2.4, duration: 4000 }}>
-          <G transform={place(width + 30, -40, 214, 1)}>
-            <MonsteraLeaf color={art.leafLight} veinColor={art.leafDeep} stemColor={art.leafLight} />
-          </G>
-        </Part>
-        <Part motion={{ kind: "sway", x: width + 20, y: height + 24, degrees: 3, duration: 3300, delay: 500 }}>
-          <G transform={place(width + 20, height + 24, -64, 0.95)}>
-            <PalmFrond color={art.leaf} ribColor={art.leafLight} />
-          </G>
-        </Part>
-        <Part motion={{ kind: "sway", x: -26, y: height + 16, degrees: 3.5, duration: 3700, delay: 1100 }}>
-          <G transform={place(-26, height + 16, 38, 0.8)}>
-            <FernFrond color={art.leaf} />
-          </G>
-        </Part>
-      </ArtGroup>
-      <Part motion={{ kind: "pulse", x: width - 58, y: height * 0.6, scale: 1.06, duration: 2600 }}>
-        <G transform={place(width - 58, height * 0.6, -12, 0.62)}>
-          <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      <G opacity={art.heroOpacity}>
+        <G transform={place(width + 30, -40, 214, 1)}>
+          <MonsteraLeaf color={art.leafLight} veinColor={art.leafDeep} stemColor={art.leafLight} />
         </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 26, y: height * 0.36, degrees: 8, duration: 2400 }}>
-        <G transform={place(width - 26, height * 0.36, 30, 0.34)}>
-          <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
+        <G transform={place(width + 20, height + 24, -64, 0.95)}>
+          <PalmFrond color={art.leaf} ribColor={art.leafLight} />
         </G>
-      </Part>
-      <FallingPetals width={width} height={height} count={3} seed={23} colors={[art.flowerAlt, art.leafLight, art.flowerAlt]} from={0.45} />
+        <G transform={place(-26, height + 16, 38, 0.8)}>
+          <FernFrond color={art.leaf} />
+        </G>
+      </G>
+      <G transform={place(width - 58, height * 0.6, -12, 0.62)}>
+        <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
+      </G>
+      <G transform={place(width - 26, height * 0.36, 30, 0.34)}>
+        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
+      </G>
+      <FallingPetals width={width} height={height} count={2} seed={23} colors={[art.leafLight, art.leaf]} leaf from={0.4} />
+      <FallingPetals width={width} height={height} count={2} seed={29} colors={[art.flowerAlt, art.flower]} from={0.55} />
     </MovingArt>
   );
 }

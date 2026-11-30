@@ -3,7 +3,7 @@ import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useTheme } from "../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../types";
 import { withAlpha } from "../color";
-import { MovingArt, Part } from "../ambience/movingArt";
+import { MovingArt } from "../ambience/movingArt";
 import { RisingBubbles } from "../ambience/scenes";
 
 /** Quiet geometric artwork for the Classic Slate theme. */
@@ -33,14 +33,10 @@ function HeroArt({ width, height }: ArtSizeProps) {
   const { colors, art } = useTheme();
   return (
     <MovingArt width={width} height={height} opacity={art.heroOpacity}>
-      <Part motion={{ kind: "pulse", x: width - 10, y: height + 6, scale: 1.06, dim: 0.7, duration: 3400 }}>
-        {[40, 72, 104, 136].map((r) => (
-          <Circle key={r} cx={width - 10} cy={height + 6} r={r} fill="none" stroke={colors.onHero} strokeWidth={1.2} />
-        ))}
-      </Part>
-      <Part motion={{ kind: "drift", dx: -12, dy: 8, duration: 4200 }}>
-        <Circle cx={width - 46} cy={34} r={10} fill={colors.onHero} opacity={0.5} />
-      </Part>
+      {[40, 72, 104, 136].map((r) => (
+        <Circle key={r} cx={width - 10} cy={height + 6} r={r} fill="none" stroke={colors.onHero} strokeWidth={1.2} />
+      ))}
+      <Circle cx={width - 46} cy={34} r={10} fill={colors.onHero} opacity={0.5} />
       <RisingBubbles width={width} height={height} count={4} seed={11} color={withAlpha(colors.onHero, 0.14)} from={0.45} />
     </MovingArt>
   );

@@ -3,8 +3,8 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Plumeria, Pot } from "../jungle/primitives";
 import { withAlpha } from "../../color";
-import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
-import { BlowingSand, Glints } from "../../ambience/scenes";
+import { MovingArt } from "../../ambience/movingArt";
+import { BlowingSand } from "../../ambience/scenes";
 
 /**
  * Desert Dunes artwork. Palette mapping (ArtPalette):
@@ -151,38 +151,27 @@ function HeroArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.9 : 1} />
         </RadialGradient>
       </Defs>
-      <ArtGroup opacity={art.heroOpacity}>
-        <Part motion={{ kind: "pulse", x: width - 52, y: height * 0.28, scale: 1.08, dim: 0.8, duration: 3000 }}>
-          <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={dark ? 0.55 : 0.75} />
-        </Part>
+      <G opacity={art.heroOpacity}>
+        <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={dark ? 0.55 : 0.75} />
         <Path d={dunePath(width, height, 0.8, 0.12)} fill={art.potShade} opacity={0.5} />
         <Path d={dunePath(width, height, 0.92, -0.06)} fill={art.potShade} opacity={0.8} />
-      </ArtGroup>
+      </G>
       <G transform={place(width - 34, height + 8, 4, 0.82)}>
         <Saguaro color={art.leafDeep} shade={art.leaf} bloom={art.flower} opacity={0.95} />
       </G>
       {dark ? (
-        <ArtGroup>
+        <G>
           {[
             [width * 0.52, 24, 0.5],
             [width * 0.66, 48, 0.32],
             [width * 0.8, 20, 0.42]
-          ].map(([x, y, s], index) => (
-            <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.3, dim: 0.2, duration: 1700 + index * 500, delay: index * 600 }}>
-              <G transform={place(x, y, 0, s)}>
-                <Sparkle color={art.flowerCenter} />
-              </G>
-            </Part>
+          ].map(([x, y, s]) => (
+            <G key={`${x}`} transform={place(x, y, 0, s)}>
+              <Sparkle color={art.flowerCenter} />
+            </G>
           ))}
-        </ArtGroup>
+        </G>
       ) : null}
-      <Glints
-        spots={[
-          [width - 104, height * 0.2, 10],
-          [width - 18, height * 0.44, 8]
-        ]}
-        color={art.flowerCenter}
-      />
       <BlowingSand width={width} height={height} count={6} seed={37} color={withAlpha(dark ? art.flowerCenter : art.flowerAlt, 0.7)} from={0.7} to={0.95} />
     </MovingArt>
   );

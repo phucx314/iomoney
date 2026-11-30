@@ -2,7 +2,8 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { PalmFrond, place } from "../jungle/primitives";
-import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
+import { MovingArt } from "../../ambience/movingArt";
+import { RisingBubbles } from "../../ambience/scenes";
 
 /**
  * Summer Beach artwork. Palette mapping (ArtPalette):
@@ -267,43 +268,32 @@ function HeroArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.8 : 1} />
         </RadialGradient>
       </Defs>
-      <ArtGroup opacity={art.heroOpacity}>
+      <G opacity={art.heroOpacity}>
         {/* Kept below the card's footer line ("N records in this period") so the foam never crosses text. */}
-        <Part motion={{ kind: "drift", dx: 8, duration: 3000 }}>
-          <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.3} />
-        </Part>
-        <Part motion={{ kind: "drift", dx: -6, duration: 2600, delay: 400 }}>
-          <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.6} />
-          <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
-        </Part>
+        <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.3} />
+        <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.6} />
+        <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
         <Path d={`M${width - 150},${height} C${width - 110},${height - 16} ${width - 60},${height - 22} ${width},${height - 26} V${height} Z`} fill={art.ground} />
-      </ArtGroup>
-      <Part motion={{ kind: "pulse", x: width - 70, y: height * 0.3, scale: 1.18, dim: 0.55, duration: 2800 }}>
-        <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
-      </Part>
+      </G>
+      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
       <Circle cx={width - 70} cy={height * 0.3} r={dark ? 24 : 30} fill="url(#beachHeroSun)" opacity={dark ? 0.85 : 1} />
-      <Part motion={{ kind: "drift", dx: 18, duration: 8000 }}>
-        <Clouds
-          spots={[
-            [width * 0.5, 34, 0.7],
-            [width - 128, 66, 0.5]
-          ]}
-        />
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 22, y: height + 6, degrees: 2, duration: 3800 }}>
-        <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
-          <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "drift", dx: -12, dy: -4, duration: 3200 }}>
-        <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
-          spots={[
-            [width * 0.55, 26, 1],
-            [width * 0.63, 40, 0.7],
-            [width * 0.7, 18, 0.8]
-          ]}
-        />
-      </Part>
+      <Clouds
+        spots={[
+          [width * 0.5, 34, 0.7],
+          [width - 128, 66, 0.5]
+        ]}
+      />
+      <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
+        <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
+      </G>
+      <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
+        spots={[
+          [width * 0.55, 26, 1],
+          [width * 0.63, 40, 0.7],
+          [width * 0.7, 18, 0.8]
+        ]}
+      />
+      <RisingBubbles width={width} height={height} count={4} seed={53} color="rgba(255, 255, 255, 0.28)" from={0.35} />
     </MovingArt>
   );
 }

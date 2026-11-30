@@ -3,7 +3,7 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Pot } from "../jungle/primitives";
 import { withAlpha } from "../../color";
-import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
+import { MovingArt } from "../../ambience/movingArt";
 import { FallingSnow } from "../../ambience/scenes";
 
 /**
@@ -198,8 +198,8 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 const HERO_PINE = { x: 8, y: -6, rotate: -120, scale: 0.95 };
 /** Where on the twig (0 base .. 1 tip) each bauble hangs, and how long its string is. */
 const HERO_BAUBLES = [
-  { t: 0.62, length: 16, r: 13, swing: 5, duration: 2400 },
-  { t: 0.28, length: 53, r: 10, swing: 4, duration: 2900 }
+  { t: 0.62, length: 16, r: 13 },
+  { t: 0.28, length: 53, r: 10 }
 ];
 
 /** A point on the pine twig placed with place(x, y, rotate, scale), `t` from base (0) to tip (1). */
@@ -213,41 +213,35 @@ function HeroArt({ width, height }: ArtSizeProps) {
   const { art, colors } = useTheme();
   return (
     <MovingArt width={width} height={height}>
-      <ArtGroup opacity={art.heroOpacity}>
+      <G opacity={art.heroOpacity}>
         {[
           [width * 0.46, 26, 0.9],
           [width * 0.62, 70, 0.7],
           [width * 0.74, 22, 0.6],
           [width * 0.9, height - 40, 0.8]
-        ].map(([x, y, s], index) => (
-          <Part key={`${x}${y}`} motion={{ kind: "pulse", x, y, scale: 1.2, dim: 0.35, duration: 1900 + index * 400, delay: index * 600 }}>
-            <G transform={place(x, y, 0, s)}>
-              <Snowflake color={art.flowerCenter} />
-            </G>
-          </Part>
+        ].map(([x, y, s]) => (
+          <G key={`${x}${y}`} transform={place(x, y, 0, s)}>
+            <Snowflake color={art.flowerCenter} />
+          </G>
         ))}
-      </ArtGroup>
+      </G>
       {/* The baubles hang from points on the twig and are drawn under the branch, so each string
-          starts among the needles. Each swings from its own hook while the branch rocks gently. */}
+          starts among the needles. */}
       {HERO_BAUBLES.map((bauble, index) => {
         const hook = pineHook(width + HERO_PINE.x, HERO_PINE.y, HERO_PINE.rotate, HERO_PINE.scale, bauble.t);
         return (
-          <Part key={index} motion={{ kind: "sway", x: hook.x, y: hook.y, degrees: bauble.swing, duration: bauble.duration, delay: index * 400 }}>
-            <G transform={place(hook.x, hook.y, 0, 1)}>
-              {index === 0 ? (
-                <Bauble color={art.flowerAlt} cap={art.flowerCenter} string={art.flowerCenter} length={bauble.length} r={bauble.r} band={art.flower} />
-              ) : (
-                <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerCenter} length={bauble.length} r={bauble.r} band={art.flowerCenter} />
-              )}
-            </G>
-          </Part>
+          <G key={index} transform={place(hook.x, hook.y, 0, 1)}>
+            {index === 0 ? (
+              <Bauble color={art.flowerAlt} cap={art.flowerCenter} string={art.flowerCenter} length={bauble.length} r={bauble.r} band={art.flower} />
+            ) : (
+              <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerCenter} length={bauble.length} r={bauble.r} band={art.flowerCenter} />
+            )}
+          </G>
         );
       })}
-      <Part motion={{ kind: "sway", x: width + HERO_PINE.x, y: HERO_PINE.y, degrees: 1.2, duration: 4200 }}>
-        <G transform={place(width + HERO_PINE.x, HERO_PINE.y, HERO_PINE.rotate, HERO_PINE.scale)}>
-          <PineBranch color={art.leafLight} shade={art.leafDeep} stem={art.stem} />
-        </G>
-      </Part>
+      <G transform={place(width + HERO_PINE.x, HERO_PINE.y, HERO_PINE.rotate, HERO_PINE.scale)}>
+        <PineBranch color={art.leafLight} shade={art.leafDeep} stem={art.stem} />
+      </G>
       <G transform={place(width - 40, height - 30, -14, 0.9)}>
         <Holly leaf={art.leafLight} shade={art.leaf} berry={art.flower} />
       </G>

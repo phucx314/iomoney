@@ -2,8 +2,8 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, RadialGradient, Rect, St
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { MovingArt, Part } from "../../ambience/movingArt";
-import { Glints, ShootingStar } from "../../ambience/scenes";
+import { MovingArt } from "../../ambience/movingArt";
+import { Glints } from "../../ambience/scenes";
 import { seeded } from "../../ambience/engine";
 
 /**
@@ -226,18 +226,13 @@ function HeroArt({ width, height }: ArtSizeProps) {
         <Nebula id="cosmosHeroBlue" x={width * 0.45} y={height * 0.95} rx={width * 0.4} ry={height * 0.3} color={art.moss} opacity={0.5} />
         <StarField x={width * 0.3} y={6} width={width * 0.68} height={height - 12} count={26} seed={19} sparkles={3} onDark />
       </G>
-      <Glints spots={twinkleSpots(width * 0.3, 6, width * 0.68, height - 12, 6, 19)} color={art.flowerCenter} star />
-      <ShootingStar x={width * 0.72} y={6} dx={-width * 0.42} dy={56} color={art.vein} />
-      <Part motion={{ kind: "drift", dy: -5, duration: 3400 }}>
-        <G transform={place(width - 62, height * 0.36, 0, 1)}>
-          <Planet r={24} id="cosmosHeroPlanet" />
-        </G>
-      </Part>
-      <Part motion={{ kind: "pulse", x: width - 120, y: height * 0.2, scale: 1.12, dim: 0.6, duration: 2600 }}>
-        <G transform={place(width - 120, height * 0.2, 0, 1)}>
-          <Crescent r={7} color={art.flowerAlt} />
-        </G>
-      </Part>
+      <G transform={place(width - 62, height * 0.36, 0, 1)}>
+        <Planet r={24} id="cosmosHeroPlanet" />
+      </G>
+      <G transform={place(width - 120, height * 0.2, 0, 1)}>
+        <Crescent r={7} color={art.flowerAlt} />
+      </G>
+      <Glints spots={twinkleSpots(width * 0.3, 6, width * 0.68, height - 12, 4, 19)} color={art.flowerCenter} star />
     </MovingArt>
   );
 }

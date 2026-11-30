@@ -1,13 +1,13 @@
 import { useMemo } from "react";
-import Svg, { Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
-import { Dot, Mover, seeded, Shooter, Twinkle } from "./engine";
+import Svg, { Line, Path } from "react-native-svg";
+import { Dot, Mover, seeded, Twinkle } from "./engine";
 import { artOverlay } from "./movingArt";
 
 /**
- * Small moving extras an art piece can add inside its own box while theme animations
- * run (see MovingArt): snow and petals falling through the card, sand blowing over the
- * dunes, glints, a shooting star. Positions are in the art's own coordinates. They are
- * left out entirely when the art is still. Counts stay small on purpose.
+ * Loose particles the dashboard card's art adds while theme animations run (see
+ * MovingArt): snow and petals falling through the card, sand blowing over the dunes,
+ * bubbles, gold dust, twinkling stars. The drawing itself never moves. Positions are in
+ * the art's own coordinates. Counts stay small on purpose.
  */
 
 const LEAF = "M0,0 C-10,-12 -10,-34 0,-48 C10,-34 10,-12 0,0 Z";
@@ -178,48 +178,15 @@ export const BlowingSand = artOverlay(function BlowingSand({
   );
 });
 
-/** Sparkles or stars that fade in and out at fixed spots [x, y, size]. */
+/** Stars or sparkles that fade in and out at fixed spots [x, y, size]; they never move. */
 export const Glints = artOverlay(function Glints({ spots, color, star }: { spots: [number, number, number][]; color: string; star?: boolean }) {
   return (
     <>
       {spots.map(([x, y, size], index) => (
-        <Twinkle key={index} x={x} y={y} size={size} duration={1500 + ((index * 530) % 1300)} delay={(index * 770) % 2600} min={0} max={0.9}>
+        <Twinkle key={index} x={x} y={y} size={size} duration={2200 + ((index * 530) % 1300)} delay={(index * 770) % 2600} min={0} max={0.8}>
           <Shape d={star ? STAR : SPARKLE} size={size} color={color} box="-6 -6 12 12" />
         </Twinkle>
       ))}
     </>
-  );
-});
-
-/** Now and then a streak crossing from (x, y) by (dx, dy). */
-export const ShootingStar = artOverlay(function ShootingStar({
-  x,
-  y,
-  dx,
-  dy,
-  color,
-  delay = 2500,
-  pause = 6500
-}: {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  color: string;
-  delay?: number;
-  pause?: number;
-}) {
-  return (
-    <Shooter x={x} y={y} dx={dx} dy={dy} size={48} flight={1000} pause={pause} delay={delay}>
-      <Svg width={48} height={40} viewBox="0 0 48 40" pointerEvents="none">
-        <Defs>
-          <LinearGradient id="artShootingStar" x1="0" y1="1" x2="1" y2="0">
-            <Stop offset="0" stopColor={color} stopOpacity={1} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Line x1={5} y1={34} x2={44} y2={14} stroke="url(#artShootingStar)" strokeWidth={2} strokeLinecap="round" />
-      </Svg>
-    </Shooter>
   );
 });
