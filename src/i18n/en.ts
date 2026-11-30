@@ -51,6 +51,23 @@ export const en: Record<string, string> = {
   "Reminded {{count}} days ago_one": "Reminded {{count}} day ago",
   "{{count}} items need your decision_one": "{{count}} item needs your decision",
   "{{count}} drafts waiting for review_one": "{{count}} draft waiting for review",
+  "Answered {{count}} old debts_one": "Answered {{count}} old debt",
+  "Answer {{count}} old debts?_one": "Answer {{count}} old debt?",
+  "{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash._one":
+    "{{count}} fully paid debt ({{total}}) becomes pay later in {{category}}. Its opening row goes to Trash.",
+  "{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money._one":
+    "{{count}} fully paid debt ({{total}}) stays as money that moved; its opening row stays as debt money.",
+  "{{count}} old payments ({{total}}) are added to the ledger as expense (debts you owed) or income (debts owed to you)._one":
+    "{{count}} old payment ({{total}}) is added to the ledger as expense (a debt you owed) or income (a debt owed to you).",
+  "{{count}} old payments ({{total}}) are added to the ledger as debt repayments._one": "{{count}} old payment ({{total}}) is added to the ledger as a debt repayment.",
+  "{{count}} old payments ({{total}}) stay out of the ledger._one": "{{count}} old payment ({{total}}) stays out of the ledger.",
+  "Answered {{count}} old debts._one": "Answered {{count}} old debt.",
+  "{{count}} payments already in the ledger become income in {{category}} on their own dates._one":
+    "{{count}} payment already in the ledger becomes income in {{category}} on its own date.",
+  "{{count}} payments already in the ledger become expense in {{category}} on their own dates._one":
+    "{{count}} payment already in the ledger becomes expense in {{category}} on its own date.",
+  "{{count}} fully paid debts, {{total}} in total._one": "{{count}} fully paid debt, {{total}} in total.",
+  "Add their {{count}} old payments to the ledger_one": "Add their {{count}} old payment to the ledger",
   "{{count}} rows in {{currency}}_one": "{{count}} row in {{currency}}",
   "Opening {{amount}} / {{count}} records_one": "Opening {{amount}} / {{count}} record",
   "Upcoming {{amount}} in {{count}} dated rows (not in balance yet)_one": "Upcoming {{amount}} in {{count}} dated row (not in balance yet)",

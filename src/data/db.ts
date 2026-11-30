@@ -99,9 +99,10 @@ export {
   keepAsIncomeOrExpense,
   pairAsTransfer,
   resolveLegacyDebt,
+  resolveLegacyDebts,
   resolveRecurringDuplicate
 } from "./legacyReviewRepository";
-export type { ForeignCurrencyGroup, LegacyDebtReview, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
+export type { ForeignCurrencyGroup, LegacyDebtAnswer, LegacyDebtReview, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";
 export { MIGRATION_REPORT_SETTING } from "./migrations";
 export type { MigrationReport } from "./migrations";
 export {

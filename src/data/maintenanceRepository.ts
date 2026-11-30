@@ -11,10 +11,17 @@ type TransactionSnapshot = RowSnapshot & { debt_id?: number | null; debt_payment
 type DebtSnapshot = RowSnapshot;
 type DebtPaymentSnapshot = RowSnapshot & { debt_id: number };
 
+/**
+ * A debt as it was, with its rows and payments. `reviewItemId`: the "Review old data" card
+ * that was answered with this change; Undo opens it again.
+ */
+export type DebtUndoSnapshot = { debt: DebtSnapshot; transactions: TransactionSnapshot[]; debtPayments?: DebtPaymentSnapshot[]; reviewItemId?: number };
+
 type UndoPayload =
   | { transaction: TransactionSnapshot; debtPayment?: DebtPaymentSnapshot | null }
   | { debtPayment: DebtPaymentSnapshot; transactions?: TransactionSnapshot[] }
-  | { debt: DebtSnapshot; transactions: TransactionSnapshot[]; debtPayments?: DebtPaymentSnapshot[] }
+  | DebtUndoSnapshot
+  | { debtSnapshots: DebtUndoSnapshot[] }
   | { transactionIds: number[] }
   | { debtIds: number[] }
   | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown> };
@@ -159,17 +166,9 @@ export async function undoItem(undoId: number) {
         if (!keep.has(row.id)) await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
       }
     }
-    if ("debt" in payload) {
-      await restoreRowInside(db, "debts", payload.debt);
-      for (const transaction of payload.transactions) await restoreRowInside(db, "transactions", transaction);
-      for (const payment of payload.debtPayments ?? []) await restoreRowInside(db, "debt_payments", payment);
-      // An opening row created after the snapshot (kind changed to cash) is not in it: remove it.
-      // Payment rows made later stay with their payments.
-      const keep = new Set(payload.transactions.map((row) => row.id));
-      const current = await db.getAllAsync<{ id: number }>("SELECT id FROM transactions WHERE deleted_at IS NULL AND debt_id = ?", [payload.debt.id]);
-      for (const row of current) {
-        if (!keep.has(row.id)) await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
-      }
+    if ("debt" in payload) await restoreDebtSnapshotInside(db, payload, now);
+    if ("debtSnapshots" in payload) {
+      for (const snapshot of payload.debtSnapshots) await restoreDebtSnapshotInside(db, snapshot, now);
     }
     if ("transactionIds" in payload) {
       for (const id of payload.transactionIds) {
@@ -206,6 +205,52 @@ export async function undoItem(undoId: number) {
 
     await db.runAsync("UPDATE undo_items SET undone_at = ? WHERE id = ?", [now, undoId]);
   });
+}
+
+async function restoreDebtSnapshotInside(db: DbExecutor, snapshot: DebtUndoSnapshot, now: string) {
+  await restoreRowInside(db, "debts", snapshot.debt);
+  for (const transaction of snapshot.transactions) await restoreRowInside(db, "transactions", transaction);
+  for (const payment of snapshot.debtPayments ?? []) await restoreRowInside(db, "debt_payments", payment);
+  const keep = new Set(snapshot.transactions.map((row) => row.id));
+  // An opening row created after the snapshot (kind changed to cash) is not in it: remove it.
+  const opening = await db.getAllAsync<{ id: number }>("SELECT id FROM transactions WHERE deleted_at IS NULL AND debt_id = ?", [snapshot.debt.id]);
+  for (const row of opening) {
+    if (!keep.has(row.id)) await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
+  }
+  // A payment that is legacy again (its "add to ledger" undone) has no ledger row by definition.
+  // Other payment rows made later stay with their payments.
+  for (const payment of snapshot.debtPayments ?? []) {
+    if (Number(payment.legacy) !== 1) continue;
+    const rows = await db.getAllAsync<{ id: number }>("SELECT id FROM transactions WHERE deleted_at IS NULL AND debt_payment_id = ?", [payment.id]);
+    for (const row of rows) {
+      if (!keep.has(row.id)) await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
+    }
+  }
+  if (snapshot.reviewItemId) {
+    await db.runAsync("UPDATE legacy_review_items SET resolved_at = NULL, resolution = NULL WHERE id = ?", [snapshot.reviewItemId]);
+  }
+}
+
+/** A debt as it is now (before a change), for Undo. */
+export async function snapshotDebtInside(db: DbExecutor, debtId: number, reviewItemId?: number): Promise<DebtUndoSnapshot | null> {
+  const debt = await getDebtSnapshotInside(db, debtId);
+  if (!debt) return null;
+  return {
+    debt,
+    transactions: await getDebtTransactionSnapshotsInside(db, debtId),
+    debtPayments: await getDebtPaymentSnapshotsInside(db, debtId),
+    reviewItemId
+  };
+}
+
+/** One Undo entry for one or several debt snapshots taken before a change. */
+export async function recordDebtSnapshotsUndoInside(db: DbExecutor, snapshots: DebtUndoSnapshot[], label: string) {
+  if (snapshots.length === 0) return;
+  if (snapshots.length === 1) {
+    await recordUndoItemInside(db, { action: "update", targetType: "debt", targetId: Number(snapshots[0].debt.id), label, payload: snapshots[0] });
+    return;
+  }
+  await recordUndoItemInside(db, { action: "update", targetType: "debt_batch", targetId: null, label, payload: { debtSnapshots: snapshots } });
 }
 
 export async function captureTransactionUndoInside(db: DbExecutor, action: "update" | "delete", id: number, label: string) {

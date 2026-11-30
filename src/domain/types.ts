@@ -239,7 +239,7 @@ export type CleanupItem = {
 export type UndoItem = {
   id: number;
   action: "create" | "update" | "delete";
-  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "counterparty_merge";
+  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "debt_batch" | "counterparty_merge";
   targetId: number | null;
   label: string;
   createdAt: string;

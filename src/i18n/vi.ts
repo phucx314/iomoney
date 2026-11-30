@@ -999,10 +999,51 @@ export const vi: Record<string, string> = {
 
   // ---------- Lists ----------
   "Showing {{shown}} of {{total}}": "Đang hiện {{shown}} / {{total}}",
-  "The opening debt row goes to Trash. Payments already made become income in this category on the day they were paid.":
-    "Dòng mở khoản nợ sẽ vào Thùng rác. Các lần đã trả trở thành thu nhập trong danh mục này vào đúng ngày trả.",
-  "The opening debt row goes to Trash. Payments already made become expense in this category on the day they were paid.":
-    "Dòng mở khoản nợ sẽ vào Thùng rác. Các lần đã trả trở thành chi tiêu trong danh mục này vào đúng ngày trả.",
+  // ---------- Review old data: old debt cards ----------
+  "Answered old debt: money moved": "Trả lời khoản nợ cũ: tiền đã trao",
+  "Answered old debt: pay later": "Trả lời khoản nợ cũ: trả sau",
+  "Answered {{count}} old debts": "Trả lời {{count}} khoản nợ cũ",
+  "Answer {{count}} old debts?": "Trả lời {{count}} khoản nợ cũ?",
+  "{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash.":
+    "{{count}} khoản nợ đã trả hết ({{total}}) chuyển thành trả sau trong {{category}}. Các dòng mở khoản nợ vào Thùng rác.",
+  "{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.":
+    "{{count}} khoản nợ đã trả hết ({{total}}) giữ là tiền đã trao; các dòng mở khoản nợ vẫn là tiền nợ.",
+  "{{count}} old payments ({{total}}) are added to the ledger as expense (debts you owed) or income (debts owed to you).":
+    "{{count}} lần trả cũ ({{total}}) được thêm vào sổ thành chi tiêu (khoản bạn nợ) hoặc thu nhập (khoản người khác nợ bạn).",
+  "{{count}} old payments ({{total}}) are added to the ledger as debt repayments.": "{{count}} lần trả cũ ({{total}}) được thêm vào sổ dưới dạng trả nợ.",
+  "{{count}} old payments ({{total}}) stay out of the ledger.": "{{count}} lần trả cũ ({{total}}) vẫn nằm ngoài sổ.",
+  "One Undo puts all of them back.": "Một lần Hoàn tác sẽ đưa tất cả về như cũ.",
+  "Apply to {{count}}": "Áp dụng cho {{count}} khoản",
+  "Answered {{count}} old debts.": "Đã trả lời {{count}} khoản nợ cũ.",
+  "Fully paid": "Đã trả hết",
+  "Still owed {{amount}}": "Còn nợ {{amount}}",
+  "What was it for? (category of the money you get back)": "Khoản này để làm gì? (danh mục của tiền được trả lại)",
+  "Save: pay later": "Lưu: trả sau",
+  "Save: money moved": "Lưu: tiền đã trao",
+  "Add {{amount}} on {{date}} to {{account}} as debt repayment": "Thêm {{amount}} ngày {{date}} vào {{account}} dưới dạng trả nợ",
+  "Add {{amount}} on {{date}} as {{category}} income": "Thêm {{amount}} ngày {{date}} thành thu nhập {{category}}",
+  "Add {{amount}} on {{date}} as {{category}} expense": "Thêm {{amount}} ngày {{date}} thành chi tiêu {{category}}",
+  "The opening debt row ({{amount}} on {{date}}) goes to Trash: no money moved that day.": "Dòng mở khoản nợ ({{amount}} ngày {{date}}) vào Thùng rác: hôm đó không có tiền di chuyển.",
+  "{{count}} payments already in the ledger become income in {{category}} on their own dates.": "{{count}} lần trả đã có trong sổ trở thành thu nhập trong {{category}} vào đúng ngày của chúng.",
+  "{{count}} payments already in the ledger become expense in {{category}} on their own dates.": "{{count}} lần trả đã có trong sổ trở thành chi tiêu trong {{category}} vào đúng ngày của chúng.",
+  "Ticked old payments are added as income in {{category}} on their dates and accounts.": "Các lần trả cũ được tick sẽ thêm thành thu nhập trong {{category}}, đúng ngày và tài khoản của chúng.",
+  "Ticked old payments are added as expense in {{category}} on their dates and accounts.": "Các lần trả cũ được tick sẽ thêm thành chi tiêu trong {{category}}, đúng ngày và tài khoản của chúng.",
+  "Unticked old payments stay out of the ledger: the debt still counts them as paid, but no income is recorded for them. Untick only what you already recorded by hand.":
+    "Lần trả cũ không tick vẫn nằm ngoài sổ: khoản nợ vẫn tính là đã trả, nhưng không ghi thu nhập cho chúng. Chỉ bỏ tick khoản bạn đã tự ghi rồi.",
+  "Unticked old payments stay out of the ledger: the debt still counts them as paid, but no expense is recorded for them. Untick only what you already recorded by hand.":
+    "Lần trả cũ không tick vẫn nằm ngoài sổ: khoản nợ vẫn tính là đã trả, nhưng không ghi chi tiêu cho chúng. Chỉ bỏ tick khoản bạn đã tự ghi rồi.",
+  "The debt stays as it is: the opening row ({{amount}} on {{date}}) stays in the ledger as debt money.": "Khoản nợ giữ nguyên: dòng mở khoản nợ ({{amount}} ngày {{date}}) vẫn ở trong sổ dưới dạng tiền nợ.",
+  "Ticked old payments are added as debt repayments on their dates and accounts. Not income or expense.":
+    "Các lần trả cũ được tick sẽ thêm dưới dạng trả nợ, đúng ngày và tài khoản của chúng. Không tính là thu nhập hay chi tiêu.",
+  "Unticked old payments stay out of the ledger, so your account balances do not include them.": "Lần trả cũ không tick vẫn nằm ngoài sổ, nên số dư tài khoản không tính chúng.",
+  "Answer all fully paid debts at once": "Trả lời một lần cho mọi khoản đã trả hết",
+  "{{count}} fully paid debts, {{total}} in total.": "{{count}} khoản nợ đã trả hết, tổng {{total}}.",
+  "Money moved": "Tiền đã trao",
+  "Category for all of them": "Danh mục cho tất cả",
+  "Add their {{count}} old payments to the ledger": "Thêm {{count}} lần trả cũ của chúng vào sổ",
+  "As expense (debts you owed) or income (debts owed to you), on each payment's date and account.":
+    "Thành chi tiêu (khoản bạn nợ) hoặc thu nhập (khoản người khác nợ bạn), đúng ngày và tài khoản của từng lần trả.",
+  "As debt repayments, on each payment's date and account.": "Dưới dạng trả nợ, đúng ngày và tài khoản của từng lần trả.",
   "{{count}} rows in {{currency}}": "{{count}} dòng bằng {{currency}}",
   "Opening {{amount}} / {{count}} records": "Ban đầu {{amount}} / {{count}} bản ghi",
   "Upcoming {{amount}} in {{count}} dated rows (not in balance yet)": "Sắp tới {{amount}} trong {{count}} dòng có hẹn ngày (chưa vào số dư)",

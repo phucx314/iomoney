@@ -82,5 +82,6 @@ function targetLabel(targetType: UndoItem["targetType"]) {
   if (targetType === "debt") return t("Debt");
   if (targetType === "debt_payment") return t("Debt payment");
   if (targetType === "transaction_batch") return t("Transactions");
+  if (targetType === "debt_batch") return t("Debts");
   return t("Transaction");
 }
