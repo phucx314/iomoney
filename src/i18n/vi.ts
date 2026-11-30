@@ -786,7 +786,6 @@ export const vi: Record<string, string> = {
   "Settle: pay {{amount}}": "Tất toán: trả {{amount}}",
   "Settle: it evens out": "Tất toán: hai bên hòa",
   "They owe you {{amount}}": "Họ nợ bạn {{amount}}",
-  "Remind {{name}}": "Nhắc {{name}}",
   "You owe {{name}} {{amount}} overall, so there is nothing to remind them about.": "Tính chung bạn đang nợ {{name}} {{amount}}, nên không có gì để nhắc họ trả.",
   "{{name}} does not owe you anything right now.": "{{name}} hiện không nợ bạn gì.",
   "Several people are called {{name}}: pick one from the list.": "Có nhiều người tên {{name}}: hãy chọn một người trong danh sách.",
