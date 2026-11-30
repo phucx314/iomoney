@@ -4,6 +4,7 @@ import { currentLanguage, Language, t } from "../i18n";
 import { formatVndIn } from "../shared/format";
 import { database } from "./database";
 import { listCounterparties } from "./debtRepository";
+import { categoryLabel } from "../domain/category";
 import { recordUndoItemInside } from "./maintenanceRepository";
 
 /**
@@ -320,7 +321,7 @@ export function renderReminder(template: string, personName: string, debts: Debt
   const { theyOwe, offset, net: rawNet } = netOwedBy(debts);
   // Never print a negative "you owe me" (callers only offer a reminder when canRemind).
   const net = Math.max(0, rawNet);
-  const lines = theyOwe.map((debt) => `- ${debt.note || debt.category || words.debt} (${debt.date.slice(0, 5)}): ${money(debt.remainingAmount)}`);
+  const lines = theyOwe.map((debt) => `- ${debt.note || categoryLabel(debt.category, language) || words.debt} (${debt.date.slice(0, 5)}): ${money(debt.remainingAmount)}`);
   if (offset > 0) lines.push(`- ${words.offset}: -${money(offset)}`);
   const dueDates = theyOwe.map((debt) => debt.dueDate).filter(Boolean).sort((a, b) => dateKey(a).localeCompare(dateKey(b)));
   const due = dueDates.length > 0 ? `${words.due}: ${dueDates[0].slice(0, 5)}.\n` : "";

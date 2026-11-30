@@ -5,6 +5,7 @@ import { compactVnd, formatSignedNumber } from "../shared/format";
 import { mixColor } from "../theme/color";
 import type { ThemePalette } from "../theme/types";
 import type { WidgetData } from "./data";
+import { categoryLabel } from "../domain/category";
 import { iconSvg, mascotSvg } from "./svg";
 
 /**
@@ -182,7 +183,7 @@ function Wide({ data, palette, height }: { data: WidgetData; palette: ThemePalet
       {showLatest && data.latest ? (
         <FlexWidget style={{ flexDirection: "row", width: "match_parent", marginTop: 8 }}>
           <FlexWidget style={{ flex: 1, marginRight: 8 }}>
-            <TextWidget text={t("Latest: {{text}}", { text: data.latest.note || data.latest.category })} maxLines={1} truncate="END" style={{ fontSize: 11, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
+            <TextWidget text={t("Latest: {{text}}", { text: data.latest.note || categoryLabel(data.latest.category) })} maxLines={1} truncate="END" style={{ fontSize: 11, fontFamily: FONT.medium, color: c(k.onHeroMuted) }} />
           </FlexWidget>
           <TextWidget text={amount(data.latest.amount, 12)} maxLines={1} style={{ fontSize: 11, fontFamily: FONT.bold, color: c(signColor(palette, data.latest.amount)) }} />
         </FlexWidget>

@@ -22,6 +22,7 @@ import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../.
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type DebtEditorModalProps = {
@@ -274,7 +275,7 @@ export function DebtEditorModal({
 
         {draft.kind === "deferred" ? (
           categoryOptions.length > 0 ? (
-            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} />
+            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} label={categoryLabel} />
           ) : (
             <Field label={t("Category (what it was for)")} value={draft.category} onChangeText={(category) => onChange({ ...draft, category })} />
           )

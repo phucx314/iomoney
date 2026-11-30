@@ -1,3 +1,4 @@
+import { builtInCategoriesMatching } from "../domain/category";
 import { normalizeReportGroup } from "../domain/reportGroup";
 import { DebtDirection, DebtKind, PeriodFilter, ReportGroup, Transaction, TransactionFilter } from "../domain/types";
 import { csvDateToKey } from "./csv";
@@ -56,9 +57,12 @@ export function periodLabel(period: PeriodFilter) {
 
 export function applyTransactionFilter(filter: TransactionFilter, where: string[], params: Array<string | number>) {
   if (filter.query.trim()) {
-    where.push("(note LIKE ? OR category LIKE ? OR event LIKE ?)");
     const query = `%${filter.query.trim()}%`;
-    params.push(query, query, query);
+    // Built-in categories are stored in English but shown translated: match the label too.
+    const builtIn = builtInCategoriesMatching(filter.query);
+    const builtInClause = builtIn.length > 0 ? ` OR category IN (${builtIn.map(() => "?").join(", ")})` : "";
+    where.push(`(note LIKE ? OR category LIKE ? OR event LIKE ?${builtInClause})`);
+    params.push(query, query, query, ...builtIn);
   }
 
   const periodWhere = periodCondition(filter.period);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions } from "../../../data/db";
-import { AppIcon, CATEGORY_ICON_CHOICES, categoryIcon } from "../../../domain/category";
+import { AppIcon, CATEGORY_ICON_CHOICES, categoryIcon, categoryLabel } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
@@ -180,7 +180,7 @@ export function EditorModal({
           <CategoryIcon category={draft.category} size={42} />
           <View style={common.flex}>
             <Text style={styles.categoryName} numberOfLines={1}>
-              {draft.category || t("Choose category")}
+              {draft.category ? categoryLabel(draft.category) : t("Choose category")}
             </Text>
             <Text style={common.rowMeta}>{t("Tap to change")}</Text>
           </View>
@@ -245,7 +245,7 @@ export function EditorModal({
         {categories.map((category) => (
           <ActionOption
             key={category}
-            text={category}
+            text={categoryLabel(category)}
             active={category === draft.category}
             leading={<CategoryIcon category={category} size={36} />}
             onPress={() => {

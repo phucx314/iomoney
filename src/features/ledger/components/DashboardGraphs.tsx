@@ -4,6 +4,7 @@ import { Card, CategoryIcon, Icon, IconName, SectionHeader, SignalCard, useCateg
 import { compactVnd } from "../../../shared/format";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { CashflowBars, ChartLegend } from "./CashflowBars";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type DashboardGraphsProps = {
@@ -80,7 +81,7 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
                 <View key={item.category} style={styles.mixRow}>
                   <CategoryIcon category={item.category} size={32} />
                   <Text style={styles.mixLabel} numberOfLines={1}>
-                    {item.category}
+                    {categoryLabel(item.category)}
                   </Text>
                   <Text style={styles.mixValue}>{compactVnd(item.amount)}</Text>
                   <Text style={styles.mixShare}>{Math.round((item.amount / Math.max(1, totalExpenseMix)) * 100)}%</Text>
@@ -143,7 +144,7 @@ function buildSignal(
       icon: "alert",
       color: c.expense,
       title: t("Cash out is ahead"),
-      text: t("This period is {{amount}} below break-even. Top pressure: {{category}}.", { amount: compactVnd(Math.abs(summary.net)), category: categories[0]?.category ?? t("spending") })
+      text: t("This period is {{amount}} below break-even. Top pressure: {{category}}.", { amount: compactVnd(Math.abs(summary.net)), category: categories[0] ? categoryLabel(categories[0].category) : t("spending") })
     };
   }
   if (burnRate > 0.75) {

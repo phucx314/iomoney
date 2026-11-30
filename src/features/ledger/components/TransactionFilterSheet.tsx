@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { flowFilterTitle, flowLabel } from "../../../domain/category";
+import { categoryLabel, flowFilterTitle, flowLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
 import { BottomSheetModal, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
@@ -124,7 +124,7 @@ export function TransactionFilterSheet({
           {selectableCategories.map((category) => (
             <CategoryOption
               key={category}
-              label={category}
+              label={categoryLabel(category)}
               active={draftFilter.categories.includes(category)}
               onPress={() => toggleDraftCategory(category)}
             />

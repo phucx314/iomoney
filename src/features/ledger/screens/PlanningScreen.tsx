@@ -20,6 +20,7 @@ import {
 import { compactVnd, formatSignedVnd, formatVnd, monthLabel } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type PlanningScreenProps = {
@@ -114,7 +115,7 @@ export function PlanningScreen({
           {budgets.map((budget, index) => (
             <PlanningRow key={budget.id} last={index === budgets.length - 1}>
               <View style={common.flex}>
-                <Text style={common.rowTitle}>{budget.category}</Text>
+                <Text style={common.rowTitle}>{categoryLabel(budget.category)}</Text>
                 <Text style={common.rowMeta}>
                   {monthLabel(budget.month)} / {t("{{spent}} of {{limit}}", { spent: compactVnd(budget.spentAmount), limit: compactVnd(budget.limitAmount) })}
                 </Text>
@@ -189,7 +190,7 @@ export function PlanningScreen({
               <View style={common.flex}>
                 <Text style={common.rowTitle}>{row.note}</Text>
                 <Text style={common.rowMeta}>
-                  {t("Planned {{date}}", { date: row.date })} / {row.category} / {row.account}
+                  {t("Planned {{date}}", { date: row.date })} / {categoryLabel(row.category)} / {row.account}
                 </Text>
               </View>
               <Text style={[row.amount >= 0 ? common.amountIncome : common.amountExpense, styles.plannedAmount]}>{formatSignedVnd(row.amount)}</Text>
@@ -225,7 +226,7 @@ export function PlanningScreen({
         footer={<PrimaryButton icon="save" text={t("Save budget")} onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
       >
         <SelectButton title={t("Month")} options={selectableMonths} value={budgetMonth} onChange={setBudgetMonth} label={monthLabel} />
-        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={(category) => category} />
+        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} />
         <Field
           label={t("Limit amount")}
           value={budgetAmount}

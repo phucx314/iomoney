@@ -1130,6 +1130,22 @@ export const vi: Record<string, string> = {
   "Planned {{date}}": "Dự kiến {{date}}",
   "Similar raw note exists {{count}} times.": "Ghi chú tương tự đã có {{count}} lần.",
 
+  // ---------- Built-in categories (stored in English, shown translated) ----------
+  "Other Expense": "Chi phí khác",
+  "Other Income": "Thu nhập khác",
+  "Bank transfers": "Chuyển khoản ngân hàng",
+  "Debt - lent": "Nợ - cho vay",
+  "Debt - borrowed": "Nợ - đi vay",
+  "Debt - payment": "Nợ - trả nợ",
+  "Debt - repayment": "Nợ - thu nợ",
+  Transportation: "Đi lại",
+  "Salary & Allowance": "Lương & phụ cấp",
+  Rent: "Tiền nhà",
+  Utilities: "Điện nước & hóa đơn",
+  "Medical Check-up": "Khám chữa bệnh",
+  Shopping: "Mua sắm",
+  Entertainment: "Giải trí",
+
   // ---------- Widget ----------
   "Add transaction": "Thêm giao dịch",
   "Latest: {{text}}": "Gần nhất: {{text}}",

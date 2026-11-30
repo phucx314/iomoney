@@ -16,6 +16,7 @@ import {
 import { compactVnd, formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { CashflowBars, ChartLegend, shortMonthLabel } from "../components/CashflowBars";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type ReportsScreenProps = {
@@ -146,7 +147,7 @@ function CategoryList({ title, items, tone }: { title: string; items: CategorySu
         <View key={`${tone}-${item.category}`} style={styles.row}>
           <CategoryIcon category={item.category} size={32} />
           <Text style={styles.rowLabel} numberOfLines={1}>
-            {item.category}
+            {categoryLabel(item.category)}
           </Text>
           <Text style={tone === "income" ? common.amountIncome : common.amountExpense}>{compactVnd(item.amount)}</Text>
         </View>
