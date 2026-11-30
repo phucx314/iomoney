@@ -1,5 +1,9 @@
 import * as Contacts from "expo-contacts";
 import { Directory, File, Paths } from "expo-file-system";
+// The new File API cannot read content:// uris (File.copy goes through java.io.File and throws
+// for them). Android contact photos are always content://com.android.contacts/... uris, so
+// photos are copied with the legacy copyAsync, which opens them through the ContentResolver.
+import * as LegacyFileSystem from "expo-file-system/legacy";
 import { ContactSnapshot } from "../data/contactsRepository";
 
 /**
@@ -32,14 +36,20 @@ export async function pickContact(): Promise<ContactSnapshot | null> {
 
 /** Latest details of a contact, or null when it is no longer in the address book. */
 export async function readContact(contactId: string): Promise<ContactSnapshot | null> {
+  // On Android, expo-contacts returns both photo fields under `image`: with RawImage it is the
+  // full photo (PHOTO_URI, ".../display_photo") when there is one, otherwise the thumbnail
+  // (PHOTO_THUMBNAIL_URI, ".../photo"). This is the aggregated contact's photo: Android picks
+  // it from whichever linked account (Google, Samsung, SIM, WhatsApp, Zalo...) has one.
   const contact = await Contacts.getContactByIdAsync(contactId, [
     Contacts.Fields.Name,
     Contacts.Fields.PhoneNumbers,
     Contacts.Fields.Emails,
-    Contacts.Fields.Image
+    Contacts.Fields.Image,
+    Contacts.Fields.RawImage,
+    Contacts.Fields.ImageAvailable
   ]);
   if (!contact) return null;
-  return snapshotOf(contact, copyPhoto(contactId, contact.image?.uri ?? null));
+  return snapshotOf(contact, await copyContactPhoto(contact));
 }
 
 /** Every contact with a name (no photos: those are copied only for people the user links). */
@@ -71,16 +81,70 @@ function snapshotOf(contact: Contacts.ExistingContact, avatarUri: string | null)
   };
 }
 
-/** Copies the contact photo into the app (the address book's own uri can change or vanish). */
-function copyPhoto(contactId: string, sourceUri: string | null) {
-  if (!sourceUri) return null;
+/**
+ * Copies the contact photo into the app's own folder (the address book's uri can change or
+ * vanish). Tries the full photo, then the thumbnail; returns null when the contact has no
+ * photo or none of them can be read.
+ */
+async function copyContactPhoto(contact: Contacts.ExistingContact) {
+  const contactId = contact.id ?? "";
+  const candidates: string[] = [];
+  if (contact.image?.uri) candidates.push(contact.image.uri);
+  if (contact.rawImage?.uri) candidates.push(contact.rawImage.uri);
+  if (candidates.length === 0 && !contact.imageAvailable) return null;
+  // The thumbnail is only returned when RawImage is not asked for: fetch it as the fallback.
+  try {
+    const thumb = await Contacts.getContactByIdAsync(contactId, [Contacts.Fields.Image]);
+    if (thumb?.image?.uri) candidates.push(thumb.image.uri);
+  } catch (error) {
+    logPhotoError("thumbnail lookup", contactId, error);
+  }
+  for (const uri of [...new Set(candidates)]) {
+    const copied = await copyPhotoFrom(contactId, uri);
+    if (copied) return copied;
+  }
+  return null;
+}
+
+async function copyPhotoFrom(contactId: string, sourceUri: string) {
+  const safeId = contactId.replace(/[^\w-]/g, "_");
+  let target: File | null = null;
   try {
     const folder = new Directory(Paths.document, "avatars");
     if (!folder.exists) folder.create({ intermediates: true });
-    const target = new File(folder, `cp-${contactId.replace(/[^\w-]/g, "_")}-${Date.now()}.jpg`);
-    new File(sourceUri).copy(target);
+    // A new name each time, so a changed photo is not served from the image cache.
+    target = new File(folder, `cp-${safeId}-${Date.now()}.jpg`);
+    await LegacyFileSystem.copyAsync({ from: sourceUri, to: target.uri });
+    if (!target.exists || !target.size) throw new Error("empty photo file");
     return target.uri;
-  } catch {
+  } catch (error) {
+    logPhotoError(sourceUri, contactId, error);
+    try {
+      if (target?.exists) target.delete();
+    } catch {
+      // Nothing more to clean.
+    }
     return null;
   }
+}
+
+/**
+ * Deletes contact photo copies ("cp-*") that no person refers to any more (each refresh saves
+ * a new copy). `inUse` must include people in Trash, so Undo still finds their photo.
+ */
+export function pruneContactPhotos(inUse: string[]) {
+  try {
+    const folder = new Directory(Paths.document, "avatars");
+    if (!folder.exists) return;
+    const keep = new Set(inUse);
+    for (const item of folder.list()) {
+      if (item instanceof File && item.name.startsWith("cp-") && !keep.has(item.uri)) item.delete();
+    }
+  } catch (error) {
+    logPhotoError("cleanup", "-", error);
+  }
+}
+
+function logPhotoError(step: string, contactId: string, error: unknown) {
+  if (__DEV__) console.warn(`[contacts] photo copy failed (${step}) for contact ${contactId}:`, error instanceof Error ? error.message : error);
 }

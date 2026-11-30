@@ -122,7 +122,11 @@ export async function createPersonFromContact(contact: ContactSnapshot) {
   const db = await database();
   const now = new Date().toISOString();
   const taken = await db.getFirstAsync<{ id: number }>("SELECT id FROM counterparties WHERE contact_id = ? AND deleted_at IS NULL", [contact.id]);
-  if (taken) return taken.id;
+  if (taken) {
+    // Already here: only the photo is brought up to date.
+    if (contact.avatarUri) await db.runAsync("UPDATE counterparties SET avatar_uri = ?, updated_at = ? WHERE id = ?", [contact.avatarUri, now, taken.id]);
+    return taken.id;
+  }
   const result = await db.runAsync(
     `INSERT INTO counterparties (uid, name, type, phone, email, note, contact_id, avatar_uri, contact_synced_at, created_at, updated_at, deleted_at)
      VALUES (?, ?, 'person', ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
@@ -171,6 +175,13 @@ export async function unlinkContact(counterpartyId: number) {
 export async function markReminded(counterpartyId: number) {
   const db = await database();
   await db.runAsync("UPDATE counterparties SET last_reminded_at = ? WHERE id = ?", [new Date().toISOString(), counterpartyId]);
+}
+
+/** Every photo a person refers to, people in Trash included (their photo is kept for Undo). */
+export async function listAvatarUrisInUse() {
+  const db = await database();
+  const rows = await db.getAllAsync<{ avatar_uri: string }>("SELECT DISTINCT avatar_uri FROM counterparties WHERE avatar_uri IS NOT NULL AND avatar_uri <> ''");
+  return rows.map((row) => row.avatar_uri);
 }
 
 /** Linked people (for "Refresh all"). */
