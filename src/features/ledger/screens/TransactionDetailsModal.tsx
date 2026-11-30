@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import { transactionFlowTone } from "../../../domain/category";
+import { categoryLabel, transactionFlowTone } from "../../../domain/category";
 import { REPORT_GROUP_LABEL } from "../../../domain/reportGroup";
 import { Transaction } from "../../../domain/types";
 import { BottomSheetModal, CategoryIcon, DangerButton, DetailRow, Pill, PrimaryButton, useAmountStyle, useCommonStyles } from "../../../shared/components";
@@ -54,7 +54,7 @@ export function TransactionDetailsModal({ transaction, onClose, onEdit, onDelete
       </View>
       <View>
         <DetailRow label={t("Date")} value={transaction.date} />
-        <DetailRow label={t("Category")} value={transaction.category} />
+        <DetailRow label={t("Category")} value={categoryLabel(transaction.category)} />
         <DetailRow label={t("Report group")} value={t(REPORT_GROUP_LABEL[transaction.reportGroup])} />
         <DetailRow label={t("Account")} value={transaction.account} />
         <DetailRow label={t("Currency")} value={transaction.currency} />

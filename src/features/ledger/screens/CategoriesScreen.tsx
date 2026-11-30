@@ -3,6 +3,7 @@ import { CategorySummary, PeriodFilter } from "../../../domain/types";
 import { Card, CategoryIcon, EmptyState, ProgressBar, ScreenHeader, ScrollScreen, SectionHeader, useCategoryColor, useCommonStyles } from "../../../shared/components";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type CategoriesScreenProps = {
@@ -62,7 +63,7 @@ function CategorySection({ title, items, flow, first }: { title: string; items: 
               <View style={common.flex}>
                 <View style={styles.rowHeader}>
                   <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
-                    {item.category}
+                    {categoryLabel(item.category)}
                   </Text>
                   <Text style={flow === "income" ? common.amountIncome : common.amountExpense}>{formatSignedVnd(flow === "income" ? item.amount : -item.amount)}</Text>
                 </View>

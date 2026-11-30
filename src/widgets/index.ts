@@ -6,6 +6,7 @@ import { loadSavedLanguage } from "../i18n";
 import { compactVnd, formatSignedNumber } from "../shared/format";
 import type { ThemePalette } from "../theme/types";
 import { loadWidgetData, type WidgetData } from "./data";
+import { categoryLabel } from "../domain/category";
 import { renderIOMoneyWidget, WIDGET_SIZES } from "./IOMoneyWidget";
 
 export { ADD_URI } from "./IOMoneyWidget";
@@ -60,7 +61,7 @@ function iosPayload(data: WidgetData) {
     netCompact: signedCompact(data.net),
     incomeCompact: signedCompact(data.income),
     expenseCompact: signedCompact(-data.expense),
-    latest: data.latest ? data.latest.note || data.latest.category : null,
+    latest: data.latest ? data.latest.note || categoryLabel(data.latest.category) : null,
     latestAmount: data.latest ? formatSignedNumber(data.latest.amount) : null,
     latestSign: data.latest ? Math.sign(data.latest.amount) : null,
     light: iosPalette(data.palettes.light),

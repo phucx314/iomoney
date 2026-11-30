@@ -2,6 +2,7 @@ import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type BulkActionsToolbarProps = {
@@ -141,7 +142,7 @@ export function BulkActionsToolbar({
             onMoveSelected(category);
             setMoveOpen(false);
           }}
-          label={(category) => category || t("Choose category")}
+          label={(category) => (category ? categoryLabel(category) : t("Choose category"))}
         />
       </BottomSheetModal>
     </>

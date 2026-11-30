@@ -68,7 +68,7 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
       uid: "",
       counterpartyId: 0,
       kind: "deferred" as const,
-      category: t("Food & Beverage"),
+      category: "Food & Beverage",
       account: null,
       createdAt: "",
       updatedAt: "",

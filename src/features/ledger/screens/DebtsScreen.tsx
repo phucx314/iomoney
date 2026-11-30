@@ -36,6 +36,7 @@ import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
 import { t } from "../../../i18n";
+import { categoryLabel } from "../../../domain/category";
 import type { IconName } from "../../../shared/icons/Icon";
 
 type DebtStatusFilter = "active" | "completed" | "all";
@@ -459,7 +460,7 @@ export function DebtsScreen({
                 <Field label={t("Account")} value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
                 <Text style={common.hint}>
                   {selectedPaymentDebt?.kind === "deferred"
-                    ? t(selectedPaymentDebt.direction === "they_owe_me" ? "Saved in your ledger as income / {{category}} on this date." : "Saved in your ledger as expense / {{category}} on this date.", { category: selectedPaymentDebt.category ?? "Other" })
+                    ? t(selectedPaymentDebt.direction === "they_owe_me" ? "Saved in your ledger as income / {{category}} on this date." : "Saved in your ledger as expense / {{category}} on this date.", { category: categoryLabel(selectedPaymentDebt.category ?? "Other") })
                     : t("Saved in your ledger as debt money: it moves this account, but is not income or expense.")}
                 </Text>
               </>

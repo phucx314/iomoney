@@ -6,6 +6,7 @@ import { deleteDebtPaymentsInside } from "./debtRepository";
 import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from "./maintenanceRepository";
 import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DATE_KEY } from "./queryHelpers";
 import { expandTransferIdsInside } from "./transferRepository";
+import { categoryLabel } from "../domain/category";
 import { t } from "../i18n";
 
 const ACCOUNT_DEFAULT = "Cash";
@@ -364,7 +365,7 @@ export async function moveTransactionsToCategory(ids: number[], category: string
   const incomeReportGroup = normalizeReportGroup(1, category);
   await db.withTransactionAsync(async () => {
     for (const id of ids) {
-      await captureTransactionUndoInside(db, "update", id, t("Moved transaction to {{category}}", { category }));
+      await captureTransactionUndoInside(db, "update", id, t("Moved transaction to {{category}}", { category: categoryLabel(category) }));
       await db.runAsync(
         "UPDATE transactions SET category = ?, report_group = CASE WHEN amount < 0 THEN 'expense' ELSE ? END, updated_at = ? WHERE id = ? AND debt_id IS NULL AND debt_payment_id IS NULL AND transfer_id IS NULL",
         [category, incomeReportGroup, now, id]

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
+import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
 import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
@@ -89,7 +89,7 @@ export function TransactionsScreen({
   const [searchText, setSearchText] = useState(filter.query);
   const periodSummary = filter.period.mode === "month" ? monthLabel(filter.period.month) : `${filter.period.startDate} - ${filter.period.endDate}`;
   const categorySummary =
-    filter.categories.length === 0 ? t("All categories") : filter.categories.length <= 2 ? filter.categories.join(", ") : t("{{count}} categories", { count: filter.categories.length });
+    filter.categories.length === 0 ? t("All categories") : filter.categories.length <= 2 ? filter.categories.map((name) => categoryLabel(name)).join(", ") : t("{{count}} categories", { count: filter.categories.length });
   const debtScope = filter.scope === "debt";
   const outColor = debtScope ? colors.debtReceivable : colors.expense;
   const inColor = debtScope ? colors.debtPayable : colors.income;

@@ -21,6 +21,7 @@ import {
 } from "../../../shared/components";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type SmartNotesScreenProps = {
@@ -306,7 +307,7 @@ function DraftRow({ draft, last, onReview, onAccept, onIgnore }: { draft: SmartN
           {draft.duplicateCount > 0 ? <Icon name="copy" size={14} color={colors.warning} /> : null}
         </View>
         <Text style={common.rowMeta} numberOfLines={1}>
-          {draft.payload.date} / {draft.payload.category} / {t(REPORT_GROUP_LABEL[draft.payload.reportGroup])}
+          {draft.payload.date} / {categoryLabel(draft.payload.category)} / {t(REPORT_GROUP_LABEL[draft.payload.reportGroup])}
         </Text>
         {draft.duplicateCount > 0 ? (
           <Text style={styles.duplicate}>

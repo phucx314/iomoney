@@ -40,6 +40,7 @@ import { formatNumber, formatVnd } from "../../../shared/format";
 import { parseMoneyInput } from "../../../shared/moneyInput";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type LegacyReviewScreenProps = {
@@ -103,7 +104,7 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
       onAnswer={(answer, category, addPaymentIds) =>
         act(
           () => resolveLegacyDebt(review.itemId, answer, { category, addPaymentIds }),
-          answer === "cash" ? t("Kept: money moved.") : t("Now pay later: payments count as {{category}}.", { category })
+          answer === "cash" ? t("Kept: money moved.") : t("Now pay later: payments count as {{category}}.", { category: categoryLabel(category) })
         )
       }
     />
@@ -191,7 +192,7 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
                           ? t("{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash.", {
                               count: reviews.length,
                               total: formatVnd(total),
-                              category
+                              category: categoryLabel(category)
                             })
                           : t("{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.", {
                               count: reviews.length,
@@ -574,6 +575,7 @@ function LegacyDebtCard({
               options={categories.length > 0 ? categories : ["Other"]}
               value={category}
               onChange={setCategory}
+              label={categoryLabel}
             />
           ) : null}
           {legacyPayments.length > 0 ? (
@@ -629,13 +631,15 @@ function LegacyDebtCard({
 }
 
 /** What a ticked old payment turns into. */
-function paymentEffect(answer: Answer, theyOwe: boolean, category: string) {
+function paymentEffect(answer: Answer, theyOwe: boolean, storedCategory: string) {
+  const category = categoryLabel(storedCategory);
   if (answer === "cash") return t("Added as a debt repayment");
   return theyOwe ? t("Added as {{category}} income", { category }) : t("Added as {{category}} expense", { category });
 }
 
 /** Says exactly what the answer does to this debt's rows, ticked and unticked payments included. */
-function answerEffects(review: LegacyDebtReview, answer: Answer, category: string, tickedCount: number, untickedCount: number) {
+function answerEffects(review: LegacyDebtReview, answer: Answer, storedCategory: string, tickedCount: number, untickedCount: number) {
+  const category = categoryLabel(storedCategory);
   const { debt } = review;
   const theyOwe = debt.direction === "they_owe_me";
   const opening = { amount: formatVnd(debt.principal), date: debt.date, category };
@@ -736,7 +740,7 @@ function BatchAnswerCard({
         />
       </View>
       {answer === "deferred" ? (
-        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} />
+        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} />
       ) : null}
       {paymentCount > 0 ? (
         <TickRow

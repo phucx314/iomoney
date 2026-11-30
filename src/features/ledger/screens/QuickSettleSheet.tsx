@@ -5,6 +5,7 @@ import { BottomSheetModal, ChipGroup, DateField, PrimaryButton, SecondaryButton,
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 /** One debt ("Pay all" on a row) or every open debt with one person ("Settle with X"). */
@@ -118,7 +119,7 @@ function effectLine(debt: DebtSummary, account: string, dayWord: string) {
   const amount = formatVnd(debt.remainingAmount);
   if (debt.kind === "deferred") {
     const flow = debt.direction === "they_owe_me" ? t("Income") : t("Expense");
-    return t("Will record {{flow}} · {{category}} · {{amount}} in your ledger {{day}}.", { flow, category: debt.category ?? "Other", amount, day: dayWord });
+    return t("Will record {{flow}} · {{category}} · {{amount}} in your ledger {{day}}.", { flow, category: categoryLabel(debt.category ?? "Other"), amount, day: dayWord });
   }
   return t(debt.direction === "they_owe_me" ? "Will record {{amount}} into {{account}}, not counted as income or expense." : "Will record {{amount}} from {{account}}, not counted as income or expense.", { amount, account });
 }

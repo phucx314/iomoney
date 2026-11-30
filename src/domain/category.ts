@@ -1,4 +1,5 @@
-import { t, tk } from "../i18n";
+import { i18n, Language, t, tk } from "../i18n";
+import { normalizeName } from "./people";
 import { IconName, isIconName } from "../shared/icons/glyphs";
 import { ReportGroup, Transaction, TransactionFilter } from "./types";
 
@@ -37,6 +38,69 @@ const LEGACY_ICON_ALIASES: Record<string, AppIcon> = {
 };
 
 let categoryIconOverrides: Record<string, AppIcon> = {};
+
+/**
+ * Category names the app itself has created (now or in older versions). They are stored in
+ * English and translated only when shown; a category the user typed is never translated, even
+ * if it happens to equal a translation ("Ăn uống" typed by the user stays its own category).
+ */
+export const BUILT_IN_CATEGORIES = [
+  // Fallbacks and system categories
+  tk("Other"),
+  tk("Other Expense"),
+  tk("Other Income"),
+  tk("Debt"),
+  tk("Transfer"),
+  tk("Bank transfers"),
+  // Debt rows from versions before the debt rework
+  tk("Debt - lent"),
+  tk("Debt - borrowed"),
+  tk("Debt - payment"),
+  tk("Debt - repayment"),
+  // Smart Notes local parser
+  tk("Food & Beverage"),
+  tk("Transportation"),
+  tk("Salary & Allowance"),
+  tk("Refund"),
+  tk("Gifts/Support"),
+  tk("Rent"),
+  tk("Utilities"),
+  tk("Medical Check-up"),
+  tk("Shopping"),
+  tk("Entertainment")
+] as const;
+
+const BUILT_IN_SET = new Set<string>(BUILT_IN_CATEGORIES);
+
+export function isBuiltInCategory(name: string | null | undefined) {
+  return Boolean(name && BUILT_IN_SET.has(name.trim()));
+}
+
+/** The name to show: built-in categories in the app's language (or `language`), anything else exactly as stored. */
+export function categoryLabel(name: string | null | undefined, language?: Language): string {
+  if (!name) return "";
+  const clean = name.trim();
+  if (!BUILT_IN_SET.has(clean)) return name;
+  return language ? (i18n.t(clean, { lng: language }) as string) : t(clean);
+}
+
+/**
+ * Built-in categories whose English name or shown label contains `query` (accents and case
+ * ignored), so searching "ăn uống" also finds rows stored as "Food & Beverage".
+ */
+export function builtInCategoriesMatching(query: string): string[] {
+  const needle = normalizeName(query);
+  if (!needle) return [];
+  return BUILT_IN_CATEGORIES.filter((name) => normalizeName(name).includes(needle) || normalizeName(categoryLabel(name)).includes(needle));
+}
+
+/** Search helper for lists filtered in memory: matches the stored name or the shown label. */
+export function categoryMatchesQuery(name: string, query: string) {
+  const needle = normalizeName(query);
+  if (!needle) return true;
+  return normalizeName(name).includes(needle) || normalizeName(categoryLabel(name)).includes(needle);
+}
+
 
 /** Category icons by theme, in the order the icon picker shows them (each group under its own small header). */
 export const CATEGORY_ICON_GROUPS: { label: string; icons: AppIcon[] }[] = [

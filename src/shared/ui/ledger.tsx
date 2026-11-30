@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
-import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
+import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
@@ -248,7 +248,7 @@ export function TransactionListItem({
         </Text>
         <View style={styles.txMeta}>
           <Text style={styles.txMetaText} numberOfLines={1}>
-            {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : tx.category}
+            {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : categoryLabel(tx.category)}
           </Text>
           <View style={styles.txDot} />
           <Text style={styles.txMetaText} numberOfLines={1}>

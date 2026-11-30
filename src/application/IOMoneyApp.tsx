@@ -63,7 +63,7 @@ import {
   upsertCategoryMetadata,
   upsertTransaction
 } from "../data/db";
-import { AppIcon, normalizeAppIcon } from "../domain/category";
+import { AppIcon, categoryLabel, normalizeAppIcon } from "../domain/category";
 import {
   AppNotification,
   AccountBalance,
@@ -1413,7 +1413,7 @@ export function IOMoneyApp() {
       const moved = transactionIds.length;
       setSelectedTransactionIds([]);
       await refresh();
-      notify(t("Moved {{count}} transactions to {{category}}.", { count: moved, category }));
+      notify(t("Moved {{count}} transactions to {{category}}.", { count: moved, category: categoryLabel(category) }));
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Move failed"));
     } finally {
@@ -1608,7 +1608,7 @@ export function IOMoneyApp() {
   const requestDeleteBudget = (budget: BudgetStatus) => {
     requestConfirmation({
       title: t("Delete budget?"),
-      message: `${budget.category} / ${budget.month}`,
+      message: `${categoryLabel(budget.category)} / ${budget.month}`,
       confirmText: t("Delete"),
       confirmIcon: "trash",
       destructive: true,
@@ -2017,7 +2017,7 @@ export function IOMoneyApp() {
               title: t("Add to ledger?"),
               message:
                 debt?.kind === "deferred"
-                  ? t(debt.direction === "they_owe_me" ? "Saves {{amount}} on {{date}} as income in {{category}}." : "Saves {{amount}} on {{date}} as an expense in {{category}}.", { amount: formatVnd(payment.amount), date: payment.date, category: debt.category ?? t("Other") })
+                  ? t(debt.direction === "they_owe_me" ? "Saves {{amount}} on {{date}} as income in {{category}}." : "Saves {{amount}} on {{date}} as an expense in {{category}}.", { amount: formatVnd(payment.amount), date: payment.date, category: categoryLabel(debt.category ?? "Other") })
                   : t("Saves {{amount}} on {{date}} as debt money in {{account}}. Not counted as income or expense.", { amount: formatVnd(payment.amount), date: payment.date, account: payment.account }),
               confirmText: t("Add"),
               confirmIcon: "add",
