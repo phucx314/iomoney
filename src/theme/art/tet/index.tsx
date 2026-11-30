@@ -164,23 +164,17 @@ function FallingPetal({ color }: { color: string }) {
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "sway", x: width + 6, y: -4, degrees: 2, duration: 3800 }}>
-        <G transform={place(width + 6, -4, 172, 0.5)}>
-          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} opacity={0.85} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 150, y: -2, degrees: 5, duration: 2400 }}>
-        <G transform={place(width - 150, -2, 0, 0.42)}>
-          <Lantern body={art.pot} trim={art.flowerAlt} length={6} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 180, y: -2, degrees: 4, duration: 2900, delay: 500 }}>
-        <G transform={place(width - 180, -2, 0, 0.32)}>
-          <Lantern body={art.pot} trim={art.flowerAlt} length={22} />
-        </G>
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 6, -4, 172, 0.5)}>
+        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} opacity={0.85} />
+      </G>
+      <G transform={place(width - 150, -2, 0, 0.42)}>
+        <Lantern body={art.pot} trim={art.flowerAlt} length={6} />
+      </G>
+      <G transform={place(width - 180, -2, 0, 0.32)}>
+        <Lantern body={art.pot} trim={art.flowerAlt} length={22} />
+      </G>
+    </Svg>
   );
 }
 
@@ -347,18 +341,14 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "sway", x: width + 6, y: -2, degrees: 2, duration: 3800 }}>
-        <G transform={place(width + 6, -2, 172, 0.42)}>
-          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} opacity={0.8} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 100, y: -2, degrees: 5, duration: 2500 }}>
-        <G transform={place(width - 100, -2, 0, 0.34)}>
-          <Lantern body={art.pot} trim={art.flowerAlt} length={8} />
-        </G>
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 6, -2, 172, 0.42)}>
+        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} opacity={0.8} />
+      </G>
+      <G transform={place(width - 100, -2, 0, 0.34)}>
+        <Lantern body={art.pot} trim={art.flowerAlt} length={8} />
+      </G>
+    </Svg>
   );
 }
 

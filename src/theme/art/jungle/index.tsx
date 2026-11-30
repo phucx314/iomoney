@@ -9,33 +9,23 @@ import { FallingPetals } from "../../ambience/scenes";
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "sway", x: width + 30, y: -8, degrees: 3, duration: 3400 }}>
-        <G transform={place(width + 30, -8, 112, 0.72)}>
-          <PalmFrond color={art.frond} ribColor={art.leafDeep} opacity={0.55} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 130, y: -30, degrees: 4, duration: 2900, delay: 400 }}>
-        <G transform={place(width - 130, -30, 196, 0.34)}>
-          <FernFrond color={art.fern} opacity={0.4} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 128, y: height + 6, degrees: 4, duration: 3100, delay: 900 }}>
-        <G transform={place(width - 128, height + 6, 150, 0.36)}>
-          <FernFrond color={art.fern} opacity={0.35} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width + 4, y: -40, degrees: 2.2, duration: 4200, delay: 600 }}>
-        <G transform={place(width + 4, -40, 222, 0.5)}>
-          <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} opacity={0.9} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "drift", dy: 2.5, duration: 2600 }}>
-        <G transform={place(width - 136, 15, 0, 0.24)}>
-          <Plumeria petal={art.flowerAlt} center={art.flowerCenter} opacity={0.9} />
-        </G>
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 30, -8, 112, 0.72)}>
+        <PalmFrond color={art.frond} ribColor={art.leafDeep} opacity={0.55} />
+      </G>
+      <G transform={place(width - 130, -30, 196, 0.34)}>
+        <FernFrond color={art.fern} opacity={0.4} />
+      </G>
+      <G transform={place(width - 128, height + 6, 150, 0.36)}>
+        <FernFrond color={art.fern} opacity={0.35} />
+      </G>
+      <G transform={place(width + 4, -40, 222, 0.5)}>
+        <MonsteraLeaf color={art.leaf} veinColor={art.vein} stemColor={art.leafDeep} opacity={0.9} />
+      </G>
+      <G transform={place(width - 136, 15, 0, 0.24)}>
+        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} opacity={0.9} />
+      </G>
+    </Svg>
   );
 }
 
@@ -249,18 +239,14 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "sway", x: width + 14, y: -18, degrees: 3, duration: 3400 }}>
-        <G transform={place(width + 14, -18, 122, 0.6)}>
-          <PalmFrond color={art.frond} opacity={0.75} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 64, y: -12, degrees: 4, duration: 2900, delay: 500 }}>
-        <G transform={place(width - 64, -12, 186, 0.36)}>
-          <FernFrond color={art.fern} opacity={0.6} />
-        </G>
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <G transform={place(width + 14, -18, 122, 0.6)}>
+        <PalmFrond color={art.frond} opacity={0.75} />
+      </G>
+      <G transform={place(width - 64, -12, 186, 0.36)}>
+        <FernFrond color={art.fern} opacity={0.6} />
+      </G>
+    </Svg>
   );
 }
 

@@ -152,21 +152,17 @@ function Plinth({ top, side, line }: { top: string; side: string; line: string }
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
       <G transform={`translate(${width - 118} ${height + 4})`}>
         <DecoFan r={96} from={-160} to={-20} color={art.leaf} rays={12} rings={[0.4, 0.58, 0.78, 1]} width={1} opacity={0.42} />
       </G>
-      <Part motion={{ kind: "pulse", x: width - 196, y: 22, scale: 1.3, dim: 0.15, duration: 1900 }}>
-        <G transform={place(width - 196, 22, 0, 0.55)}>
-          <Sparkle color={art.leaf} />
-        </G>
-      </Part>
-      <Part motion={{ kind: "pulse", x: width - 214, y: 38, scale: 1.3, dim: 0.15, duration: 2400, delay: 900 }}>
-        <G transform={place(width - 214, 38, 0, 0.32)}>
-          <Sparkle color={art.leaf} />
-        </G>
-      </Part>
-    </MovingArt>
+      <G transform={place(width - 196, 22, 0, 0.55)}>
+        <Sparkle color={art.leaf} />
+      </G>
+      <G transform={place(width - 214, 38, 0, 0.32)}>
+        <Sparkle color={art.leaf} />
+      </G>
+    </Svg>
   );
 }
 
@@ -332,16 +328,14 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
       <G transform={`translate(${width - 80} ${height + 2})`}>
         <DecoFan r={70} from={-160} to={-20} color={art.leaf} rays={10} rings={[0.45, 0.72, 1]} width={0.9} opacity={0.38} />
       </G>
-      <Part motion={{ kind: "pulse", x: width - 150, y: 20, scale: 1.3, dim: 0.15, duration: 2000 }}>
-        <G transform={place(width - 150, 20, 0, 0.42)}>
-          <Sparkle color={art.leaf} />
-        </G>
-      </Part>
-    </MovingArt>
+      <G transform={place(width - 150, 20, 0, 0.42)}>
+        <Sparkle color={art.leaf} />
+      </G>
+    </Svg>
   );
 }
 

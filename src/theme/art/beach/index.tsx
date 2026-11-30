@@ -208,7 +208,7 @@ function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   const x0 = width - 240;
   return (
-    <MovingArt width={width} height={height}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
       <Defs>
         <LinearGradient id="beachHeaderSea" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={art.fern} stopOpacity={0} />
@@ -216,29 +216,19 @@ function HeaderArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.fern} stopOpacity={0.6} />
         </LinearGradient>
       </Defs>
-      <Part motion={{ kind: "drift", dx: 16, duration: 7000 }}>
-        <Clouds spots={[[width - 218, 30, 0.55]]} />
-      </Part>
-      <Part motion={{ kind: "pulse", x: width - 150, y: 19, scale: 1.12, dim: 0.85, duration: 2800 }}>
-        <SkyBody x={width - 150} y={19} r={8} />
-      </Part>
-      <Part motion={{ kind: "drift", dx: -8, dy: -3, duration: 3000 }}>
-        <SkyLife
-          spots={[
-            [width - 196, 22, 0.8],
-            [width - 182, 14, 0.6]
-          ]}
-        />
-      </Part>
-      <Part motion={{ kind: "drift", dx: 6, duration: 2600 }}>
-        <Path d={wavePath(x0, width, height - 9, 2.4, 20, height)} fill="url(#beachHeaderSea)" />
-      </Part>
-      <Part motion={{ kind: "sway", x: width - 6, y: height + 8, degrees: 2.5, duration: 3600 }}>
-        <G transform={`translate(${width - 6} ${height + 8}) scale(-0.46 0.46)`}>
-          <PalmTree trunk={art.stem} frond={art.leaf} shade={art.leafDeep} nut={art.potShade} opacity={0.92} />
-        </G>
-      </Part>
-    </MovingArt>
+      <Clouds spots={[[width - 218, 30, 0.55]]} />
+      <SkyBody x={width - 150} y={19} r={8} />
+      <SkyLife
+        spots={[
+          [width - 196, 22, 0.8],
+          [width - 182, 14, 0.6]
+        ]}
+      />
+      <Path d={wavePath(x0, width, height - 9, 2.4, 20, height)} fill="url(#beachHeaderSea)" />
+      <G transform={`translate(${width - 6} ${height + 8}) scale(-0.46 0.46)`}>
+        <PalmTree trunk={art.stem} frond={art.leaf} shade={art.leafDeep} nut={art.potShade} opacity={0.92} />
+      </G>
+    </Svg>
   );
 }
 
@@ -411,23 +401,19 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
       <Defs>
         <LinearGradient id="beachPageSea" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={art.fern} stopOpacity={0} />
           <Stop offset="1" stopColor={art.fern} stopOpacity={0.5} />
         </LinearGradient>
       </Defs>
-      <Part motion={{ kind: "pulse", x: width - 96, y: 17, scale: 1.12, dim: 0.85, duration: 2800 }}>
-        <SkyBody x={width - 96} y={17} r={6} />
-      </Part>
-      <Part motion={{ kind: "drift", dx: 5, duration: 2600 }}>
-        <Path d={wavePath(width - 170, width, height - 8, 2, 18, height)} fill="url(#beachPageSea)" />
-      </Part>
+      <SkyBody x={width - 96} y={17} r={6} />
+      <Path d={wavePath(width - 170, width, height - 8, 2, 18, height)} fill="url(#beachPageSea)" />
       <G transform={place(width - 30, height - 4, 14, 0.5)}>
         <Starfish color={art.flower} shade={art.potShade} />
       </G>
-    </MovingArt>
+    </Svg>
   );
 }
 

@@ -115,15 +115,13 @@ function dunePath(width: number, height: number, top: number, wave: number) {
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "pulse", x: width - 148, y: 20, scale: 1.15, dim: 0.8, duration: 2600 }}>
-        <SkyBody x={width - 148} y={20} r={9} />
-      </Part>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <SkyBody x={width - 148} y={20} r={9} />
       <Path d={`M${width - 190},${height} C${width - 140},${height - 22} ${width - 70},${height - 8} ${width},${height - 26} V${height} Z`} fill={art.ground} opacity={0.55} />
       <G transform={place(width - 8, height + 10, 6, 0.46)}>
         <Saguaro color={art.leaf} shade={art.leafDeep} bloom={art.flower} opacity={0.9} />
       </G>
-    </MovingArt>
+    </Svg>
   );
 }
 
@@ -271,15 +269,13 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "pulse", x: width - 92, y: 18, scale: 1.15, dim: 0.8, duration: 2600 }}>
-        <SkyBody x={width - 92} y={18} r={7} />
-      </Part>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <SkyBody x={width - 92} y={18} r={7} />
       <Path d={`M${width - 150},${height} C${width - 100},${height - 18} ${width - 50},${height - 6} ${width},${height - 20} V${height} Z`} fill={art.ground} opacity={0.5} />
       <G transform={place(width - 18, height + 4, 0, 0.34)}>
         <Saguaro color={art.leaf} shade={art.leafDeep} opacity={0.75} />
       </G>
-    </MovingArt>
+    </Svg>
   );
 }
 

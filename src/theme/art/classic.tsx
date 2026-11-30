@@ -11,14 +11,10 @@ import { RisingBubbles } from "../ambience/scenes";
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { colors } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "drift", dx: -10, dy: 6, duration: 5200 }}>
-        <Circle cx={width - 30} cy={-20} r={56} fill={colors.accentSoft} opacity={0.7} />
-      </Part>
-      <Part motion={{ kind: "drift", dx: 12, dy: 5, duration: 6400, delay: 800 }}>
-        <Circle cx={width - 110} cy={-36} r={40} fill={colors.accentSoft} opacity={0.45} />
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <Circle cx={width - 30} cy={-20} r={56} fill={colors.accentSoft} opacity={0.7} />
+      <Circle cx={width - 110} cy={-36} r={40} fill={colors.accentSoft} opacity={0.45} />
+    </Svg>
   );
 }
 
@@ -88,11 +84,9 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { colors } = useTheme();
   return (
-    <MovingArt width={width} height={height}>
-      <Part motion={{ kind: "pulse", x: width, y: 0, scale: 1.08, dim: 0.8, duration: 4200 }}>
-        <Path d={`M${width - 120},0 Q${width - 40},${height} ${width},${height * 0.4} L${width},0 Z`} fill={colors.accentSoft} opacity={0.6} />
-      </Part>
-    </MovingArt>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+      <Path d={`M${width - 120},0 Q${width - 40},${height} ${width},${height * 0.4} L${width},0 Z`} fill={colors.accentSoft} opacity={0.6} />
+    </Svg>
   );
 }
 
