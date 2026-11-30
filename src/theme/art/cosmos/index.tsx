@@ -2,7 +2,9 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, RadialGradient, Rect, St
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { cosmosAmbience } from "../../ambience/scenes";
+import { MovingArt, Part } from "../../ambience/movingArt";
+import { Glints, ShootingStar } from "../../ambience/scenes";
+import { seeded } from "../../ambience/engine";
 
 /**
  * Cosmic Voyage artwork. Palette mapping (ArtPalette):
@@ -181,20 +183,27 @@ function Nebula({ id, x, y, rx, ry, color, opacity = 1 }: { id: string; x: numbe
 }
 
 function HeaderArt({ width, height }: ArtSizeProps) {
-  const { art } = useTheme();
+  const { art, dark } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <StarField x={width - 260} y={4} width={250} height={height - 8} count={18} seed={7} sparkles={2} opacity={0.85} />
-      <G transform={place(width - 228, 14, 0, 1)}>
-        <Comet head={art.flowerCenter} tail={art.flowerCenter} length={30} />
-      </G>
-      <G transform={place(width - 140, 30, 0, 1)}>
-        <Planet r={11} id="cosmosHeaderPlanet" />
-      </G>
-      <G transform={place(width - 174, 46, 0, 1)}>
-        <Planet r={4} id="cosmosHeaderMoon" ring={false} body={art.fern} glow={art.flowerCenter} />
-      </G>
-    </Svg>
+      <Glints spots={twinkleSpots(width - 260, 4, 250, height - 8, 4, 7)} color={dark ? art.flowerCenter : art.leafLight} star />
+      <Part motion={{ kind: "shoot", dx: -90, dy: 48, flight: 1200, pause: 6500, delay: 1500 }}>
+        <G transform={place(width - 228, 14, 0, 1)}>
+          <Comet head={art.flowerCenter} tail={art.flowerCenter} length={30} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "drift", dy: -3, duration: 3000 }}>
+        <G transform={place(width - 140, 30, 0, 1)}>
+          <Planet r={11} id="cosmosHeaderPlanet" />
+        </G>
+      </Part>
+      <Part motion={{ kind: "drift", dx: 3, dy: 2, duration: 2600, delay: 600 }}>
+        <G transform={place(width - 174, 46, 0, 1)}>
+          <Planet r={4} id="cosmosHeaderMoon" ring={false} body={art.fern} glow={art.flowerCenter} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
@@ -218,20 +227,32 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <G opacity={art.heroOpacity}>
         <Nebula id="cosmosHeroPink" x={width * 0.78} y={height * 0.7} rx={width * 0.34} ry={height * 0.36} color={art.fern} opacity={0.55} />
         <Nebula id="cosmosHeroBlue" x={width * 0.45} y={height * 0.95} rx={width * 0.4} ry={height * 0.3} color={art.moss} opacity={0.5} />
         <StarField x={width * 0.3} y={6} width={width * 0.68} height={height - 12} count={26} seed={19} sparkles={3} onDark />
       </G>
-      <G transform={place(width - 62, height * 0.36, 0, 1)}>
-        <Planet r={24} id="cosmosHeroPlanet" />
-      </G>
-      <G transform={place(width - 120, height * 0.2, 0, 1)}>
-        <Crescent r={7} color={art.flowerAlt} />
-      </G>
-    </Svg>
+      <Glints spots={twinkleSpots(width * 0.3, 6, width * 0.68, height - 12, 6, 19)} color={art.flowerCenter} star />
+      <ShootingStar x={width * 0.72} y={6} dx={-width * 0.42} dy={56} color={art.vein} />
+      <Part motion={{ kind: "drift", dy: -5, duration: 3400 }}>
+        <G transform={place(width - 62, height * 0.36, 0, 1)}>
+          <Planet r={24} id="cosmosHeroPlanet" />
+        </G>
+      </Part>
+      <Part motion={{ kind: "pulse", x: width - 120, y: height * 0.2, scale: 1.12, dim: 0.6, duration: 2600 }}>
+        <G transform={place(width - 120, height * 0.2, 0, 1)}>
+          <Crescent r={7} color={art.flowerAlt} />
+        </G>
+      </Part>
+    </MovingArt>
   );
+}
+
+/** Spots [x, y, size] for twinkling stars inside a star field's box. */
+function twinkleSpots(x: number, y: number, width: number, height: number, count: number, seed: number): [number, number, number][] {
+  const random = seeded(seed * 31 + 5);
+  return Array.from({ length: count }, () => [x + random() * width, y + random() * height, 6 + random() * 5]);
 }
 
 function EmptyArt({ size, variant = "generic" }: { size: number; variant?: EmptyArtVariant }) {
@@ -330,14 +351,18 @@ function SectionOrnament({ size }: { size: number }) {
 }
 
 function PageHeaderArt({ width, height }: ArtSizeProps) {
+  const { art, dark } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <StarField x={width - 190} y={4} width={180} height={height - 8} count={12} seed={11} sparkles={2} opacity={0.8} />
-      <G transform={place(width - 96, 26, 0, 1)}>
-        <Planet r={8} id="cosmosPagePlanet" />
-      </G>
-    </Svg>
+      <Glints spots={twinkleSpots(width - 190, 4, 180, height - 8, 3, 11)} color={dark ? art.flowerCenter : art.leafLight} star />
+      <Part motion={{ kind: "drift", dy: -3, duration: 3000 }}>
+        <G transform={place(width - 96, 26, 0, 1)}>
+          <Planet r={8} id="cosmosPagePlanet" />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
-export const cosmosArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: cosmosAmbience };
+export const cosmosArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };

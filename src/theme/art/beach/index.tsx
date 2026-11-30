@@ -2,7 +2,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { PalmFrond, place } from "../jungle/primitives";
-import { beachAmbience } from "../../ambience/scenes";
+import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
 
 /**
  * Summer Beach artwork. Palette mapping (ArtPalette):
@@ -208,7 +208,7 @@ function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   const x0 = width - 240;
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <LinearGradient id="beachHeaderSea" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={art.fern} stopOpacity={0} />
@@ -216,19 +216,29 @@ function HeaderArt({ width, height }: ArtSizeProps) {
           <Stop offset="1" stopColor={art.fern} stopOpacity={0.6} />
         </LinearGradient>
       </Defs>
-      <Clouds spots={[[width - 218, 30, 0.55]]} />
-      <SkyBody x={width - 150} y={19} r={8} />
-      <SkyLife
-        spots={[
-          [width - 196, 22, 0.8],
-          [width - 182, 14, 0.6]
-        ]}
-      />
-      <Path d={wavePath(x0, width, height - 9, 2.4, 20, height)} fill="url(#beachHeaderSea)" />
-      <G transform={`translate(${width - 6} ${height + 8}) scale(-0.46 0.46)`}>
-        <PalmTree trunk={art.stem} frond={art.leaf} shade={art.leafDeep} nut={art.potShade} opacity={0.92} />
-      </G>
-    </Svg>
+      <Part motion={{ kind: "drift", dx: 16, duration: 7000 }}>
+        <Clouds spots={[[width - 218, 30, 0.55]]} />
+      </Part>
+      <Part motion={{ kind: "pulse", x: width - 150, y: 19, scale: 1.12, dim: 0.85, duration: 2800 }}>
+        <SkyBody x={width - 150} y={19} r={8} />
+      </Part>
+      <Part motion={{ kind: "drift", dx: -8, dy: -3, duration: 3000 }}>
+        <SkyLife
+          spots={[
+            [width - 196, 22, 0.8],
+            [width - 182, 14, 0.6]
+          ]}
+        />
+      </Part>
+      <Part motion={{ kind: "drift", dx: 6, duration: 2600 }}>
+        <Path d={wavePath(x0, width, height - 9, 2.4, 20, height)} fill="url(#beachHeaderSea)" />
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 6, y: height + 8, degrees: 2.5, duration: 3600 }}>
+        <G transform={`translate(${width - 6} ${height + 8}) scale(-0.46 0.46)`}>
+          <PalmTree trunk={art.stem} frond={art.leaf} shade={art.leafDeep} nut={art.potShade} opacity={0.92} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
@@ -260,39 +270,51 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art, dark } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <RadialGradient id="beachHeroSun" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={dark ? 0.9 : 1} />
           <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.8 : 1} />
         </RadialGradient>
       </Defs>
-      <G opacity={art.heroOpacity}>
+      <ArtGroup opacity={art.heroOpacity}>
         {/* Kept below the card's footer line ("N records in this period") so the foam never crosses text. */}
-        <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.3} />
-        <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.6} />
-        <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
+        <Part motion={{ kind: "drift", dx: 8, duration: 3000 }}>
+          <Path d={wavePath(-10, width + 10, height * 0.84, 5, 54, height)} fill={art.fern} opacity={0.3} />
+        </Part>
+        <Part motion={{ kind: "drift", dx: -6, duration: 2600, delay: 400 }}>
+          <Path d={wavePath(-30, width + 10, height - 14, 3, 46, height)} fill={art.moss} opacity={0.6} />
+          <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
+        </Part>
         <Path d={`M${width - 150},${height} C${width - 110},${height - 16} ${width - 60},${height - 22} ${width},${height - 26} V${height} Z`} fill={art.ground} />
-      </G>
-      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
+      </ArtGroup>
+      <Part motion={{ kind: "pulse", x: width - 70, y: height * 0.3, scale: 1.18, dim: 0.55, duration: 2800 }}>
+        <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
+      </Part>
       <Circle cx={width - 70} cy={height * 0.3} r={dark ? 24 : 30} fill="url(#beachHeroSun)" opacity={dark ? 0.85 : 1} />
-      <Clouds
-        spots={[
-          [width * 0.5, 34, 0.7],
-          [width - 128, 66, 0.5]
-        ]}
-      />
-      <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
-        <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
-      </G>
-      <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
-        spots={[
-          [width * 0.55, 26, 1],
-          [width * 0.63, 40, 0.7],
-          [width * 0.7, 18, 0.8]
-        ]}
-      />
-    </Svg>
+      <Part motion={{ kind: "drift", dx: 18, duration: 8000 }}>
+        <Clouds
+          spots={[
+            [width * 0.5, 34, 0.7],
+            [width - 128, 66, 0.5]
+          ]}
+        />
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 22, y: height + 6, degrees: 2, duration: 3800 }}>
+        <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
+          <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "drift", dx: -12, dy: -4, duration: 3200 }}>
+        <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
+          spots={[
+            [width * 0.55, 26, 1],
+            [width * 0.63, 40, 0.7],
+            [width * 0.7, 18, 0.8]
+          ]}
+        />
+      </Part>
+    </MovingArt>
   );
 }
 
@@ -389,20 +411,24 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <LinearGradient id="beachPageSea" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={art.fern} stopOpacity={0} />
           <Stop offset="1" stopColor={art.fern} stopOpacity={0.5} />
         </LinearGradient>
       </Defs>
-      <SkyBody x={width - 96} y={17} r={6} />
-      <Path d={wavePath(width - 170, width, height - 8, 2, 18, height)} fill="url(#beachPageSea)" />
+      <Part motion={{ kind: "pulse", x: width - 96, y: 17, scale: 1.12, dim: 0.85, duration: 2800 }}>
+        <SkyBody x={width - 96} y={17} r={6} />
+      </Part>
+      <Part motion={{ kind: "drift", dx: 5, duration: 2600 }}>
+        <Path d={wavePath(width - 170, width, height - 8, 2, 18, height)} fill="url(#beachPageSea)" />
+      </Part>
       <G transform={place(width - 30, height - 4, 14, 0.5)}>
         <Starfish color={art.flower} shade={art.potShade} />
       </G>
-    </Svg>
+    </MovingArt>
   );
 }
 
-export const beachArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: beachAmbience };
+export const beachArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };

@@ -2,7 +2,9 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Plumeria, Pot } from "../jungle/primitives";
-import { desertAmbience } from "../../ambience/scenes";
+import { withAlpha } from "../../color";
+import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
+import { BlowingSand, Glints } from "../../ambience/scenes";
 
 /**
  * Desert Dunes artwork. Palette mapping (ArtPalette):
@@ -113,13 +115,15 @@ function dunePath(width: number, height: number, top: number, wave: number) {
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <SkyBody x={width - 148} y={20} r={9} />
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "pulse", x: width - 148, y: 20, scale: 1.15, dim: 0.8, duration: 2600 }}>
+        <SkyBody x={width - 148} y={20} r={9} />
+      </Part>
       <Path d={`M${width - 190},${height} C${width - 140},${height - 22} ${width - 70},${height - 8} ${width},${height - 26} V${height} Z`} fill={art.ground} opacity={0.55} />
       <G transform={place(width - 8, height + 10, 6, 0.46)}>
         <Saguaro color={art.leaf} shade={art.leafDeep} bloom={art.flower} opacity={0.9} />
       </G>
-    </Svg>
+    </MovingArt>
   );
 }
 
@@ -142,35 +146,47 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art, dark } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <RadialGradient id="desertSun" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={dark ? 0.95 : 1} />
           <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.9 : 1} />
         </RadialGradient>
       </Defs>
-      <G opacity={art.heroOpacity}>
-        <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={dark ? 0.55 : 0.75} />
+      <ArtGroup opacity={art.heroOpacity}>
+        <Part motion={{ kind: "pulse", x: width - 52, y: height * 0.28, scale: 1.08, dim: 0.8, duration: 3000 }}>
+          <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={dark ? 0.55 : 0.75} />
+        </Part>
         <Path d={dunePath(width, height, 0.8, 0.12)} fill={art.potShade} opacity={0.5} />
         <Path d={dunePath(width, height, 0.92, -0.06)} fill={art.potShade} opacity={0.8} />
-      </G>
+      </ArtGroup>
       <G transform={place(width - 34, height + 8, 4, 0.82)}>
         <Saguaro color={art.leafDeep} shade={art.leaf} bloom={art.flower} opacity={0.95} />
       </G>
       {dark ? (
-        <G>
+        <ArtGroup>
           {[
             [width * 0.52, 24, 0.5],
             [width * 0.66, 48, 0.32],
             [width * 0.8, 20, 0.42]
-          ].map(([x, y, s]) => (
-            <G key={`${x}`} transform={place(x, y, 0, s)}>
-              <Sparkle color={art.flowerCenter} />
-            </G>
+          ].map(([x, y, s], index) => (
+            <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.3, dim: 0.2, duration: 1700 + index * 500, delay: index * 600 }}>
+              <G transform={place(x, y, 0, s)}>
+                <Sparkle color={art.flowerCenter} />
+              </G>
+            </Part>
           ))}
-        </G>
+        </ArtGroup>
       ) : null}
-    </Svg>
+      <Glints
+        spots={[
+          [width - 104, height * 0.2, 10],
+          [width - 18, height * 0.44, 8]
+        ]}
+        color={art.flowerCenter}
+      />
+      <BlowingSand width={width} height={height} count={6} seed={37} color={withAlpha(dark ? art.flowerCenter : art.flowerAlt, 0.7)} from={0.7} to={0.95} />
+    </MovingArt>
   );
 }
 
@@ -255,14 +271,16 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <SkyBody x={width - 92} y={18} r={7} />
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "pulse", x: width - 92, y: 18, scale: 1.15, dim: 0.8, duration: 2600 }}>
+        <SkyBody x={width - 92} y={18} r={7} />
+      </Part>
       <Path d={`M${width - 150},${height} C${width - 100},${height - 18} ${width - 50},${height - 6} ${width},${height - 20} V${height} Z`} fill={art.ground} opacity={0.5} />
       <G transform={place(width - 18, height + 4, 0, 0.34)}>
         <Saguaro color={art.leaf} shade={art.leafDeep} opacity={0.75} />
       </G>
-    </Svg>
+    </MovingArt>
   );
 }
 
-export const desertArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: desertAmbience };
+export const desertArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };

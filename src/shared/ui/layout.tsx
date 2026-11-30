@@ -14,7 +14,7 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIELD_KEYBOARD_GAP } from "../keyboard";
-import { AmbientHeaderSway, EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
+import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { useCommonStyles } from "./common";
@@ -203,9 +203,7 @@ export function ScreenHeader({
     <View style={styles.screenHeader} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
       {width > 0 ? (
         <View style={styles.screenHeaderArt} pointerEvents="none">
-          <AmbientHeaderSway>
-            <art.PageHeaderArt width={width} height={height} />
-          </AmbientHeaderSway>
+          <art.PageHeaderArt width={width} height={height} />
         </View>
       ) : null}
       {onBack ? (

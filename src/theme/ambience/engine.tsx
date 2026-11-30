@@ -78,7 +78,7 @@ function useCycle(duration: number, phase: number) {
 }
 
 /** 0 <-> 1, eased, back and forth forever; starts after `delay`. */
-function usePingPong(duration: number, delay = 0) {
+export function usePingPong(duration: number, delay = 0) {
   const value = useSharedValue(0);
   useEffect(() => {
     value.value = withDelay(delay, withRepeat(withTiming(1, { duration, easing: Easing.inOut(Easing.sin) }), -1, true));
@@ -164,27 +164,6 @@ export function Twinkle({
     transform: [{ scale: 0.7 + 0.3 * glow.value }]
   }));
   return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, opacity: min }, style]}>{children}</Animated.View>;
-}
-
-/** Swings its content between -degrees and +degrees around `origin` (CSS transform-origin). */
-export function Sway({
-  origin,
-  degrees,
-  duration,
-  delay = 0,
-  style,
-  children
-}: {
-  origin: string;
-  degrees: number;
-  duration: number;
-  delay?: number;
-  style?: StyleProp<ViewStyle>;
-  children: ReactNode;
-}) {
-  const swing = usePingPong(duration, delay);
-  const animated = useAnimatedStyle(() => ({ transform: [{ rotate: `${(swing.value - 0.5) * 2 * degrees}deg` }] }));
-  return <Animated.View style={[style, { transformOrigin: origin }, animated]}>{children}</Animated.View>;
 }
 
 /** A streak that crosses by (dx, dy) in `flight` ms, then waits `pause` ms before the next one. */

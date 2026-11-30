@@ -2,7 +2,9 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { luxuryAmbience } from "../../ambience/scenes";
+import { withAlpha } from "../../color";
+import { MovingArt, Part } from "../../ambience/movingArt";
+import { FallingSnow } from "../../ambience/scenes";
 
 /**
  * Noir & Gold artwork: art deco fans, marble veins and cut gems. Palette mapping (ArtPalette):
@@ -150,17 +152,21 @@ function Plinth({ top, side, line }: { top: string; side: string; line: string }
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <G transform={`translate(${width - 118} ${height + 4})`}>
         <DecoFan r={96} from={-160} to={-20} color={art.leaf} rays={12} rings={[0.4, 0.58, 0.78, 1]} width={1} opacity={0.42} />
       </G>
-      <G transform={place(width - 196, 22, 0, 0.55)}>
-        <Sparkle color={art.leaf} />
-      </G>
-      <G transform={place(width - 214, 38, 0, 0.32)}>
-        <Sparkle color={art.leaf} />
-      </G>
-    </Svg>
+      <Part motion={{ kind: "pulse", x: width - 196, y: 22, scale: 1.3, dim: 0.15, duration: 1900 }}>
+        <G transform={place(width - 196, 22, 0, 0.55)}>
+          <Sparkle color={art.leaf} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "pulse", x: width - 214, y: 38, scale: 1.3, dim: 0.15, duration: 2400, delay: 900 }}>
+        <G transform={place(width - 214, 38, 0, 0.32)}>
+          <Sparkle color={art.leaf} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
@@ -186,7 +192,7 @@ const FRAME_INSETS: [number, number, number][] = [
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art, radius } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <LinearGradient id="luxuryHeroGold" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={art.frond} />
@@ -214,18 +220,23 @@ function HeroArt({ width, height }: ArtSizeProps) {
           />
         ))}
       </G>
-      <G transform={place(width - 44, 40, 0, 0.95)}>
-        <Gem color="url(#luxuryHeroGold)" light={art.flowerCenter} edge={art.leafDeep} />
-      </G>
+      <Part motion={{ kind: "pulse", x: width - 44, y: 40, scale: 1.06, dim: 0.8, duration: 2600 }}>
+        <G transform={place(width - 44, 40, 0, 0.95)}>
+          <Gem color="url(#luxuryHeroGold)" light={art.flowerCenter} edge={art.leafDeep} />
+        </G>
+      </Part>
       {[
         [width - 78, 24, 0.45],
         [width - 20, 70, 0.32]
-      ].map(([x, y, s]) => (
-        <G key={`${x}`} transform={place(x, y, 0, s)}>
-          <Sparkle color={art.frond} />
-        </G>
+      ].map(([x, y, s], index) => (
+        <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.35, dim: 0.15, duration: 1800 + index * 600, delay: index * 800 }}>
+          <G transform={place(x, y, 0, s)}>
+            <Sparkle color={art.frond} />
+          </G>
+        </Part>
       ))}
-    </Svg>
+      <FallingSnow width={width} height={height} count={5} seed={67} color={withAlpha(art.leaf, 0.75)} flakeEvery={0} size={1.8} duration={12000} from={0.3} />
+    </MovingArt>
   );
 }
 
@@ -321,15 +332,17 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <G transform={`translate(${width - 80} ${height + 2})`}>
         <DecoFan r={70} from={-160} to={-20} color={art.leaf} rays={10} rings={[0.45, 0.72, 1]} width={0.9} opacity={0.38} />
       </G>
-      <G transform={place(width - 150, 20, 0, 0.42)}>
-        <Sparkle color={art.leaf} />
-      </G>
-    </Svg>
+      <Part motion={{ kind: "pulse", x: width - 150, y: 20, scale: 1.3, dim: 0.15, duration: 2000 }}>
+        <G transform={place(width - 150, 20, 0, 0.42)}>
+          <Sparkle color={art.leaf} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
-export const luxuryArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: luxuryAmbience };
+export const luxuryArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };

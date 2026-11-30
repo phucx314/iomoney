@@ -198,22 +198,6 @@ export type EmptyArtVariant = "ledger" | "debts" | "notes" | "notifications" | "
 
 export type ArtSizeProps = { width: number; height: number };
 
-/** Size of an animation scene: the whole window, plus the status bar height. */
-export type AmbienceSceneProps = ArtSizeProps & { top: number };
-
-/**
- * Optional moving decoration, mounted only while Settings > Theme animations is on
- * (and the phone allows motion). Scenes animate on the UI thread with reanimated.
- */
-export type ThemeAmbience = {
-  /** Just above the backdrop art, behind the screens: twinkles, clouds. */
-  Back?: ComponentType<AmbienceSceneProps>;
-  /** Above the screens, below the tab bar, never touchable: small falling or floating things. */
-  Front?: ComponentType<AmbienceSceneProps>;
-  /** Header art swings gently around `origin` (CSS transform-origin), e.g. a branch hanging from the top-right. */
-  headerSway?: { origin: string; degrees: number; duration: number };
-};
-
 /**
  * Decorative pieces a theme ships with. Each component reads colors from
  * `useTheme()` itself, so artwork follows light/dark automatically.
@@ -233,8 +217,6 @@ export type ThemeArtwork = {
   SectionOrnament: ComponentType<{ size: number }>;
   /** Decoration behind secondary page headers (back button pages). */
   PageHeaderArt: ComponentType<ArtSizeProps>;
-  /** Theme animations (Settings > Theme animations). */
-  ambience?: ThemeAmbience;
 };
 
 /** Shape of the small accent drawn on category icons. */

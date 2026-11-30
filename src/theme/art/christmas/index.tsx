@@ -2,7 +2,9 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Pot } from "../jungle/primitives";
-import { christmasAmbience } from "../../ambience/scenes";
+import { withAlpha } from "../../color";
+import { ArtGroup, MovingArt, Part } from "../../ambience/movingArt";
+import { FallingSnow } from "../../ambience/scenes";
 
 /**
  * Christmas Eve artwork. Palette mapping (ArtPalette):
@@ -145,22 +147,28 @@ function XmasTree({ leaf, shade, star, berry, trunk }: { leaf: string; shade: st
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art, colors } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G transform={place(width + 10, -10, -122, 0.62)}>
-        <PineBranch color={art.leaf} shade={art.leafDeep} stem={art.stem} />
-      </G>
-      <G transform={place(width - 132, -2, 0, 0.62)}>
-        <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerAlt} length={10} r={8} band={art.flowerCenter} />
-      </G>
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "sway", x: width + 10, y: -10, degrees: 2, duration: 4000 }}>
+        <G transform={place(width + 10, -10, -122, 0.62)}>
+          <PineBranch color={art.leaf} shade={art.leafDeep} stem={art.stem} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 132, y: -2, degrees: 7, duration: 2200 }}>
+        <G transform={place(width - 132, -2, 0, 0.62)}>
+          <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerAlt} length={10} r={8} band={art.flowerCenter} />
+        </G>
+      </Part>
       {[
         [width - 176, 18, 0.7],
         [width - 214, 40, 0.5]
-      ].map(([x, y, s]) => (
-        <G key={`${x}`} transform={place(x, y, 0, s)}>
-          <Snowflake color={colors.muted} opacity={0.5} />
-        </G>
+      ].map(([x, y, s], index) => (
+        <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.25, dim: 0.3, duration: 1800 + index * 500, delay: index * 700 }}>
+          <G transform={place(x, y, 0, s)}>
+            <Snowflake color={colors.muted} opacity={0.5} />
+          </G>
+        </Part>
       ))}
-    </Svg>
+    </MovingArt>
   );
 }
 
@@ -191,34 +199,43 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 }
 
 function HeroArt({ width, height }: ArtSizeProps) {
-  const { art } = useTheme();
+  const { art, colors } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G opacity={art.heroOpacity}>
+    <MovingArt width={width} height={height}>
+      <ArtGroup opacity={art.heroOpacity}>
         {[
           [width * 0.46, 26, 0.9],
           [width * 0.62, 70, 0.7],
           [width * 0.74, 22, 0.6],
           [width * 0.9, height - 40, 0.8]
-        ].map(([x, y, s]) => (
-          <G key={`${x}${y}`} transform={place(x, y, 0, s)}>
-            <Snowflake color={art.flowerCenter} />
-          </G>
+        ].map(([x, y, s], index) => (
+          <Part key={`${x}${y}`} motion={{ kind: "pulse", x, y, scale: 1.2, dim: 0.35, duration: 1900 + index * 400, delay: index * 600 }}>
+            <G transform={place(x, y, 0, s)}>
+              <Snowflake color={art.flowerCenter} />
+            </G>
+          </Part>
         ))}
-      </G>
-      <G transform={place(width + 8, -14, -120, 0.95)}>
-        <PineBranch color={art.leafLight} shade={art.leafDeep} stem={art.stem} />
-      </G>
-      <G transform={place(width - 66, -2, 0, 1)}>
-        <Bauble color={art.flowerAlt} cap={art.flowerCenter} string={art.flowerCenter} length={30} r={13} band={art.flower} />
-      </G>
-      <G transform={place(width - 26, -2, 0, 1)}>
-        <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerCenter} length={58} r={10} band={art.flowerCenter} />
-      </G>
+      </ArtGroup>
+      <Part motion={{ kind: "sway", x: width + 8, y: -14, degrees: 1.8, duration: 4200 }}>
+        <G transform={place(width + 8, -14, -120, 0.95)}>
+          <PineBranch color={art.leafLight} shade={art.leafDeep} stem={art.stem} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 66, y: -2, degrees: 5, duration: 2400 }}>
+        <G transform={place(width - 66, -2, 0, 1)}>
+          <Bauble color={art.flowerAlt} cap={art.flowerCenter} string={art.flowerCenter} length={30} r={13} band={art.flower} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 26, y: -2, degrees: 4, duration: 2900, delay: 400 }}>
+        <G transform={place(width - 26, -2, 0, 1)}>
+          <Bauble color={art.flower} cap={art.flowerAlt} string={art.flowerCenter} length={58} r={10} band={art.flowerCenter} />
+        </G>
+      </Part>
       <G transform={place(width - 40, height - 30, -14, 0.9)}>
         <Holly leaf={art.leafLight} shade={art.leaf} berry={art.flower} />
       </G>
-    </Svg>
+      <FallingSnow width={width} height={height} count={8} seed={83} color={withAlpha(colors.onHero, 0.75)} />
+    </MovingArt>
   );
 }
 
@@ -331,15 +348,19 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art, colors } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G transform={place(width + 8, -8, -122, 0.5)}>
-        <PineBranch color={art.leaf} shade={art.leafDeep} stem={art.stem} opacity={0.85} />
-      </G>
-      <G transform={place(width - 96, 16, 0, 0.6)}>
-        <Snowflake color={colors.muted} opacity={0.5} />
-      </G>
-    </Svg>
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "sway", x: width + 8, y: -8, degrees: 2, duration: 4000 }}>
+        <G transform={place(width + 8, -8, -122, 0.5)}>
+          <PineBranch color={art.leaf} shade={art.leafDeep} stem={art.stem} opacity={0.85} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "pulse", x: width - 96, y: 16, scale: 1.25, dim: 0.3, duration: 2000 }}>
+        <G transform={place(width - 96, 16, 0, 0.6)}>
+          <Snowflake color={colors.muted} opacity={0.5} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
-export const christmasArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: christmasAmbience };
+export const christmasArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };

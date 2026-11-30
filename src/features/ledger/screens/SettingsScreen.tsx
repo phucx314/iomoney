@@ -253,7 +253,7 @@ export function SettingsScreen({
               {!animationsEnabled
                 ? t("Off: the theme art stays still")
                 : animationsRunning
-                  ? t("Falling snow, twinkling stars, swaying leaves, to suit the theme")
+                  ? t("The theme art moves: swaying branches, twinkling stars, falling snow")
                   : t("Paused while your phone's reduce motion setting is on")}
             </Text>
           </View>

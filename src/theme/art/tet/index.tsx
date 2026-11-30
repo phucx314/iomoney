@@ -2,7 +2,8 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { tetAmbience } from "../../ambience/scenes";
+import { MovingArt, Part } from "../../ambience/movingArt";
+import { FallingPetals } from "../../ambience/scenes";
 
 /**
  * Tet 2027 (Year of the Goat) artwork. Palette mapping (ArtPalette):
@@ -163,17 +164,23 @@ function FallingPetal({ color }: { color: string }) {
 function HeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G transform={place(width + 6, -4, 172, 0.5)}>
-        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} opacity={0.85} />
-      </G>
-      <G transform={place(width - 150, -2, 0, 0.42)}>
-        <Lantern body={art.pot} trim={art.flowerAlt} length={6} />
-      </G>
-      <G transform={place(width - 180, -2, 0, 0.32)}>
-        <Lantern body={art.pot} trim={art.flowerAlt} length={22} />
-      </G>
-    </Svg>
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "sway", x: width + 6, y: -4, degrees: 2, duration: 3800 }}>
+        <G transform={place(width + 6, -4, 172, 0.5)}>
+          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} opacity={0.85} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 150, y: -2, degrees: 5, duration: 2400 }}>
+        <G transform={place(width - 150, -2, 0, 0.42)}>
+          <Lantern body={art.pot} trim={art.flowerAlt} length={6} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 180, y: -2, degrees: 4, duration: 2900, delay: 500 }}>
+        <G transform={place(width - 180, -2, 0, 0.32)}>
+          <Lantern body={art.pot} trim={art.flowerAlt} length={22} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
@@ -207,30 +214,39 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+    <MovingArt width={width} height={height}>
       <Defs>
         <RadialGradient id="tetGlow" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={0.45} />
           <Stop offset="1" stopColor={art.flowerCenter} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Circle cx={width - 50} cy={height * 0.26} r={78} fill="url(#tetGlow)" opacity={art.heroOpacity} />
-      <G transform={place(width + 10, -6, 168, 0.95)}>
-        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} />
-      </G>
-      <G transform={place(width - 36, height * 0.28, 0, 0.62)}>
-        <Lantern body={art.flowerAlt} trim={art.potShade} length={10} />
-      </G>
+      <Part motion={{ kind: "pulse", x: width - 50, y: height * 0.26, scale: 1.12, dim: 0.65, duration: 3000 }}>
+        <Circle cx={width - 50} cy={height * 0.26} r={78} fill="url(#tetGlow)" opacity={art.heroOpacity} />
+      </Part>
+      <Part motion={{ kind: "sway", x: width + 10, y: -6, degrees: 1.6, duration: 4200 }}>
+        <G transform={place(width + 10, -6, 168, 0.95)}>
+          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 36, y: height * 0.28, degrees: 5, duration: 2600 }}>
+        <G transform={place(width - 36, height * 0.28, 0, 0.62)}>
+          <Lantern body={art.flowerAlt} trim={art.potShade} length={10} />
+        </G>
+      </Part>
       {[
         [width * 0.5, 30],
         [width * 0.62, 62],
         [width * 0.76, height - 30]
-      ].map(([x, y]) => (
-        <G key={`${x}`} transform={place(x, y, 0, 0.6)}>
-          <Sparkle color={art.flowerCenter} />
-        </G>
+      ].map(([x, y], index) => (
+        <Part key={`${x}`} motion={{ kind: "pulse", x, y, scale: 1.3, dim: 0.2, duration: 1700 + index * 450, delay: index * 650 }}>
+          <G transform={place(x, y, 0, 0.6)}>
+            <Sparkle color={art.flowerCenter} />
+          </G>
+        </Part>
       ))}
-    </Svg>
+      <FallingPetals width={width} height={height} count={5} seed={97} colors={[art.flowerAlt, art.flower]} from={0.35} />
+    </MovingArt>
   );
 }
 
@@ -331,15 +347,19 @@ function SectionOrnament({ size }: { size: number }) {
 function PageHeaderArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
-      <G transform={place(width + 6, -2, 172, 0.42)}>
-        <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} opacity={0.8} />
-      </G>
-      <G transform={place(width - 100, -2, 0, 0.34)}>
-        <Lantern body={art.pot} trim={art.flowerAlt} length={8} />
-      </G>
-    </Svg>
+    <MovingArt width={width} height={height}>
+      <Part motion={{ kind: "sway", x: width + 6, y: -2, degrees: 2, duration: 3800 }}>
+        <G transform={place(width + 6, -2, 172, 0.42)}>
+          <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} opacity={0.8} />
+        </G>
+      </Part>
+      <Part motion={{ kind: "sway", x: width - 100, y: -2, degrees: 5, duration: 2500 }}>
+        <G transform={place(width - 100, -2, 0, 0.34)}>
+          <Lantern body={art.pot} trim={art.flowerAlt} length={8} />
+        </G>
+      </Part>
+    </MovingArt>
   );
 }
 
-export const tetArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: tetAmbience };
+export const tetArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
