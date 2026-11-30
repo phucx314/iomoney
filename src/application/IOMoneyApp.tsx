@@ -2222,7 +2222,7 @@ export function IOMoneyApp() {
               }
             ]}
           >
-            <SpeedDialAction icon="receipt" title={t("Transaction")} subtitle={t("Regular income or outcome")} onPress={openTransactionCreate} />
+            <SpeedDialAction icon="receipt" title={t("Transaction")} subtitle={t("Regular income or expense")} onPress={openTransactionCreate} />
             <SpeedDialAction icon="swap" title={t("Transfer")} subtitle={t("Move money between your accounts")} onPress={openTransferCreate} />
             <SpeedDialAction icon="people" title={t("Debt / loan")} subtitle={t("Money owed to you or by you")} onPress={() => openDebtCreate()} />
           </Animated.View>

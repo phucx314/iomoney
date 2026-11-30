@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Tab } from "../../domain/types";
 import { makeStyles, opaqueColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
@@ -7,6 +7,9 @@ import { IconButton } from "./buttons";
 import { UserAvatar } from "./avatar";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
+
+/** The round icon button of each speed-dial row. */
+const SPEED_ICON_SIZE = 52;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -91,7 +94,6 @@ const useStyles = makeStyles((t) => {
     speedMenu: { position: "absolute", alignItems: "flex-end", gap: space.md },
     speedAction: { flexDirection: "row", alignItems: "center", gap: space.md },
     speedText: {
-      maxWidth: 240,
       borderRadius: radius.lg,
       backgroundColor: opaqueColor(c.floatingSurface, c.surface),
       borderWidth: 1,
@@ -103,8 +105,8 @@ const useStyles = makeStyles((t) => {
     speedTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold, textAlign: "right" },
     speedSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, textAlign: "right", marginTop: 1 },
     speedIcon: {
-      width: 52,
-      height: 52,
+      width: SPEED_ICON_SIZE,
+      height: SPEED_ICON_SIZE,
       borderRadius: radius.round,
       backgroundColor: c.accent,
       alignItems: "center",
@@ -235,12 +237,19 @@ function greetingForNow() {
   return t("Good evening,");
 }
 
+/** Widest a speed-dial card gets, so it does not stretch across a tablet. */
+const SPEED_CARD_MAX = 320;
+
 export function SpeedDialAction({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, space } = useTheme();
+  const { width } = useWindowDimensions();
+  // Every card gets the same width: the room left of the round button (page margins, button and gap
+  // taken off), capped. Subtitles then sit on one line on normal phones and wrap only on narrow ones.
+  const cardWidth = Math.min(SPEED_CARD_MAX, width - space.lg * 2 - SPEED_ICON_SIZE - space.md);
   return (
     <Pressable accessibilityRole="button" style={styles.speedAction} onPress={onPress}>
-      <View style={styles.speedText}>
+      <View style={[styles.speedText, { width: cardWidth }]}>
         <Text style={styles.speedTitle}>{title}</Text>
         <Text style={styles.speedSubtitle}>{subtitle}</Text>
       </View>

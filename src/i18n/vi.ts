@@ -211,7 +211,7 @@ export const vi: Record<string, string> = {
   "Old payment added to the ledger.": "Đã thêm lần trả cũ vào sổ.",
   "Could not add the payment": "Không thêm được lần trả",
   Transaction: "Giao dịch",
-  "Regular income or outcome": "Khoản thu hoặc chi thường ngày",
+  "Regular income or expense": "Khoản thu hoặc chi thường ngày",
   Transfer: "Chuyển tiền",
   "Move money between your accounts": "Chuyển tiền giữa các tài khoản của bạn",
   "Debt / loan": "Nợ / cho vay",
