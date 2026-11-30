@@ -1,7 +1,7 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { ReactNode, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
-import { makeStyles, useTheme } from "../../theme";
+import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
@@ -152,18 +152,23 @@ const useStyles = makeStyles((t) => {
       letterSpacing: type.letterSpacing.tight
     },
     suggestions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    // Chips keep their padding at any label length: capped at the row width, the label shrinks
+    // and ends in "…" inside the padding, and the icon never shrinks.
     suggestion: {
       maxWidth: "100%",
       minHeight: 34,
       borderRadius: radius.round,
       paddingHorizontal: space.md,
       backgroundColor: c.accentSoft,
-      justifyContent: "center"
+      flexDirection: "row",
+      alignItems: "center"
     },
-    suggestionWithIcon: { flexDirection: "row", alignItems: "center", gap: space.xs + 2 },
-    suggestionText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
+    suggestionWithIcon: { gap: space.xs + 2 },
+    suggestionText: { flexShrink: 1, color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    chipIcon: { flexShrink: 0 },
     chip: {
+      maxWidth: "100%",
       minHeight: 36,
       borderRadius: radius.round,
       paddingHorizontal: space.md + 2,
@@ -173,10 +178,62 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     chipActive: { backgroundColor: c.segmentActive, borderColor: c.segmentActive },
-    chipText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
+    chipText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
     chipTextActive: { color: c.onSegmentActive }
   };
 });
+
+/**
+ * Focus look shared by every text field: an accent border, a soft accent ring around the box,
+ * a faint accent tint inside it and an accent label. An error wins over focus (danger colours).
+ */
+export function useFieldFocus({ error, onFocus, onBlur }: { error?: boolean; onFocus?: () => void; onBlur?: () => void } = {}) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  const tone = error ? theme.colors.danger : focused ? theme.colors.accent : null;
+  return {
+    focused,
+    /** Accent while focused, danger on error, otherwise null. */
+    tone,
+    onFocus: () => {
+      setFocused(true);
+      onFocus?.();
+    },
+    onBlur: () => {
+      setFocused(false);
+      onBlur?.();
+    },
+    /** Border and tint for the field box; `base` is the box's normal background. */
+    box: (base: string) => (tone ? { borderColor: tone, backgroundColor: mixColor(tone, base, theme.dark ? 0.12 : 0.06) } : null),
+    /** For the field's label above the box. */
+    label: tone ? { color: error ? theme.colors.dangerText : theme.colors.accent } : null
+  };
+}
+
+/** Wraps a field box and draws the soft focus ring just outside it (outside any overflow clipping of the box). */
+export function FocusFrame({ tone, radius, style, children }: { tone: string | null; radius: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { dark } = useTheme();
+  return (
+    <View style={style}>
+      {children}
+      {tone ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: -3,
+            left: -3,
+            right: -3,
+            bottom: -3,
+            borderRadius: radius + 3,
+            borderWidth: 3,
+            borderColor: withAlpha(tone, dark ? 0.42 : 0.24)
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
 
 export function Field({
   label,
@@ -185,6 +242,7 @@ export function Field({
   onBlur,
   keyboardType,
   hint,
+  error,
   placeholder,
   multiline,
   secureTextEntry
@@ -195,51 +253,62 @@ export function Field({
   onBlur?: () => void;
   keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
   hint?: string;
+  /** Shown under the field in red; the field keeps its red outline even while focused. */
+  error?: string;
   placeholder?: string;
   multiline?: boolean;
   secureTextEntry?: boolean;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
+  const focus = useFieldFocus({ error: Boolean(error), onBlur });
   return (
     <View style={common.field}>
-      <Text style={common.fieldLabel}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onBlur={onBlur}
-        keyboardType={keyboardType}
-        placeholder={placeholder}
-        multiline={multiline}
-        secureTextEntry={secureTextEntry}
-        style={[styles.input, multiline && styles.multiline]}
-        placeholderTextColor={colors.placeholder}
-      />
-      {hint ? <Text style={common.hint}>{hint}</Text> : null}
+      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FocusFrame tone={focus.tone} radius={radius.lg}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
+          keyboardType={keyboardType}
+          placeholder={placeholder}
+          multiline={multiline}
+          secureTextEntry={secureTextEntry}
+          style={[styles.input, multiline && styles.multiline, focus.box(colors.surfaceSoft)]}
+          placeholderTextColor={colors.placeholder}
+        />
+      </FocusFrame>
+      {error ? <Text style={[common.hint, { color: colors.dangerText }]}>{error}</Text> : hint ? <Text style={common.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
 export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
+  const focus = useFieldFocus();
   return (
-    <View style={styles.search}>
-      <Icon name="search" size={18} color={colors.muted} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        style={styles.searchInput}
-        placeholderTextColor={colors.placeholder}
-      />
-      {value ? (
-        <Pressable accessibilityLabel={t("Clear search")} hitSlop={8} onPress={() => onChangeText("")}>
-          <Icon name="close" size={16} color={colors.muted} />
-        </Pressable>
-      ) : null}
-    </View>
+    <FocusFrame tone={focus.tone} radius={radius.round}>
+      <View style={[styles.search, focus.box(colors.surface)]}>
+        <Icon name="search" size={18} color={focus.tone ?? colors.muted} />
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
+          placeholder={placeholder}
+          style={styles.searchInput}
+          placeholderTextColor={colors.placeholder}
+        />
+        {value ? (
+          <Pressable accessibilityLabel={t("Clear search")} hitSlop={8} onPress={() => onChangeText("")}>
+            <Icon name="close" size={16} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+    </FocusFrame>
   );
 }
 
@@ -469,6 +538,7 @@ export function AmountField({
   onCalculatorApply,
   sign,
   hint,
+  error,
   autoFocus
 }: {
   label: string;
@@ -479,30 +549,36 @@ export function AmountField({
   onCalculatorApply: (amount: number) => void;
   sign?: ReactNode;
   hint?: string;
+  /** Shown under the amount in red; the box keeps its red outline even while focused. */
+  error?: string;
   /** Opens the keyboard on the amount right away (e.g. the person is already filled in). */
   autoFocus?: boolean;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const { colors, radius } = useTheme();
+  const focus = useFieldFocus({ error: Boolean(error), onBlur });
   return (
     <View style={common.field}>
-      <Text style={common.fieldLabel}>{label}</Text>
-      <View style={styles.amountRow}>
-        {sign ? <View style={styles.amountSign}>{sign}</View> : null}
-        <TextInput
-          value={value}
-          keyboardType="decimal-pad"
-          onChangeText={onChangeText}
-          onBlur={onBlur}
-          autoFocus={autoFocus}
-          style={styles.amountInput}
-          placeholder="0"
-          placeholderTextColor={colors.placeholder}
-        />
-        <AmountCalculatorButton value={calculatorValue} onApply={onCalculatorApply} />
-      </View>
-      {hint ? <Text style={common.hint}>{hint}</Text> : null}
+      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FocusFrame tone={focus.tone} radius={radius.lg}>
+        <View style={[styles.amountRow, focus.box(colors.surfaceSoft)]}>
+          {sign ? <View style={[styles.amountSign, focus.tone ? { borderRightColor: withAlpha(focus.tone, 0.4) } : null]}>{sign}</View> : null}
+          <TextInput
+            value={value}
+            keyboardType="decimal-pad"
+            onChangeText={onChangeText}
+            onFocus={focus.onFocus}
+            onBlur={focus.onBlur}
+            autoFocus={autoFocus}
+            style={styles.amountInput}
+            placeholder="0"
+            placeholderTextColor={colors.placeholder}
+          />
+          <AmountCalculatorButton value={calculatorValue} onApply={onCalculatorApply} />
+        </View>
+      </FocusFrame>
+      {error ? <Text style={[common.hint, { color: colors.dangerText }]}>{error}</Text> : hint ? <Text style={common.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -515,7 +591,7 @@ export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPi
     <View style={styles.suggestions}>
       {items.map((item) => (
         <Pressable key={item} style={[styles.suggestion, icon && styles.suggestionWithIcon]} onPress={() => onPick(item)}>
-          {icon ? <Icon name={icon} size={14} color={colors.accent} /> : null}
+          {icon ? <Icon name={icon} size={14} color={colors.accent} style={styles.chipIcon} /> : null}
           <Text style={styles.suggestionText} numberOfLines={1}>
             {item}
           </Text>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Share, Text, TextInput, View } from "react-native";
 import { getReminderTemplate, netOwedBy, renderReminder } from "../../../data/contactsRepository";
 import { Counterparty, DebtSummary } from "../../../domain/types";
-import { BottomSheetModal, Field, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
+import { BottomSheetModal, Field, FocusFrame, PrimaryButton, SecondaryButton, useCommonStyles, useFieldFocus } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
@@ -31,7 +31,9 @@ type ReminderSheetProps = {
 export function ReminderSheet({ person, displayName, debts, onClose, onReminded, onPickPhoneFromContacts, onSavePhone, notify }: ReminderSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const messageFocus = useFieldFocus();
   const [message, setMessage] = useState("");
   const [smsAvailable, setSmsAvailable] = useState(false);
   const [addingPhone, setAddingPhone] = useState(false);
@@ -92,14 +94,18 @@ export function ReminderSheet({ person, displayName, debts, onClose, onReminded,
       <Text style={common.rowMeta}>
         {person.phone ? t("To {{phone}}", { phone: person.phone }) : t("No phone number yet")} · {t("owes you {{amount}}", { amount: formatVnd(net) })}
       </Text>
-      <TextInput
-        value={message}
-        onChangeText={setMessage}
-        multiline
-        style={styles.message}
-        placeholderTextColor={colors.placeholder}
-        accessibilityLabel={t("Reminder message")}
-      />
+      <FocusFrame tone={messageFocus.tone} radius={theme.radius.lg}>
+        <TextInput
+          value={message}
+          onChangeText={setMessage}
+          onFocus={messageFocus.onFocus}
+          onBlur={messageFocus.onBlur}
+          multiline
+          style={[styles.message, messageFocus.box(colors.surfaceSoft)]}
+          placeholderTextColor={colors.placeholder}
+          accessibilityLabel={t("Reminder message")}
+        />
+      </FocusFrame>
       {person.phone && smsAvailable ? (
         <PrimaryButton icon="bell" text={t("Send SMS")} onPress={sendSms} />
       ) : !person.phone ? (

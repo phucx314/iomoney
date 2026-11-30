@@ -981,6 +981,7 @@ const useStyles = makeStyles((t) => {
     progress: { marginTop: space.sm, height: 6 },
     settlePill: {
       alignSelf: "flex-start",
+      maxWidth: "100%",
       marginTop: space.sm,
       flexDirection: "row",
       alignItems: "center",
@@ -992,9 +993,10 @@ const useStyles = makeStyles((t) => {
       backgroundColor: c.surface
     },
     historyEnd: { alignItems: "flex-end" },
-    settlePillText: { fontSize: type.size.label, fontFamily: type.fontFamily.bold },
+    settlePillText: { flexShrink: 1, fontSize: type.size.label, fontFamily: type.fontFamily.bold },
     actionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
     actionPill: {
+      maxWidth: "100%",
       height: 30,
       flexDirection: "row",
       alignItems: "center",
