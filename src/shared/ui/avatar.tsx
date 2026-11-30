@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { makeStyles, useTheme, useThemeController } from "../../theme";
 import { AVATAR_PRESETS, findAvatarPreset, PresetAvatarArt } from "../../theme/avatars";
 import { Icon } from "../icons/Icon";
@@ -62,7 +62,8 @@ export function AvatarImage({ value, size }: { value: string; size: number }) {
   const round = { width: size, height: size, borderRadius: size / 2 };
   if (value.startsWith(PRESET_PREFIX) && findAvatarPreset(value.slice(PRESET_PREFIX.length))) {
     return (
-      <View style={[styles.clip, round]}>
+      // The clip carries the drawing's own background, so a sub-pixel gap never shows as a flat edge.
+      <View style={[styles.clip, round, { backgroundColor: findAvatarPreset(value.slice(PRESET_PREFIX.length))?.background }]}>
         <PresetAvatarArt id={value.slice(PRESET_PREFIX.length)} size={size} />
       </View>
     );
@@ -143,8 +144,8 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (va
               style={[styles.cell, active && styles.cellActive]}
               onPress={() => onChange(id)}
             >
-              <View style={styles.cellInner}>
-                <PresetCell id={preset.id} />
+              <View style={[styles.cellInner, { backgroundColor: preset.background }]}>
+                <PresetAvatarArt id={preset.id} size="100%" />
               </View>
               {active ? (
                 <View style={styles.check}>
@@ -159,12 +160,3 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (va
   );
 }
 
-/** A preset drawing that fills its (square, round-clipped) cell. */
-function PresetCell({ id }: { id: string }) {
-  const [size, setSize] = useState(0);
-  return (
-    <View style={StyleSheet.absoluteFill} onLayout={(event) => setSize(Math.floor(event.nativeEvent.layout.width))}>
-      {size > 0 ? <PresetAvatarArt id={id} size={size} /> : null}
-    </View>
-  );
-}

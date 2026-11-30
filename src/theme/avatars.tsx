@@ -435,13 +435,17 @@ export function findAvatarPreset(id: string) {
   return AVATAR_PRESETS.find((preset) => preset.id === id);
 }
 
-/** Draws a built-in avatar, filling a square of `size`. Clip it to a circle in the caller. */
-export function PresetAvatarArt({ id, size }: { id: string; size: number }) {
+/**
+ * Draws a built-in avatar, filling a square of `size`. Clip it to a circle in the caller.
+ * `size="100%"` fills the parent exactly, even when its width is a fraction of a pixel
+ * (a measured, rounded-down size left a thin flat strip on the right and bottom of the circle).
+ */
+export function PresetAvatarArt({ id, size }: { id: string; size: number | "100%" }) {
   const { mascotOutfit } = useTheme();
   const preset = findAvatarPreset(id) ?? AVATAR_PRESETS[0];
   if (preset.mascot) {
     return (
-      <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Svg width={size} height={size} viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice">
         <Rect x={0} y={0} width={120} height={120} fill={preset.background} />
         {/* Nudged up a little so hats and feet both stay inside the round crop. */}
         <G transform="translate(0 -3)">
@@ -451,7 +455,7 @@ export function PresetAvatarArt({ id, size }: { id: string; size: number }) {
     );
   }
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Svg width={size} height={size} viewBox="0 0 64 64" preserveAspectRatio="xMidYMid slice">
       <Rect x={0} y={0} width={64} height={64} fill={preset.background} />
       {preset.art}
     </Svg>
