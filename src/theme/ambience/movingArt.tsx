@@ -109,8 +109,17 @@ export function MovingArt({ width, height, opacity, children }: { width: number;
     } else layers.push(item);
   }
   // Every layer is stacked on the same box (absolute), never laid out one under another.
-  const svg = (content: ReactNode) => (
-    <Svg style={STACKED} width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none" opacity={opacity}>
+  // A moving layer is drawn `pad` px bigger on every side, so whatever swings or drifts into
+  // the box comes from real art; the only clip is the box itself, never a layer's own edge.
+  const svg = (content: ReactNode, pad = 0) => (
+    <Svg
+      style={STACKED}
+      width={width + pad * 2}
+      height={height + pad * 2}
+      viewBox={`${-pad} ${-pad} ${width + pad * 2} ${height + pad * 2}`}
+      pointerEvents="none"
+      opacity={opacity}
+    >
       {defs}
       {content}
     </Svg>
@@ -120,9 +129,10 @@ export function MovingArt({ width, height, opacity, children }: { width: number;
       {layers.map((layer, index) => {
         if (layer.kind === "static") return <Fragment key={index}>{svg(layer.nodes)}</Fragment>;
         if (layer.kind === "overlay") return <Fragment key={index}>{layer.node}</Fragment>;
+        const pad = layerPad(layer.motion, width, height);
         return (
-          <MovingLayer key={index} motion={layer.motion} width={width} height={height}>
-            {svg(layer.node)}
+          <MovingLayer key={index} motion={layer.motion} width={width} height={height} pad={pad}>
+            {svg(layer.node, pad)}
           </MovingLayer>
         );
       })}
@@ -130,7 +140,25 @@ export function MovingArt({ width, height, opacity, children }: { width: number;
   );
 }
 
-type LayerProps = { width: number; height: number; children: ReactNode };
+type LayerProps = { width: number; height: number; pad: number; children: ReactNode };
+
+/** Farthest any point of the box can travel under this motion, plus a little slack. */
+function layerPad(motion: PartMotion, width: number, height: number) {
+  let reach = 0;
+  if (motion.kind === "sway" || motion.kind === "pulse") {
+    const far = Math.max(
+      ...[
+        [0, 0],
+        [width, 0],
+        [0, height],
+        [width, height]
+      ].map(([cx, cy]) => Math.hypot(cx - motion.x, cy - motion.y))
+    );
+    reach = motion.kind === "sway" ? far * Math.sin((Math.abs(motion.degrees) * Math.PI) / 180) : far * Math.abs((motion.scale ?? 1) - 1);
+  } else if (motion.kind === "drift") reach = Math.max(Math.abs(motion.dx ?? 0), Math.abs(motion.dy ?? 0));
+  else reach = Math.max(Math.abs(motion.dx), Math.abs(motion.dy)) / 2;
+  return Math.ceil(reach) + 6;
+}
 
 function MovingLayer({ motion, ...rest }: LayerProps & { motion: PartMotion }) {
   switch (motion.kind) {
@@ -145,19 +173,21 @@ function MovingLayer({ motion, ...rest }: LayerProps & { motion: PartMotion }) {
   }
 }
 
-/** Full-size layer; transforms pivot on (x, y) of the art. */
-function layerStyle(width: number, height: number, x = width / 2, y = height / 2) {
+/** The art's box grown by `pad` on every side; transforms pivot on (x, y) of the art. */
+function layerStyle(width: number, height: number, pad: number, x = width / 2, y = height / 2) {
+  const w = width + pad * 2;
+  const h = height + pad * 2;
   return {
     position: "absolute" as const,
-    left: 0,
-    top: 0,
-    width,
-    height,
-    transformOrigin: `${((x / width) * 100).toFixed(2)}% ${((y / height) * 100).toFixed(2)}%`
+    left: -pad,
+    top: -pad,
+    width: w,
+    height: h,
+    transformOrigin: `${(((x + pad) / w) * 100).toFixed(2)}% ${(((y + pad) / h) * 100).toFixed(2)}%`
   };
 }
 
-function SwayLayer({ motion, width, height, children }: LayerProps & { motion: Extract<PartMotion, { kind: "sway" }> }) {
+function SwayLayer({ motion, width, height, pad, children }: LayerProps & { motion: Extract<PartMotion, { kind: "sway" }> }) {
   // A pendulum: one full swing (out, back, out the other way, back) per 2 x duration, starting
   // from the drawn position so turning animations on does not make it jump.
   const cycle = useSharedValue(0);
@@ -167,10 +197,10 @@ function SwayLayer({ motion, width, height, children }: LayerProps & { motion: E
     return () => cancelAnimation(cycle);
   }, [cycle, delay, duration]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(cycle.value * Math.PI * 2) * degrees}deg` }] }));
-  return <Animated.View style={[layerStyle(width, height, motion.x, motion.y), style]}>{children}</Animated.View>;
+  return <Animated.View style={[layerStyle(width, height, pad, motion.x, motion.y), style]}>{children}</Animated.View>;
 }
 
-function PulseLayer({ motion, width, height, children }: LayerProps & { motion: Extract<PartMotion, { kind: "pulse" }> }) {
+function PulseLayer({ motion, width, height, pad, children }: LayerProps & { motion: Extract<PartMotion, { kind: "pulse" }> }) {
   const glow = usePingPong(motion.duration, motion.delay ?? 0);
   const scale = motion.scale ?? 1;
   const dim = motion.dim ?? 1;
@@ -179,18 +209,18 @@ function PulseLayer({ motion, width, height, children }: LayerProps & { motion: 
     opacity: 1 - (1 - dim) * glow.value,
     transform: [{ scale: 1 + (scale - 1) * glow.value }]
   }));
-  return <Animated.View style={[layerStyle(width, height, motion.x, motion.y), style]}>{children}</Animated.View>;
+  return <Animated.View style={[layerStyle(width, height, pad, motion.x, motion.y), style]}>{children}</Animated.View>;
 }
 
-function DriftLayer({ motion, width, height, children }: LayerProps & { motion: Extract<PartMotion, { kind: "drift" }> }) {
+function DriftLayer({ motion, width, height, pad, children }: LayerProps & { motion: Extract<PartMotion, { kind: "drift" }> }) {
   const shift = usePingPong(motion.duration, motion.delay ?? 0);
   const dx = motion.dx ?? 0;
   const dy = motion.dy ?? 0;
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value * dx }, { translateY: shift.value * dy }] }));
-  return <Animated.View style={[layerStyle(width, height), style]}>{children}</Animated.View>;
+  return <Animated.View style={[layerStyle(width, height, pad), style]}>{children}</Animated.View>;
 }
 
-function ShootLayer({ motion, width, height, children }: LayerProps & { motion: Extract<PartMotion, { kind: "shoot" }> }) {
+function ShootLayer({ motion, width, height, pad, children }: LayerProps & { motion: Extract<PartMotion, { kind: "shoot" }> }) {
   const progress = useSharedValue(0);
   const { dx, dy, flight, pause, delay = 0 } = motion;
   useEffect(() => {
@@ -209,5 +239,5 @@ function ShootLayer({ motion, width, height, children }: LayerProps & { motion: 
     opacity: progress.value <= 0 ? 0 : Math.sin(progress.value * Math.PI),
     transform: [{ translateX: (progress.value - 0.5) * dx }, { translateY: (progress.value - 0.5) * dy }]
   }));
-  return <Animated.View style={[layerStyle(width, height), { opacity: 0 }, style]}>{children}</Animated.View>;
+  return <Animated.View style={[layerStyle(width, height, pad), { opacity: 0 }, style]}>{children}</Animated.View>;
 }

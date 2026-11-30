@@ -23,7 +23,10 @@ function r1(v: number) {
   return Math.round(v * 10) / 10;
 }
 
-/** Needles along a gently curved twig; anchor at the twig base, grows towards -y. */
+/**
+ * Needles along a gently curved twig; anchor at the twig base, grows towards -y.
+ * The needles shorten towards the tip so the branch ends in a point, not a flat cut.
+ */
 function buildPine(length: number, bend: number, count: number, needle: number) {
   const p0 = { x: 0, y: 0 };
   const p1 = { x: length * bend * 0.5, y: -length * 0.55 };
@@ -35,7 +38,8 @@ function buildPine(length: number, bend: number, count: number, needle: number) 
     const b = curvePoint(p0, p1, p2, Math.min(1, t + 0.02));
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    const size = needle * (1 - 0.45 * t);
+    const tip = 0.2 + 0.8 * Math.min(1, (1 - t) / 0.3);
+    const size = needle * (1 - 0.45 * t) * tip;
     for (const side of [-1, 1]) {
       const nx = -dir.y * side * 0.8 + dir.x * 0.6;
       const ny = dir.x * side * 0.8 + dir.y * 0.6;
