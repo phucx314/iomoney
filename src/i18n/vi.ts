@@ -753,6 +753,8 @@ export const vi: Record<string, string> = {
 
   // ---------- Notifications / person sheet ----------
   Notifications: "Thông báo",
+  "Reminders and alerts": "Lời nhắc và cảnh báo",
+  "Profile, look and your data": "Hồ sơ, giao diện và dữ liệu",
   "All quiet in the canopy": "Tán rừng đang yên ắng",
   "Reminders, imports and budget warnings will bloom here.": "Lời nhắc, kết quả nhập và cảnh báo ngân sách sẽ nở ra ở đây.",
   "This week": "Tuần này",

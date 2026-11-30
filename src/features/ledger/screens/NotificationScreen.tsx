@@ -2,11 +2,12 @@ import { useEffect, useRef } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, SectionList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppNotification } from "../../../domain/types";
-import { EmptyState, Icon, IconName, SecondaryButton, useCommonStyles } from "../../../shared/components";
+import { EmptyState, Icon, IconName, ScreenHeader, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 
 type NotificationScreenProps = {
+  onBack: () => void;
   notifications: AppNotification[];
   onClear: () => void;
   onOpenNotification: (notification: AppNotification) => void;
@@ -62,7 +63,7 @@ const useStyles = makeStyles((t) => {
   };
 });
 
-export function NotificationScreen({ notifications, onClear, onOpenNotification, scrollOffset, onScrollOffsetChange }: NotificationScreenProps) {
+export function NotificationScreen({ onBack, notifications, onClear, onOpenNotification, scrollOffset, onScrollOffsetChange }: NotificationScreenProps) {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const common = useCommonStyles();
@@ -81,10 +82,12 @@ export function NotificationScreen({ notifications, onClear, onOpenNotification,
 
   return (
     <View style={common.content}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{t("Notifications")}</Text>
-        {notifications.length ? <SecondaryButton icon="trash" text={t("Clear")} onPress={onClear} compact /> : null}
-      </View>
+      <ScreenHeader
+        title={t("Notifications")}
+        subtitle={t("Reminders and alerts")}
+        onBack={onBack}
+        right={notifications.length ? <SecondaryButton icon="trash" text={t("Clear")} onPress={onClear} compact /> : undefined}
+      />
       <SectionList
         ref={listRef}
         sections={sections}
