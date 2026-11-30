@@ -20,7 +20,7 @@ import {
 import { compactVnd, formatSignedVnd, formatVnd, monthLabel } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { categoryLabel } from "../../../domain/category";
+import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type PlanningScreenProps = {
@@ -90,7 +90,7 @@ export function PlanningScreen({
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountName, setAccountName] = useState("");
   const [openingBalance, setOpeningBalance] = useState("");
-  const selectableCategories = categoryOptions.filter((item) => item !== "all");
+  const selectableCategories = sortCategoriesByLabel(categoryOptions.filter((item) => item !== "all"));
   const selectableMonths = monthOptions.filter((item) => item !== "all");
 
   const saveBudget = () => {

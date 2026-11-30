@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { categoryLabel, flowFilterTitle, flowLabel } from "../../../domain/category";
+import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
 import { BottomSheetModal, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
@@ -32,7 +32,7 @@ export function TransactionFilterSheet({
   const styles = useStyles();
   const common = useCommonStyles();
   const [draftFilter, setDraftFilter] = useState<TransactionFilter>(filter);
-  const selectableCategories = categoryOptions.filter((category) => category !== "all");
+  const selectableCategories = sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all"));
   const draftRangePeriod = draftFilter.period.mode === "range" ? draftFilter.period : null;
   const setDraftPeriod = (period: PeriodFilter) => setDraftFilter({ ...draftFilter, period });
   const resetFilters = () =>

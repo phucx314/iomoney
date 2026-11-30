@@ -1,4 +1,5 @@
 import { database } from "./database";
+import { seedDefaultCategoriesInside } from "./categoryRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
@@ -189,6 +190,8 @@ export async function initDb() {
   await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await runPendingMigrations(db);
+  // Default categories for new users, and the missing ones for existing users (once).
+  await seedDefaultCategoriesInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_debt_payment ON transactions(debt_payment_id)");
   await db.execAsync(

@@ -2,7 +2,7 @@ import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { categoryLabel } from "../../../domain/category";
+import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type BulkActionsToolbarProps = {
@@ -81,7 +81,7 @@ export function BulkActionsToolbar({
   const { colors } = useTheme();
   const [actionsOpen, setActionsOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
-  const moveCategories = categoryOptions.filter((category) => category !== "all");
+  const moveCategories = sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all"));
   const hasSelectedTransactions = selectedTransactionCount > 0;
 
   if (selectedCount === 0) return null;

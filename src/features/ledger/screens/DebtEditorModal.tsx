@@ -22,7 +22,7 @@ import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../.
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
-import { categoryLabel } from "../../../domain/category";
+import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type DebtEditorModalProps = {
@@ -140,7 +140,7 @@ export function DebtEditorModal({
   const debtsWithPerson = draft.counterpartyId ? debts.filter((debt) => debt.counterpartyId === draft.counterpartyId) : [];
   const recentAmounts = Array.from(new Set([...debtsWithPerson].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((debt) => debt.principal))).slice(0, 3);
   const amountChips = Array.from(new Set([...recentAmounts, ...QUICK_AMOUNTS]));
-  const categoryOptions = Array.from(new Set([...(draft.category ? [draft.category] : []), ...categories]));
+  const categoryOptions = Array.from(new Set([...(draft.category ? [draft.category] : []), ...sortCategoriesByLabel(categories)]));
   const accountOptions = Array.from(new Set([...(draft.account ? [draft.account] : []), ...accounts, "Cash"]));
   const tone = draft.direction === "they_owe_me" ? colors.debtReceivable : colors.debtPayable;
   const theyOwe = draft.direction === "they_owe_me";

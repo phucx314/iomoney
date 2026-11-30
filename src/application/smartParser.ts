@@ -204,22 +204,79 @@ function extractAmount(normalized: string) {
 function inferCategory(normalized: string, categories: string[], amount: number) {
   const exact = categories.find((category) => normalized.includes(category.toLowerCase()));
   if (exact) return exact;
-  const rules: Array<{ keys: string[]; category: string }> = [
-    { keys: ["pho", "bun", "com", "an ", "cafe", "coffee", "tra", "banh", "food", "meal"], category: "Food & Beverage" },
-    { keys: ["grab", "taxi", "bus", "xe", "xang", "transport"], category: "Transportation" },
-    { keys: ["luong", "salary", "phu cap", "allowance", "bonus", "thuong"], category: "Salary & Allowance" },
+  // Specific rules first, broad ones last. `prefer`: older, broader categories the user may
+  // already file these under (e.g. "Utilities"); if they have one, it keeps being used.
+  const rules: Array<{ keys: string[]; category: string; prefer?: string[] }> = [
+    // Food & drink
+    { keys: ["di cho", "sieu thi", "grocer", " rau ", " thit ", "trai cay", "hoa qua", "winmart", "bach hoa"], category: "Groceries", prefer: ["Food & Beverage"] },
+    { keys: ["cafe", "ca phe", "coffee", "tra sua", "highlands", "starbucks", "nuoc ep", "sinh to", "bubble tea"], category: "Coffee & drinks", prefer: ["Food & Beverage"] },
+    { keys: ["pho", "bun", "com ", "an trua", "an toi", "an sang", "an uong", "nha hang", "lau", "banh mi", "restaurant", "lunch", "dinner"], category: "Eating out", prefer: ["Food & Beverage"] },
+    // Transport
+    { keys: ["xang", "fuel", "petrol", "do xang"], category: "Fuel", prefer: ["Transportation"] },
+    { keys: ["gui xe", "parking", "ve xe thang"], category: "Parking", prefer: ["Transportation"] },
+    { keys: ["grab", " be ", "xanh sm", "gojek", "taxi", "xe om"], category: "Ride-hailing & taxi", prefer: ["Transportation"] },
+    { keys: ["xe buyt", " bus ", "metro", "tau dien", "ve tau"], category: "Public transport", prefer: ["Transportation"] },
+    // Home & bills
+    { keys: ["tien nha", "thue nha", "rent", "apartment", "phong tro"], category: "Rent" },
+    { keys: ["nap tien", "nap the", "the cao", "top up", "topup", "cuoc dien thoai"], category: "Phone top-up", prefer: ["Utilities"] },
+    { keys: ["dien thoai moi", "laptop", "tai nghe", "electronics", "dien may"], category: "Electronics", prefer: ["Shopping"] },
+    { keys: ["sua chua", "sua xe", "sua dien", "sua nha", "repair", " tho "], category: "Repairs" },
+    { keys: ["tien dien", " dien ", "electric", "evn"], category: "Electricity", prefer: ["Utilities"] },
+    { keys: ["tien nuoc", "water bill"], category: "Water", prefer: ["Utilities"] },
+    { keys: ["internet", "wifi", "cap quang", "fpt", "viettel net"], category: "Internet", prefer: ["Utilities"] },
+    { keys: ["noi that", "furniture", "do gia dung", "ikea"], category: "Furniture & home" },
+    { keys: ["giat ui", "giat say", "laundry"], category: "Laundry" },
+    // Shopping & personal
+    { keys: ["quan ao", " ao ", " giay", "shirt", "clothes", "shoes"], category: "Clothes", prefer: ["Shopping"] },
+    { keys: ["cat toc", "goi dau", "spa", "nail", "haircut", "salon"], category: "Haircut & beauty" },
+    { keys: ["my pham", " son moi", "kem duong", "skincare", "cosmetic"], category: "Cosmetics", prefer: ["Shopping"] },
+    // Health
+    { keys: ["thuoc", "nha thuoc", "pharmacy", "medicine"], category: "Medicine", prefer: ["Medical Check-up"] },
+    { keys: ["nha khoa", " rang ", "nho rang", "dentist"], category: "Dentist", prefer: ["Medical Check-up"] },
+    { keys: ["gym", "yoga", " boi ", "the thao", "sport", "cau long", "da bong"], category: "Gym & sports" },
+    { keys: ["bao hiem", "insurance"], category: "Insurance" },
+    // Leisure & travel
+    { keys: ["xem phim", "rap phim", "cgv", "movie", "cinema", "concert", "ve show"], category: "Movies & shows", prefer: ["Entertainment"] },
+    { keys: ["spotify", "music", "nhac"], category: "Music", prefer: ["Entertainment"] },
+    { keys: ["sach", "book", "fahasa"], category: "Books" },
+    { keys: ["khach san", "hotel", "homestay", "airbnb"], category: "Hotel" },
+    { keys: ["du lich", "travel", "ve may bay", "flight", "tour"], category: "Travel" },
+    // Family & social
+    { keys: ["hoc phi", "sua bot", "ta bim", "do choi", " cho con", "cua con"], category: "Kids" },
+    { keys: ["thu cung", "pet", "thuc an cho meo", "thu y"], category: "Pets" },
+    { keys: ["tu thien", "quyen gop", "charity", "donate"], category: "Charity" },
+    { keys: ["dam cuoi", "mung cuoi", "dam hoi", "sinh nhat", "wedding", "party"], category: "Weddings & events" },
+    // Money out
+    { keys: [" phi ", " fee", "phi chuyen", "phi rut"], category: "Fees & charges" },
+    { keys: ["nop thue", "thue tncn", "tax"], category: "Taxes" },
+    { keys: ["netflix", "youtube premium", "icloud", "subscription", "goi thang"], category: "Subscriptions", prefer: ["Entertainment"] },
+    // Income
+    { keys: ["thuong", "bonus"], category: "Bonus", prefer: ["Salary & Allowance"] },
+    { keys: ["ban do", "thanh ly", "ban lai", "selling"], category: "Selling items" },
+    { keys: [" lai ", "tiet kiem", "interest"], category: "Interest & savings" },
+    { keys: ["freelance", "lam them", "viec phu", "side"], category: "Side income" },
+    { keys: ["luong", "salary", "phu cap", "allowance"], category: "Salary & Allowance" },
     { keys: ["hoan", "refund", "deposit", "coc"], category: "Refund" },
-    { keys: ["cho", "tang", "gift", "support"], category: "Gifts/Support" },
-    { keys: ["nha", "rent", "apartment", "room"], category: "Rent" },
-    { keys: ["dien", "nuoc", "internet", "bill"], category: "Utilities" },
-    { keys: ["kham", "thuoc", "benh", "medical", "doctor"], category: "Medical Check-up" },
-    { keys: ["mua", "shopping", "quan ao", "shirt"], category: "Shopping" },
-    { keys: ["game", "movie", "cinema", "entertainment"], category: "Entertainment" }
+    { keys: ["duoc tang", "mung tuoi", "li xi", "gift received"], category: "Gift received", prefer: ["Gifts/Support"] },
+    { keys: [" qua ", " tang ", "gift", "support"], category: "Gifts", prefer: ["Gifts/Support"] },
+    // Broad fallbacks (older categories)
+    { keys: [" an ", " tra ", "banh", "food", "meal"], category: "Eating out", prefer: ["Food & Beverage"] },
+    { keys: [" xe ", "transport"], category: "Transportation" },
+    { keys: [" nha ", "room"], category: "Rent" },
+    { keys: [" nuoc ", "bill"], category: "Utilities" },
+    { keys: ["kham", "benh", "medical", "doctor"], category: "Medical Check-up" },
+    { keys: [" mua ", "shopping"], category: "Shopping" },
+    { keys: ["game", "entertainment"], category: "Entertainment" }
   ];
-  const matched = rules.find((rule) => rule.keys.some((key) => normalized.includes(key)));
+  const has = (name: string) => categories.find((category) => category.toLowerCase() === name.toLowerCase());
+  const text = ` ${normalized} `;
+  const matched = rules.find((rule) => rule.keys.some((key) => text.includes(key)));
   if (matched) {
-    const existing = categories.find((category) => category.toLowerCase() === matched.category.toLowerCase());
-    return existing ?? matched.category;
+    for (const older of matched.prefer ?? []) {
+      const found = has(older);
+      if (found) return found;
+    }
+    return has(matched.category) ?? matched.category;
   }
   return amount >= 0 ? categories.find((category) => /salary|income|allowance/i.test(category)) ?? "Salary & Allowance" : "Other Expense";
 }

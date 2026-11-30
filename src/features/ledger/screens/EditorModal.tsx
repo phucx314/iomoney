@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions } from "../../../data/db";
-import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon, categoryLabel } from "../../../domain/category";
+import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon, categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
@@ -255,7 +255,7 @@ export function EditorModal({
             <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
-        {categories.map((category) => (
+        {sortCategoriesByLabel(categories).map((category) => (
           <ActionOption
             key={category}
             text={categoryLabel(category)}

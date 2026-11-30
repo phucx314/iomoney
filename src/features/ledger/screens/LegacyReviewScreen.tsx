@@ -40,7 +40,7 @@ import { formatNumber, formatVnd } from "../../../shared/format";
 import { parseMoneyInput } from "../../../shared/moneyInput";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { categoryLabel } from "../../../domain/category";
+import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type LegacyReviewScreenProps = {
@@ -572,7 +572,7 @@ function LegacyDebtCard({
           {choosing === "deferred" ? (
             <SelectButton
               title={theyOwe ? t("What was it for? (category of the money you get back)") : t("What did you spend it on? (category of the payments)")}
-              options={categories.length > 0 ? categories : ["Other"]}
+              options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]}
               value={category}
               onChange={setCategory}
               label={categoryLabel}
@@ -740,7 +740,7 @@ function BatchAnswerCard({
         />
       </View>
       {answer === "deferred" ? (
-        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} />
+        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} />
       ) : null}
       {paymentCount > 0 ? (
         <TickRow

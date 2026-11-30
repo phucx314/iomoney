@@ -3,6 +3,68 @@ import { normalizeName } from "./people";
 import { IconName, isIconName } from "../shared/icons/glyphs";
 import { ReportGroup, Transaction, TransactionFilter } from "./types";
 
+/**
+ * Categories every user starts with (new users, and existing users for the ones they do not
+ * have yet). Stored by these English names, shown translated (categoryLabel). Names that
+ * existed before (Rent, Refund, Salary & Allowance, Other Expense / Income) are reused.
+ */
+export const DEFAULT_CATEGORIES: { name: string; icon: IconName; group: ReportGroup }[] = [
+  // Food & drink
+  { name: tk("Groceries"), icon: "basket", group: "expense" },
+  { name: tk("Coffee & drinks"), icon: "bubble-tea", group: "expense" },
+  { name: tk("Eating out"), icon: "restaurant", group: "expense" },
+  // Transport
+  { name: tk("Fuel"), icon: "fuel", group: "expense" },
+  { name: tk("Parking"), icon: "parking", group: "expense" },
+  { name: tk("Ride-hailing & taxi"), icon: "taxi", group: "expense" },
+  { name: tk("Public transport"), icon: "bus", group: "expense" },
+  // Home & bills
+  { name: tk("Rent"), icon: "key", group: "expense" },
+  { name: tk("Electricity"), icon: "flash", group: "expense" },
+  { name: tk("Water"), icon: "water", group: "expense" },
+  { name: tk("Internet"), icon: "wifi", group: "expense" },
+  { name: tk("Phone top-up"), icon: "phone", group: "expense" },
+  { name: tk("Furniture & home"), icon: "sofa", group: "expense" },
+  { name: tk("Repairs"), icon: "wrench", group: "expense" },
+  { name: tk("Laundry"), icon: "washing-machine", group: "expense" },
+  // Shopping & personal
+  { name: tk("Clothes"), icon: "shirt", group: "expense" },
+  { name: tk("Haircut & beauty"), icon: "scissors", group: "expense" },
+  { name: tk("Cosmetics"), icon: "lipstick", group: "expense" },
+  { name: tk("Electronics"), icon: "laptop", group: "expense" },
+  // Health
+  { name: tk("Medicine"), icon: "pill", group: "expense" },
+  { name: tk("Dentist"), icon: "tooth", group: "expense" },
+  { name: tk("Gym & sports"), icon: "dumbbell", group: "expense" },
+  { name: tk("Insurance"), icon: "shield", group: "expense" },
+  // Leisure & travel
+  { name: tk("Movies & shows"), icon: "film", group: "expense" },
+  { name: tk("Music"), icon: "music", group: "expense" },
+  { name: tk("Books"), icon: "book", group: "expense" },
+  { name: tk("Travel"), icon: "suitcase", group: "expense" },
+  { name: tk("Hotel"), icon: "bed", group: "expense" },
+  // Family & social
+  { name: tk("Kids"), icon: "baby", group: "expense" },
+  { name: tk("Pets"), icon: "paw", group: "expense" },
+  { name: tk("Charity"), icon: "heart-hand", group: "expense" },
+  { name: tk("Weddings & events"), icon: "party", group: "expense" },
+  { name: tk("Gifts"), icon: "gift", group: "expense" },
+  // Money out
+  { name: tk("Fees & charges"), icon: "percent", group: "expense" },
+  { name: tk("Taxes"), icon: "landmark", group: "expense" },
+  { name: tk("Subscriptions"), icon: "repeat", group: "expense" },
+  { name: tk("Other Expense"), icon: "pricetag", group: "expense" },
+  // Income
+  { name: tk("Salary & Allowance"), icon: "cash", group: "income" },
+  { name: tk("Bonus"), icon: "award", group: "income" },
+  { name: tk("Side income"), icon: "hand-coins", group: "income" },
+  { name: tk("Interest & savings"), icon: "piggy-bank", group: "income" },
+  { name: tk("Selling items"), icon: "banknote", group: "income" },
+  { name: tk("Refund"), icon: "refresh-circle", group: "refund" },
+  { name: tk("Gift received"), icon: "gift", group: "gift" },
+  { name: tk("Other Income"), icon: "cash", group: "income" }
+];
+
 export type AppIcon = IconName;
 
 /**
@@ -44,7 +106,7 @@ let categoryIconOverrides: Record<string, AppIcon> = {};
  * English and translated only when shown; a category the user typed is never translated, even
  * if it happens to equal a translation ("Ăn uống" typed by the user stays its own category).
  */
-export const BUILT_IN_CATEGORIES = [
+export const BUILT_IN_CATEGORIES: string[] = [
   // Fallbacks and system categories
   tk("Other"),
   tk("Other Expense"),
@@ -67,8 +129,10 @@ export const BUILT_IN_CATEGORIES = [
   tk("Utilities"),
   tk("Medical Check-up"),
   tk("Shopping"),
-  tk("Entertainment")
-] as const;
+  tk("Entertainment"),
+  // Default categories (DEFAULT_CATEGORIES)
+  ...DEFAULT_CATEGORIES.map((item) => item.name)
+];
 
 const BUILT_IN_SET = new Set<string>(BUILT_IN_CATEGORIES);
 
@@ -91,7 +155,12 @@ export function categoryLabel(name: string | null | undefined, language?: Langua
 export function builtInCategoriesMatching(query: string): string[] {
   const needle = normalizeName(query);
   if (!needle) return [];
-  return BUILT_IN_CATEGORIES.filter((name) => normalizeName(name).includes(needle) || normalizeName(categoryLabel(name)).includes(needle));
+  return [...BUILT_IN_SET].filter((name) => normalizeName(name).includes(needle) || normalizeName(categoryLabel(name)).includes(needle));
+}
+
+/** Category names in the order a person reads them: by the shown label, in the app's language. */
+export function sortCategoriesByLabel(names: string[]): string[] {
+  return [...names].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), i18n.language === "vi" ? "vi" : "en", { sensitivity: "base" }));
 }
 
 /** Search helper for lists filtered in memory: matches the stored name or the shown label. */
