@@ -1,4 +1,5 @@
-import { StyleProp, Pressable, Text, ViewStyle } from "react-native";
+import { useState } from "react";
+import { LayoutChangeEvent, StyleProp, Pressable, Text, ViewStyle } from "react-native";
 import { makeStyles, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { FrostedFill } from "./frosted";
@@ -13,6 +14,8 @@ type ButtonProps = {
 };
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
+
+const LABEL_LINE = 18;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, radius, space, sizing, typography: type } = t;
@@ -32,7 +35,12 @@ const useStyles = makeStyles((t) => {
     danger: { ...base, backgroundColor: c.danger },
     ghost: { ...base, backgroundColor: c.accentSoft },
     compact: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: "auto", alignSelf: "center", minHeight: 38, paddingHorizontal: space.md },
-    text: { fontSize: type.size.body, lineHeight: 18, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    // The label sizes its own box and wraps to a second line when it is long (e.g. "Trả 1.500.000
+    // VND" in a half-width footer button), so icon + label stay one centred group. Not
+    // adjustsFontSizeToFit: on Android it shrinks the glyphs (down to 4dp, minimumFontScale is
+    // iOS-only) inside a box measured at full size, which drew them left of centre.
+    text: { flexShrink: 1, textAlign: "center", fontSize: type.size.body, lineHeight: LABEL_LINE, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    buttonIcon: { flexShrink: 0 },
     disabled: { opacity: 0.45 },
     iconButton: {
       width: sizing.iconButton,
@@ -68,6 +76,14 @@ function ButtonBase({ icon, text, onPress, disabled, compact, style, variant }: 
   const { colors } = useTheme();
   const color =
     variant === "primary" ? colors.onAccent : variant === "danger" ? colors.onSignal : variant === "ghost" ? colors.accent : colors.text;
+  // A wrapped label's box takes the full width, so an icon beside it would push the pair off
+  // centre. Once this label needs two lines, drop the icon: the label gets the room (often fitting
+  // one line again) and centres on its own. Remembered per text so it does not flip back and forth.
+  const [wrappedText, setWrappedText] = useState<string | null>(null);
+  const showIcon = icon && wrappedText !== text;
+  const onLabelLayout = (event: LayoutChangeEvent) => {
+    if (!compact && event.nativeEvent.layout.height > LABEL_LINE * 1.5 && wrappedText !== text) setWrappedText(text);
+  };
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,8 +91,8 @@ function ButtonBase({ icon, text, onPress, disabled, compact, style, variant }: 
       onPress={onPress}
       disabled={disabled}
     >
-      {icon ? <Icon name={icon} size={18} color={color} /> : null}
-      <Text style={[styles.text, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+      {showIcon ? <Icon name={icon} size={18} color={color} style={styles.buttonIcon} /> : null}
+      <Text style={[styles.text, { color }]} numberOfLines={compact ? 1 : 2} onLayout={onLabelLayout}>
         {text}
       </Text>
     </Pressable>
