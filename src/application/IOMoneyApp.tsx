@@ -123,10 +123,11 @@ import {
   matchContact,
   mergePeople,
   refreshFromContact,
+  listAvatarUrisInUse,
   setPersonPhone,
   unlinkContact
 } from "../data/contactsRepository";
-import { contactsAccess, deletePhoto, listAllContacts, pickContact, readContact, requestContactsAccess } from "./contacts";
+import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -779,6 +780,13 @@ export function IOMoneyApp() {
     return false;
   };
 
+  /** Every read of a contact saves a fresh photo copy: drop the ones nobody uses any more. */
+  const tidyContactPhotos = () => {
+    listAvatarUrisInUse()
+      .then(pruneContactPhotos)
+      .catch(() => undefined);
+  };
+
   /** Links a picked contact to a person, offering a merge when the contact belongs to someone else. */
   const linkContactTo = async (personId: number, contact: ContactSnapshot): Promise<number> => {
     try {
@@ -809,6 +817,7 @@ export function IOMoneyApp() {
     if (!stillThere) notify(t("This contact is no longer in your address book. Saved details are kept."));
     setPersonContact(contact);
     await refresh();
+    tidyContactPhotos();
   };
 
   const linkPersonContact = async (person: Counterparty) => {
@@ -819,6 +828,7 @@ export function IOMoneyApp() {
     await refresh();
     setPersonContact(contact);
     if (id !== person.id) setPersonSheetId(id);
+    tidyContactPhotos();
     notify(t("Contact linked."));
   };
 
@@ -828,6 +838,7 @@ export function IOMoneyApp() {
       const contact = await readContact(person.contactId).catch(() => null);
       await refreshFromContact(personId, contact, person.phone);
       await refresh();
+      tidyContactPhotos();
     }
     setReminderPersonId(personId);
   };
@@ -859,6 +870,7 @@ export function IOMoneyApp() {
     const match = matchContact(contact, counterparties);
     const personId = match.status === "sure" ? await linkContactTo(match.counterparty.id, contact) : await createPersonFromContact(contact);
     await refresh();
+    tidyContactPhotos();
     setDebtDraft((current) => (current ? { ...current, counterpartyId: personId, newCounterpartyName: "" } : current));
   };
 
@@ -882,6 +894,7 @@ export function IOMoneyApp() {
         }
       }
       await refresh();
+      tidyContactPhotos();
       notify(t("Linked {{linked}}, added {{count}} people.", { linked, count: created }));
     } finally {
       setBusy(false);
@@ -899,6 +912,7 @@ export function IOMoneyApp() {
         if (!(await refreshFromContact(person.id, contact, person.phone))) gone += 1;
       }
       await refresh();
+      tidyContactPhotos();
       notify(gone > 0 ? t("Refreshed {{count}} people, {{gone}} no longer in contacts.", { count: people.length - gone, gone }) : t("Refreshed {{count}} people.", { count: people.length - gone }));
     } finally {
       setBusy(false);
