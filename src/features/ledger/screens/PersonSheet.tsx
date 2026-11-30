@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { ContactSnapshot, netOwedBy, normalizePhone } from "../../../data/contactsRepository";
+import { ContactSnapshot, nameDisambiguators, netOwedBy, normalizePhone, personLabel } from "../../../data/contactsRepository";
 import { Counterparty, DebtSummary } from "../../../domain/types";
 import { BottomSheetModal, CounterpartyIcon, DetailRow, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
@@ -42,11 +42,14 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
   const mine = debts.filter((debt) => debt.counterpartyId === person.id);
   const { net } = netOwedBy(mine);
   const others = people.filter((item) => item.id !== person.id);
+  // Two people called Minh read "Minh · …286" / "Minh · …517" in the title and the merge picker.
+  const extras = nameDisambiguators(people);
+  const label = (item: Counterparty) => personLabel(item, extras);
   const phones = contact?.phones ?? [];
   const reminded = remindedAgo(person.lastRemindedAt);
 
   return (
-    <BottomSheetModal visible title={person.name} onClose={onClose}>
+    <BottomSheetModal visible title={label(person)} onClose={onClose}>
       <View style={styles.head}>
         <CounterpartyIcon type={person.type} color={colors.accent} size={56} photoUri={person.avatarUri} name={person.name} />
         <View style={common.flex}>
@@ -90,13 +93,16 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
         merging ? (
           <View style={styles.merge}>
             <SelectButton
-              title={t("Merge {{name}} into", { name: person.name })}
+              title={t("Merge {{name}} into", { name: label(person) })}
               options={["", ...others.map((item) => String(item.id))]}
               value={mergeTarget}
               onChange={setMergeTarget}
-              label={(id) => (id ? others.find((item) => String(item.id) === id)?.name ?? "" : t("Choose a person"))}
+              label={(id) => {
+                const other = id ? others.find((item) => String(item.id) === id) : null;
+                return other ? label(other) : t("Choose a person");
+              }}
             />
-            <Text style={common.hint}>Their debts move to that person and {person.name} goes to Trash. You can undo it.</Text>
+            <Text style={common.hint}>{t("Their debts move to that person and {{name}} goes to Trash. You can undo it.", { name: label(person) })}</Text>
             <SecondaryButton
               icon="check"
               text={t("Merge")}

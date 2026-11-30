@@ -1,4 +1,5 @@
 import { Counterparty, DebtSummary } from "../domain/types";
+import { netOwedBy, normalizeName, normalizePhone } from "../domain/people";
 import { currentLanguage, Language, t } from "../i18n";
 import { formatVndIn } from "../shared/format";
 import { database } from "./database";
@@ -26,24 +27,8 @@ export type ContactSnapshot = {
 // Matching
 // ---------------------------------------------------------------------------
 
-/** Lowercase, Vietnamese marks removed (đ -> d), single spaces. */
-export function normalizeName(name: string) {
-  return name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Digits only; +84 / 84 at the start becomes 0. */
-export function normalizePhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("84") && digits.length >= 11) return `0${digits.slice(2)}`;
-  return digits;
-}
+// Shared with the UI (domain/people.ts); re-exported here for existing callers.
+export { canRemind, nameDisambiguators, netOwedBy, netOwedToMe, normalizeName, normalizePhone, personLabel } from "../domain/people";
 
 const VN_MOBILE = /^0(3|5|7|8|9)\d{8}$/;
 
@@ -58,7 +43,8 @@ export function pickPrimaryPhone(phones: ContactSnapshot["phones"]) {
 
 export type ContactMatch =
   | { status: "sure"; counterparty: Counterparty; reason: "phone" | "name" }
-  | { status: "suggest"; candidates: Counterparty[] }
+  /** differentPhone: same name but both have a phone and the phones differ (likely another person). */
+  | { status: "suggest"; candidates: Counterparty[]; differentPhone?: boolean }
   | { status: "choose"; candidates: Counterparty[] }
   | { status: "new" };
 
@@ -74,7 +60,14 @@ export function matchContact(contact: ContactSnapshot, people: Counterparty[]): 
   const name = normalizeName(contact.name);
   if (!name) return { status: "new" };
   const sameName = people.filter((person) => normalizeName(person.name) === name);
-  if (sameName.length === 1) return { status: "sure", counterparty: sameName[0], reason: "name" };
+  if (sameName.length === 1) {
+    // Two people called Minh with different numbers are two people: never link by name then.
+    // (A phone match was checked above, so a phone on both sides here means they differ.)
+    if (phones.size > 0 && normalizePhone(sameName[0].phone ?? "").length >= 8) {
+      return { status: "suggest", candidates: sameName, differentPhone: true };
+    }
+    return { status: "sure", counterparty: sameName[0], reason: "name" };
+  }
   if (sameName.length > 1) return { status: "choose", candidates: sameName };
   const givenName = name.split(" ").pop() ?? name;
   const similar = people.filter((person) => {
@@ -309,14 +302,6 @@ function templateLanguage(template: string): Language {
   return [en.name, en.total, en.items, en.due].some((variable) => template.includes(variable)) ? "en" : "vi";
 }
 
-/** What a person owes the user right now, net of what the user owes them. */
-export function netOwedBy(debts: DebtSummary[]) {
-  const theyOwe = debts.filter((debt) => debt.direction === "they_owe_me" && debt.remainingAmount > 0);
-  const iOwe = debts.filter((debt) => debt.direction === "i_owe_them" && debt.remainingAmount > 0);
-  const owed = theyOwe.reduce((sum, debt) => sum + debt.remainingAmount, 0);
-  const offset = iOwe.reduce((sum, debt) => sum + debt.remainingAmount, 0);
-  return { theyOwe, owed, offset, net: owed - offset };
-}
 
 /**
  * Fills the template:
@@ -332,7 +317,9 @@ export function renderReminder(template: string, personName: string, debts: Debt
     language === "en"
       ? { debt: "Debt", offset: "Minus what I owe you", due: "Nearest due date" }
       : { debt: "Khoản nợ", offset: "Trừ khoản mình nợ bạn", due: "Hạn gần nhất" };
-  const { theyOwe, offset, net } = netOwedBy(debts);
+  const { theyOwe, offset, net: rawNet } = netOwedBy(debts);
+  // Never print a negative "you owe me" (callers only offer a reminder when canRemind).
+  const net = Math.max(0, rawNet);
   const lines = theyOwe.map((debt) => `- ${debt.note || debt.category || words.debt} (${debt.date.slice(0, 5)}): ${money(debt.remainingAmount)}`);
   if (offset > 0) lines.push(`- ${words.offset}: -${money(offset)}`);
   const dueDates = theyOwe.map((debt) => debt.dueDate).filter(Boolean).sort((a, b) => dateKey(a).localeCompare(dateKey(b)));

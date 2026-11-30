@@ -124,6 +124,8 @@ import {
   mergePeople,
   refreshFromContact,
   listAvatarUrisInUse,
+  nameDisambiguators,
+  personLabel,
   setPersonPhone,
   unlinkContact
 } from "../data/contactsRepository";
@@ -2274,6 +2276,10 @@ export function IOMoneyApp() {
       />
       <ReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}
+        displayName={(() => {
+          const person = counterparties.find((item) => item.id === reminderPersonId);
+          return person ? personLabel(person, nameDisambiguators(counterparties)) : undefined;
+        })()}
         debts={debts.filter((debt) => debt.counterpartyId === reminderPersonId)}
         onClose={() => setReminderPersonId(null)}
         onReminded={async (person) => {

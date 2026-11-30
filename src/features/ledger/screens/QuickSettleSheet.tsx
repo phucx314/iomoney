@@ -50,8 +50,18 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
   const dayWord = dateChoice === "today" ? t("today") : dateChoice === "yesterday" ? t("yesterday") : t("on {{date}}", { date });
   const accountOptions = Array.from(new Set([account, ...accounts, "Cash"].filter(Boolean)));
   const single = open.length === 1 ? open[0] : null;
-  const verb = collect > 0 && pay === 0 ? t("Collect") : pay > 0 && collect === 0 ? t("Pay") : t("Settle");
   const net = collect - pay;
+  // One direction: the whole amount. Both directions: what actually changes hands, and which way.
+  const buttonText =
+    collect > 0 && pay === 0
+      ? t("Collect {{amount}}", { amount: formatVnd(collect) })
+      : pay > 0 && collect === 0
+        ? t("Pay {{amount}}", { amount: formatVnd(pay) })
+        : net > 0
+          ? t("Settle: collect {{amount}}", { amount: formatVnd(net) })
+          : net < 0
+            ? t("Settle: pay {{amount}}", { amount: formatVnd(-net) })
+            : t("Settle: it evens out");
   const title = single
     ? single.direction === "they_owe_me"
       ? t("Collect from {{name}}", { name: target.personName })
@@ -68,7 +78,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
           <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
           <PrimaryButton
             icon="check"
-            text={verb === "Settle" ? `Settle ${formatVnd(Math.abs(net))}` : `${verb} ${formatVnd(collect + pay)}`}
+            text={buttonText}
             onPress={() => onConfirm(date, account)}
             disabled={busy || open.length === 0}
           />
@@ -77,8 +87,8 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
     >
       <View style={styles.amountBlock}>
         <Text style={styles.amountLabel}>{open.length === 1 ? t("Still owed") : t("{{count}} open debts", { count: open.length })}</Text>
-        {collect > 0 ? <Text style={[styles.amount, { color: colors.debtReceivable }]}>They owe you {formatVnd(collect)}</Text> : null}
-        {pay > 0 ? <Text style={[styles.amount, { color: colors.debtPayable }]}>You owe {formatVnd(pay)}</Text> : null}
+        {collect > 0 ? <Text style={[styles.amount, { color: colors.debtReceivable }]}>{t("They owe you {{amount}}", { amount: formatVnd(collect) })}</Text> : null}
+        {pay > 0 ? <Text style={[styles.amount, { color: colors.debtPayable }]}>{t("You owe {{amount}}", { amount: formatVnd(pay) })}</Text> : null}
       </View>
 
       <View style={styles.effects}>

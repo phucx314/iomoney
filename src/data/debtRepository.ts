@@ -876,11 +876,13 @@ function validateDebtDraft(draft: DebtDraft) {
 async function createCounterpartyInside(db: Db, name: string, type: CounterpartyType, now: string) {
   const cleanName = name.trim();
   if (!cleanName) throw new Error(t("Choose who this debt is with."));
-  const existing = await db.getFirstAsync<{ id: number }>(
-    "SELECT id FROM counterparties WHERE lower(name) = lower(?) AND deleted_at IS NULL",
+  // A typed name reuses that person; with two people of that name the user must pick one.
+  const existing = await db.getAllAsync<{ id: number }>(
+    "SELECT id FROM counterparties WHERE lower(name) = lower(?) AND deleted_at IS NULL ORDER BY id",
     [cleanName]
   );
-  if (existing) return existing.id;
+  if (existing.length > 1) throw new Error(t("Several people are called {{name}}: pick one from the list.", { name: cleanName }));
+  if (existing.length === 1) return existing[0].id;
   const result = await db.runAsync(
     `INSERT INTO counterparties (uid, name, type, phone, note, created_at, updated_at, deleted_at)
      VALUES (?, ?, ?, '', '', ?, ?, NULL)`,
