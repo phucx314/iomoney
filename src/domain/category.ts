@@ -4,17 +4,17 @@ import { ReportGroup, Transaction, TransactionFilter } from "./types";
 
 export type AppIcon = IconName;
 
-/** Older builds stored Ionicons names; map the ones that differ to our own glyphs. */
+/**
+ * Older builds stored Ionicons names; map the ones that differ to our own glyphs.
+ * ("pizza", "beer", "bus" and "book" are glyphs of their own now.)
+ */
 const LEGACY_ICON_ALIASES: Record<string, AppIcon> = {
   "restaurant-outline": "restaurant",
-  "fast-food": "restaurant",
-  "fast-food-outline": "restaurant",
-  pizza: "restaurant",
+  "fast-food": "pizza",
+  "fast-food-outline": "pizza",
   "cafe-outline": "cafe",
-  beer: "cafe",
   "car-outline": "car",
-  bus: "car",
-  bicycle: "car",
+  bicycle: "motorbike",
   "home-outline": "home",
   "flash-outline": "flash",
   "cart-outline": "cart",
@@ -23,7 +23,6 @@ const LEGACY_ICON_ALIASES: Record<string, AppIcon> = {
   "medical-outline": "medical",
   medkit: "medical",
   "school-outline": "school",
-  book: "school",
   "cash-outline": "cash",
   "gift-outline": "gift",
   "game-controller-outline": "game-controller",
@@ -39,24 +38,20 @@ const LEGACY_ICON_ALIASES: Record<string, AppIcon> = {
 
 let categoryIconOverrides: Record<string, AppIcon> = {};
 
-export const CATEGORY_ICON_CHOICES: AppIcon[] = [
-  "restaurant",
-  "cafe",
-  "car",
-  "home",
-  "flash",
-  "cart",
-  "medical",
-  "school",
-  "cash",
-  "gift",
-  "refresh-circle",
-  "game-controller",
-  "airplane",
-  "card",
-  "briefcase",
-  "pricetag"
+/** Category icons by theme, in the order the icon picker shows them (each group under its own small header). */
+export const CATEGORY_ICON_GROUPS: { label: string; icons: AppIcon[] }[] = [
+  { label: tk("Food & drink"), icons: ["restaurant", "cafe", "basket", "bubble-tea", "beer", "pizza"] },
+  { label: tk("Transport"), icons: ["car", "fuel", "parking", "motorbike", "bus", "taxi"] },
+  { label: tk("Home & bills"), icons: ["home", "key", "flash", "water", "wifi", "phone", "sofa", "wrench", "washing-machine"] },
+  { label: tk("Shopping & personal"), icons: ["cart", "pricetag", "shirt", "scissors", "lipstick", "laptop"] },
+  { label: tk("Health"), icons: ["medical", "pill", "tooth", "dumbbell", "shield"] },
+  { label: tk("Leisure & travel"), icons: ["game-controller", "film", "music", "book", "ball", "airplane", "suitcase", "bed"] },
+  { label: tk("Learning & work"), icons: ["school", "briefcase"] },
+  { label: tk("Family & social"), icons: ["gift", "baby", "paw", "heart-hand", "party"] },
+  { label: tk("Money"), icons: ["cash", "banknote", "award", "piggy-bank", "card", "percent", "landmark", "repeat", "refresh-circle", "hand-coins"] }
 ];
+
+export const CATEGORY_ICON_CHOICES: AppIcon[] = CATEGORY_ICON_GROUPS.flatMap((group) => group.icons);
 
 export const FLOW_LABEL: Record<TransactionFilter["flow"], string> = {
   all: tk("All cashflow"),

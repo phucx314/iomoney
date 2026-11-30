@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions } from "../../../data/db";
-import { AppIcon, CATEGORY_ICON_CHOICES, categoryIcon } from "../../../domain/category";
+import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
@@ -229,16 +229,29 @@ export function EditorModal({
           <View style={styles.createPanel}>
             <Field label={t("Category name")} value={newCategoryName} onChangeText={setNewCategoryName} />
             <Text style={common.fieldLabel}>{t("Icon")}</Text>
-            <View style={styles.iconGrid}>
-              {CATEGORY_ICON_CHOICES.map((icon) => {
-                const active = newCategoryIcon === icon;
-                return (
-                  <Pressable key={icon} accessibilityLabel={icon} style={[styles.iconChoice, active && styles.iconChoiceActive]} onPress={() => setNewCategoryIcon(icon)}>
-                    <Icon name={icon} size={22} color={active ? colors.onAccent : colors.text} flourish={!active} />
-                  </Pressable>
-                );
-              })}
-            </View>
+            {/* About 60 icons: grouped under small headers so the grid is easy to scan. */}
+            {CATEGORY_ICON_GROUPS.map((group) => (
+              <View key={group.label} style={styles.iconGroup}>
+                <Text style={styles.iconGroupLabel}>{t(group.label)}</Text>
+                <View style={styles.iconGrid}>
+                  {group.icons.map((icon) => {
+                    const active = newCategoryIcon === icon;
+                    return (
+                      <Pressable
+                        key={icon}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={icon}
+                        style={[styles.iconChoice, active && styles.iconChoiceActive]}
+                        onPress={() => setNewCategoryIcon(icon)}
+                      >
+                        <Icon name={icon} size={22} color={active ? colors.onAccent : colors.text} flourish={!active} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
             <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
@@ -316,6 +329,14 @@ const useStyles = makeStyles((t) => {
     lockedText: { color: c.subtle, fontSize: type.size.body, fontFamily: f.bold },
     recurrence: { gap: space.md, paddingBottom: space.sm },
     createPanel: { gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft },
+    iconGroup: { gap: space.xs },
+    iconGroupLabel: {
+      color: c.muted,
+      fontSize: type.size.caption,
+      fontFamily: type.fontFamily.bold,
+      textTransform: "uppercase",
+      letterSpacing: type.letterSpacing.wide
+    },
     iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     iconChoice: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     iconChoiceActive: { backgroundColor: c.accent, borderColor: c.accent }
