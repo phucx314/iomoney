@@ -213,7 +213,7 @@ export const vi: Record<string, string> = {
   Transaction: "Giao dịch",
   "Regular income or expense": "Khoản thu hoặc chi thường ngày",
   Transfer: "Chuyển tiền",
-  "Move money between your accounts": "Chuyển tiền giữa các tài khoản của bạn",
+  "Between your own accounts": "Giữa các tài khoản của bạn",
   "Debt / loan": "Nợ / cho vay",
   "Money owed to you or by you": "Tiền người khác nợ bạn hoặc bạn nợ",
   Profile: "Hồ sơ",

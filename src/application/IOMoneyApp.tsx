@@ -3,7 +3,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { ComponentType, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Animated, AppState, BackHandler, Linking, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Linking, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
 import {
@@ -144,10 +144,10 @@ type ChoiceSheetState = {
   options: Array<{ label: string; icon: IconName; destructive?: boolean; onPress: () => void }>;
 };
 import { localDateKey } from "../shared/date";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
+import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, MemoAddMenu, PrimaryButton, TabBar } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
-import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
+import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { makeStyles, ThemeAmbienceLayer, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
@@ -222,7 +222,6 @@ export function IOMoneyApp() {
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
-  const addChooserMotion = useRef(new Animated.Value(0)).current;
   const {
     notifications,
     unreadCount,
@@ -288,8 +287,6 @@ export function IOMoneyApp() {
   const { loadPreferences } = themeController;
   const theme = useTheme();
   const styles = useStyles();
-  const speedDialStyles = useSpeedDialStyles();
-  const speedDialBackdrop = useModalBackdrop(addChooserOpen);
   const window = useWindowDimensions();
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
@@ -734,20 +731,6 @@ export function IOMoneyApp() {
       }
     });
   };
-
-  useEffect(() => {
-    if (!addChooserOpen) {
-      addChooserMotion.setValue(0);
-      return;
-    }
-    Animated.spring(addChooserMotion, {
-      toValue: 1,
-      damping: 16,
-      stiffness: 240,
-      mass: 0.8,
-      useNativeDriver: true
-    }).start();
-  }, [addChooserMotion, addChooserOpen]);
 
   const openTransactionCreate = () => {
     setAddChooserOpen(false);
@@ -1830,6 +1813,10 @@ export function IOMoneyApp() {
     openNotifications,
     openSettingsTab: () => setTab("settings"),
     toggleAddChooser,
+    closeAddChooser: () => setAddChooserOpen(false),
+    openTransactionCreate,
+    openTransferCreate,
+    openDebtCreateBlank: () => openDebtCreate(),
     openLedgerEntry,
     openTransactionsTab: () => setTab("transactions"),
     openIncome: () => openLedgerWithFlow("income"),
@@ -2309,49 +2296,16 @@ export function IOMoneyApp() {
         onClose={h.closeDebtEditor}
         onSave={h.saveDebtDraft}
       />
-      <Modal visible={addChooserOpen} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
-        <Pressable style={[speedDialStyles.speedOverlay, { backgroundColor: speedDialBackdrop }]} onPress={() => setAddChooserOpen(false)}>
-          <Animated.View
-            style={[
-              speedDialStyles.speedMenu,
-              {
-                right: theme.space.lg,
-                bottom: Math.max(theme.space.md, insets.bottom) + theme.sizing.tabBase + theme.space.xl,
-                opacity: addChooserMotion,
-                transform: [
-                  {
-                    translateY: addChooserMotion.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [theme.sizing.tabBase + theme.space.md, 0]
-                    })
-                  },
-                  {
-                    scale: addChooserMotion.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.94, 1]
-                    })
-                  }
-                ]
-              }
-            ]}
-          >
-            <SpeedDialAction icon="receipt" title={t("Transaction")} subtitle={t("Regular income or expense")} onPress={openTransactionCreate} />
-            <SpeedDialAction icon="swap" title={t("Transfer")} subtitle={t("Move money between your accounts")} onPress={openTransferCreate} />
-            <SpeedDialAction icon="people" title={t("Debt / loan")} subtitle={t("Money owed to you or by you")} onPress={() => openDebtCreate()} />
-          </Animated.View>
-          {/* The tab bar again, above the backdrop, so it stays visible and usable while the menu is open. */}
-          <TabBar
-            tab={tab}
-            setTab={(next) => {
-              setAddChooserOpen(false);
-              setTab(next);
-            }}
-            bottomInset={insets.bottom}
-            onAdd={() => setAddChooserOpen(false)}
-            addOpen
-          />
-        </Pressable>
-      </Modal>
+      <MemoAddMenu
+        open={addChooserOpen}
+        tab={tab}
+        bottomInset={insets.bottom}
+        onClose={h.closeAddChooser}
+        setTab={setTab}
+        onTransaction={h.openTransactionCreate}
+        onTransfer={h.openTransferCreate}
+        onDebt={h.openDebtCreateBlank}
+      />
       <BottomSheetModal
         visible={profileOpen}
         title={t("Profile")}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Tab } from "../../domain/types";
 import { AmbientHeaderSway, makeStyles, opaqueColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
@@ -17,9 +17,6 @@ export const MAIN_TABS: Tab[] = ["dashboard", "transactions", "debts", "smartNot
 export function isMainTab(tab: Tab) {
   return MAIN_TABS.includes(tab);
 }
-
-/** The round icon button of each speed-dial row. */
-const SPEED_ICON_SIZE = 52;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -99,29 +96,6 @@ const useStyles = makeStyles((t) => {
       textAlign: "center",
       textAlignVertical: "center",
       fontFamily: f.extraBold
-    },
-    speedOverlay: { flex: 1, backgroundColor: c.overlay },
-    speedMenu: { position: "absolute", alignItems: "flex-end", gap: space.md },
-    speedAction: { flexDirection: "row", alignItems: "center", gap: space.md },
-    speedText: {
-      borderRadius: radius.lg,
-      backgroundColor: opaqueColor(c.floatingSurface, c.surface),
-      borderWidth: 1,
-      borderColor: c.floatingBorder,
-      paddingHorizontal: space.md + 2,
-      paddingVertical: space.sm + 2,
-      ...t.shadow.raised
-    },
-    speedTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold, textAlign: "right" },
-    speedSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, textAlign: "right", marginTop: 1 },
-    speedIcon: {
-      width: SPEED_ICON_SIZE,
-      height: SPEED_ICON_SIZE,
-      borderRadius: radius.round,
-      backgroundColor: c.accent,
-      alignItems: "center",
-      justifyContent: "center",
-      ...t.shadow.raised
     }
   };
 });
@@ -247,31 +221,4 @@ function greetingForNow() {
   if (hour < 12) return t("Good morning,");
   if (hour < 18) return t("Good afternoon,");
   return t("Good evening,");
-}
-
-/** Widest a speed-dial card gets, so it does not stretch across a tablet. */
-const SPEED_CARD_MAX = 320;
-
-export function SpeedDialAction({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
-  const styles = useStyles();
-  const { colors, space } = useTheme();
-  const { width } = useWindowDimensions();
-  // Every card gets the same width: the room left of the round button (page margins, button and gap
-  // taken off), capped. Subtitles then sit on one line on normal phones and wrap only on narrow ones.
-  const cardWidth = Math.min(SPEED_CARD_MAX, width - space.lg * 2 - SPEED_ICON_SIZE - space.md);
-  return (
-    <Pressable accessibilityRole="button" style={styles.speedAction} onPress={onPress}>
-      <View style={[styles.speedText, { width: cardWidth }]}>
-        <Text style={styles.speedTitle}>{title}</Text>
-        <Text style={styles.speedSubtitle}>{subtitle}</Text>
-      </View>
-      <View style={styles.speedIcon}>
-        <Icon name={icon} size={22} color={colors.onAccent} />
-      </View>
-    </Pressable>
-  );
-}
-
-export function useSpeedDialStyles() {
-  return useStyles();
 }
