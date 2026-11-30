@@ -11,7 +11,9 @@ import {
   View,
   ViewStyle
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FIELD_KEYBOARD_GAP } from "../keyboard";
 import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
@@ -428,15 +430,17 @@ export function ScrollScreen({
   const { space } = useTheme();
   const { ref, onScroll } = useRestoredScroll(scrollOffset, onScrollOffsetChange);
   return (
-    <ScrollView
+    // Scrolls a focused field above the keyboard (the tab bar hides behind the keyboard meanwhile).
+    <KeyboardAwareScrollView
       ref={ref}
       style={common.content}
       contentContainerStyle={[common.contentPad, { paddingBottom: space.pageBottom + insets.bottom }, contentStyle]}
       onScroll={onScroll}
       scrollEventThrottle={100}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? "handled"}
+      bottomOffset={FIELD_KEYBOARD_GAP}
     >
       {children}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }

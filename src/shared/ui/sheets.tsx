@@ -1,9 +1,10 @@
 import { ComponentType, ReactNode, useMemo, useRef, useState } from "react";
-import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeStyles, mixColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
-import { useKeyboardBuffer } from "../keyboard";
+import { FIELD_KEYBOARD_GAP, useKeepFocusedFieldVisible, useKeyboardVisible } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
 import { ModalDepthProvider, useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
@@ -105,7 +106,8 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
   const styles = useStyles();
   const { space } = useTheme();
   const insets = useSafeAreaInsets();
-  const keyboardBottomBuffer = useKeyboardBuffer();
+  const keyboardVisible = useKeyboardVisible();
+  const { scrollRef, trackScroll } = useKeepFocusedFieldVisible();
   const backdrop = useModalBackdrop(visible);
   const sheetScrollY = useRef(0);
   const shouldHandleSheetSwipe = (gesture: { dx: number; dy: number }) =>
@@ -124,8 +126,10 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
-        <View style={[styles.overlay, { backgroundColor: backdrop }]}>
+      {/* The whole sheet, footer included, rides up with the keyboard; the list then scrolls the field into view. */}
+      <KeyboardAvoidingView style={[styles.root, { backgroundColor: backdrop }]} behavior="padding">
+        {/* The backdrop colour sits on the outer view, so the strip behind the keyboard is dimmed too. */}
+        <View style={[styles.overlay, { backgroundColor: "transparent" }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("Close sheet")} />
           <View style={styles.sheet} {...panResponder.panHandlers}>
             <View style={styles.handle} />
@@ -139,17 +143,19 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
               </View>
             </View>
             <ScrollView
-              contentContainerStyle={[styles.body, !footer && { paddingBottom: space.xl + insets.bottom }]}
+              ref={scrollRef}
+              contentContainerStyle={[styles.body, !footer && { paddingBottom: space.xl + (keyboardVisible ? 0 : insets.bottom) }]}
               keyboardShouldPersistTaps="handled"
               onScroll={(event) => {
                 sheetScrollY.current = Math.max(0, event.nativeEvent.contentOffset.y);
+                trackScroll(event.nativeEvent.contentOffset.y);
               }}
               scrollEventThrottle={16}
             >
               <ModalDepthProvider>{children}</ModalDepthProvider>
             </ScrollView>
             {footer ? (
-              <View style={[styles.footer, { paddingBottom: space.lg + Math.max(insets.bottom, keyboardBottomBuffer) }]}>
+              <View style={[styles.footer, { paddingBottom: keyboardVisible ? space.md : space.lg + insets.bottom }]}>
                 <ModalDepthProvider>{footer}</ModalDepthProvider>
               </View>
             ) : null}
@@ -229,22 +235,29 @@ export function PageModal({
   const styles = useStyles();
   const { space, artwork: art, sizing } = useTheme();
   const insets = useSafeAreaInsets();
-  const keyboardBottomBuffer = useKeyboardBuffer();
+  // Measured, so the focused field is kept above the footer and not only above the keyboard.
+  const [footerHeight, setFooterHeight] = useState(0);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={["top", "left", "right"]} style={styles.pageShell}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.root} keyboardVerticalOffset={0}>
+        <View style={styles.root}>
           <PageHeader title={title} onClose={onClose} closeLabel={closeLabel} height={sizing.secondaryHeader + 4} Art={art.PageHeaderArt} />
-          <ScrollView
-            contentContainerStyle={[styles.pageContent, { paddingBottom: space.modalBottom + insets.bottom + keyboardBottomBuffer }]}
+          <KeyboardAwareScrollView
+            contentContainerStyle={[styles.pageContent, { paddingBottom: space.modalBottom + insets.bottom }]}
             keyboardShouldPersistTaps="handled"
+            bottomOffset={Math.max(0, footerHeight - insets.bottom) + FIELD_KEYBOARD_GAP}
           >
             <ModalDepthProvider>{children}</ModalDepthProvider>
-          </ScrollView>
-          <View style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom + keyboardBottomBuffer }]}>
+          </KeyboardAwareScrollView>
+          {/* Rides on top of the keyboard; its safe-area padding slides under the keyboard. */}
+          <KeyboardStickyView
+            offset={{ opened: insets.bottom }}
+            style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom }]}
+            onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+          >
             <ModalDepthProvider>{footer}</ModalDepthProvider>
-          </View>
-        </KeyboardAvoidingView>
+          </KeyboardStickyView>
+        </View>
       </SafeAreaView>
     </Modal>
   );
