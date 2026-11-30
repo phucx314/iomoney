@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   convertCurrencyToVnd,
   excludeCurrencyFromReports,
@@ -14,27 +15,30 @@ import {
   resolveRecurringDuplicate
 } from "../../../data/db";
 import { ConfirmDialogState } from "../../../application/confirmDialog";
-import { DebtPayment } from "../../../domain/types";
 import {
   Card,
-  CheckboxRow,
-  ChipGroup,
+  Checkbox,
   EmptyState,
   Field,
+  Icon,
   ListCard,
+  Pill,
   PrimaryButton,
+  ProgressBar,
   ScreenHeader,
   ScrollScreen,
   SecondaryButton,
   SectionHeader,
   SelectButton,
+  SelectionMark,
   SignalCard,
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
 import { formatNumber, formatVnd } from "../../../shared/format";
 import { parseMoneyInput } from "../../../shared/moneyInput";
-import { makeStyles, useTheme } from "../../../theme";
+import type { IconName } from "../../../shared/icons/Icon";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 
 type LegacyReviewScreenProps = {
@@ -55,8 +59,9 @@ type LegacyReviewScreenProps = {
  */
 export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requestConfirmation, scrollOffset, onScrollOffsetChange }: LegacyReviewScreenProps) {
   const common = useCommonStyles();
+  const { colors, space, sizing } = useTheme();
+  const insets = useSafeAreaInsets();
   const s = useReviewStyles();
-  const { colors } = useTheme();
   const [state, setState] = useState<LegacyReviewState | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -85,10 +90,33 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
     }
   };
 
+  // The list comes sorted (still owed first); split it so each group gets its own header.
+  const stillOwed = state?.legacyDebts.filter((review) => !review.fullyPaid) ?? [];
+  const fullyPaid = state?.legacyDebts.filter((review) => review.fullyPaid) ?? [];
+  const renderDebtCard = (review: LegacyDebtReview) => (
+    <LegacyDebtCard
+      key={review.itemId}
+      review={review}
+      categories={categories}
+      busy={busy}
+      onAnswer={(answer, category, addPaymentIds) =>
+        act(
+          () => resolveLegacyDebt(review.itemId, answer, { category, addPaymentIds }),
+          answer === "cash" ? t("Kept: money moved.") : t("Now pay later: payments count as {{category}}.", { category })
+        )
+      }
+    />
+  );
+
   return (
     <View style={common.content}>
       <ScreenHeader title={t("Review old data")} subtitle={t("Things only you can decide")} onBack={onBack} />
-      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+      <ScrollScreen
+        scrollOffset={scrollOffset}
+        onScrollOffsetChange={onScrollOffsetChange}
+        // Cards here end in buttons: keep the last ones well clear of the floating tab bar and add button.
+        contentStyle={{ paddingBottom: space.pageBottom + sizing.tabBase + insets.bottom }}
+      >
         {state && state.total === 0 ? (
           <Card>
             <EmptyState variant="generic" title={t("All clear")} text={t("Nothing in your old data needs a decision.")} />
@@ -102,75 +130,70 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
               subtitle={t("Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did.")}
               first
             />
-            {state.legacyDebts.map((review, index) => (
-              <View key={review.itemId}>
-                {/* Fully paid cards come after the still-owed ones; the batch answer sits between. */}
-                {review.fullyPaid && !state.legacyDebts[index - 1]?.fullyPaid ? (
-                  <BatchAnswerCard
-                    reviews={state.legacyDebts.filter((item) => item.fullyPaid)}
-                    categories={categories}
-                    busy={busy}
-                    onApply={(answer, category, addLegacyPayments, reviews) => {
-                      const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
-                      const payments = reviews.flatMap((item) => item.legacyPayments);
-                      const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
-                      requestConfirmation({
-                        title: t("Answer {{count}} old debts?", { count: reviews.length }),
-                        message: [
-                          answer === "deferred"
-                            ? t("{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash.", {
-                                count: reviews.length,
-                                total: formatVnd(total),
-                                category
-                              })
-                            : t("{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.", {
-                                count: reviews.length,
-                                total: formatVnd(total)
-                              }),
-                          payments.length === 0
-                            ? ""
-                            : addLegacyPayments
-                              ? answer === "deferred"
-                                ? t("{{count}} old payments ({{total}}) are added to the ledger as expense (debts you owed) or income (debts owed to you).", {
-                                    count: payments.length,
-                                    total: formatVnd(paymentTotal)
-                                  })
-                                : t("{{count}} old payments ({{total}}) are added to the ledger as debt repayments.", { count: payments.length, total: formatVnd(paymentTotal) })
-                              : t("{{count}} old payments ({{total}}) stay out of the ledger.", { count: payments.length, total: formatVnd(paymentTotal) }),
-                          t("One Undo puts all of them back.")
-                        ]
-                          .filter(Boolean)
-                          .join(" "),
-                        confirmText: t("Apply to {{count}}", { count: reviews.length }),
-                        confirmIcon: "check",
-                        onConfirm: () =>
-                          act(
-                            async () => {
-                              await resolveLegacyDebts(
-                                reviews.map((item) => item.itemId),
-                                answer,
-                                { category: answer === "deferred" ? category : undefined, addLegacyPayments }
-                              );
-                            },
-                            t("Answered {{count}} old debts.", { count: reviews.length })
-                          )
-                      });
-                    }}
-                  />
-                ) : null}
-                <LegacyDebtCard
-                  review={review}
+            {stillOwed.length > 0 ? (
+              <>
+                <GroupHeader icon="pulse" color={colors.warning} title={t("Still owed")} count={stillOwed.length} />
+                {stillOwed.map(renderDebtCard)}
+              </>
+            ) : null}
+            {fullyPaid.length > 0 ? (
+              <>
+                <GroupHeader icon="check-circle" color={colors.income} title={t("Fully paid")} count={fullyPaid.length} />
+                {/* One answer for the whole group sits at its top. */}
+                <BatchAnswerCard
+                  reviews={fullyPaid}
                   categories={categories}
                   busy={busy}
-                  onAnswer={(answer, category, addPaymentIds) =>
-                    act(
-                      () => resolveLegacyDebt(review.itemId, answer, { category, addPaymentIds }),
-                      answer === "cash" ? t("Kept: money moved.") : t("Now pay later: payments count as {{category}}.", { category })
-                    )
-                  }
+                  onApply={(answer, category, addLegacyPayments, reviews) => {
+                    const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
+                    const payments = reviews.flatMap((item) => item.legacyPayments);
+                    const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
+                    requestConfirmation({
+                      title: t("Answer {{count}} old debts?", { count: reviews.length }),
+                      message: [
+                        answer === "deferred"
+                          ? t("{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash.", {
+                              count: reviews.length,
+                              total: formatVnd(total),
+                              category
+                            })
+                          : t("{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.", {
+                              count: reviews.length,
+                              total: formatVnd(total)
+                            }),
+                        payments.length === 0
+                          ? ""
+                          : addLegacyPayments
+                            ? answer === "deferred"
+                              ? t("{{count}} old payments ({{total}}) are added to the ledger as expense (debts you owed) or income (debts owed to you).", {
+                                  count: payments.length,
+                                  total: formatVnd(paymentTotal)
+                                })
+                              : t("{{count}} old payments ({{total}}) are added to the ledger as debt repayments.", { count: payments.length, total: formatVnd(paymentTotal) })
+                            : t("{{count}} old payments ({{total}}) stay out of the ledger.", { count: payments.length, total: formatVnd(paymentTotal) }),
+                        t("One Undo puts all of them back.")
+                      ]
+                        .filter(Boolean)
+                        .join(" "),
+                      confirmText: t("Apply to {{count}}", { count: reviews.length }),
+                      confirmIcon: "check",
+                      onConfirm: () =>
+                        act(
+                          async () => {
+                            await resolveLegacyDebts(
+                              reviews.map((item) => item.itemId),
+                              answer,
+                              { category: answer === "deferred" ? category : undefined, addLegacyPayments }
+                            );
+                          },
+                          t("Answered {{count}} old debts.", { count: reviews.length })
+                        )
+                    });
+                  }}
                 />
-              </View>
-            ))}
+                {fullyPaid.map(renderDebtCard)}
+              </>
+            ) : null}
           </>
         ) : null}
 
@@ -295,6 +318,149 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
   );
 }
 
+type Answer = "cash" | "deferred";
+
+/** Small header above each group of old debt cards. */
+function GroupHeader({ icon, color, title, count }: { icon: IconName; color: string; title: string; count: number }) {
+  const s = useReviewStyles();
+  const theme = useTheme();
+  return (
+    <View style={s.groupHeader}>
+      <View style={[s.groupIcon, { backgroundColor: softTint(theme, color) }]}>
+        <Icon name={icon} size={16} color={color} />
+      </View>
+      <Text style={s.groupTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <Pill text={t("{{count}} debts", { count })} color={color} background={softTint(theme, color)} />
+    </View>
+  );
+}
+
+/** Status badge: "Fully paid" or "Still owed X". */
+function StatusBadge({ review }: { review: LegacyDebtReview }) {
+  const theme = useTheme();
+  const color = review.fullyPaid ? theme.colors.income : theme.colors.warning;
+  return (
+    <Pill
+      icon={review.fullyPaid ? "check-circle" : "pulse"}
+      text={review.fullyPaid ? t("Fully paid") : t("Still owed {{amount}}", { amount: formatVnd(review.remaining) })}
+      color={color}
+      background={softTint(theme, color)}
+    />
+  );
+}
+
+/** What each answer means for this debt, in the user's own terms. */
+function answerOptions(theyOwe: boolean, name: string): Record<Answer, { icon: IconName; title: string; text: string }> {
+  return theyOwe
+    ? {
+        cash: {
+          icon: "cash",
+          title: t("I gave {{name}} money", { name }),
+          text: t("A loan in cash or by transfer, or you paid for them. What they pay back is a debt repayment, not income.")
+        },
+        deferred: {
+          icon: "receipt",
+          title: t("{{name}} owes me for goods or work", { name }),
+          text: t("No money left your accounts that day. What they pay you counts as income.")
+        }
+      }
+    : {
+        cash: {
+          icon: "cash",
+          title: t("{{name}} gave me money", { name }),
+          text: t("You got cash or a transfer. What you pay back is a debt repayment, not spending.")
+        },
+        deferred: {
+          icon: "restaurant",
+          title: t("{{name}} paid for something for me", { name }),
+          text: t("Like a meal they covered. No money came to you that day; what you pay back counts as spending.")
+        }
+      };
+}
+
+/** A full-width answer: icon, a title that names what happened, one line on what it does. */
+function AnswerOption({
+  icon,
+  title,
+  text,
+  selected,
+  radio,
+  disabled,
+  onPress
+}: {
+  icon: IconName;
+  title: string;
+  text: string;
+  selected?: boolean;
+  /** One of a pick-one set: shows a radio mark instead of the "go on" chevron. */
+  radio?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
+  const s = useReviewStyles();
+  const theme = useTheme();
+  const { colors } = theme;
+  return (
+    <Pressable
+      accessibilityRole={radio ? "radio" : onPress ? "button" : undefined}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled || !onPress}
+      onPress={onPress}
+      style={({ pressed }) => [s.option, selected && s.optionSelected, disabled && s.disabled, pressed && { opacity: 0.8 }]}
+    >
+      <View style={[s.optionIcon, { backgroundColor: selected ? colors.accent : softTint(theme, colors.accent) }]}>
+        <Icon name={icon} size={18} color={selected ? colors.onAccent : colors.accent} />
+      </View>
+      <View style={s.optionBody}>
+        <Text style={s.optionTitle}>{title}</Text>
+        <Text style={s.optionText}>{text}</Text>
+      </View>
+      {radio ? <SelectionMark selected={!!selected} /> : onPress && !selected ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null}
+    </Pressable>
+  );
+}
+
+/** Tick row whose text wraps freely, with the box kept on the first line. */
+function TickRow({ checked, title, lines, onPress }: { checked: boolean; title: string; lines: string[]; onPress: () => void }) {
+  const s = useReviewStyles();
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} style={({ pressed }) => [s.tickRow, pressed && { opacity: 0.75 }]} onPress={onPress}>
+      <Checkbox checked={checked} />
+      <View style={s.tickBody}>
+        <Text style={s.tickTitle}>{title}</Text>
+        {lines.map((line) => (
+          <Text key={line} style={s.tickLine}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+/** "What will happen" box: one line per effect, so long Vietnamese text reads as a list. */
+function EffectList({ lines }: { lines: string[] }) {
+  const s = useReviewStyles();
+  const { colors } = useTheme();
+  if (lines.length === 0) return null;
+  return (
+    <View style={s.effects}>
+      <View style={s.effectsHeader}>
+        <Icon name="info" size={15} color={colors.accent} />
+        <Text style={s.effectsTitle}>{t("What will happen")}</Text>
+      </View>
+      {lines.map((line) => (
+        <View key={line} style={s.effectRow}>
+          <View style={s.effectDot} />
+          <Text style={s.effectText}>{line}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function LegacyDebtCard({
   review,
   categories,
@@ -305,16 +471,18 @@ function LegacyDebtCard({
   categories: string[];
   busy: boolean;
   /** category only for "deferred"; addPaymentIds: legacy payments to put into the ledger. */
-  onAnswer: (answer: "cash" | "deferred", category: string | undefined, addPaymentIds: number[]) => void;
+  onAnswer: (answer: Answer, category: string | undefined, addPaymentIds: number[]) => void;
 }) {
   const common = useCommonStyles();
   const s = useReviewStyles();
+  const { colors } = useTheme();
   const { debt, legacyPayments } = review;
-  const [choosing, setChoosing] = useState<"cash" | "deferred" | null>(null);
+  const [choosing, setChoosing] = useState<Answer | null>(null);
   const [category, setCategory] = useState(categories[0] ?? "Other");
   // Every old payment is ticked by default; untick one that was already recorded by hand.
   const [unticked, setUnticked] = useState<Set<number>>(new Set());
   const theyOwe = debt.direction === "they_owe_me";
+  const options = answerOptions(theyOwe, debt.counterpartyName);
   const ticked = legacyPayments.filter((payment) => !unticked.has(payment.id));
   const toggle = (id: number) =>
     setUnticked((current) => {
@@ -327,27 +495,43 @@ function LegacyDebtCard({
     if (legacyPayments.length === 0) onAnswer("cash", undefined, []);
     else setChoosing("cash");
   };
+  const paidRatio = debt.principal > 0 ? debt.paidAmount / debt.principal : 0;
   return (
     <Card style={common.spaced}>
-      <Text style={common.rowTitle}>
-        {theyOwe ? t("{{name}} owes you", { name: debt.counterpartyName }) : t("You owe {{name}}", { name: debt.counterpartyName })} {formatVnd(debt.principal)}
-      </Text>
-      <Text style={common.rowMeta}>
-        {debt.date}
-        {debt.note ? ` / ${debt.note}` : ""} / {t("paid {{amount}}", { amount: formatVnd(debt.paidAmount) })}
-      </Text>
-      <Text style={common.rowMeta}>{review.fullyPaid ? t("Fully paid") : t("Still owed {{amount}}", { amount: formatVnd(review.remaining) })}</Text>
+      <View style={s.cardTop}>
+        <StatusBadge review={review} />
+        <Text style={s.date}>{debt.date}</Text>
+      </View>
+      <View>
+        <View style={s.titleRow}>
+          <Text style={[common.rowTitle, common.flex]}>
+            {theyOwe ? t("{{name}} owes you", { name: debt.counterpartyName }) : t("You owe {{name}}", { name: debt.counterpartyName })}
+          </Text>
+          <Text style={[theyOwe ? common.amountDebtReceivable : common.amountDebtPayable, s.principal]}>{formatVnd(debt.principal)}</Text>
+        </View>
+        {debt.note ? <Text style={common.rowMeta}>{debt.note}</Text> : null}
+        <ProgressBar ratio={paidRatio} color={review.fullyPaid ? colors.income : colors.warning} />
+        <Text style={common.rowMeta}>{t("paid {{amount}}", { amount: formatVnd(debt.paidAmount) })}</Text>
+      </View>
+
       {legacyPayments.length > 0 && !choosing ? (
-        <Text style={common.rowMeta}>
-          {t("{{count}} old payments not in the ledger", { count: legacyPayments.length })}:{" "}
-          {legacyPayments.map((payment) => `${formatVnd(payment.amount)} (${payment.date})`).join(", ")}
-        </Text>
+        <View style={s.payments}>
+          <Text style={common.label}>{t("{{count}} old payments not in the ledger", { count: legacyPayments.length })}</Text>
+          {legacyPayments.map((payment) => (
+            <View key={payment.id} style={s.paymentRow}>
+              <Text style={s.paymentMeta}>
+                {payment.date}
+                {payment.account ? ` · ${payment.account}` : ""}
+              </Text>
+              <Text style={[common.amountNeutral, s.paymentAmount]}>{formatVnd(payment.amount)}</Text>
+            </View>
+          ))}
+        </View>
       ) : null}
-      <Text style={[common.hint, s.actionTop]}>
-        {theyOwe ? t("When you saved it, did you actually hand over the money?") : t("When you saved it, did you actually receive the money?")}
-      </Text>
+
       {choosing ? (
         <>
+          <AnswerOption {...options[choosing]} selected />
           {choosing === "deferred" ? (
             <SelectButton
               title={theyOwe ? t("What was it for? (category of the money you get back)") : t("What did you spend it on? (category of the payments)")}
@@ -356,23 +540,35 @@ function LegacyDebtCard({
               onChange={setCategory}
             />
           ) : null}
-          {legacyPayments.map((payment) => (
-            <CheckboxRow
-              key={payment.id}
-              checked={!unticked.has(payment.id)}
-              label={legacyPaymentLabel(payment, choosing, theyOwe, category)}
-              onPress={() => toggle(payment.id)}
-            />
-          ))}
-          <Text style={common.hint}>{answerHint(review, choosing, category, ticked.length, legacyPayments.length - ticked.length)}</Text>
-          <View style={[common.buttonRow, s.actionTop]}>
+          {legacyPayments.length > 0 ? (
+            <View>
+              <Text style={common.label}>{t("Old payments to add to the ledger")}</Text>
+              {legacyPayments.map((payment) => {
+                const checked = !unticked.has(payment.id);
+                return (
+                  <TickRow
+                    key={payment.id}
+                    checked={checked}
+                    title={formatVnd(payment.amount)}
+                    lines={[
+                      payment.account ? `${payment.date} · ${payment.account}` : payment.date,
+                      checked ? paymentEffect(choosing, theyOwe, category) : t("Left out of the ledger")
+                    ]}
+                    onPress={() => toggle(payment.id)}
+                  />
+                );
+              })}
+            </View>
+          ) : null}
+          <EffectList lines={answerEffects(review, choosing, category, ticked.length, legacyPayments.length - ticked.length)} />
+          <View style={common.buttonRow}>
             <View style={common.flex}>
-              <SecondaryButton icon="close" text={t("Back")} disabled={busy} onPress={() => setChoosing(null)} />
+              <SecondaryButton icon="chevron-left" text={t("Back")} disabled={busy} onPress={() => setChoosing(null)} />
             </View>
             <View style={common.flex}>
               <PrimaryButton
                 icon="check"
-                text={choosing === "deferred" ? t("Save: pay later") : t("Save: money moved")}
+                text={t("Save answer")}
                 disabled={busy}
                 onPress={() =>
                   onAnswer(
@@ -386,27 +582,24 @@ function LegacyDebtCard({
           </View>
         </>
       ) : (
-        <View style={[common.buttonRow, s.actionTop]}>
-          <View style={common.flex}>
-            <SecondaryButton icon="calendar" text={t("No, pay later")} disabled={busy} onPress={() => setChoosing("deferred")} />
-          </View>
-          <View style={common.flex}>
-            <PrimaryButton icon="cash" text={t("Yes, money moved")} disabled={busy} onPress={answerCash} />
-          </View>
+        <View style={s.question}>
+          <Text style={s.questionText}>{t("How did this debt start?")}</Text>
+          <AnswerOption {...options.cash} disabled={busy} onPress={answerCash} />
+          <AnswerOption {...options.deferred} disabled={busy} onPress={() => setChoosing("deferred")} />
         </View>
       )}
     </Card>
   );
 }
 
-function legacyPaymentLabel(payment: DebtPayment, answer: "cash" | "deferred", theyOwe: boolean, category: string) {
-  const values = { amount: formatVnd(payment.amount), date: payment.date, category, account: payment.account };
-  if (answer === "cash") return t("Add {{amount}} on {{date}} to {{account}} as debt repayment", values);
-  return theyOwe ? t("Add {{amount}} on {{date}} as {{category}} income", values) : t("Add {{amount}} on {{date}} as {{category}} expense", values);
+/** What a ticked old payment turns into. */
+function paymentEffect(answer: Answer, theyOwe: boolean, category: string) {
+  if (answer === "cash") return t("Added as a debt repayment");
+  return theyOwe ? t("Added as {{category}} income", { category }) : t("Added as {{category}} expense", { category });
 }
 
 /** Says exactly what the answer does to this debt's rows, ticked and unticked payments included. */
-function answerHint(review: LegacyDebtReview, answer: "cash" | "deferred", category: string, tickedCount: number, untickedCount: number) {
+function answerEffects(review: LegacyDebtReview, answer: Answer, category: string, tickedCount: number, untickedCount: number) {
   const { debt } = review;
   const theyOwe = debt.direction === "they_owe_me";
   const opening = { amount: formatVnd(debt.principal), date: debt.date, category };
@@ -439,7 +632,7 @@ function answerHint(review: LegacyDebtReview, answer: "cash" | "deferred", categ
     if (tickedCount > 0) parts.push(t("Ticked old payments are added as debt repayments on their dates and accounts. Not income or expense."));
     if (untickedCount > 0) parts.push(t("Unticked old payments stay out of the ledger, so your account balances do not include them."));
   }
-  return parts.join(" ");
+  return parts;
 }
 
 /** One answer for every fully paid old debt (they often all get the same answer). */
@@ -452,49 +645,61 @@ function BatchAnswerCard({
   reviews: LegacyDebtReview[];
   categories: string[];
   busy: boolean;
-  onApply: (answer: "cash" | "deferred", category: string, addLegacyPayments: boolean, reviews: LegacyDebtReview[]) => void;
+  onApply: (answer: Answer, category: string, addLegacyPayments: boolean, reviews: LegacyDebtReview[]) => void;
 }) {
   const common = useCommonStyles();
   const s = useReviewStyles();
-  const [answer, setAnswer] = useState<"cash" | "deferred">("deferred");
+  const [answer, setAnswer] = useState<Answer>("deferred");
   const [category, setCategory] = useState(categories[0] ?? "Other");
   const [addLegacyPayments, setAddLegacyPayments] = useState(true);
   if (reviews.length < 2) return null;
   const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
   const paymentCount = reviews.reduce((sum, item) => sum + item.legacyPayments.length, 0);
   return (
-    <Card style={common.spaced}>
-      <Text style={common.rowTitle}>{t("Answer all fully paid debts at once")}</Text>
-      <Text style={common.rowMeta}>{t("{{count}} fully paid debts, {{total}} in total.", { count: reviews.length, total: formatVnd(total) })}</Text>
-      <ChipGroup
-        options={["deferred", "cash"] as ("cash" | "deferred")[]}
-        value={answer}
-        onChange={setAnswer}
-        label={(option) => (option === "deferred" ? t("Pay later") : t("Money moved"))}
-      />
+    <Card style={[common.spaced, s.batchCard]}>
+      <View>
+        <Text style={common.rowTitle}>{t("Answer all fully paid debts at once")}</Text>
+        <Text style={common.rowMeta}>{t("{{count}} fully paid debts, {{total}} in total.", { count: reviews.length, total: formatVnd(total) })}</Text>
+      </View>
+      <View style={s.question}>
+        <AnswerOption
+          icon="restaurant"
+          title={t("No money moved that day")}
+          text={t("Someone paid for something, or goods and work on credit. Payments count as spending or income.")}
+          selected={answer === "deferred"}
+          radio
+          onPress={() => setAnswer("deferred")}
+        />
+        <AnswerOption
+          icon="cash"
+          title={t("Money moved that day")}
+          text={t("Cash or transfers lent or borrowed. Payments stay debt repayments, not spending or income.")}
+          selected={answer === "cash"}
+          radio
+          onPress={() => setAnswer("cash")}
+        />
+      </View>
       {answer === "deferred" ? (
         <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? categories : ["Other"]} value={category} onChange={setCategory} />
       ) : null}
       {paymentCount > 0 ? (
-        <CheckboxRow
+        <TickRow
           checked={addLegacyPayments}
-          label={t("Add their {{count}} old payments to the ledger", { count: paymentCount })}
-          hint={
+          title={t("Add their {{count}} old payments to the ledger", { count: paymentCount })}
+          lines={[
             answer === "deferred"
               ? t("As expense (debts you owed) or income (debts owed to you), on each payment's date and account.")
               : t("As debt repayments, on each payment's date and account.")
-          }
+          ]}
           onPress={() => setAddLegacyPayments((value) => !value)}
         />
       ) : null}
-      <View style={s.actionTop}>
-        <PrimaryButton
-          icon="check-done"
-          text={t("Apply to {{count}}", { count: reviews.length })}
-          disabled={busy}
-          onPress={() => onApply(answer, category, addLegacyPayments, reviews)}
-        />
-      </View>
+      <PrimaryButton
+        icon="check-done"
+        text={t("Apply to {{count}}", { count: reviews.length })}
+        disabled={busy}
+        onPress={() => onApply(answer, category, addLegacyPayments, reviews)}
+      />
     </Card>
   );
 }
@@ -542,7 +747,51 @@ function CurrencyCard({
   );
 }
 
-const useReviewStyles = makeStyles((t) => ({
-  actionRow: { paddingHorizontal: t.space.lg, paddingBottom: t.space.md },
-  actionTop: { marginTop: t.space.sm }
-}));
+const useReviewStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    actionRow: { paddingHorizontal: space.lg, paddingBottom: space.md },
+    actionTop: { marginTop: space.sm },
+    disabled: { opacity: 0.45 },
+    groupHeader: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg },
+    groupIcon: { width: 28, height: 28, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    groupTitle: { flexShrink: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
+    cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm, flexWrap: "wrap" },
+    date: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
+    titleRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    principal: { fontSize: type.size.bodyLarge },
+    payments: { backgroundColor: c.surfaceSoft, borderRadius: radius.md, padding: space.md, gap: space.xs },
+    paymentRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+    paymentMeta: { flex: 1, color: c.subtle, fontSize: type.size.label, fontFamily: f.medium },
+    paymentAmount: { fontSize: type.size.label },
+    question: { gap: space.sm },
+    questionText: { color: c.text, fontSize: type.size.body, fontFamily: f.bold },
+    option: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      padding: space.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surfaceRaised
+    },
+    optionSelected: { borderColor: c.accent, backgroundColor: c.accentSoft },
+    optionIcon: { width: 36, height: 36, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    optionBody: { flex: 1, gap: 2 },
+    optionTitle: { color: c.text, fontSize: type.size.body, fontFamily: f.bold },
+    optionText: { color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17 },
+    tickRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingVertical: space.sm },
+    tickBody: { flex: 1, gap: 2 },
+    tickTitle: { color: c.text, fontSize: type.size.body, lineHeight: 24, fontFamily: f.bold },
+    tickLine: { color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17 },
+    effects: { backgroundColor: c.surfaceSoft, borderRadius: radius.md, padding: space.md, gap: space.xs },
+    effectsHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    effectsTitle: { color: c.text, fontSize: type.size.label, fontFamily: f.bold },
+    effectRow: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    effectDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.accent, marginTop: 6 },
+    effectText: { flex: 1, color: c.subtle, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17 },
+    batchCard: { borderColor: c.accent, borderWidth: 1 }
+  };
+});

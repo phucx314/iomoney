@@ -1044,6 +1044,30 @@ export const vi: Record<string, string> = {
   "As expense (debts you owed) or income (debts owed to you), on each payment's date and account.":
     "Thành chi tiêu (khoản bạn nợ) hoặc thu nhập (khoản người khác nợ bạn), đúng ngày và tài khoản của từng lần trả.",
   "As debt repayments, on each payment's date and account.": "Dưới dạng trả nợ, đúng ngày và tài khoản của từng lần trả.",
+  "How did this debt start?": "Khoản nợ này bắt đầu thế nào?",
+  "I gave {{name}} money": "Tôi đã đưa tiền cho {{name}}",
+  "A loan in cash or by transfer, or you paid for them. What they pay back is a debt repayment, not income.":
+    "Cho vay tiền mặt, chuyển khoản, hoặc bạn trả hộ họ. Tiền họ trả lại là trả nợ, không tính là thu nhập.",
+  "{{name}} owes me for goods or work": "{{name}} nợ tôi tiền hàng hoặc tiền công",
+  "No money left your accounts that day. What they pay you counts as income.": "Hôm đó không có tiền rời tài khoản của bạn. Tiền họ trả được tính là thu nhập.",
+  "{{name}} gave me money": "{{name}} đã đưa tiền cho tôi",
+  "You got cash or a transfer. What you pay back is a debt repayment, not spending.": "Bạn đã nhận tiền mặt hoặc chuyển khoản. Tiền bạn trả lại là trả nợ, không tính là chi tiêu.",
+  "{{name}} paid for something for me": "{{name}} đã trả hộ tôi một khoản",
+  "Like a meal they covered. No money came to you that day; what you pay back counts as spending.":
+    "Ví dụ bữa ăn họ trả giúp. Hôm đó bạn không nhận đồng nào; tiền bạn trả lại được tính là chi tiêu.",
+  "What will happen": "Điều sẽ xảy ra",
+  "Old payments to add to the ledger": "Lần trả cũ sẽ thêm vào sổ",
+  "Left out of the ledger": "Không thêm vào sổ",
+  "Added as a debt repayment": "Thêm vào sổ dạng trả nợ",
+  "Added as {{category}} income": "Thêm thành thu nhập {{category}}",
+  "Added as {{category}} expense": "Thêm thành chi tiêu {{category}}",
+  "Save answer": "Lưu câu trả lời",
+  "No money moved that day": "Hôm đó không có tiền trao tay",
+  "Someone paid for something, or goods and work on credit. Payments count as spending or income.":
+    "Người khác trả hộ, hoặc mua hàng, làm công ghi nợ. Các lần trả tính là chi tiêu hoặc thu nhập.",
+  "Money moved that day": "Hôm đó có tiền trao tay",
+  "Cash or transfers lent or borrowed. Payments stay debt repayments, not spending or income.":
+    "Cho vay hoặc đi vay bằng tiền mặt, chuyển khoản. Các lần trả vẫn là trả nợ, không tính là chi tiêu hay thu nhập.",
   "{{count}} rows in {{currency}}": "{{count}} dòng bằng {{currency}}",
   "Opening {{amount}} / {{count}} records": "Ban đầu {{amount}} / {{count}} bản ghi",
   "Upcoming {{amount}} in {{count}} dated rows (not in balance yet)": "Sắp tới {{amount}} trong {{count}} dòng có hẹn ngày (chưa vào số dư)",
