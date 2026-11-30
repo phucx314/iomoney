@@ -17,6 +17,7 @@ import { Counterparty, DebtSummary } from "../../../domain/types";
 import {
   Card,
   ChipGroup,
+  FocusFrame,
   NavRow,
   PageModal,
   PrimaryButton,
@@ -26,7 +27,8 @@ import {
   SecondaryButton,
   SectionHeader,
   SelectionMark,
-  useCommonStyles
+  useCommonStyles,
+  useFieldFocus
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { t, useI18n } from "../../../i18n";
@@ -53,6 +55,9 @@ type ContactsScreenProps = {
 export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, onImport, onRefreshAll, onClearContactData, notify, scrollOffset, onScrollOffsetChange }: ContactsScreenProps) {
   const common = useCommonStyles();
   const styles = useStyles();
+  const theme = useTheme();
+  const { colors } = theme;
+  const templateFocus = useFieldFocus();
   const [template, setTemplate] = useState("");
   const [importing, setImporting] = useState<ContactSnapshot[] | null>(null);
   const linkedCount = people.filter((person) => person.contactId).length;
@@ -116,7 +121,17 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
 
         <SectionHeader title={t("Reminder message")} subtitle={t("Used by Remind to pay. Edit it freely, e.g. add your bank account.")} />
         <Card>
-          <TextInput value={template} onChangeText={setTemplate} onBlur={() => saveTemplate(template)} multiline style={styles.template} accessibilityLabel={t("Reminder message template")} />
+          <FocusFrame tone={templateFocus.tone} radius={theme.radius.lg}>
+            <TextInput
+              value={template}
+              onChangeText={setTemplate}
+              onFocus={templateFocus.onFocus}
+              onBlur={templateFocus.onBlur}
+              multiline
+              style={[styles.template, templateFocus.box(colors.surfaceSoft)]}
+              accessibilityLabel={t("Reminder message template")}
+            />
+          </FocusFrame>
           <View style={styles.chips}>
             {reminderVariables(language).map((variable) => (
               <Pressable key={variable} style={styles.chip} onPress={() => saveTemplate(`${template}${variable}`)}>

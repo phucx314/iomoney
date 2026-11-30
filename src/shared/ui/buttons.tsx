@@ -49,6 +49,7 @@ const useStyles = makeStyles((t) => {
       borderColor: c.floatingBorder
     },
     pillButton: {
+      maxWidth: "100%",
       minHeight: 32,
       borderRadius: radius.round,
       paddingHorizontal: space.md,
@@ -57,7 +58,8 @@ const useStyles = makeStyles((t) => {
       gap: space.xs,
       backgroundColor: c.accentSoft
     },
-    pillText: { color: c.accent, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: type.fontFamily.bold }
+    pillText: { flexShrink: 1, color: c.accent, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    pillIcon: { flexShrink: 0 }
   };
 });
 
@@ -137,8 +139,10 @@ export function PillButton({ icon, text, onPress, color }: { icon?: IconName; te
   const tint = color ?? colors.accent;
   return (
     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.pillButton, pressed && { opacity: 0.75 }]} onPress={onPress} hitSlop={6}>
-      {icon ? <Icon name={icon} size={15} color={tint} /> : null}
-      <Text style={[styles.pillText, { color: tint }]}>{text}</Text>
+      {icon ? <Icon name={icon} size={15} color={tint} style={styles.pillIcon} /> : null}
+      <Text style={[styles.pillText, { color: tint }]} numberOfLines={1}>
+        {text}
+      </Text>
     </Pressable>
   );
 }

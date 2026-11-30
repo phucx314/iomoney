@@ -9,6 +9,7 @@ import {
   ChipGroup,
   DateField,
   Field,
+  FocusFrame,
   Icon,
   PageModal,
   PrimaryButton,
@@ -16,7 +17,8 @@ import {
   SegmentedControl,
   SelectButton,
   SuggestionChips,
-  useCommonStyles
+  useCommonStyles,
+  useFieldFocus
 } from "../../../shared/components";
 import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, formatVnd } from "../../../shared/format";
@@ -83,7 +85,9 @@ export function DebtEditorModal({
 }: DebtEditorModalProps) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const nameFocus = useFieldFocus();
   const [amountText, setAmountText] = useState("");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -203,12 +207,15 @@ export function DebtEditorModal({
       }
     >
       <Card>
-        <Text style={common.fieldLabel}>{t("Who")}</Text>
-        <View style={styles.nameRow}>
-          <Icon name="person" size={18} color={colors.subtle} />
+        <Text style={[common.fieldLabel, nameFocus.label]}>{t("Who")}</Text>
+        <FocusFrame tone={nameFocus.tone} radius={theme.radius.lg}>
+        <View style={[styles.nameRow, nameFocus.box(colors.surfaceSoft)]}>
+          <Icon name="person" size={18} color={nameFocus.tone ?? colors.subtle} />
           <TextInput
             value={personQuery}
             onChangeText={typePerson}
+            onFocus={nameFocus.onFocus}
+            onBlur={nameFocus.onBlur}
             style={styles.nameInput}
             placeholder={t("Name")}
             placeholderTextColor={colors.placeholder}
@@ -219,6 +226,7 @@ export function DebtEditorModal({
             <Text style={styles.contactsText}>{t("Contacts")}</Text>
           </Pressable>
         </View>
+        </FocusFrame>
         {matches.length > 0 ? (
           <SuggestionChips items={matches.map(label)} icon="person" onPick={(text) => choosePerson(matches.find((item) => label(item) === text)!)} />
         ) : !draft.counterpartyId && recentChips.length > 0 && !personQuery.trim() ? (

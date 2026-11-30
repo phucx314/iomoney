@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Pressable, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from "react-native";
-import { Card, Icon, IconName, NavRow, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
+import { Card, Icon, IconName, NavRow, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, ThemeDefinition, ThemeModePreference, useTheme, useThemeController, withAlpha } from "../../../theme";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
@@ -29,6 +29,7 @@ const MODE_OPTIONS: { mode: ThemeModePreference; label: string; icon: IconName }
 ];
 
 type SettingsScreenProps = {
+  onBack: () => void;
   displayName: string;
   total: number;
   categories: number;
@@ -111,6 +112,7 @@ const useStyles = makeStyles((t) => {
 });
 
 export function SettingsScreen({
+  onBack,
   displayName,
   total,
   categories,
@@ -146,8 +148,9 @@ export function SettingsScreen({
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
 
   return (
-    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-      <SectionHeader title={t("Settings")} first />
+    <View style={common.content}>
+      <ScreenHeader title={t("Settings")} subtitle={t("Profile, look and your data")} onBack={onBack} />
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
       <Card>
         <View style={styles.profileRow}>
           <UserAvatar size={52} />
@@ -302,6 +305,7 @@ export function SettingsScreen({
           <StatTile label={t("Months")} value={String(months)} />
         </StatRow>
       </Card>
-    </ScrollScreen>
+      </ScrollScreen>
+    </View>
   );
 }

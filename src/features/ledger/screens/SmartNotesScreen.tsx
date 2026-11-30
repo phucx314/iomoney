@@ -5,6 +5,7 @@ import {
   Card,
   EmptyState,
   Field,
+  FocusFrame,
   Icon,
   IconButton,
   IconName,
@@ -17,7 +18,8 @@ import {
   SelectButton,
   StatRow,
   StatTile,
-  useCommonStyles
+  useCommonStyles,
+  useFieldFocus
 } from "../../../shared/components";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
@@ -121,7 +123,9 @@ export function SmartNotesScreen({
 }: SmartNotesScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
+  const noteFocus = useFieldFocus();
   const pendingDrafts = notes.reduce((sum, note) => sum + note.drafts.filter((draft) => draft.status === "pending").length, 0);
   const duplicateNotes = notes.filter((note) => note.duplicateCount > 0).length;
   const accountOptions = ["__first__", ...accounts];
@@ -138,16 +142,20 @@ export function SmartNotesScreen({
 
       <Card>
         <View style={common.field}>
-          <Text style={common.fieldLabel}>{t("Natural note")}</Text>
-          <TextInput
-            value={text}
-            onChangeText={onTextChange}
-            multiline
-            textAlignVertical="top"
-            style={styles.composerInput}
-            placeholder={t("e.g. salary 30M, pho 53k, hotel 3M")}
-            placeholderTextColor={colors.placeholder}
-          />
+          <Text style={[common.fieldLabel, noteFocus.label]}>{t("Natural note")}</Text>
+          <FocusFrame tone={noteFocus.tone} radius={theme.radius.lg}>
+            <TextInput
+              value={text}
+              onChangeText={onTextChange}
+              onFocus={noteFocus.onFocus}
+              onBlur={noteFocus.onBlur}
+              multiline
+              textAlignVertical="top"
+              style={[styles.composerInput, noteFocus.box(colors.surfaceSoft)]}
+              placeholder={t("e.g. salary 30M, pho 53k, hotel 3M")}
+              placeholderTextColor={colors.placeholder}
+            />
+          </FocusFrame>
         </View>
         <SegmentedControl
           title={t("Parser")}

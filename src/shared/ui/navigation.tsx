@@ -8,6 +8,16 @@ import { UserAvatar } from "./avatar";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
 
+/**
+ * The four tabs in the tab bar. Only these show the app header (avatar, greeting, bell,
+ * settings); every other page is a sub-page with its own back header (ScreenHeader).
+ */
+export const MAIN_TABS: Tab[] = ["dashboard", "transactions", "debts", "smartNotes"];
+
+export function isMainTab(tab: Tab) {
+  return MAIN_TABS.includes(tab);
+}
+
 /** The round icon button of each speed-dial row. */
 const SPEED_ICON_SIZE = 52;
 

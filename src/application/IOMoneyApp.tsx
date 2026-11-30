@@ -144,7 +144,7 @@ type ChoiceSheetState = {
   options: Array<{ label: string; icon: IconName; destructive?: boolean; onPress: () => void }>;
 };
 import { localDateKey } from "../shared/date";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
+import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, PrimaryButton, SpeedDialAction, TabBar, useSpeedDialStyles } from "../shared/components";
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
@@ -1943,7 +1943,8 @@ export function IOMoneyApp() {
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <ThemeBackdrop Art={theme.artwork.BackdropArt} width={window.width} height={window.height} />
       </View>
-      {tab !== "categories" && tab !== "cashflow" && tab !== "planning" && tab !== "reports" && tab !== "sync" && tab !== "cleanup" && tab !== "undo" ? (
+      {/* Only the four main tabs show the app header; sub-pages have their own back header. */}
+      {isMainTab(tab) ? (
         <MemoAppHeader
           key={`header-${language}`}
           displayName={displayName}
@@ -2161,6 +2162,7 @@ export function IOMoneyApp() {
 
       {tab === "settings" ? (
         <SettingsScreen
+          onBack={() => setTab("dashboard")}
           displayName={displayName}
           total={summary?.count ?? 0}
           categories={categories.length}
@@ -2246,6 +2248,7 @@ export function IOMoneyApp() {
 
       {tab === "notifications" ? (
         <NotificationScreen
+          onBack={() => setTab("dashboard")}
           notifications={notifications}
           onClear={clearNotifications}
           onOpenNotification={openNotificationTarget}

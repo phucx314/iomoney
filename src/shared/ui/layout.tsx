@@ -64,6 +64,7 @@ const useStyles = makeStyles((t) => {
     emptyText: { color: c.muted, fontSize: type.size.label + 1, fontFamily: f.regular, textAlign: "center", lineHeight: 18, maxWidth: 260 },
     pill: {
       alignSelf: "flex-start",
+      maxWidth: "100%",
       minHeight: 24,
       borderRadius: radius.round,
       paddingHorizontal: space.sm + 2,
@@ -71,7 +72,8 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       gap: space.xs
     },
-    pillText: { fontSize: type.size.caption, fontFamily: f.bold },
+    pillText: { flexShrink: 1, fontSize: type.size.caption, fontFamily: f.bold },
+    pillIcon: { flexShrink: 0 },
     progressTrack: { height: 8, borderRadius: radius.round, backgroundColor: c.control, overflow: "hidden", marginTop: space.sm },
     progressFill: { height: "100%", borderRadius: radius.round },
     navRow: {
@@ -254,7 +256,7 @@ export function Pill({ text, color, background, icon }: { text: string; color: s
   const styles = useStyles();
   return (
     <View style={[styles.pill, { backgroundColor: background }]}>
-      {icon ? <Icon name={icon} size={12} color={color} /> : null}
+      {icon ? <Icon name={icon} size={12} color={color} style={styles.pillIcon} /> : null}
       <Text style={[styles.pillText, { color }]} numberOfLines={1}>
         {text}
       </Text>

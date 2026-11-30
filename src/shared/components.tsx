@@ -3,7 +3,7 @@ export { DangerButton, GhostButton, IconButton, PillButton, PrimaryButton, Secon
 export { AmountCalculatorButton } from "./ui/calculator";
 export { useCommonStyles } from "./ui/common";
 export { FitText } from "./ui/fitText";
-export { AmountField, ChipGroup, DateField, Field, FilterButton, SearchBox, SegmentedControl, SelectButton, SuggestionChips } from "./ui/inputs";
+export { AmountField, ChipGroup, DateField, Field, FilterButton, FocusFrame, SearchBox, SegmentedControl, SelectButton, SuggestionChips, useFieldFocus } from "./ui/inputs";
 export {
   Card,
   Checkbox,
@@ -26,7 +26,7 @@ export {
 } from "./ui/layout";
 export { CategoryIcon, CounterpartyIcon, Metric, MetricGrid, toneColor, TransactionListItem, useAmountStyle, useCategoryColor } from "./ui/ledger";
 export type { MetricTone } from "./ui/ledger";
-export { AppHeader, SpeedDialAction, TabBar, useSpeedDialStyles } from "./ui/navigation";
+export { AppHeader, isMainTab, SpeedDialAction, TabBar, useSpeedDialStyles } from "./ui/navigation";
 export { BottomSheetModal, ConfirmDialog, PageModal } from "./ui/sheets";
 export { Icon } from "./icons/Icon";
 export type { IconName } from "./icons/Icon";
