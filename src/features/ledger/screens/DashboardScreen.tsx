@@ -24,6 +24,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { FrostedFill } from "../../../shared/ui/frosted";
+import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
@@ -139,6 +140,8 @@ export function DashboardScreen({
   const theme = useTheme();
   const { colors, artwork: art } = theme;
   const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
+  // Opened near the top: the charts and Recent wait one frame. Scrolled down: all at once, so the saved offset lands.
+  const belowFoldReady = useAfterFirstFrame(scrollOffset < 200);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [incomeBreakdownOpen, setIncomeBreakdownOpen] = useState(false);
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
@@ -327,28 +330,33 @@ export function DashboardScreen({
         </>
       ) : null}
 
-      <DashboardGraphs
-        trend={cashflowTrend}
-        debts={debts}
-        categories={fullCategorySummary}
-        summary={summary}
-        onOpenCashflow={onOpenCashflow}
-        onOpenCategories={onOpenCategories}
-      />
+      {/* Below the fold: drawn right after the tab's first frame (see useAfterFirstFrame). */}
+      {belowFoldReady ? (
+        <>
+          <DashboardGraphs
+            trend={cashflowTrend}
+            debts={debts}
+            categories={fullCategorySummary}
+            summary={summary}
+            onOpenCashflow={onOpenCashflow}
+            onOpenCategories={onOpenCategories}
+          />
 
-      <SectionHeader title={t("Recent")} actionText={t("All")} actionIcon="list" onAction={onOpenTransactions} />
-      <ListCard>
-        {recent.map((tx) => (
-          <TransactionListItem key={tx.id} tx={tx} onPress={() => onOpenTransaction(tx)} />
-        ))}
-        {recent.length === 0 ? (
-          <EmptyState variant="ledger" title={t("Nothing growing yet")} text={t("Import a CSV or add your first transaction to plant the ledger.")} />
-        ) : null}
-        <Pressable style={styles.viewAll} onPress={onOpenTransactions}>
-          <Text style={styles.viewAllText}>{t("View all transactions")}</Text>
-          <Icon name="chevron-right" size={16} color={colors.accent} />
-        </Pressable>
-      </ListCard>
+          <SectionHeader title={t("Recent")} actionText={t("All")} actionIcon="list" onAction={onOpenTransactions} />
+          <ListCard>
+            {recent.map((tx) => (
+              <TransactionListItem key={tx.id} tx={tx} onPress={() => onOpenTransaction(tx)} />
+            ))}
+            {recent.length === 0 ? (
+              <EmptyState variant="ledger" title={t("Nothing growing yet")} text={t("Import a CSV or add your first transaction to plant the ledger.")} />
+            ) : null}
+            <Pressable style={styles.viewAll} onPress={onOpenTransactions}>
+              <Text style={styles.viewAllText}>{t("View all transactions")}</Text>
+              <Icon name="chevron-right" size={16} color={colors.accent} />
+            </Pressable>
+          </ListCard>
+        </>
+      ) : null}
 
       <BottomSheetModal
         visible={filtersOpen}
