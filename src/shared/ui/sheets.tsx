@@ -249,20 +249,27 @@ export function PageModal({
   const insets = useSafeAreaInsets();
   // Measured, so the focused field is kept above the footer and not only above the keyboard.
   const [footerHeight, setFooterHeight] = useState(0);
+  // The library scrolls only the caret line into view, and only when its own focus and keyboard
+  // events line up; this then makes sure the whole field ends up above the footer.
+  const footerRef = useRef<View>(null);
+  const { scrollRef, trackScroll } = useKeepFocusedFieldVisible(FIELD_KEYBOARD_GAP, footerRef);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={["top", "left", "right"]} style={styles.pageShell}>
         <View style={styles.root}>
           <PageHeader title={title} onClose={onClose} closeLabel={closeLabel} height={sizing.secondaryHeader + 4} Art={art.PageHeaderArt} />
           <KeyboardAwareScrollView
+            ref={scrollRef}
             contentContainerStyle={[styles.pageContent, { paddingBottom: space.modalBottom + insets.bottom }]}
             keyboardShouldPersistTaps="handled"
             bottomOffset={Math.max(0, footerHeight - insets.bottom) + FIELD_KEYBOARD_GAP}
+            onScroll={(event) => trackScroll(event.nativeEvent.contentOffset.y)}
           >
             <ModalDepthProvider>{children}</ModalDepthProvider>
           </KeyboardAwareScrollView>
           {/* Rides on top of the keyboard; its safe-area padding slides under the keyboard. */}
           <KeyboardStickyView
+            ref={footerRef}
             offset={{ opened: insets.bottom }}
             style={[styles.pageFooter, { paddingBottom: space.lg + insets.bottom }]}
             onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
