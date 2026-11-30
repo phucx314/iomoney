@@ -34,6 +34,7 @@ import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
+import { canRemind } from "../../../domain/people";
 import { t } from "../../../i18n";
 
 type DebtStatusFilter = "active" | "completed" | "all";
@@ -80,7 +81,7 @@ const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all"];
 const DIRECTION_OPTIONS: DebtDirectionFilter[] = ["all", "they_owe_me", "i_owe_them"];
 const SORT_OPTIONS: DebtSort[] = ["updatedDesc", "createdDesc", "principalDesc", "remainingDesc", "dueAsc"];
 const VIEW_MODE_OPTIONS: DebtViewMode[] = ["debt", "person"];
-const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "debt", status: "active", direction: "all", sort: "createdDesc" };
+const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "person", status: "active", direction: "all", sort: "createdDesc" };
 
 export function DebtsScreen({
   debts,
@@ -398,8 +399,8 @@ export function DebtsScreen({
                 <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
                 <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? t("They owe you") : t("You owe them")}</Text>
               </View>
-              {selectedPaymentDebt.direction === "they_owe_me" && selectedPaymentDebt.remainingAmount > 0 ? (
-                <IconButton icon="bell" label={`Remind ${selectedPaymentDebt.counterpartyName}`} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
+              {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (
+                <IconButton icon="bell" label={t("Remind {{name}}", { name: selectedPaymentDebt.counterpartyName })} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
               ) : null}
             </View>
             <View>
