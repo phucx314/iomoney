@@ -6,7 +6,9 @@ import {
   defaultReminderTemplate,
   getReminderTemplate,
   matchContact,
+  nameDisambiguators,
   normalizeName,
+  personLabel,
   reminderVariables,
   renderReminder,
   setReminderTemplate
@@ -188,6 +190,8 @@ function ContactImportModal({
   );
   const visible = query.trim() ? rows.filter((row) => normalizeName(row.contact.name).includes(normalizeName(query))) : rows;
   const debtCount = (id: number) => debts.filter((debt) => debt.counterpartyId === id).length;
+  const extras = useMemo(() => nameDisambiguators(people), [people]);
+  const label = (person: Counterparty) => personLabel(person, extras);
   const chosen = Object.entries(ticked).filter(([, target]) => target !== undefined);
 
   const toggle = (contactId: string, defaultTarget: number | null) =>
@@ -209,7 +213,7 @@ function ContactImportModal({
           <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
           <PrimaryButton
             icon="check"
-            text={`Import ${chosen.length}`}
+            text={t("Import {{count}}", { count: chosen.length })}
             disabled={busy || chosen.length === 0}
             onPress={() => onImport(chosen.map(([id, targetId]) => ({ contact: contacts.find((contact) => contact.id === id)!, targetId: targetId ?? null })))}
           />
@@ -222,12 +226,16 @@ function ContactImportModal({
         {visible.slice(0, 300).map(({ contact, match }) => {
           const target = ticked[contact.id];
           const isTicked = target !== undefined;
-          const defaultTarget = match.status === "sure" ? match.counterparty.id : match.status === "new" ? null : match.candidates[0].id;
+          // Same name but another phone: most likely someone else, so a new person unless the user picks.
+          const defaultTarget =
+            match.status === "sure" ? match.counterparty.id : match.status === "new" || (match.status === "suggest" && match.differentPhone) ? null : match.candidates[0].id;
           const status =
             match.status === "sure"
-              ? t("Matches {{name}} ({{count}} debts)", { name: match.counterparty.name, count: debtCount(match.counterparty.id) })
+              ? t("Matches {{name}} ({{count}} debts)", { name: label(match.counterparty), count: debtCount(match.counterparty.id) })
+              : match.status === "suggest" && match.differentPhone
+                ? t("Same name as {{name}}, other phone: added as a new person", { name: label(match.candidates[0]) })
               : match.status === "suggest"
-                ? t("Maybe {{names}}?", { names: match.candidates.map((item) => item.name).join(" / ") })
+                ? t("Maybe {{names}}?", { names: match.candidates.map(label).join(" / ") })
                 : match.status === "choose"
                   ? t("Several people with this name: choose one")
                   : t("New person");
@@ -250,7 +258,10 @@ function ContactImportModal({
                   options={[...match.candidates.map((item) => item.id), -1]}
                   value={target ?? -1}
                   onChange={(id) => setTicked((current) => ({ ...current, [contact.id]: id === -1 ? null : id }))}
-                  label={(id) => (id === -1 ? t("New person") : match.candidates.find((item) => item.id === id)?.name ?? "")}
+                  label={(id) => {
+                    const candidate = match.candidates.find((item) => item.id === id);
+                    return id === -1 || !candidate ? t("New person") : label(candidate);
+                  }}
                 />
               ) : null}
             </View>

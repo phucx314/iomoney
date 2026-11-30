@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
+import { nameDisambiguators, personLabel } from "../../../domain/people";
 import { Counterparty, DebtDirection, DebtDraft, DebtKind, DebtSummary } from "../../../domain/types";
 import {
   AmountField,
@@ -124,6 +125,9 @@ export function DebtEditorModal({
     for (const person of counterparties) if (!seen.has(person.id)) ordered.push(person);
     return ordered;
   }, [counterparties, debts]);
+  // "Minh · …286" vs "Minh · …517": chips are told apart and picked by id, never by name.
+  const extras = useMemo(() => nameDisambiguators(counterparties), [counterparties]);
+  const label = (person: Counterparty) => personLabel(person, extras);
 
   if (!draft) return null;
   const selected = draft.counterpartyId ? counterparties.find((item) => item.id === draft.counterpartyId) ?? null : null;
@@ -215,11 +219,15 @@ export function DebtEditorModal({
           </Pressable>
         </View>
         {matches.length > 0 ? (
-          <SuggestionChips items={matches.map((item) => item.name)} icon="person" onPick={(name) => choosePerson(matches.find((item) => item.name === name)!)} />
+          <SuggestionChips items={matches.map(label)} icon="person" onPick={(text) => choosePerson(matches.find((item) => label(item) === text)!)} />
         ) : !draft.counterpartyId && recentChips.length > 0 && !personQuery.trim() ? (
-          <ChipGroup options={recentChips.map((item) => item.id)} value={null} onChange={(id) => choosePerson(recentChips.find((item) => item.id === id)!)} label={(id) => recentChips.find((item) => item.id === id)?.name ?? ""} />
+          <ChipGroup options={recentChips.map((item) => item.id)} value={null} onChange={(id) => choosePerson(recentChips.find((item) => item.id === id)!)} label={(id) => {
+              const person = recentChips.find((item) => item.id === id);
+              return person ? label(person) : "";
+            }} />
         ) : null}
-        {!draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>New person: {draft.newCounterpartyName.trim()}</Text> : null}
+        {!draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
+        {selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
 
         <SegmentedControl
           title={t("Which way")}

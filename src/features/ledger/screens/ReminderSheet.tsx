@@ -12,6 +12,8 @@ import { t } from "../../../i18n";
 
 type ReminderSheetProps = {
   person: Counterparty | null;
+  /** The person's name as shown in lists ("Minh · …286" when two people share the name). */
+  displayName?: string;
   debts: DebtSummary[];
   onClose: () => void;
   /** After the SMS app opened / the message was shared or copied. */
@@ -26,7 +28,7 @@ type ReminderSheetProps = {
  * and the user sends it themselves; it can also go through any other app (Zalo,
  * Messenger...) or be copied.
  */
-export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneFromContacts, onSavePhone, notify }: ReminderSheetProps) {
+export function ReminderSheet({ person, displayName, debts, onClose, onReminded, onPickPhoneFromContacts, onSavePhone, notify }: ReminderSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -50,7 +52,22 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
   }, [person?.id]);
 
   if (!person) return null;
+  // `debts` are all of this person's debts, so this is the real net (see canRemind).
   const { net } = netOwedBy(debts);
+  const name = displayName ?? person.name;
+  if (net <= 0) {
+    // Nothing to ask for: they do not owe the user more than the user owes them.
+    return (
+      <BottomSheetModal visible title={t("Remind {{name}}", { name })} onClose={onClose}>
+        <Text style={common.body}>
+          {net < 0
+            ? t("You owe {{name}} {{amount}} overall, so there is nothing to remind them about.", { name, amount: formatVnd(-net) })
+            : t("{{name}} does not owe you anything right now.", { name })}
+        </Text>
+        <SecondaryButton icon="close" text={t("Close")} onPress={onClose} />
+      </BottomSheetModal>
+    );
+  }
 
   const sendSms = async () => {
     try {
@@ -71,7 +88,7 @@ export function ReminderSheet({ person, debts, onClose, onReminded, onPickPhoneF
   };
 
   return (
-    <BottomSheetModal visible title={`Remind ${person.name}`} onClose={onClose}>
+    <BottomSheetModal visible title={t("Remind {{name}}", { name })} onClose={onClose}>
       <Text style={common.rowMeta}>
         {person.phone ? t("To {{phone}}", { phone: person.phone }) : t("No phone number yet")} · {t("owes you {{amount}}", { amount: formatVnd(net) })}
       </Text>
