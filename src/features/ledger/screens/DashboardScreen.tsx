@@ -50,6 +50,8 @@ type DashboardScreenProps = {
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
+  /** Off: the "Debt cashflow in this period" block is hidden (Settings > Show debt cashflow). */
+  showDebtCashflow: boolean;
   /** The daily backup keeps failing (or has not worked for a week). */
   backupUnhealthy: boolean;
   onOpenBackup: () => void;
@@ -126,6 +128,7 @@ export function DashboardScreen({
   onOpenCategories,
   reviewCount,
   onOpenReview,
+  showDebtCashflow,
   backupUnhealthy,
   onOpenBackup,
   scrollOffset,
@@ -314,7 +317,7 @@ export function DashboardScreen({
           </MetricGrid>
         </>
       ) : null}
-      {(summary?.debtCashIn ?? 0) > 0 || (summary?.debtCashOut ?? 0) > 0 ? (
+      {showDebtCashflow && ((summary?.debtCashIn ?? 0) > 0 || (summary?.debtCashOut ?? 0) > 0) ? (
         <>
           <Text style={styles.debtFlowTitle}>{t("Debt cashflow in this period (not in income / expense)")}</Text>
           <MetricGrid>

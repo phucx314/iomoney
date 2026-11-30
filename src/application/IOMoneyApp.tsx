@@ -153,6 +153,9 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 
+/** Settings key: "0" hides the debt money in / out blocks on Home and Reports; anything else shows them. */
+const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
+
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -160,6 +163,8 @@ export function IOMoneyApp() {
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<number[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [displayName, setDisplayName] = useState("");
+  // Settings > Show debt cashflow. On unless the user turned it off.
+  const [showDebtCashflow, setShowDebtCashflow] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
   const [avatarDraft, setAvatarDraft] = useState("");
@@ -325,9 +330,10 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings")])
-      .then(([savedDisplayName, savedSmartParserSettings]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow]) => {
         setDisplayName(savedDisplayName ?? "");
+        setShowDebtCashflow(savedShowDebtCashflow !== "0");
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
       .catch((error) => {
@@ -520,6 +526,15 @@ export function IOMoneyApp() {
       await setLanguage(next);
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Language save failed"));
+    }
+  };
+
+  const updateShowDebtCashflow = async (show: boolean) => {
+    setShowDebtCashflow(show);
+    try {
+      await setSetting(SHOW_DEBT_CASHFLOW_SETTING, show ? "1" : "0");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Change failed"));
     }
   };
 
@@ -1821,6 +1836,7 @@ export function IOMoneyApp() {
           onOpenCategories={() => openCategoriesForPeriod(dashboardPeriod, "dashboard")}
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
+          showDebtCashflow={showDebtCashflow}
           backupUnhealthy={backupUnhealthy}
           onOpenBackup={() => setTab("backup")}
           scrollOffset={scrollOffsets.current.dashboard}
@@ -1879,6 +1895,7 @@ export function IOMoneyApp() {
           onBack={() => setTab("settings")}
           onOpenCashflow={() => setTab("cashflow")}
           onOpenCategories={() => openCategoriesForPeriod({ mode: "month", month: "all" }, "reports")}
+          showDebtCashflow={showDebtCashflow}
           scrollOffset={scrollOffsets.current.reports}
           onScrollOffsetChange={(offset) => saveScrollOffset("reports", offset)}
         />
@@ -2034,6 +2051,8 @@ export function IOMoneyApp() {
           onThemeModeChange={updateThemeMode}
           onThemeChange={updateThemeId}
           onLanguageChange={updateLanguage}
+          showDebtCashflow={showDebtCashflow}
+          onShowDebtCashflowChange={updateShowDebtCashflow}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
           onOpenSmartNotes={() => setTab("smartNotes")}

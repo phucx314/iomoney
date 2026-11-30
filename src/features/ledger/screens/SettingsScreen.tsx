@@ -40,6 +40,9 @@ type SettingsScreenProps = {
   onThemeModeChange: (mode: ThemeModePreference) => void;
   onThemeChange: (id: string) => void;
   onLanguageChange: (language: Language) => void;
+  /** Debt money in / out blocks on Home and Reports. Who owes whom is always shown. */
+  showDebtCashflow: boolean;
+  onShowDebtCashflowChange: (show: boolean) => void;
   onOpenPlanning: () => void;
   onOpenReports: () => void;
   onOpenSmartNotes: () => void;
@@ -99,6 +102,7 @@ const useStyles = makeStyles((t) => {
     modeTileActive: { borderColor: c.accent, backgroundColor: c.selection },
     modeLabel: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
     modeLabelActive: { color: c.accent },
+    toggleDivider: { marginTop: space.xs, paddingTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
     languageLabel: { marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider }
   };
 });
@@ -115,6 +119,8 @@ export function SettingsScreen({
   onThemeModeChange,
   onThemeChange,
   onLanguageChange,
+  showDebtCashflow,
+  onShowDebtCashflowChange,
   onOpenPlanning,
   onOpenReports,
   onOpenSmartNotes,
@@ -225,6 +231,21 @@ export function SettingsScreen({
             onValueChange={(enabled) => {
               setBlurEnabled(enabled).catch(() => undefined);
             }}
+            trackColor={{ false: colors.controlStrong, true: colors.accent }}
+            thumbColor={colors.surfaceRaised}
+            ios_backgroundColor={colors.controlStrong}
+          />
+        </View>
+        <View style={[styles.appearanceRow, styles.toggleDivider]}>
+          <View style={common.flex}>
+            <Text style={styles.rowValue}>{t("Show debt cashflow")}</Text>
+            <Text style={common.rowMeta}>
+              {showDebtCashflow ? t("Debt money in and out on Home and Reports") : t("Off: Home and Reports only show who owes whom")}
+            </Text>
+          </View>
+          <Switch
+            value={showDebtCashflow}
+            onValueChange={onShowDebtCashflowChange}
             trackColor={{ false: colors.controlStrong, true: colors.accent }}
             thumbColor={colors.surfaceRaised}
             ios_backgroundColor={colors.controlStrong}

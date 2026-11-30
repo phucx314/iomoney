@@ -25,6 +25,8 @@ type ReportsScreenProps = {
   onBack: () => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
+  /** Off: the "Debt cashflow" section is hidden (Settings > Show debt cashflow). */
+  showDebtCashflow: boolean;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -42,7 +44,17 @@ const useStyles = makeStyles((t) => {
   };
 });
 
-export function ReportsScreen({ overview, trend, categories, onBack, onOpenCashflow, onOpenCategories, scrollOffset, onScrollOffsetChange }: ReportsScreenProps) {
+export function ReportsScreen({
+  overview,
+  trend,
+  categories,
+  onBack,
+  onOpenCashflow,
+  onOpenCategories,
+  showDebtCashflow,
+  scrollOffset,
+  onScrollOffsetChange
+}: ReportsScreenProps) {
   const common = useCommonStyles();
   const { colors } = useTheme();
   const expenseCategories = categories.filter((item) => item.flow === "expense").slice(0, 5);
@@ -62,11 +74,15 @@ export function ReportsScreen({ overview, trend, categories, onBack, onOpenCashf
           <Metric label={t("Avg. net / month")} value={Math.round(averageNet)} icon="chart-bar" tone={averageNet >= 0 ? "income" : "expense"} />
         </MetricGrid>
 
-        <SectionHeader title={t("Debt cashflow")} subtitle={t("Lending, borrowing and repayments. Kept out of cash in and cash out.")} />
-        <MetricGrid>
-          <Metric label={t("Debt money in")} value={overview?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
-          <Metric label={t("Debt money out")} value={-(overview?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
-        </MetricGrid>
+        {showDebtCashflow ? (
+          <>
+            <SectionHeader title={t("Debt cashflow")} subtitle={t("Lending, borrowing and repayments. Kept out of cash in and cash out.")} />
+            <MetricGrid>
+              <Metric label={t("Debt money in")} value={overview?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
+              <Metric label={t("Debt money out")} value={-(overview?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+            </MetricGrid>
+          </>
+        ) : null}
 
         <SectionHeader title={t("Cashflow")} />
         <Pressable onPress={onOpenCashflow}>
