@@ -36,7 +36,8 @@ type LedgerListProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
-export function LedgerList({
+/** Memoized: typing in the search box or opening the filter sheet does not redraw the list. */
+export const LedgerList = memo(function LedgerList({
   transactions,
   selectedIds,
   busy,
@@ -181,7 +182,7 @@ export function LedgerList({
       </AnimatedPressable>
     </View>
   );
-}
+});
 
 const MemoTransactionListItem = memo(function MemoTransactionListItem({
   tx,

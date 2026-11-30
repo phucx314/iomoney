@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
@@ -10,7 +10,7 @@ import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
 import { LedgerScopeSwitch } from "../components/LedgerScopeSwitch";
 import { sortLabel, TransactionFilterSheet } from "../components/TransactionFilterSheet";
-import { t, tk } from "../../../i18n";
+import { i18n, t, tk } from "../../../i18n";
 
 const LEDGER_SECTION_TITLE: Record<TransactionFilter["scope"], string> = {
   all: tk("All transactions"),
@@ -118,6 +118,25 @@ export function TransactionsScreen({
     return () => clearTimeout(timeout);
   }, [filter, searchText, setFilter]);
 
+  // Built only when what it shows changes: typing in the search box or opening the
+  // filter sheet then leaves the (memoized) list alone.
+  const listHeader = useMemo(
+    () => (
+      <>
+        <View style={styles.summaryRow}>
+          <SummaryTile label={debtScope ? t("Debt out") : t("Cash out")} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
+          <SummaryTile label={debtScope ? t("Debt in") : t("Cash in")} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
+        </View>
+        <SectionHeader
+          title={t(LEDGER_SECTION_TITLE[filter.scope])}
+          subtitle={`${t("{{count}} records", { count: ledgerSummary.count })} / ${periodSummary}`}
+        />
+      </>
+    ),
+    // The language too: labels are translated at render time.
+    [debtScope, filter.scope, inColor, ledgerSummary, outColor, periodSummary, styles, i18n.language]
+  );
+
   return (
     <View style={common.content}>
       <View style={styles.panel}>
@@ -154,18 +173,7 @@ export function TransactionsScreen({
         scrollOffset={scrollOffset}
         totalCount={ledgerSummary.count}
         onLoadMore={onLoadMore}
-        header={
-          <>
-            <View style={styles.summaryRow}>
-              <SummaryTile label={debtScope ? t("Debt out") : t("Cash out")} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
-              <SummaryTile label={debtScope ? t("Debt in") : t("Cash in")} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
-            </View>
-            <SectionHeader
-              title={t(LEDGER_SECTION_TITLE[filter.scope])}
-              subtitle={`${t("{{count}} records", { count: ledgerSummary.count })} / ${periodSummary}`}
-            />
-          </>
-        }
+        header={listHeader}
         onOpenTransaction={onOpenTransaction}
         onToggleSelection={onToggleSelection}
         onScrollOffsetChange={onScrollOffsetChange}
