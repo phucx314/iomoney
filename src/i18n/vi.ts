@@ -623,6 +623,7 @@ export const vi: Record<string, string> = {
   "Settle with {{name}}": "Tất toán với {{name}}",
   Remind: "Nhắc",
   "Remind {{name}}": "Nhắc {{name}}",
+  "About {{name}}": "Thông tin về {{name}}",
   "Settle all": "Tất toán",
   "Show debts": "Hiện các khoản nợ",
   "Hide debts": "Ẩn các khoản nợ",

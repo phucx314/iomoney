@@ -34,7 +34,7 @@ import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
-import { canRemind } from "../../../domain/people";
+import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
 import { t } from "../../../i18n";
 import type { IconName } from "../../../shared/icons/Icon";
 
@@ -130,6 +130,21 @@ export function DebtsScreen({
   const selectionMode = selectedDebtIds.length > 0;
   const selectedPaymentDebt = paymentDraft ? debts.find((debt) => debt.id === paymentDraft.debtId) : null;
   const peopleById = useMemo(() => new Map(counterparties.map((person) => [person.id, person])), [counterparties]);
+  // "Minh · …286" when two people share a name (domain/people.ts).
+  const nameExtras = useMemo(() => nameDisambiguators(counterparties), [counterparties]);
+  const nameOf = (counterpartyId: number, fallback: string) => {
+    const person = peopleById.get(counterpartyId);
+    return person ? personLabel(person, nameExtras) : fallback;
+  };
+  // Every open debt per person, whatever the filters show: settle-all and reminders use these.
+  const openDebtsByPerson = useMemo(() => {
+    const map = new Map<number, DebtSummary[]>();
+    for (const debt of debts) {
+      if (debt.deletedAt || debt.remainingAmount <= 0) continue;
+      map.set(debt.counterpartyId, [...(map.get(debt.counterpartyId) ?? []), debt]);
+    }
+    return map;
+  }, [debts]);
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -337,6 +352,9 @@ export function DebtsScreen({
                   onQuickSettle={onQuickSettle}
                   onAddDebtForPerson={onAddDebtForPerson}
                   person={peopleById.get(group.debts[0].counterpartyId)}
+                  displayName={nameOf(group.debts[0].counterpartyId, group.counterpartyName)}
+                  remindable={canRemind(group.debts[0].counterpartyId, debts)}
+                  allOpenDebts={openDebtsByPerson.get(group.debts[0].counterpartyId) ?? []}
                   onOpenPerson={onOpenPerson}
                   onRemindPerson={onRemindPerson}
                   peopleById={peopleById}
@@ -360,9 +378,10 @@ export function DebtsScreen({
                     if (selectionMode) toggleDebtSelection(debt.id);
                     else onOpenPayment(debt);
                   }}
-                  onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
+                  onQuickSettle={() => onQuickSettle([debt], nameOf(debt.counterpartyId, debt.counterpartyName))}
                   onPartialPayment={() => onOpenPayment(debt)}
                   photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
+                  displayName={nameOf(debt.counterpartyId, debt.counterpartyName)}
                 />
               ))}
         </ListCard>
@@ -397,11 +416,11 @@ export function DebtsScreen({
                 name={selectedPaymentDebt.counterpartyName}
               />
               <View style={common.flex}>
-                <Text style={styles.detailTitle}>{selectedPaymentDebt.counterpartyName}</Text>
+                <Text style={styles.detailTitle}>{nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName)}</Text>
                 <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? t("They owe you") : t("You owe them")}</Text>
               </View>
               {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (
-                <IconButton icon="bell" label={t("Remind {{name}}", { name: selectedPaymentDebt.counterpartyName })} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
+                <IconButton icon="bell" label={t("Remind {{name}}", { name: nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName) })} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
               ) : null}
             </View>
             <View>
@@ -467,9 +486,12 @@ function DebtRow({
   nested,
   onQuickSettle,
   onPartialPayment,
-  photoUri
+  photoUri,
+  displayName
 }: {
   photoUri?: string | null;
+  /** The person's name as listed ("Minh · …286" for same-name people). */
+  displayName?: string;
   debt: DebtSummary;
   last: boolean;
   selected: boolean;
@@ -500,7 +522,7 @@ function DebtRow({
         {selectionMode ? <SelectionMark selected={selected} /> : null}
         <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} photoUri={photoUri} name={debt.counterpartyName} />
         <View style={common.flex}>
-          <RowHeader name={debt.counterpartyName} amount={formatVnd(debt.remainingAmount)} color={tone} />
+          <RowHeader name={displayName ?? debt.counterpartyName} amount={formatVnd(debt.remainingAmount)} color={tone} />
           <Text style={styles.rowMeta} numberOfLines={2}>
             {metaParts.join(" / ")}
           </Text>
@@ -559,9 +581,18 @@ function CounterpartyDebtGroupRow({
   person,
   onOpenPerson,
   onRemindPerson,
-  peopleById
+  peopleById,
+  displayName,
+  remindable,
+  allOpenDebts
 }: {
   person?: Counterparty;
+  /** The person's name as listed ("Minh · …286" for same-name people). */
+  displayName: string;
+  /** canRemind over ALL the person's debts (the group may be filtered). */
+  remindable: boolean;
+  /** Every open debt of the person, for settle-all (the group may be filtered). */
+  allOpenDebts: DebtSummary[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
   peopleById: Map<number, Counterparty>;
@@ -584,7 +615,7 @@ function CounterpartyDebtGroupRow({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
-  const openDebts = group.debts.filter((debt) => debt.remainingAmount > 0);
+  const openDebts = allOpenDebts;
   const allSelected = group.debts.every((debt) => selectedDebtSet.has(debt.id));
   const someSelected = group.debts.some((debt) => selectedDebtSet.has(debt.id));
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
@@ -607,7 +638,7 @@ function CounterpartyDebtGroupRow({
         <View style={styles.groupTop}>
           {selectionMode ? <SelectionMark selected={allSelected} /> : null}
           <Pressable
-            accessibilityLabel={`About ${group.counterpartyName}`}
+            accessibilityLabel={t("About {{name}}", { name: displayName })}
             onPress={(event) => {
               event.stopPropagation();
               onOpenPerson(group.debts[0].counterpartyId);
@@ -616,7 +647,7 @@ function CounterpartyDebtGroupRow({
             <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
           </Pressable>
           <View style={common.flex}>
-            <RowHeader name={group.counterpartyName} amount={formatVnd(group.net)} color={netTone} />
+            <RowHeader name={displayName} amount={formatVnd(group.net)} color={netTone} />
             <Text style={styles.rowMeta} numberOfLines={2}>
               {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
             </Text>
@@ -636,12 +667,12 @@ function CounterpartyDebtGroupRow({
         {/* Actions get their own line under the text, so they never take width from the name. */}
         {!selectionMode ? (
           <View style={[styles.actionRow, styles.groupActions]}>
-            {group.net > 0 ? (
+            {remindable ? (
               <ActionPill
                 icon="bell"
                 text={t("Remind")}
                 color={colors.accent}
-                accessibilityLabel={t("Remind {{name}}", { name: group.counterpartyName })}
+                accessibilityLabel={t("Remind {{name}}", { name: displayName })}
                 onPress={() => onRemindPerson(group.debts[0].counterpartyId)}
               />
             ) : null}
@@ -650,14 +681,14 @@ function CounterpartyDebtGroupRow({
                 icon="check-done"
                 text={settleAllLabel(openDebts)}
                 color={netTone}
-                accessibilityLabel={t("Settle with {{name}}", { name: group.counterpartyName })}
-                onPress={() => onQuickSettle(openDebts, group.counterpartyName)}
+                accessibilityLabel={t("Settle with {{name}}", { name: displayName })}
+                onPress={() => onQuickSettle(openDebts, displayName)}
               />
             ) : null}
             <ActionPill
               icon="add"
               color={colors.accent}
-              accessibilityLabel={t("New debt with {{name}}", { name: group.counterpartyName })}
+              accessibilityLabel={t("New debt with {{name}}", { name: displayName })}
               onPress={() => onAddDebtForPerson(group.debts[0].counterpartyId)}
             />
           </View>
@@ -682,9 +713,10 @@ function CounterpartyDebtGroupRow({
                 if (selectionMode) onDebtLongPress(debt.id);
                 else onDebtPress(debt);
               }}
-              onQuickSettle={() => onQuickSettle([debt], debt.counterpartyName)}
+              onQuickSettle={() => onQuickSettle([debt], displayName)}
               onPartialPayment={() => onDebtPress(debt)}
               photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
+              displayName={displayName}
             />
           ))}
         </View>
