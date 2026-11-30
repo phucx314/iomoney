@@ -138,13 +138,24 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
               onKeep={() => {
                 const reviews = state.legacyDebts;
                 const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
+                // Debts whose marked repayments count as spending again (see keepAsBeforeAnswer).
+                const spending = reviews.filter((item) => item.keepAsBefore === "deferred");
+                const spendingTotal = spending.reduce((sum, item) => sum + item.ledgerPaymentTotal, 0);
                 requestConfirmation({
                   title: t("Keep all {{count}} old debts as before?", { count: reviews.length }),
                   message: [
-                    t("Keep all {{count}} old debts ({{total}}) exactly as the old version had them?", { count: reviews.length, total: formatVnd(total) }),
-                    t("Nothing in your ledger or reports changes. Payments you didn't mark as transactions stay out of the ledger."),
+                    t("Keep all {{count}} old debts ({{total}}) counted the way the old version counted them?", { count: reviews.length, total: formatVnd(total) }),
+                    spending.length > 0
+                      ? t(
+                          "{{count}} debts you owed have repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening rows of these debts go to Trash.",
+                          { count: spending.length, total: formatVnd(spendingTotal) }
+                        )
+                      : "",
+                    t("The other debts stay as they are. Payments you didn't mark as transactions stay out of the ledger, so spending you recorded yourself is not counted twice."),
                     t("Undo brings these questions back.")
-                  ].join(" "),
+                  ]
+                    .filter(Boolean)
+                    .join(" "),
                   confirmText: t("Keep as before"),
                   cancelText: t("Cancel"),
                   confirmIcon: "check-done",
@@ -673,7 +684,7 @@ function KeepAsBeforeCard({ reviews, busy, onKeep }: { reviews: LegacyDebtReview
         <Text style={common.rowMeta}>{t("{{count}} old debts, {{total}} in total.", { count: reviews.length, total: formatVnd(total) })}</Text>
       </View>
       <Text style={common.hint}>
-        {t("Not sure? Keep everything as it was: nothing in your ledger or reports changes. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.")}
+        {t("Not sure? Keep your numbers as the old version counted them: repayments you marked as transactions count as spending again, payments you didn't mark stay out. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.")}
       </Text>
       <PrimaryButton icon="check-done" text={t("Keep as before")} disabled={busy} onPress={onKeep} />
       <Text style={common.hint}>{t("Or answer each debt below.")}</Text>

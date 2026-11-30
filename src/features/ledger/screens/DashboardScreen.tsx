@@ -275,7 +275,7 @@ export function DashboardScreen({
               />
             </Pressable>
           </View>
-          <Text style={styles.records}>{summary?.count ?? 0} records in this period</Text>
+          <Text style={styles.records}>{t("{{count}} records in this period", { count: summary?.count ?? 0 })}</Text>
         </LinearGradient>
       </View>
 

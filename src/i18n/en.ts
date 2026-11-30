@@ -54,7 +54,10 @@ export const en: Record<string, string> = {
   "Answered {{count}} old debts_one": "Answered {{count}} old debt",
   "Kept {{count}} old debts as before_one": "Kept {{count}} old debt as before",
   "Keep all {{count}} old debts as before?_one": "Keep {{count}} old debt as before?",
-  "Keep all {{count}} old debts ({{total}}) exactly as the old version had them?_one": "Keep {{count}} old debt ({{total}}) exactly as the old version had it?",
+  "Keep all {{count}} old debts ({{total}}) counted the way the old version counted them?_one": "Keep {{count}} old debt ({{total}}) counted the way the old version counted it?",
+  "{{count}} debts you owed have repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening rows of these debts go to Trash._one":
+    "{{count}} debt you owed has repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening row of this debt goes to Trash.",
+  "{{count}} records in this period_one": "{{count}} record in this period",
   "Kept {{count}} old debts as before._one": "Kept {{count}} old debt as before.",
   "{{count}} old debts, {{total}} in total._one": "{{count}} old debt, {{total}} in total.",
   "Answer {{count}} old debts?_one": "Answer {{count}} old debt?",

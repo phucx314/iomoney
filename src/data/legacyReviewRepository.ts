@@ -40,6 +40,10 @@ export type LegacyDebtReview = {
   legacyPayments: DebtPayment[];
   /** Payments that already have a ledger row: they follow the answer on their own. */
   ledgerPaymentCount: number;
+  /** Sum of those payments (marked as transactions in the old version). */
+  ledgerPaymentTotal: number;
+  /** What "Keep everything as before" does with this card (see keepAsBeforeAnswer). */
+  keepAsBefore: "cash" | "deferred";
 };
 
 /** How a card is answered. `addPaymentIds`: legacy payments of that debt to put into the ledger. */
@@ -117,13 +121,16 @@ async function listLegacyDebtReviews(): Promise<LegacyDebtReview[]> {
     }
     const legacyPayments = await listLegacyPaymentsInside(db, debtId);
     const remaining = Math.max(0, debt.remainingAmount);
+    const ledger = await ledgerPaymentRowsInside(db, debtId);
     reviews.push({
       itemId: item.id,
       debt,
       fullyPaid: remaining <= 0.000001,
       remaining,
       legacyPayments,
-      ledgerPaymentCount: Math.max(0, debt.paymentCount - legacyPayments.length)
+      ledgerPaymentCount: ledger.length,
+      ledgerPaymentTotal: ledger.reduce((sum, row) => sum + Math.abs(row.amount), 0),
+      keepAsBefore: keepAsBeforeAnswer(debt.direction, ledger.length)
     });
   }
   return [...reviews.filter((review) => !review.fullyPaid), ...reviews.filter((review) => review.fullyPaid)];
@@ -175,16 +182,53 @@ export async function resolveLegacyDebts(
 }
 
 /**
- * "Keep everything as before": every open old-debt card is answered "money moved" and no old
- * payment is added, so the ledger, balances and reports stay exactly as the old version had
- * them (payments marked as transactions back then keep their row, the others stay out).
- * One Undo entry brings all the questions back.
+ * The answer that gives the numbers the old version showed. The old app counted a repayment
+ * the user marked as a transaction (report group "debt_payment") as an expense, and counted
+ * neither lending, borrowing nor repayments received. So:
+ * - money I owed with at least one repayment in the ledger: "pay later", which turns those
+ *   rows into expense again (the opening row goes to Trash);
+ * - everything else: "money moved", nothing changes.
+ * Old payments that were not marked as transactions stay out of the ledger either way.
+ */
+export function keepAsBeforeAnswer(direction: DebtSummary["direction"], ledgerPaymentCount: number): "cash" | "deferred" {
+  return direction === "i_owe_them" && ledgerPaymentCount > 0 ? "deferred" : "cash";
+}
+
+/** Live ledger rows of a debt's payments, oldest first. */
+async function ledgerPaymentRowsInside(db: Awaited<ReturnType<typeof database>>, debtId: number) {
+  return db.getAllAsync<{ id: number; amount: number; category: string }>(
+    `SELECT t.id, t.amount, t.category FROM transactions t
+     JOIN debt_payments p ON p.id = t.debt_payment_id
+     WHERE p.debt_id = ? AND p.deleted_at IS NULL AND t.deleted_at IS NULL
+     ORDER BY t.id`,
+    [debtId]
+  );
+}
+
+/**
+ * "Keep everything as before": answers every given old-debt card so that income and expense
+ * come out as the old version counted them (keepAsBeforeAnswer). A debt that becomes "pay
+ * later" keeps the category its repayment rows already had (e.g. "Debt - payment").
+ * All or nothing, one Undo entry that brings all the questions back.
  */
 export async function keepLegacyDebtsAsBefore(itemIds: number[]): Promise<number> {
-  return resolveLegacyDebts(itemIds, "cash", {
-    addLegacyPayments: false,
-    undoLabel: t("Kept {{count}} old debts as before", { count: new Set(itemIds).size })
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return 0;
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const snapshots: DebtUndoSnapshot[] = [];
+    for (const itemId of ids) {
+      const debtId = await reviewDebtIdInside(db, itemId);
+      const debt = await db.getFirstAsync<{ direction: DebtSummary["direction"] }>("SELECT direction FROM debts WHERE id = ?", [debtId]);
+      const rows = await ledgerPaymentRowsInside(db, debtId);
+      const answer = keepAsBeforeAnswer(debt?.direction ?? "they_owe_me", rows.length);
+      const category = rows.find((row) => row.category?.trim())?.category.trim() || "Debt - payment";
+      snapshots.push(await resolveLegacyDebtInside(db, itemId, { answer, category: answer === "deferred" ? category : undefined, addPaymentIds: [] }, now));
+    }
+    await recordDebtSnapshotsUndoInside(db, snapshots, t("Kept {{count}} old debts as before", { count: snapshots.length }));
   });
+  return ids.length;
 }
 
 async function reviewDebtIdInside(db: Awaited<ReturnType<typeof database>>, itemId: number) {

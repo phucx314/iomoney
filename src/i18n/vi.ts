@@ -1005,16 +1005,19 @@ export const vi: Record<string, string> = {
   // ---------- Review old data: keep everything as before ----------
   "Kept {{count}} old debts as before": "Giữ nguyên {{count}} khoản nợ cũ như trước",
   "Keep all {{count}} old debts as before?": "Giữ nguyên cả {{count}} khoản nợ cũ như trước?",
-  "Keep all {{count}} old debts ({{total}}) exactly as the old version had them?": "Giữ cả {{count}} khoản nợ cũ ({{total}}) đúng như phiên bản cũ?",
-  "Nothing in your ledger or reports changes. Payments you didn't mark as transactions stay out of the ledger.":
-    "Sổ và báo cáo không thay đổi gì. Những lần trả bạn không đánh dấu là giao dịch vẫn nằm ngoài sổ.",
+  "Keep all {{count}} old debts ({{total}}) counted the way the old version counted them?": "Giữ cả {{count}} khoản nợ cũ ({{total}}) và tính đúng như phiên bản cũ?",
+  "{{count}} debts you owed have repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening rows of these debts go to Trash.":
+    "{{count}} khoản bạn nợ có lần trả bạn đã đánh dấu là giao dịch ({{total}}). Các lần trả đó lại được tính là chi tiêu như phiên bản cũ, và dòng mở của các khoản nợ này vào Thùng rác.",
+  "The other debts stay as they are. Payments you didn't mark as transactions stay out of the ledger, so spending you recorded yourself is not counted twice.":
+    "Các khoản còn lại giữ nguyên. Những lần trả bạn không đánh dấu là giao dịch vẫn nằm ngoài sổ, nên khoản chi bạn đã tự ghi không bị tính hai lần.",
   "Undo brings these questions back.": "Hoàn tác sẽ đưa các câu hỏi này trở lại.",
   "Keep as before": "Giữ như cũ",
   "Kept {{count}} old debts as before.": "Đã giữ nguyên {{count}} khoản nợ cũ như trước.",
   "Keep everything as before": "Giữ nguyên mọi thứ như cũ",
   "{{count}} old debts, {{total}} in total.": "{{count}} khoản nợ cũ, tổng {{total}}.",
-  "Not sure? Keep everything as it was: nothing in your ledger or reports changes. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.":
-    "Không chắc? Cứ giữ mọi thứ như cũ: sổ và báo cáo không thay đổi gì. Sau này bạn vẫn có thể thêm từng lần trả cũ vào sổ ở tab Nợ, hoặc dùng Hoàn tác để hỏi lại.",
+  "Not sure? Keep your numbers as the old version counted them: repayments you marked as transactions count as spending again, payments you didn't mark stay out. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.":
+    "Không chắc? Cứ giữ số liệu như phiên bản cũ đã tính: lần trả bạn đã đánh dấu là giao dịch lại được tính là chi tiêu, lần trả không đánh dấu vẫn nằm ngoài sổ. Sau này bạn vẫn có thể thêm từng lần trả cũ vào sổ ở tab Nợ, hoặc dùng Hoàn tác để hỏi lại.",
+  "{{count}} records in this period": "{{count}} bản ghi trong kỳ này",
   "Or answer each debt below.": "Hoặc trả lời từng khoản bên dưới.",
 
   // ---------- Review old data: old debt cards ----------
