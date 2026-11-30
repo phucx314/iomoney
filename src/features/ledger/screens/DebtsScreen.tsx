@@ -35,6 +35,7 @@ import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { t } from "../../../i18n";
+import type { IconName } from "../../../shared/icons/Icon";
 
 type DebtStatusFilter = "active" | "completed" | "all";
 type DebtDirectionFilter = "all" | DebtDirection;
@@ -498,13 +499,8 @@ function DebtRow({
         {selectionMode ? <SelectionMark selected={selected} /> : null}
         <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} photoUri={photoUri} name={debt.counterpartyName} />
         <View style={common.flex}>
-          <View style={styles.rowHeader}>
-            <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
-              {debt.counterpartyName}
-            </Text>
-            <Text style={[common.amountNeutral, styles.rowAmount, { color: tone }]}>{formatVnd(debt.remainingAmount)}</Text>
-          </View>
-          <Text style={styles.rowMeta} numberOfLines={1}>
+          <RowHeader name={debt.counterpartyName} amount={formatVnd(debt.remainingAmount)} color={tone} />
+          <Text style={styles.rowMeta} numberOfLines={2}>
             {metaParts.join(" / ")}
           </Text>
           <ProgressBar ratio={progress} color={tone} style={styles.progress} />
@@ -528,7 +524,7 @@ function DebtRow({
         </View>
         <Pressable
           accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
-          hitSlop={6}
+          hitSlop={8}
           style={styles.expandButton}
           onPress={(event) => {
             event.stopPropagation();
@@ -603,80 +599,68 @@ function CounterpartyDebtGroupRow({
   return (
     <View style={!last && styles.rowDivider}>
       <Pressable
-        style={({ pressed }) => [styles.debtRow, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
+        style={({ pressed }) => [styles.groupRow, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
         onPress={onPress}
         onLongPress={onLongPress}
       >
-        {selectionMode ? <SelectionMark selected={allSelected} /> : null}
-        <Pressable
-          accessibilityLabel={`About ${group.counterpartyName}`}
-          onPress={(event) => {
-            event.stopPropagation();
-            onOpenPerson(group.debts[0].counterpartyId);
-          }}
-        >
-          <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
-        </Pressable>
-        <View style={common.flex}>
-          <View style={styles.rowHeader}>
-            <Text style={[styles.rowTitle, common.flex]} numberOfLines={2}>
-              {group.counterpartyName}
+        <View style={styles.groupTop}>
+          {selectionMode ? <SelectionMark selected={allSelected} /> : null}
+          <Pressable
+            accessibilityLabel={`About ${group.counterpartyName}`}
+            onPress={(event) => {
+              event.stopPropagation();
+              onOpenPerson(group.debts[0].counterpartyId);
+            }}
+          >
+            <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
+          </Pressable>
+          <View style={common.flex}>
+            <RowHeader name={group.counterpartyName} amount={formatVnd(group.net)} color={netTone} />
+            <Text style={styles.rowMeta} numberOfLines={2}>
+              {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
             </Text>
-            <Text style={[common.amountNeutral, styles.rowAmount, { color: netTone }]}>{formatVnd(group.net)}</Text>
           </View>
-          <Text style={styles.rowMeta} numberOfLines={1}>
-            {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
-          </Text>
+          <Pressable
+            accessibilityLabel={expanded ? t("Hide debts") : t("Show debts")}
+            hitSlop={10}
+            style={styles.chevron}
+            onPress={(event) => {
+              event.stopPropagation();
+              onPress();
+            }}
+          >
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
+          </Pressable>
         </View>
+        {/* Actions get their own line under the text, so they never take width from the name. */}
         {!selectionMode ? (
-          <Pressable
-            accessibilityLabel={t("New debt with {{name}}", { name: group.counterpartyName })}
-            hitSlop={6}
-            style={styles.expandButton}
-            onPress={(event) => {
-              event.stopPropagation();
-              onAddDebtForPerson(group.debts[0].counterpartyId);
-            }}
-          >
-            <Icon name="add" size={17} color={colors.accent} />
-          </Pressable>
+          <View style={[styles.actionRow, styles.groupActions]}>
+            {group.net > 0 ? (
+              <ActionPill
+                icon="bell"
+                text={t("Remind")}
+                color={colors.accent}
+                accessibilityLabel={t("Remind {{name}}", { name: group.counterpartyName })}
+                onPress={() => onRemindPerson(group.debts[0].counterpartyId)}
+              />
+            ) : null}
+            {openDebts.length > 0 ? (
+              <ActionPill
+                icon="check-done"
+                text={settleAllLabel(openDebts)}
+                color={netTone}
+                accessibilityLabel={t("Settle with {{name}}", { name: group.counterpartyName })}
+                onPress={() => onQuickSettle(openDebts, group.counterpartyName)}
+              />
+            ) : null}
+            <ActionPill
+              icon="add"
+              color={colors.accent}
+              accessibilityLabel={t("New debt with {{name}}", { name: group.counterpartyName })}
+              onPress={() => onAddDebtForPerson(group.debts[0].counterpartyId)}
+            />
+          </View>
         ) : null}
-        {!selectionMode && group.net > 0 ? (
-          <Pressable
-            accessibilityLabel={`Remind ${group.counterpartyName}`}
-            hitSlop={6}
-            style={styles.expandButton}
-            onPress={(event) => {
-              event.stopPropagation();
-              onRemindPerson(group.debts[0].counterpartyId);
-            }}
-          >
-            <Icon name="bell" size={16} color={colors.accent} />
-          </Pressable>
-        ) : null}
-        {!selectionMode && openDebts.length > 0 ? (
-          <Pressable
-            accessibilityLabel={t("Settle with {{name}}", { name: group.counterpartyName })}
-            hitSlop={6}
-            style={styles.expandButton}
-            onPress={(event) => {
-              event.stopPropagation();
-              onQuickSettle(openDebts, group.counterpartyName);
-            }}
-          >
-            <Icon name="check-done" size={17} color={netTone} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          hitSlop={6}
-          style={styles.expandButton}
-          onPress={(event) => {
-            event.stopPropagation();
-            onPress();
-          }}
-        >
-          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
-        </Pressable>
       </Pressable>
       {expanded ? (
         <View style={styles.groupChildren}>
@@ -706,6 +690,68 @@ function CounterpartyDebtGroupRow({
       ) : null}
     </View>
   );
+}
+
+/**
+ * Name and amount of a debt row. They share a line only when both fit whole;
+ * otherwise the amount drops to its own line, so a long name never gets squeezed.
+ */
+function RowHeader({ name, amount, color }: { name: string; amount: string; color: string }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  return (
+    <View style={styles.rowHeader}>
+      <Text style={[styles.rowTitle, styles.rowName]} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={[common.amountNeutral, styles.rowAmount, { color }]} numberOfLines={1}>
+        {amount}
+      </Text>
+    </View>
+  );
+}
+
+/** Small outlined action under a person row; icon only when there is no text. */
+function ActionPill({
+  icon,
+  text,
+  color,
+  accessibilityLabel,
+  onPress
+}: {
+  icon: IconName;
+  text?: string;
+  color: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={4}
+      style={({ pressed }) => [styles.actionPill, !text && styles.actionPillIcon, { borderColor: color }, pressed && styles.pressed]}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+    >
+      <Icon name={icon} size={14} color={color} />
+      {text ? (
+        <Text style={[styles.settlePillText, { color }]} numberOfLines={1}>
+          {text}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** "Collect all" when every open debt is owed to me, "Pay all" when I owe all of them, otherwise "Settle all". */
+function settleAllLabel(openDebts: DebtSummary[]) {
+  if (openDebts.every((debt) => debt.direction === "they_owe_me")) return t("Collect all");
+  if (openDebts.every((debt) => debt.direction === "i_owe_them")) return t("Pay all");
+  return t("Settle all");
 }
 
 /** Handed down to every payment list without threading it through each row. */
@@ -872,13 +918,21 @@ const useStyles = makeStyles((t) => {
       paddingHorizontal: space.lg,
       paddingVertical: space.md,
       flexDirection: "row",
-      alignItems: "center",
+      // Top-aligned: rows grow to two or three lines on narrow phones.
+      alignItems: "flex-start",
       gap: space.md
     },
+    // Person row: the top line holds avatar, text and chevron; the actions get a line of their own.
+    groupRow: { minHeight: t.sizing.row + 12, paddingHorizontal: space.lg, paddingVertical: space.md },
+    groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
+    groupActions: { marginLeft: 42 + space.md },
     debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
-    rowHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    // Wraps: the amount moves under the name when both do not fit on one line.
+    rowHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm },
+    rowName: { flexShrink: 1 },
     // Same text boxes as the Ledger rows (shared/ui/ledger.tsx txTitle / txMetaText).
     rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
     rowMeta: {
@@ -889,7 +943,7 @@ const useStyles = makeStyles((t) => {
       includeFontPadding: false,
       fontFamily: f.medium
     },
-    rowAmount: { lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false },
+    rowAmount: { marginLeft: "auto", lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false },
     progress: { marginTop: space.sm, height: 6 },
     settlePill: {
       alignSelf: "flex-start",
@@ -905,6 +959,19 @@ const useStyles = makeStyles((t) => {
     },
     historyEnd: { alignItems: "flex-end" },
     settlePillText: { fontSize: type.size.label, fontFamily: type.fontFamily.bold },
+    actionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
+    actionPill: {
+      height: 30,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: space.sm + 2,
+      borderRadius: radius.round,
+      borderWidth: 1,
+      backgroundColor: c.surface
+    },
+    actionPillIcon: { width: 30, paddingHorizontal: 0, justifyContent: "center" },
+    chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
     historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },

@@ -239,7 +239,7 @@ function ContactImportModal({
                   <Text style={common.rowTitle} numberOfLines={1}>
                     {contact.name}
                   </Text>
-                  <Text style={[common.rowMeta, match.status === "sure" && { color: colors.income }]} numberOfLines={1}>
+                  <Text style={[common.rowMeta, match.status === "sure" && { color: colors.income }]} numberOfLines={2}>
                     {status}
                     {contact.phones[0] ? ` · ${contact.phones[0].number}` : ""}
                   </Text>
