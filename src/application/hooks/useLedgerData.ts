@@ -86,6 +86,9 @@ export function useLedgerData(notify: (message: string) => void) {
   const [upcomingRecurring, setUpcomingRecurring] = useState<UpcomingRecurringRow[]>([]);
   const [debtReminders, setDebtReminders] = useState<DebtReminder[]>([]);
   const [reportOverview, setReportOverview] = useState<ReportOverview | null>(null);
+  // Category icons are applied at render time (setCategoryIconOverrides): when they change,
+  // rows must be redrawn even if their own fields did not.
+  const lastCategoryMeta = useRef("");
   const monthOptions = useMemo(() => uniqueOptions(["all", ...months]), [months]);
   const categoryOptions = useMemo(() => uniqueOptions(["all", ...categories]), [categories]);
 
@@ -133,14 +136,19 @@ export function useLedgerData(notify: (message: string) => void) {
       listDebtReminders(),
       getReportOverview()
     ]);
-    setTransactions(txs);
-    setRecent(latest);
+    const metaKey = JSON.stringify(meta);
+    const iconsChanged = metaKey !== lastCategoryMeta.current;
+    lastCategoryMeta.current = metaKey;
+    // Rows whose fields did not change keep their old object (and a list nothing changed in
+    // keeps its old array): memoized rows and screens then skip the redraw after a save.
+    setTransactions((previous) => (iconsChanged ? txs : reuseUnchanged(previous, txs)));
+    setRecent((previous) => (iconsChanged ? latest : reuseUnchanged(previous, latest)));
     setMonths(allMonths);
     setCategories(allCategories);
     setCategoryMetadata(meta);
-    setCounterparties(allCounterparties);
-    setDebts(debtRows);
-    setDebtPayments(debtPaymentRows);
+    setCounterparties((previous) => reuseUnchanged(previous, allCounterparties));
+    setDebts((previous) => reuseUnchanged(previous, debtRows));
+    setDebtPayments((previous) => reuseUnchanged(previous, debtPaymentRows));
     setCategoryIconOverrides(Object.fromEntries(meta.map((item) => [item.name, item.icon])));
     setSummary(monthSummary);
     setFullCategorySummary(fullCats);
@@ -162,7 +170,8 @@ export function useLedgerData(notify: (message: string) => void) {
   const loadMoreTransactions = useCallback(async () => {
     ledgerLimit.current += LEDGER_PAGE_SIZE;
     try {
-      setTransactions(await listTransactions(filter, ledgerLimit.current));
+      const rows = await listTransactions(filter, ledgerLimit.current);
+      setTransactions((previous) => reuseUnchanged(previous, rows));
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Cannot load more transactions"));
     }
@@ -220,4 +229,30 @@ export function useLedgerData(notify: (message: string) => void) {
 
 function uniqueOptions(options: string[]) {
   return Array.from(new Set(options));
+}
+
+/**
+ * The fresh list, but with the previous object for every row (matched by id) whose fields are
+ * all equal, and the previous array itself when no row changed, moved, appeared or went away.
+ */
+function reuseUnchanged<T extends { id: number }>(previous: T[], next: T[]): T[] {
+  if (previous.length === 0) return next;
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  let same = previous.length === next.length;
+  const merged = next.map((item, index) => {
+    const old = byId.get(item.id);
+    const kept = old && shallowEqual(old, item) ? old : item;
+    if (kept !== previous[index]) same = false;
+    return kept;
+  });
+  return same ? previous : merged;
+}
+
+function shallowEqual(a: object, b: object) {
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  for (const key of aKeys) {
+    if ((a as Record<string, unknown>)[key] !== (b as Record<string, unknown>)[key]) return false;
+  }
+  return true;
 }
