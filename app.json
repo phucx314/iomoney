@@ -2,7 +2,7 @@
   "expo": {
     "name": "IOMoney",
     "slug": "iomoney",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.local.iomoney",
-      "buildNumber": "11",
+      "buildNumber": "12",
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.local.iomoney"
@@ -30,7 +30,7 @@
         "backgroundImage": "./assets/adaptive-background.png"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 11,
+      "versionCode": 12,
       "package": "com.local.iomoney",
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
