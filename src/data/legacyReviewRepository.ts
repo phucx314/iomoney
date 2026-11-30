@@ -156,7 +156,7 @@ export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferr
 export async function resolveLegacyDebts(
   itemIds: number[],
   answer: "cash" | "deferred",
-  options: { category?: string; addLegacyPayments: boolean }
+  options: { category?: string; addLegacyPayments: boolean; undoLabel?: string }
 ): Promise<number> {
   const ids = [...new Set(itemIds)];
   if (ids.length === 0) return 0;
@@ -169,9 +169,22 @@ export async function resolveLegacyDebts(
       const addPaymentIds = options.addLegacyPayments ? (await listLegacyPaymentsInside(db, debtId)).map((payment) => payment.id) : [];
       snapshots.push(await resolveLegacyDebtInside(db, itemId, { answer, category: options.category, addPaymentIds }, now));
     }
-    await recordDebtSnapshotsUndoInside(db, snapshots, t("Answered {{count}} old debts", { count: snapshots.length }));
+    await recordDebtSnapshotsUndoInside(db, snapshots, options.undoLabel ?? t("Answered {{count}} old debts", { count: snapshots.length }));
   });
   return ids.length;
+}
+
+/**
+ * "Keep everything as before": every open old-debt card is answered "money moved" and no old
+ * payment is added, so the ledger, balances and reports stay exactly as the old version had
+ * them (payments marked as transactions back then keep their row, the others stay out).
+ * One Undo entry brings all the questions back.
+ */
+export async function keepLegacyDebtsAsBefore(itemIds: number[]): Promise<number> {
+  return resolveLegacyDebts(itemIds, "cash", {
+    addLegacyPayments: false,
+    undoLabel: t("Kept {{count}} old debts as before", { count: new Set(itemIds).size })
+  });
 }
 
 async function reviewDebtIdInside(db: Awaited<ReturnType<typeof database>>, itemId: number) {

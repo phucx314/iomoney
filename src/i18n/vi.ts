@@ -1002,6 +1002,21 @@ export const vi: Record<string, string> = {
 
   // ---------- Lists ----------
   "Showing {{shown}} of {{total}}": "Đang hiện {{shown}} / {{total}}",
+  // ---------- Review old data: keep everything as before ----------
+  "Kept {{count}} old debts as before": "Giữ nguyên {{count}} khoản nợ cũ như trước",
+  "Keep all {{count}} old debts as before?": "Giữ nguyên cả {{count}} khoản nợ cũ như trước?",
+  "Keep all {{count}} old debts ({{total}}) exactly as the old version had them?": "Giữ cả {{count}} khoản nợ cũ ({{total}}) đúng như phiên bản cũ?",
+  "Nothing in your ledger or reports changes. Payments you didn't mark as transactions stay out of the ledger.":
+    "Sổ và báo cáo không thay đổi gì. Những lần trả bạn không đánh dấu là giao dịch vẫn nằm ngoài sổ.",
+  "Undo brings these questions back.": "Hoàn tác sẽ đưa các câu hỏi này trở lại.",
+  "Keep as before": "Giữ như cũ",
+  "Kept {{count}} old debts as before.": "Đã giữ nguyên {{count}} khoản nợ cũ như trước.",
+  "Keep everything as before": "Giữ nguyên mọi thứ như cũ",
+  "{{count}} old debts, {{total}} in total.": "{{count}} khoản nợ cũ, tổng {{total}}.",
+  "Not sure? Keep everything as it was: nothing in your ledger or reports changes. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.":
+    "Không chắc? Cứ giữ mọi thứ như cũ: sổ và báo cáo không thay đổi gì. Sau này bạn vẫn có thể thêm từng lần trả cũ vào sổ ở tab Nợ, hoặc dùng Hoàn tác để hỏi lại.",
+  "Or answer each debt below.": "Hoặc trả lời từng khoản bên dưới.",
+
   // ---------- Review old data: old debt cards ----------
   "Answered old debt: money moved": "Trả lời khoản nợ cũ: tiền đã trao",
   "Answered old debt: pay later": "Trả lời khoản nợ cũ: trả sau",

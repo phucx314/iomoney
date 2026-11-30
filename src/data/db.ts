@@ -100,6 +100,7 @@ export {
   pairAsTransfer,
   resolveLegacyDebt,
   resolveLegacyDebts,
+  keepLegacyDebtsAsBefore,
   resolveRecurringDuplicate
 } from "./legacyReviewRepository";
 export type { ForeignCurrencyGroup, LegacyDebtAnswer, LegacyDebtReview, LegacyReviewState, RecurringDuplicateReview, TransferSuggestion } from "./legacyReviewRepository";

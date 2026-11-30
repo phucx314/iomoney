@@ -52,6 +52,11 @@ export const en: Record<string, string> = {
   "{{count}} items need your decision_one": "{{count}} item needs your decision",
   "{{count}} drafts waiting for review_one": "{{count}} draft waiting for review",
   "Answered {{count}} old debts_one": "Answered {{count}} old debt",
+  "Kept {{count}} old debts as before_one": "Kept {{count}} old debt as before",
+  "Keep all {{count}} old debts as before?_one": "Keep {{count}} old debt as before?",
+  "Keep all {{count}} old debts ({{total}}) exactly as the old version had them?_one": "Keep {{count}} old debt ({{total}}) exactly as the old version had it?",
+  "Kept {{count}} old debts as before._one": "Kept {{count}} old debt as before.",
+  "{{count}} old debts, {{total}} in total._one": "{{count}} old debt, {{total}} in total.",
   "Answer {{count}} old debts?_one": "Answer {{count}} old debt?",
   "{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash._one":
     "{{count}} fully paid debt ({{total}}) becomes pay later in {{category}}. Its opening row goes to Trash.",

@@ -12,6 +12,7 @@ import {
   pairAsTransfer,
   resolveLegacyDebt,
   resolveLegacyDebts,
+  keepLegacyDebtsAsBefore,
   resolveRecurringDuplicate
 } from "../../../data/db";
 import { ConfirmDialogState } from "../../../application/confirmDialog";
@@ -129,6 +130,30 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
               title={t("Old debts")}
               subtitle={t("Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did.")}
               first
+            />
+            {/* The obvious first choice: answer nothing, change nothing. */}
+            <KeepAsBeforeCard
+              reviews={state.legacyDebts}
+              busy={busy}
+              onKeep={() => {
+                const reviews = state.legacyDebts;
+                const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
+                requestConfirmation({
+                  title: t("Keep all {{count}} old debts as before?", { count: reviews.length }),
+                  message: [
+                    t("Keep all {{count}} old debts ({{total}}) exactly as the old version had them?", { count: reviews.length, total: formatVnd(total) }),
+                    t("Nothing in your ledger or reports changes. Payments you didn't mark as transactions stay out of the ledger."),
+                    t("Undo brings these questions back.")
+                  ].join(" "),
+                  confirmText: t("Keep as before"),
+                  cancelText: t("Cancel"),
+                  confirmIcon: "check-done",
+                  onConfirm: () =>
+                    act(async () => {
+                      await keepLegacyDebtsAsBefore(reviews.map((item) => item.itemId));
+                    }, t("Kept {{count}} old debts as before.", { count: reviews.length }))
+                });
+              }}
             />
             {stillOwed.length > 0 ? (
               <>
@@ -636,6 +661,26 @@ function answerEffects(review: LegacyDebtReview, answer: Answer, category: strin
 }
 
 /** One answer for every fully paid old debt (they often all get the same answer). */
+/** One tap for users who do not want to answer card by card: everything stays as it was. */
+function KeepAsBeforeCard({ reviews, busy, onKeep }: { reviews: LegacyDebtReview[]; busy: boolean; onKeep: () => void }) {
+  const common = useCommonStyles();
+  const s = useReviewStyles();
+  const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
+  return (
+    <Card style={[common.spaced, s.batchCard]}>
+      <View>
+        <Text style={common.rowTitle}>{t("Keep everything as before")}</Text>
+        <Text style={common.rowMeta}>{t("{{count}} old debts, {{total}} in total.", { count: reviews.length, total: formatVnd(total) })}</Text>
+      </View>
+      <Text style={common.hint}>
+        {t("Not sure? Keep everything as it was: nothing in your ledger or reports changes. You can still add a single old payment to the ledger later from the Debts tab, or use Undo to get these questions back.")}
+      </Text>
+      <PrimaryButton icon="check-done" text={t("Keep as before")} disabled={busy} onPress={onKeep} />
+      <Text style={common.hint}>{t("Or answer each debt below.")}</Text>
+    </Card>
+  );
+}
+
 function BatchAnswerCard({
   reviews,
   categories,
