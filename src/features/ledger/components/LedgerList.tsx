@@ -136,7 +136,7 @@ export const LedgerList = memo(function LedgerList({
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={[styles.content, { paddingBottom: space.pageBottom + bottomInset }]}
         renderItem={renderTransaction}
-        initialNumToRender={14}
+        initialNumToRender={8}
         maxToRenderPerBatch={12}
         updateCellsBatchingPeriod={50}
         windowSize={9}
