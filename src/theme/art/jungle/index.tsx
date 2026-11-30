@@ -209,11 +209,14 @@ function SectionOrnament({ size }: { size: number }) {
   const { art } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
-      <G transform={place(11, 22, -34, 0.4)}>
-        <SimpleLeaf color={art.leaf} veinColor={art.vein} />
-      </G>
-      <G transform={place(12, 22, 30, 0.32)}>
-        <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+      {/* The two leaves reach past the left edge; shrink and recenter the sprig to fit the box. */}
+      <G transform="translate(3.4 0.2) scale(0.875)">
+        <G transform={place(11, 22, -34, 0.4)}>
+          <SimpleLeaf color={art.leaf} veinColor={art.vein} />
+        </G>
+        <G transform={place(12, 22, 30, 0.32)}>
+          <SimpleLeaf color={art.leafLight} veinColor={art.vein} />
+        </G>
       </G>
     </Svg>
   );

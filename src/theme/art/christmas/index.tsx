@@ -319,7 +319,8 @@ function SectionOrnament({ size }: { size: number }) {
   const { art } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
-      <G transform="translate(12 18) scale(0.5)">
+      {/* Holly spans about 72 x 40 units; this fits it inside the 24-unit box with a small margin. */}
+      <G transform="translate(12.2 15.3) scale(0.31)">
         <Holly leaf={art.leafLight} shade={art.leaf} berry={art.flower} />
       </G>
     </Svg>

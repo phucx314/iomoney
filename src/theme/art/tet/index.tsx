@@ -321,7 +321,7 @@ function SectionOrnament({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
       <G transform="translate(12 12)">
-        <Blossom petal={art.flowerAlt} center={art.potShade} scale={0.78} />
+        <Blossom petal={art.flowerAlt} center={art.potShade} scale={0.72} />
       </G>
     </Svg>
   );
