@@ -116,7 +116,7 @@ export function PlanningScreen({
               <View style={common.flex}>
                 <Text style={common.rowTitle}>{budget.category}</Text>
                 <Text style={common.rowMeta}>
-                  {monthLabel(budget.month)} / {compactVnd(budget.spentAmount)} of {compactVnd(budget.limitAmount)}
+                  {monthLabel(budget.month)} / {t("{{spent}} of {{limit}}", { spent: compactVnd(budget.spentAmount), limit: compactVnd(budget.limitAmount) })}
                 </Text>
                 <ProgressBar
                   ratio={budget.usageRatio}

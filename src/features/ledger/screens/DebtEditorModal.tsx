@@ -195,7 +195,7 @@ export function DebtEditorModal({
           {editing ? (
             <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
           ) : (
-            <SecondaryButton text={t("Save & add another")} icon="add" onPress={onSaveAndAddAnother} disabled={!canSave} />
+            <SecondaryButton text={t("Save & add")} icon="add" onPress={onSaveAndAddAnother} disabled={!canSave} />
           )}
           <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={!canSave} />
         </>

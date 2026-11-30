@@ -573,9 +573,12 @@ export function IOMoneyApp() {
       setEditingSmartNoteId(null);
       const source = result[0]?.source ?? smartParserSettings.provider;
       notify(
-        `${result.length} smart draft${result.length === 1 ? "" : "s"} ${editingSmartNoteId ? "updated" : "parsed"} ${source === "online" ? "online" : "locally"}.${
-          saved && saved.duplicateCount > 0 ? ` ${t("Similar note exists.")}` : ""
-        }`
+        `${t(
+          editingSmartNoteId
+            ? source === "online" ? "{{count}} smart drafts updated online." : "{{count}} smart drafts updated locally."
+            : source === "online" ? "{{count}} smart drafts parsed online." : "{{count}} smart drafts parsed locally.",
+          { count: result.length }
+        )}${saved && saved.duplicateCount > 0 ? ` ${t("Similar note exists.")}` : ""}`
       );
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Smart note parse failed"));
@@ -1482,9 +1485,11 @@ export function IOMoneyApp() {
       const result = await importTransactions(parsed.rows);
       await refresh();
       notify(
-        `Money Lover import: ${result.inserted}. Skipped duplicates ${result.skippedDuplicates}. Invalid rows ${
-          parsed.invalidRows.length + result.invalidRows.length
-        }.`
+        t("Money Lover import: {{inserted}}. Skipped duplicates {{skipped}}. Invalid rows {{invalid}}.", {
+          inserted: result.inserted,
+          skipped: result.skippedDuplicates,
+          invalid: parsed.invalidRows.length + result.invalidRows.length
+        })
       );
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Import failed"));

@@ -144,5 +144,7 @@ function notificationSections(notifications: AppNotification[]) {
 function formatNotificationTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+  // Same day-first style as the rest of the app; toLocaleString showed "11/30/2026, 11:37:57 AM" even in Vietnamese.
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

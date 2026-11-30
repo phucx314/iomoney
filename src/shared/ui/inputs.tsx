@@ -55,10 +55,11 @@ const useStyles = makeStyles((t) => {
       borderRadius: radius.round,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: space.sm
+      paddingHorizontal: space.sm,
+      paddingVertical: 4
     },
     segmentActive: { backgroundColor: c.segmentActive, ...t.shadow.card },
-    segmentText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
+    segmentText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center" },
     segmentTextActive: { color: c.onSegmentActive },
     select: {
       ...control,
@@ -271,7 +272,8 @@ export function SegmentedControl<T extends string>({
               style={[styles.segment, active && styles.segmentActive]}
               onPress={() => onChange(option)}
             >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
+              {/* Two lines: long Vietnamese choices ("Chưa, ghi chi tiêu khi trả") were cut off on 360dp phones. */}
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={2}>
                 {label(option)}
               </Text>
             </Pressable>
@@ -448,7 +450,7 @@ export function FilterButton({
     return (
       <View style={styles.filterRow}>
         {button}
-        <Pressable accessibilityLabel={`Reset ${label.toLowerCase()}`} style={styles.filterReset} onPress={onReset}>
+        <Pressable accessibilityLabel={t("Reset {{label}}", { label: label.toLowerCase() })} style={styles.filterReset} onPress={onReset}>
           <Icon name="filter-reset" size={20} color={colors.accent} />
         </Pressable>
       </View>

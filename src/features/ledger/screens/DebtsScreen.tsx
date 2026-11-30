@@ -328,7 +328,7 @@ export function DebtsScreen({
 
         <SectionHeader
           title={filters.viewMode === "person" ? t("By person") : t("Debts and loans")}
-          subtitle={`${visibleDebts.length} ${visibleDebts.length === 1 ? "record" : "records"} / ${statusLabel(filters.status).toLowerCase()}`}
+          subtitle={`${t("{{count}} records", { count: visibleDebts.length })} / ${statusLabel(filters.status).toLowerCase()}`}
         />
         <ListCard>
           {visibleDebts.length === 0 ? (

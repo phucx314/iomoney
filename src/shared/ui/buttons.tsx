@@ -74,7 +74,7 @@ function ButtonBase({ icon, text, onPress, disabled, compact, style, variant }: 
       disabled={disabled}
     >
       {icon ? <Icon name={icon} size={18} color={color} /> : null}
-      <Text style={[styles.text, { color }]} numberOfLines={1}>
+      <Text style={[styles.text, { color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {text}
       </Text>
     </Pressable>

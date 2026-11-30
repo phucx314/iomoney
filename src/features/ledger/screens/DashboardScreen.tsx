@@ -310,7 +310,7 @@ export function DashboardScreen({
       </MetricGrid>
       {dueSoon.payCount + dueSoon.collectCount > 0 ? (
         <>
-          <Text style={styles.debtFlowTitle}>Due in the next {DUE_SOON_DAYS} days or overdue</Text>
+          <Text style={styles.debtFlowTitle}>{t("Due in the next {{count}} days or overdue", { count: DUE_SOON_DAYS })}</Text>
           <MetricGrid>
             <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
             <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
@@ -382,7 +382,7 @@ export function DashboardScreen({
 
       <BottomSheetModal visible={incomeBreakdownOpen} title={t("Income breakdown")} onClose={() => setIncomeBreakdownOpen(false)}>
         <BreakdownRow label={t("Earned income")} value={summary?.income ?? 0} />
-        <BreakdownRow label="Gifts/Support" value={summary?.gift ?? 0} />
+        <BreakdownRow label={t("Gifts/Support")} value={summary?.gift ?? 0} />
         <BreakdownRow label={t("Refund")} value={summary?.refund ?? 0} />
         {(summary?.transfer ?? 0) > 0 ? <BreakdownRow label={t("Unpaired transfers (review)")} value={summary?.transfer ?? 0} /> : null}
         <BreakdownRow label={t("Total income")} value={summary?.totalInflow ?? 0} strong />

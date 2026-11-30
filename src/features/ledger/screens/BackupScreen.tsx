@@ -227,15 +227,12 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
             last
           />
           <Text style={[styles.status, status?.status === "error" && { color: colors.expense }]}>{statusText}</Text>
-          <Text style={common.hint}>Keeps the {BACKUP_KEEP} newest backups. Only files this app created are ever removed.</Text>
+          <Text style={common.hint}>{t("Keeps the {{count}} newest backups. Only files this app created are ever removed.", { count: BACKUP_KEEP })}</Text>
           <Text style={common.hint}>{t("Backup files include phone numbers. Keep them somewhere safe.")}</Text>
-          <View style={[common.buttonRow, styles.actions]}>
-            <View style={common.flex}>
-              <SecondaryButton icon="refresh" text="Restore..." onPress={openRestore} disabled={busy} />
-            </View>
-            <View style={common.flex}>
-              <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} />
-            </View>
+          {/* Stacked: side by side, "Sao lưu ngay" was cut off on 360dp phones. */}
+          <View style={[styles.actions, styles.actionStack]}>
+            <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} style={styles.stackButton} />
+            <SecondaryButton icon="refresh" text={t("Restore...")} onPress={openRestore} disabled={busy} style={styles.stackButton} />
           </View>
         </Card>
 
@@ -314,6 +311,9 @@ const useStyles = makeStyles((t) => ({
   link: { color: t.colors.accent, fontSize: t.typography.size.label + 1, fontFamily: t.typography.fontFamily.bold },
   status: { color: t.colors.text, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold, marginTop: t.space.sm },
   actions: { marginTop: t.space.md },
+  actionStack: { gap: t.space.sm },
+  // Buttons flex in rows by default; in this column they size to their content.
+  stackButton: { flex: 0, flexBasis: "auto" },
   empty: { padding: t.space.lg },
   row: { paddingHorizontal: t.space.lg, paddingVertical: t.space.md },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider }

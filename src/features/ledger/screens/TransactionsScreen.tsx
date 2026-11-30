@@ -162,7 +162,7 @@ export function TransactionsScreen({
             </View>
             <SectionHeader
               title={t(LEDGER_SECTION_TITLE[filter.scope])}
-              subtitle={`${ledgerSummary.count.toLocaleString("en-US")} ${ledgerSummary.count === 1 ? "record" : "records"} / ${periodSummary}`}
+              subtitle={`${t("{{count}} records", { count: ledgerSummary.count })} / ${periodSummary}`}
             />
           </>
         }
@@ -185,7 +185,7 @@ export function SummaryTile({ label, value, color, icon }: { label: string; valu
         <View style={[styles.summaryIcon, { backgroundColor: softTint(theme, color, background, 1.2) }]}>
           <Icon name={icon} size={15} color={color} />
         </View>
-        <Text style={styles.summaryLabel} numberOfLines={1}>
+        <Text style={styles.summaryLabel} numberOfLines={2}>
           {label}
         </Text>
       </View>

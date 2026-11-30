@@ -4,7 +4,8 @@ import { categoryIcon, transactionFlowTone, type TransactionFlowTone } from "../
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
-import { formatSignedVnd } from "../format";
+import { compactVnd, formatSignedVnd } from "../format";
+import { FitText } from "./fitText";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
 import { SelectionMark } from "./layout";
@@ -328,13 +329,13 @@ export function Metric({
         <View style={[styles.metricIcon, { backgroundColor: softTint(theme, color) }]}>
           <Icon name={icon} size={18} color={color} />
         </View>
-        <Text style={styles.metricLabel} numberOfLines={1}>
+        <Text style={styles.metricLabel} numberOfLines={2}>
           {label}
         </Text>
         {onActionPress ? (
           <Pressable
             style={styles.metricAction}
-            accessibilityLabel={actionLabel ?? `${label} actions`}
+            accessibilityLabel={actionLabel ?? t("{{label}} actions", { label })}
             hitSlop={6}
             onPress={(event) => {
               event.stopPropagation();
@@ -345,9 +346,14 @@ export function Metric({
           </Pressable>
         ) : null}
       </View>
-      <Text style={[styles.metricValue, { color }]} numberOfLines={2}>
-        {isCount ? value : formatValue(value)}
-      </Text>
+      {/* One line that shrinks to fit: wrapping split long amounts mid-number on 360dp phones. */}
+      <FitText
+        text={isCount ? String(value) : formatValue(value)}
+        fallback={isCount || formatValue !== formatSignedVnd ? undefined : `${value > 0 ? "+" : ""}${compactVnd(value)}`}
+        size={theme.typography.size.title + 1}
+        minSize={14}
+        style={[styles.metricValue, { color }]}
+      />
     </Pressable>
   );
 }

@@ -331,6 +331,6 @@ function StatusPill({ status, pendingCount }: { status: SmartNote["status"]; pen
   const { colors } = useTheme();
   if (status === "converted") return <Pill text={t("Done")} icon="check" color={colors.income} background={colors.incomeSoft} />;
   if (status === "ignored") return <Pill text={t("Ignored")} color={colors.muted} background={colors.neutralSoft} />;
-  if (pendingCount > 0) return <Pill text={`${pendingCount} pending`} icon="sprout" color={colors.highlight} background={colors.highlightSoft} />;
+  if (pendingCount > 0) return <Pill text={t("{{count}} pending", { count: pendingCount })} icon="sprout" color={colors.highlight} background={colors.highlightSoft} />;
   return <Pill text={t("Parsed")} color={colors.sync} background={colors.syncSoft} />;
 }

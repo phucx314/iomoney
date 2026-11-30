@@ -97,10 +97,13 @@ const useStyles = makeStyles((t) => {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: space.xs + 2
+      gap: space.xs + 2,
+      // Room inside the outline; the label wraps rather than running past it ("Theo hệ thống" on 360dp).
+      paddingHorizontal: space.sm,
+      paddingVertical: 4
     },
     modeTileActive: { borderColor: c.accent, backgroundColor: c.selection },
-    modeLabel: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
+    modeLabel: { flexShrink: 1, textAlign: "center", color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
     modeLabelActive: { color: c.accent },
     toggleDivider: { marginTop: space.xs, paddingTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
     languageLabel: { marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider }
@@ -216,7 +219,9 @@ export function SettingsScreen({
                 onPress={() => onThemeModeChange(option.mode)}
               >
                 <Icon name={option.icon} size={18} color={active ? colors.accent : colors.subtle} />
-                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{t(option.label)}</Text>
+                <Text style={[styles.modeLabel, active && styles.modeLabelActive]} numberOfLines={2}>
+                  {t(option.label)}
+                </Text>
               </Pressable>
             );
           })}

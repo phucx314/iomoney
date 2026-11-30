@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Text, View } from "react-native";
 import { UndoItem } from "../../../domain/types";
-import { EmptyState, Icon, IconName, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, useCommonStyles } from "../../../shared/components";
+import { EmptyState, Icon, IconButton, IconName, ListCard, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { useMaintenanceStyles } from "./CleanupScreen";
 import { t } from "../../../i18n";
@@ -46,14 +46,15 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
                   <Icon name={undoIcon(item.action)} size={18} color={tone} />
                 </View>
                 <View style={common.flex}>
-                  <Text style={common.rowTitle} numberOfLines={1}>
+                  <Text style={common.rowTitle} numberOfLines={2}>
                     {item.label}
                   </Text>
-                  <Text style={common.rowMeta} numberOfLines={1}>
-                    {actionLabel(item.action)} / {targetLabel(item.targetType)} / {item.createdAt.slice(0, 19)}
+                  <Text style={common.rowMeta} numberOfLines={2}>
+                    {actionLabel(item.action)} / {targetLabel(item.targetType)} / {formatWhen(item.createdAt)}
                   </Text>
                 </View>
-                <SecondaryButton icon="undo" text={t("Undo")} onPress={() => onUndo(item)} disabled={busy} compact />
+                {/* Round button: the labelled one left the action name only a few letters on 360dp phones. */}
+                <IconButton icon="undo" bordered label={`${t("Undo")}: ${item.label}`} color={colors.accent} onPress={busy ? () => undefined : () => onUndo(item)} />
               </View>
             );
           })}
@@ -64,6 +65,14 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
       </ScrollScreen>
     </View>
   );
+}
+
+/** "30/11/2026 11:37" in local time; the stored value is an ISO timestamp. */
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 16);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function undoIcon(action: UndoItem["action"]): IconName {

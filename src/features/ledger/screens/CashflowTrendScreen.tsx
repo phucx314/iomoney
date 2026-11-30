@@ -101,9 +101,9 @@ export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scro
                   </View>
                 </View>
                 <View style={styles.meta}>
-                  <Text style={styles.metaText}>In {compactVnd(point.cashIn)}</Text>
-                  <Text style={styles.metaText}>Out {compactVnd(point.cashOut)}</Text>
-                  <Text style={styles.metaText}>{point.count} records</Text>
+                  <Text style={styles.metaText}>{t("In {{amount}}", { amount: compactVnd(point.cashIn) })}</Text>
+                  <Text style={styles.metaText}>{t("Out {{amount}}", { amount: compactVnd(point.cashOut) })}</Text>
+                  <Text style={styles.metaText}>{t("{{count}} records", { count: point.count })}</Text>
                 </View>
               </Pressable>
             ))
@@ -146,7 +146,7 @@ function summarizeTrend(trend: CashflowTrendPoint[]) {
 
 function rangeLabel(range: CashflowRange) {
   if (range === "all") return t("All time");
-  return `${range} months`;
+  return t("{{count}} months", { count: Number(range) });
 }
 
 function monthLabel(month: string) {
