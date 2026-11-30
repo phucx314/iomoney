@@ -2,7 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ComponentType, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, AppState, BackHandler, Linking, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
@@ -73,6 +73,7 @@ import {
   DebtDirection,
   DebtDraft,
   DebtPaymentDraft,
+  DebtPaymentHistory,
   DebtSummary,
   OverpaymentChoice,
   PeriodFilter,
@@ -154,6 +155,29 @@ import { useNotifications } from "./hooks/useNotifications";
 import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
+import { useStableHandlers } from "../shared/stableHandlers";
+
+// Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
+// re-renders what that change touches. Their function props come from useStableHandlers below.
+// Text is translated at render time, so the ones that stay mounted get key={language}: a
+// language change then redraws them (and everything memoized inside them) as before.
+const MemoAppHeader = memo(AppHeader);
+const MemoTabBar = memo(TabBar);
+const MemoDashboardScreen = memo(DashboardScreen);
+const MemoTransactionsScreen = memo(TransactionsScreen);
+const MemoDebtsScreen = memo(DebtsScreen);
+const MemoTransactionDetailsModal = memo(TransactionDetailsModal);
+const MemoEditorModal = memo(EditorModal);
+const MemoTransferModal = memo(TransferModal);
+const MemoDebtEditorModal = memo(DebtEditorModal);
+const MemoQuickSettleSheet = memo(QuickSettleSheet);
+const MemoPersonSheet = memo(PersonSheet);
+const MemoReminderSheet = memo(ReminderSheet);
+
+/** The theme's full-screen art: a large SVG, drawn again only when the theme or window size changes. */
+const ThemeBackdrop = memo(function ThemeBackdrop({ Art, width, height }: { Art: ComponentType<{ width: number; height: number }>; width: number; height: number }) {
+  return <Art width={width} height={height} />;
+});
 
 /** Settings key: "0" hides the debt money in / out blocks on Home and Reports; anything else shows them. */
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
@@ -1794,6 +1818,112 @@ export function IOMoneyApp() {
     });
   };
 
+  // Derived lists handed to memoized children: recomputed only when their source changes.
+  const accountNames = useMemo(() => accountBalances.map((account) => account.name), [accountBalances]);
+  const pickableCategories = useMemo(() => categories.filter((category) => category !== "Debt" && category !== "Transfer"), [categories]);
+  const reminderDebts = useMemo(() => debts.filter((debt) => debt.counterpartyId === reminderPersonId), [debts, reminderPersonId]);
+
+  // Same identity on every render, always the latest logic: memoized screens, rows and sheets
+  // then skip the renders a new arrow function would otherwise force on them.
+  const h = useStableHandlers({
+    openProfile,
+    openNotifications,
+    openSettingsTab: () => setTab("settings"),
+    toggleAddChooser,
+    openLedgerEntry,
+    openTransactionsTab: () => setTab("transactions"),
+    openIncome: () => openLedgerWithFlow("income"),
+    openExpense: () => openLedgerWithFlow("expense"),
+    openNet: () => openLedgerWithFlow("all"),
+    openDebtsWithDirection,
+    openCashflowTab: () => setTab("cashflow"),
+    openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
+    openReviewTab: () => setTab("review"),
+    openBackupTab: () => setTab("backup"),
+    saveDashboardScroll: (offset: number) => saveScrollOffset("dashboard", offset),
+    saveTransactionsScroll: (offset: number) => saveScrollOffset("transactions", offset),
+    saveDebtsScroll: (offset: number) => saveScrollOffset("debts", offset),
+    clearTransactionSelection: () => setSelectedTransactionIds([]),
+    moveSelectedTransactions,
+    markSelectedImportant: () => setSelectedTransactionsImportant(true),
+    unmarkSelectedImportant: () => setSelectedTransactionsImportant(false),
+    deleteSelectedTransactions,
+    openDebtEdit,
+    quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
+    openDebtCreateForPerson,
+    duplicateDebt,
+    openPerson,
+    openReminder,
+    addLegacyPaymentToLedger: (payment: DebtPaymentHistory) => {
+      const debt = debts.find((item) => item.id === payment.debtId);
+      requestConfirmation({
+        title: t("Add to ledger?"),
+        message:
+          debt?.kind === "deferred"
+            ? t(debt.direction === "they_owe_me" ? "Saves {{amount}} on {{date}} as income in {{category}}." : "Saves {{amount}} on {{date}} as an expense in {{category}}.", { amount: formatVnd(payment.amount), date: payment.date, category: categoryLabel(debt.category ?? "Other") })
+            : t("Saves {{amount}} on {{date}} as debt money in {{account}}. Not counted as income or expense.", { amount: formatVnd(payment.amount), date: payment.date, account: payment.account }),
+        confirmText: t("Add"),
+        confirmIcon: "add",
+        onConfirm: async () => {
+          try {
+            await addLegacyPaymentToLedger(payment.id);
+            await refresh();
+            notify(t("Old payment added to the ledger."));
+          } catch (error) {
+            notify(error instanceof Error ? error.message : t("Could not add the payment"));
+          }
+        }
+      });
+    },
+    requestDeleteDebts,
+    openDebtPayment,
+    openDebtPaymentEdit,
+    requestCloseDebtPayment,
+    saveDebtPayment,
+    closeTransactionDetails: () => setSelectedTransaction(null),
+    openTransactionEdit,
+    deleteFromDetails: (tx: Transaction) => {
+      setSelectedTransaction(null);
+      removeTransaction(tx);
+    },
+    createCategory,
+    requestCloseEditor,
+    saveDraft,
+    closeTransfer: () => setTransferDraft(null),
+    saveTransferDraft,
+    deleteTransferDraft,
+    saveDebtDraftAndAddAnother,
+    pickDebtPersonFromContacts,
+    closeDebtEditor: () => {
+      setDebtDraft(null);
+      setEditingDebt(null);
+    },
+    saveDebtDraft,
+    closeQuickSettle: () => setQuickSettle(null),
+    confirmQuickSettle,
+    closePersonSheet: () => setPersonSheetId(null),
+    linkPersonContact,
+    unlinkPersonContact: async (person: Counterparty) => {
+      deletePhoto(await unlinkContact(person.id));
+      setPersonContact(null);
+      await refresh();
+    },
+    savePersonPhone: async (person: Counterparty, phone: string) => {
+      await setPersonPhone(person.id, phone);
+      await refresh();
+    },
+    remindFromPersonSheet: (person: Counterparty) => {
+      setPersonSheetId(null);
+      openReminder(person.id);
+    },
+    mergePerson,
+    closeReminder: () => setReminderPersonId(null),
+    markPersonReminded: async (person: Counterparty) => {
+      await markReminded(person.id);
+      await refresh();
+    }
+  });
+
   if (!ready) {
     return (
       <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
@@ -1811,20 +1941,22 @@ export function IOMoneyApp() {
     <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
       <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <theme.artwork.BackdropArt width={window.width} height={window.height} />
+        <ThemeBackdrop Art={theme.artwork.BackdropArt} width={window.width} height={window.height} />
       </View>
       {tab !== "categories" && tab !== "cashflow" && tab !== "planning" && tab !== "reports" && tab !== "sync" && tab !== "cleanup" && tab !== "undo" ? (
-        <AppHeader
+        <MemoAppHeader
+          key={`header-${language}`}
           displayName={displayName}
           unreadCount={unreadCount}
-          onProfile={openProfile}
-          onNotifications={openNotifications}
-          onSettings={() => setTab("settings")}
+          onProfile={h.openProfile}
+          onNotifications={h.openNotifications}
+          onSettings={h.openSettingsTab}
         />
       ) : null}
 
       {tab === "dashboard" ? (
-        <DashboardScreen
+        <MemoDashboardScreen
+          key={`dashboard-${language}`}
           period={dashboardPeriod}
           setPeriod={setDashboardPeriod}
           monthOptions={monthOptions}
@@ -1833,21 +1965,21 @@ export function IOMoneyApp() {
           fullCategorySummary={fullCategorySummary}
           cashflowTrend={cashflowTrend}
           recent={recent}
-          onOpenTransaction={openLedgerEntry}
-          onOpenTransactions={() => setTab("transactions")}
-          onOpenIncome={() => openLedgerWithFlow("income")}
-          onOpenExpense={() => openLedgerWithFlow("expense")}
-          onOpenNet={() => openLedgerWithFlow("all")}
-          onOpenDebts={openDebtsWithDirection}
-          onOpenCashflow={() => setTab("cashflow")}
-          onOpenCategories={() => openCategoriesForPeriod(dashboardPeriod, "dashboard")}
+          onOpenTransaction={h.openLedgerEntry}
+          onOpenTransactions={h.openTransactionsTab}
+          onOpenIncome={h.openIncome}
+          onOpenExpense={h.openExpense}
+          onOpenNet={h.openNet}
+          onOpenDebts={h.openDebtsWithDirection}
+          onOpenCashflow={h.openCashflowTab}
+          onOpenCategories={h.openDashboardCategories}
           reviewCount={reviewCount}
-          onOpenReview={() => setTab("review")}
+          onOpenReview={h.openReviewTab}
           showDebtCashflow={showDebtCashflow}
           backupUnhealthy={backupUnhealthy}
-          onOpenBackup={() => setTab("backup")}
+          onOpenBackup={h.openBackupTab}
           scrollOffset={scrollOffsets.current.dashboard}
-          onScrollOffsetChange={(offset) => saveScrollOffset("dashboard", offset)}
+          onScrollOffsetChange={h.saveDashboardScroll}
         />
       ) : null}
 
@@ -1913,7 +2045,7 @@ export function IOMoneyApp() {
           notes={smartNotes}
           text={smartNoteText}
           settings={smartParserSettings}
-          accounts={accountBalances.map((account) => account.name)}
+          accounts={accountNames}
           editingNoteId={editingSmartNoteId}
           busy={smartParserBusy || busy}
           onBack={() => setTab("dashboard")}
@@ -1935,7 +2067,8 @@ export function IOMoneyApp() {
       ) : null}
 
       {tab === "transactions" ? (
-        <TransactionsScreen
+        <MemoTransactionsScreen
+          key={`transactions-${language}`}
           filter={filter}
           setFilter={setFilter}
           monthOptions={monthOptions}
@@ -1943,17 +2076,17 @@ export function IOMoneyApp() {
           transactions={transactions}
           ledgerSummary={ledgerSummary}
           onLoadMore={loadMoreTransactions}
-          onOpenTransaction={openLedgerEntry}
+          onOpenTransaction={h.openLedgerEntry}
           selectedIds={selectedTransactionIds}
           onToggleSelection={toggleTransactionSelection}
-          onClearSelection={() => setSelectedTransactionIds([])}
-          onMoveSelected={moveSelectedTransactions}
-          onMarkSelectedImportant={() => setSelectedTransactionsImportant(true)}
-          onUnmarkSelectedImportant={() => setSelectedTransactionsImportant(false)}
-          onDeleteSelected={deleteSelectedTransactions}
+          onClearSelection={h.clearTransactionSelection}
+          onMoveSelected={h.moveSelectedTransactions}
+          onMarkSelectedImportant={h.markSelectedImportant}
+          onUnmarkSelectedImportant={h.unmarkSelectedImportant}
+          onDeleteSelected={h.deleteSelectedTransactions}
           busy={busy}
           scrollOffset={scrollOffsets.current.transactions}
-          onScrollOffsetChange={(offset) => saveScrollOffset("transactions", offset)}
+          onScrollOffsetChange={h.saveTransactionsScroll}
         />
       ) : null}
 
@@ -1999,49 +2132,30 @@ export function IOMoneyApp() {
       ) : null}
 
       {tab === "debts" ? (
-        <DebtsScreen
+        <MemoDebtsScreen
+          key={`debts-${language}`}
           debts={debts}
           debtPayments={debtPayments}
           busy={busy}
           paymentDraft={debtPaymentDraft}
-          onEditDebt={openDebtEdit}
-          onQuickSettle={(targetDebts, personName) => setQuickSettle({ debts: targetDebts, personName })}
-          onAddDebtForPerson={openDebtCreateForPerson}
-          onDuplicateDebt={duplicateDebt}
+          onEditDebt={h.openDebtEdit}
+          onQuickSettle={h.quickSettleDebts}
+          onAddDebtForPerson={h.openDebtCreateForPerson}
+          onDuplicateDebt={h.duplicateDebt}
           counterparties={counterparties}
-          onOpenPerson={openPerson}
-          onRemindPerson={openReminder}
-          onAddLegacyToLedger={(payment) => {
-            const debt = debts.find((item) => item.id === payment.debtId);
-            requestConfirmation({
-              title: t("Add to ledger?"),
-              message:
-                debt?.kind === "deferred"
-                  ? t(debt.direction === "they_owe_me" ? "Saves {{amount}} on {{date}} as income in {{category}}." : "Saves {{amount}} on {{date}} as an expense in {{category}}.", { amount: formatVnd(payment.amount), date: payment.date, category: categoryLabel(debt.category ?? "Other") })
-                  : t("Saves {{amount}} on {{date}} as debt money in {{account}}. Not counted as income or expense.", { amount: formatVnd(payment.amount), date: payment.date, account: payment.account }),
-              confirmText: t("Add"),
-              confirmIcon: "add",
-              onConfirm: async () => {
-                try {
-                  await addLegacyPaymentToLedger(payment.id);
-                  await refresh();
-                  notify(t("Old payment added to the ledger."));
-                } catch (error) {
-                  notify(error instanceof Error ? error.message : t("Could not add the payment"));
-                }
-              }
-            });
-          }}
-          onDeleteDebts={requestDeleteDebts}
-          onOpenPayment={openDebtPayment}
-          onOpenPaymentEdit={openDebtPaymentEdit}
+          onOpenPerson={h.openPerson}
+          onRemindPerson={h.openReminder}
+          onAddLegacyToLedger={h.addLegacyPaymentToLedger}
+          onDeleteDebts={h.requestDeleteDebts}
+          onOpenPayment={h.openDebtPayment}
+          onOpenPaymentEdit={h.openDebtPaymentEdit}
           onPaymentChange={setDebtPaymentDraft}
-          onClosePayment={requestCloseDebtPayment}
-          onSavePayment={saveDebtPayment}
+          onClosePayment={h.requestCloseDebtPayment}
+          onSavePayment={h.saveDebtPayment}
           directionFilter={debtDirectionFilter}
           onDirectionFilterChange={setDebtDirectionFilter}
           scrollOffset={scrollOffsets.current.debts}
-          onScrollOffsetChange={(offset) => saveScrollOffset("debts", offset)}
+          onScrollOffsetChange={h.saveDebtsScroll}
         />
       ) : null}
 
@@ -2140,18 +2254,15 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      <TabBar tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={toggleAddChooser} addOpen={addChooserOpen} />
+      <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
-      <TransactionDetailsModal
+      <MemoTransactionDetailsModal
         transaction={selectedTransaction}
-        onClose={() => setSelectedTransaction(null)}
-        onEdit={openTransactionEdit}
-        onDelete={(tx) => {
-          setSelectedTransaction(null);
-          removeTransaction(tx);
-        }}
+        onClose={h.closeTransactionDetails}
+        onEdit={h.openTransactionEdit}
+        onDelete={h.deleteFromDetails}
       />
-      <EditorModal
+      <MemoEditorModal
         visible={Boolean(draft)}
         draft={draft}
         categories={categories}
@@ -2161,40 +2272,37 @@ export function IOMoneyApp() {
         recurrence={recurrence}
         onRecurrenceChange={setRecurrence}
         onChange={setDraft}
-        onCreateCategory={createCategory}
-        onClose={requestCloseEditor}
-        onSave={saveDraft}
+        onCreateCategory={h.createCategory}
+        onClose={h.requestCloseEditor}
+        onSave={h.saveDraft}
       />
-      <TransferModal
+      <MemoTransferModal
         visible={Boolean(transferDraft)}
         draft={transferDraft}
-        accounts={accountBalances.map((account) => account.name)}
+        accounts={accountNames}
         busy={busy}
         onChange={setTransferDraft}
-        onClose={() => setTransferDraft(null)}
-        onSave={saveTransferDraft}
-        onDelete={deleteTransferDraft}
+        onClose={h.closeTransfer}
+        onSave={h.saveTransferDraft}
+        onDelete={h.deleteTransferDraft}
       />
-      <DebtEditorModal
+      <MemoDebtEditorModal
         visible={Boolean(debtDraft)}
         draft={debtDraft}
         counterparties={counterparties}
-        categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
-        accounts={accountBalances.map((account) => account.name)}
+        categories={pickableCategories}
+        accounts={accountNames}
         locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
         debts={debts}
         focusAmount={debtFormFocusAmount}
         resetKey={debtFormKey}
-        onSaveAndAddAnother={saveDebtDraftAndAddAnother}
-        onPickFromContacts={pickDebtPersonFromContacts}
+        onSaveAndAddAnother={h.saveDebtDraftAndAddAnother}
+        onPickFromContacts={h.pickDebtPersonFromContacts}
         busy={busy}
         editing={Boolean(editingDebt)}
         onChange={setDebtDraft}
-        onClose={() => {
-          setDebtDraft(null);
-          setEditingDebt(null);
-        }}
-        onSave={saveDebtDraft}
+        onClose={h.closeDebtEditor}
+        onSave={h.saveDebtDraft}
       />
       <Modal visible={addChooserOpen} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={() => setAddChooserOpen(false)}>
         <Pressable style={[speedDialStyles.speedOverlay, { backgroundColor: speedDialBackdrop }]} onPress={() => setAddChooserOpen(false)}>
@@ -2248,54 +2356,38 @@ export function IOMoneyApp() {
         <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
         <Field label={t("Name")} value={profileDraft} onChangeText={setProfileDraft} />
       </BottomSheetModal>
-      <QuickSettleSheet
+      <MemoQuickSettleSheet
         target={quickSettle}
-        accounts={accountBalances.map((account) => account.name)}
+        accounts={accountNames}
         defaultAccount={(quickSettle && lastPaymentAccount(quickSettle.debts[0])) ?? quickSettle?.debts[0]?.account ?? accountBalances[0]?.name ?? "Cash"}
         busy={busy}
-        onClose={() => setQuickSettle(null)}
-        onConfirm={confirmQuickSettle}
+        onClose={h.closeQuickSettle}
+        onConfirm={h.confirmQuickSettle}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
-      <PersonSheet
+      <MemoPersonSheet
         person={counterparties.find((item) => item.id === personSheetId) ?? null}
         people={counterparties}
         debts={debts}
         contact={personContact}
-        onClose={() => setPersonSheetId(null)}
-        onLinkContact={linkPersonContact}
-        onUnlinkContact={async (person) => {
-          deletePhoto(await unlinkContact(person.id));
-          setPersonContact(null);
-          await refresh();
-        }}
-        onChoosePhone={async (person, phone) => {
-          await setPersonPhone(person.id, phone);
-          await refresh();
-        }}
-        onRemind={(person) => {
-          setPersonSheetId(null);
-          openReminder(person.id);
-        }}
-        onMerge={mergePerson}
+        onClose={h.closePersonSheet}
+        onLinkContact={h.linkPersonContact}
+        onUnlinkContact={h.unlinkPersonContact}
+        onChoosePhone={h.savePersonPhone}
+        onRemind={h.remindFromPersonSheet}
+        onMerge={h.mergePerson}
       />
-      <ReminderSheet
+      <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}
         displayName={(() => {
           const person = counterparties.find((item) => item.id === reminderPersonId);
           return person ? personLabel(person, nameDisambiguators(counterparties)) : undefined;
         })()}
-        debts={debts.filter((debt) => debt.counterpartyId === reminderPersonId)}
-        onClose={() => setReminderPersonId(null)}
-        onReminded={async (person) => {
-          await markReminded(person.id);
-          await refresh();
-        }}
-        onPickPhoneFromContacts={linkPersonContact}
-        onSavePhone={async (person, phone) => {
-          await setPersonPhone(person.id, phone);
-          await refresh();
-        }}
+        debts={reminderDebts}
+        onClose={h.closeReminder}
+        onReminded={h.markPersonReminded}
+        onPickPhoneFromContacts={h.linkPersonContact}
+        onSavePhone={h.savePersonPhone}
         notify={notify}
       />
       <BottomSheetModal
