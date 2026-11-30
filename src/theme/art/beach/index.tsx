@@ -2,6 +2,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { PalmFrond, place } from "../jungle/primitives";
+import { beachAmbience } from "../../ambience/scenes";
 
 /**
  * Summer Beach artwork. Palette mapping (ArtPalette):
@@ -404,4 +405,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const beachArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const beachArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: beachAmbience };

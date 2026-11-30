@@ -2,6 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Pot } from "../jungle/primitives";
+import { christmasAmbience } from "../../ambience/scenes";
 
 /**
  * Christmas Eve artwork. Palette mapping (ArtPalette):
@@ -341,4 +342,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const christmasArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const christmasArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: christmasAmbience };

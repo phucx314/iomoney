@@ -2,6 +2,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, RadialGradient, Rect, St
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
+import { cosmosAmbience } from "../../ambience/scenes";
 
 /**
  * Cosmic Voyage artwork. Palette mapping (ArtPalette):
@@ -339,4 +340,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const cosmosArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const cosmosArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: cosmosAmbience };

@@ -2,6 +2,7 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
+import { luxuryAmbience } from "../../ambience/scenes";
 
 /**
  * Noir & Gold artwork: art deco fans, marble veins and cut gems. Palette mapping (ArtPalette):
@@ -331,4 +332,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const luxuryArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const luxuryArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: luxuryAmbience };

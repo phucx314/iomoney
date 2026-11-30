@@ -2,6 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { Berries, FernFrond, Hibiscus, MonsteraLeaf, PalmFrond, place, Plumeria, Pot, SimpleLeaf } from "./primitives";
+import { jungleAmbience } from "../../ambience/scenes";
 
 /** Canopy hanging into the top-right corner of the app header. */
 function HeaderArt({ width, height }: ArtSizeProps) {
@@ -244,5 +245,6 @@ export const jungleArtwork: ThemeArtwork = {
   EmptyArt,
   Avatar,
   SectionOrnament,
-  PageHeaderArt
+  PageHeaderArt,
+  ambience: jungleAmbience
 };

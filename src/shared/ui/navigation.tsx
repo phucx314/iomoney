@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Tab } from "../../domain/types";
-import { makeStyles, opaqueColor, useTheme } from "../../theme";
+import { AmbientHeaderSway, makeStyles, opaqueColor, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { UserAvatar } from "./avatar";
@@ -210,7 +210,9 @@ export function AppHeader({
     <View style={styles.header} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {width > 0 ? (
         <View style={styles.headerArt} pointerEvents="none">
-          <art.HeaderArt width={width} height={sizing.appHeader} />
+          <AmbientHeaderSway>
+            <art.HeaderArt width={width} height={sizing.appHeader} />
+          </AmbientHeaderSway>
         </View>
       ) : null}
       <Pressable accessibilityLabel={t("Edit profile")} style={styles.avatarButton} onPress={onProfile}>

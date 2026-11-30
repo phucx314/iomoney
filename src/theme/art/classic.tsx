@@ -2,6 +2,7 @@ import { Image } from "react-native";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useTheme } from "../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../types";
+import { classicAmbience } from "../ambience/scenes";
 
 /** Quiet geometric artwork for the Classic Slate theme. */
 
@@ -89,5 +90,6 @@ export const classicArtwork: ThemeArtwork = {
   EmptyArt,
   Avatar,
   SectionOrnament,
-  PageHeaderArt
+  PageHeaderArt,
+  ambience: classicAmbience
 };

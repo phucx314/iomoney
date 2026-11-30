@@ -2,6 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
+import { tetAmbience } from "../../ambience/scenes";
 
 /**
  * Tet 2027 (Year of the Goat) artwork. Palette mapping (ArtPalette):
@@ -341,4 +342,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const tetArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const tetArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: tetAmbience };

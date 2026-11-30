@@ -148,7 +148,7 @@ import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, PrimaryBu
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer, useModalBackdrop } from "../shared/ui/frosted";
-import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
+import { makeStyles, ThemeAmbienceLayer, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
 import { useNotifications } from "./hooks/useNotifications";
@@ -1942,6 +1942,7 @@ export function IOMoneyApp() {
       <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <ThemeBackdrop Art={theme.artwork.BackdropArt} width={window.width} height={window.height} />
+        <ThemeAmbienceLayer layer="back" />
       </View>
       {/* Only the four main tabs show the app header; sub-pages have their own back header. */}
       {isMainTab(tab) ? (
@@ -2257,6 +2258,7 @@ export function IOMoneyApp() {
         />
       ) : null}
 
+      <ThemeAmbienceLayer layer="front" />
       <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
       <MemoTransactionDetailsModal

@@ -2,6 +2,7 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Plumeria, Pot } from "../jungle/primitives";
+import { desertAmbience } from "../../ambience/scenes";
 
 /**
  * Desert Dunes artwork. Palette mapping (ArtPalette):
@@ -264,4 +265,4 @@ function PageHeaderArt({ width, height }: ArtSizeProps) {
   );
 }
 
-export const desertArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt };
+export const desertArtwork: ThemeArtwork = { HeaderArt, BackdropArt, HeroArt, EmptyArt, Avatar, SectionOrnament, PageHeaderArt, ambience: desertAmbience };

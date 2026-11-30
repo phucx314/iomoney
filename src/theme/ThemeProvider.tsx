@@ -7,6 +7,7 @@ import type { ColorScheme, ThemeDefinition, ThemeModePreference, ThemeTokens } f
 const THEME_ID_KEY = "themeId";
 const THEME_MODE_KEY = "themeMode";
 const BLUR_KEY = "blurEnabled";
+const ANIMATIONS_KEY = "themeAnimations";
 const AVATAR_KEY = "avatar";
 
 type ThemeController = {
@@ -20,6 +21,9 @@ type ThemeController = {
   /** Frosted-glass blur. Off on slow phones: frosted surfaces turn solid. */
   blurEnabled: boolean;
   setBlurEnabled: (enabled: boolean) => Promise<void>;
+  /** Theme animations (falling snow, twinkling stars...). Off unless the user turns them on. */
+  animationsEnabled: boolean;
+  setAnimationsEnabled: (enabled: boolean) => Promise<void>;
   /** "" for the theme's avatar, "preset:<id>" or "file:<uri>". */
   avatar: string;
   setAvatar: (avatar: string) => Promise<void>;
@@ -34,6 +38,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeId, setThemeIdState] = useState(DEFAULT_THEME_ID);
   const [mode, setModeState] = useState<ThemeModePreference>("system");
   const [blurEnabled, setBlurEnabledState] = useState(true);
+  const [animationsEnabled, setAnimationsEnabledState] = useState(false);
   const [avatar, setAvatarState] = useState("");
   const scheme: ColorScheme = mode === "system" ? (systemScheme === "dark" ? "dark" : "light") : mode;
   const definition = findTheme(themeId);
@@ -55,22 +60,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     await setSetting(BLUR_KEY, enabled ? "1" : "0");
   }, []);
 
+  const setAnimationsEnabled = useCallback(async (enabled: boolean) => {
+    setAnimationsEnabledState(enabled);
+    await setSetting(ANIMATIONS_KEY, enabled ? "1" : "0");
+  }, []);
+
   const setAvatar = useCallback(async (next: string) => {
     setAvatarState(next);
     await setSetting(AVATAR_KEY, next);
   }, []);
 
   const loadPreferences = useCallback(async () => {
-    const [savedThemeId, savedMode, savedBlur, savedAvatar] = await Promise.all([
+    const [savedThemeId, savedMode, savedBlur, savedAvatar, savedAnimations] = await Promise.all([
       getSetting(THEME_ID_KEY),
       getSetting(THEME_MODE_KEY),
       getSetting(BLUR_KEY),
-      getSetting(AVATAR_KEY)
+      getSetting(AVATAR_KEY),
+      getSetting(ANIMATIONS_KEY)
     ]);
     setThemeIdState(findTheme(savedThemeId).id);
     setModeState(isThemeMode(savedMode) ? savedMode : "system");
     setBlurEnabledState(savedBlur !== "0");
     setAvatarState(savedAvatar ?? "");
+    setAnimationsEnabledState(savedAnimations === "1");
   }, []);
 
   const value = useMemo<ThemeController>(
@@ -84,11 +96,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setMode,
       blurEnabled,
       setBlurEnabled,
+      animationsEnabled,
+      setAnimationsEnabled,
       avatar,
       setAvatar,
       loadPreferences
     }),
-    [avatar, blurEnabled, definition.id, loadPreferences, mode, scheme, setAvatar, setBlurEnabled, setMode, setThemeId, tokens]
+    [animationsEnabled, avatar, blurEnabled, definition.id, loadPreferences, mode, scheme, setAnimationsEnabled, setAvatar, setBlurEnabled, setMode, setThemeId, tokens]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

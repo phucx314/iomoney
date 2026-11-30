@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from "react-native";
 import { Card, Icon, IconName, NavRow, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
-import { makeStyles, ThemeDefinition, ThemeModePreference, useTheme, useThemeController, withAlpha } from "../../../theme";
+import { makeStyles, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
@@ -142,7 +142,9 @@ export function SettingsScreen({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
-  const { blurEnabled, setBlurEnabled } = useThemeController();
+  const { blurEnabled, setBlurEnabled, animationsEnabled, setAnimationsEnabled } = useThemeController();
+  // On but not running here means the phone asks for less motion (Settings is in the foreground).
+  const animationsRunning = useAmbienceRunning();
   const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
@@ -238,6 +240,27 @@ export function SettingsScreen({
             value={blurEnabled}
             onValueChange={(enabled) => {
               setBlurEnabled(enabled).catch(() => undefined);
+            }}
+            trackColor={{ false: colors.controlStrong, true: colors.accent }}
+            thumbColor={colors.surfaceRaised}
+            ios_backgroundColor={colors.controlStrong}
+          />
+        </View>
+        <View style={[styles.appearanceRow, styles.toggleDivider]}>
+          <View style={common.flex}>
+            <Text style={styles.rowValue}>{t("Theme animations")}</Text>
+            <Text style={common.rowMeta}>
+              {!animationsEnabled
+                ? t("Off: the theme art stays still")
+                : animationsRunning
+                  ? t("Falling snow, twinkling stars, swaying leaves, to suit the theme")
+                  : t("Paused while your phone's reduce motion setting is on")}
+            </Text>
+          </View>
+          <Switch
+            value={animationsEnabled}
+            onValueChange={(enabled) => {
+              setAnimationsEnabled(enabled).catch(() => undefined);
             }}
             trackColor={{ false: colors.controlStrong, true: colors.accent }}
             thumbColor={colors.surfaceRaised}
