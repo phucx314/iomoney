@@ -1,7 +1,7 @@
-import { DebtSummary, Transaction } from "../domain/types";
+import { DebtPayment, DebtSummary, Transaction } from "../domain/types";
 import { database } from "./database";
-import { convertDebtToDeferred, getDebtSummary } from "./debtRepository";
-import { captureTransactionUndoInside } from "./maintenanceRepository";
+import { addLegacyPaymentToLedgerInside, convertDebtToDeferredInside, getDebtSummary, listLegacyPaymentsInside } from "./debtRepository";
+import { captureTransactionUndoInside, DebtUndoSnapshot, recordDebtSnapshotsUndoInside, snapshotDebtInside } from "./maintenanceRepository";
 import { DbTransaction, fromDb } from "./queryHelpers";
 import { makeTransferId } from "./transferRepository";
 import { t } from "../i18n";
@@ -32,6 +32,22 @@ export type ForeignCurrencyGroup = {
 export type LegacyDebtReview = {
   itemId: number;
   debt: DebtSummary;
+  /** Nothing left to pay (or to collect). */
+  fullyPaid: boolean;
+  /** What is still owed; 0 when fully paid. */
+  remaining: number;
+  /** Payments saved by the older version with no ledger row (amount, date, account). */
+  legacyPayments: DebtPayment[];
+  /** Payments that already have a ledger row: they follow the answer on their own. */
+  ledgerPaymentCount: number;
+};
+
+/** How a card is answered. `addPaymentIds`: legacy payments of that debt to put into the ledger. */
+export type LegacyDebtAnswer = {
+  answer: "cash" | "deferred";
+  /** Needed for "deferred" (unless the debt already is pay later). */
+  category?: string;
+  addPaymentIds?: number[];
 };
 
 export type LegacyReviewState = {
@@ -85,6 +101,7 @@ export async function getLegacyReviewState(): Promise<LegacyReviewState> {
 
 // ---------- Old debts ----------
 
+/** Still owed first, fully paid after; oldest card first within each group. */
 async function listLegacyDebtReviews(): Promise<LegacyDebtReview[]> {
   const db = await database();
   const items = await db.getAllAsync<{ id: number; payload: string }>(
@@ -98,29 +115,88 @@ async function listLegacyDebtReviews(): Promise<LegacyDebtReview[]> {
       await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = 'gone' WHERE id = ?", [new Date().toISOString(), item.id]);
       continue;
     }
-    reviews.push({ itemId: item.id, debt });
+    const legacyPayments = await listLegacyPaymentsInside(db, debtId);
+    const remaining = Math.max(0, debt.remainingAmount);
+    reviews.push({
+      itemId: item.id,
+      debt,
+      fullyPaid: remaining <= 0.000001,
+      remaining,
+      legacyPayments,
+      ledgerPaymentCount: Math.max(0, debt.paymentCount - legacyPayments.length)
+    });
   }
-  return reviews;
+  return [...reviews.filter((review) => !review.fullyPaid), ...reviews.filter((review) => review.fullyPaid)];
 }
 
 /**
  * Answers "did money really change hands when this debt was made?".
- * - "cash" (yes): the debt stays as it is.
- * - "deferred" (no, pay later): with a category, the debt is converted (its opening row to
- *   Trash, payment rows become real expense / income in that category).
+ * - "cash" (yes): the debt stays as it is (opening row = debt money on its date).
+ * - "deferred" (no, pay later): with a category, the debt is converted: its opening row goes
+ *   to Trash and payments that have a ledger row become expense / income in that category.
+ * In both cases the legacy payments listed in `addPaymentIds` go into the ledger, as the
+ * debt's kind says (cash: debt repayment; pay later: expense / income). Legacy payments left
+ * out stay out of the ledger. One Undo entry puts everything back and opens the card again.
  */
-export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferred", category?: string) {
+export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferred", options: Omit<LegacyDebtAnswer, "answer"> | string = {}) {
+  const choice = typeof options === "string" ? { category: options } : options;
   const db = await database();
-  const item = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM legacy_review_items WHERE id = ? AND resolved_at IS NULL", [itemId]);
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const snapshot = await resolveLegacyDebtInside(db, itemId, { answer, ...choice }, now);
+    await recordDebtSnapshotsUndoInside(db, [snapshot], answer === "cash" ? t("Answered old debt: money moved") : t("Answered old debt: pay later"));
+  });
+}
+
+/**
+ * The same answer for several cards at once (e.g. every fully paid old debt). With
+ * `addLegacyPayments`, every legacy payment of those debts goes into the ledger. All or nothing,
+ * with one Undo entry for the whole batch.
+ */
+export async function resolveLegacyDebts(
+  itemIds: number[],
+  answer: "cash" | "deferred",
+  options: { category?: string; addLegacyPayments: boolean }
+): Promise<number> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return 0;
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const snapshots: DebtUndoSnapshot[] = [];
+    for (const itemId of ids) {
+      const debtId = await reviewDebtIdInside(db, itemId);
+      const addPaymentIds = options.addLegacyPayments ? (await listLegacyPaymentsInside(db, debtId)).map((payment) => payment.id) : [];
+      snapshots.push(await resolveLegacyDebtInside(db, itemId, { answer, category: options.category, addPaymentIds }, now));
+    }
+    await recordDebtSnapshotsUndoInside(db, snapshots, t("Answered {{count}} old debts", { count: snapshots.length }));
+  });
+  return ids.length;
+}
+
+async function reviewDebtIdInside(db: Awaited<ReturnType<typeof database>>, itemId: number) {
+  const item = await db.getFirstAsync<{ payload: string }>("SELECT payload FROM legacy_review_items WHERE id = ? AND kind = 'legacy_debt' AND resolved_at IS NULL", [itemId]);
   if (!item) throw new Error(t("This item was already answered."));
-  const { debtId } = JSON.parse(item.payload) as { debtId: number };
-  if (answer === "deferred") {
-    const debt = await getDebtSummary(debtId);
-    if (!debt) throw new Error(t("Debt not found."));
-    if (category?.trim()) await convertDebtToDeferred(debtId, category);
+  return (JSON.parse(item.payload) as { debtId: number }).debtId;
+}
+
+async function resolveLegacyDebtInside(db: Awaited<ReturnType<typeof database>>, itemId: number, choice: LegacyDebtAnswer, now: string) {
+  const debtId = await reviewDebtIdInside(db, itemId);
+  const debt = await db.getFirstAsync<{ kind: string; deleted_at: string | null }>("SELECT kind, deleted_at FROM debts WHERE id = ?", [debtId]);
+  if (!debt || debt.deleted_at) throw new Error(t("Debt not found."));
+  const snapshot = await snapshotDebtInside(db, debtId, itemId);
+  if (!snapshot) throw new Error(t("Debt not found."));
+  if (choice.answer === "deferred") {
+    if (choice.category?.trim()) await convertDebtToDeferredInside(db, debtId, choice.category, now);
     else if (debt.kind !== "deferred") throw new Error(t("Choose a category for the payments."));
   }
-  await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = ? WHERE id = ?", [new Date().toISOString(), answer, itemId]);
+  // Only this debt's own legacy payments; anything else in the list is ignored.
+  const own = new Set((await listLegacyPaymentsInside(db, debtId)).map((payment) => payment.id));
+  for (const paymentId of choice.addPaymentIds ?? []) {
+    if (own.has(paymentId)) await addLegacyPaymentToLedgerInside(db, paymentId, now);
+  }
+  await db.runAsync("UPDATE legacy_review_items SET resolved_at = ?, resolution = ? WHERE id = ?", [now, choice.answer, itemId]);
+  return snapshot;
 }
 
 // ---------- Recurring duplicates the migration could not settle ----------

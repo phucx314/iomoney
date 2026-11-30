@@ -2043,6 +2043,7 @@ export function IOMoneyApp() {
 
       {tab === "review" ? (
         <LegacyReviewScreen
+          requestConfirmation={requestConfirmation}
           categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
           onBack={() => {
             refreshReviewCount();

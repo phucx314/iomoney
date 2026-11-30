@@ -444,7 +444,7 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
 
 /**
  * A payment saved by an older version without a ledger row: the user taps "Add to ledger"
- * on it (never done in bulk). Its row follows the debt's kind, like any new payment.
+ * on it. Its row follows the debt's kind, like any new payment.
  */
 export async function addLegacyPaymentToLedger(paymentId: number) {
   const db = await database();
@@ -454,9 +454,22 @@ export async function addLegacyPaymentToLedger(paymentId: number) {
     if (!payment) throw new Error(t("Payment not found."));
     if (payment.legacy !== 1) return;
     await captureDebtPaymentUndoInside(db, "update", paymentId, t("Added old payment to ledger"));
-    await db.runAsync("UPDATE debt_payments SET legacy = 0, updated_at = ? WHERE id = ?", [now, paymentId]);
-    await writePaymentRowInside(db, paymentId, now);
+    await addLegacyPaymentToLedgerInside(db, paymentId, now);
   });
+}
+
+/**
+ * The "Add to ledger" step itself, without its own Undo entry (the caller records one):
+ * the payment stops being legacy and gets its ledger row by the debt's kind
+ * (cash: debt repayment; pay later: expense / income in the debt's category).
+ * Returns false when the payment is not a live legacy payment.
+ */
+export async function addLegacyPaymentToLedgerInside(db: Db, paymentId: number, now: string) {
+  const payment = await db.getFirstAsync<{ legacy: number }>("SELECT legacy FROM debt_payments WHERE id = ? AND deleted_at IS NULL", [paymentId]);
+  if (!payment || payment.legacy !== 1) return false;
+  await db.runAsync("UPDATE debt_payments SET legacy = 0, updated_at = ? WHERE id = ?", [now, paymentId]);
+  await writePaymentRowInside(db, paymentId, now);
+  return true;
 }
 
 /** Deletes payments and their ledger rows (to Trash; Undo brings both back). */
@@ -504,18 +517,36 @@ export async function settleAllWithCounterparty(counterpartyId: number, date: st
  * (I owed them) or income (they owed me) in `category`.
  */
 export async function convertDebtToDeferred(debtId: number, category: string) {
-  const cleanCategory = category.trim();
-  if (!cleanCategory) throw new Error(t("Choose a category."));
   const db = await database();
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const debt = await getDebtSummaryInside(db, debtId);
     if (!debt || debt.deletedAt) throw new Error(t("Debt not found."));
     await captureDebtUndoInside(db, "update", debtId, t("Changed old debt to pay later"));
-    await db.runAsync("UPDATE debts SET kind = 'deferred', category = ?, account = NULL, updated_at = ? WHERE id = ?", [cleanCategory, now, debtId]);
-    await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_id = ? AND deleted_at IS NULL", [now, now, debtId]);
-    await refreshPaymentRowsInside(db, debtId, now);
+    await convertDebtToDeferredInside(db, debtId, category, now);
   });
+}
+
+/**
+ * convertDebtToDeferred without its own Undo entry. Payments that already have a ledger row
+ * are re-derived; legacy payments (no row) are left as they are: adding them to the ledger is
+ * the caller's choice, per payment (addLegacyPaymentToLedgerInside).
+ */
+export async function convertDebtToDeferredInside(db: Db, debtId: number, category: string, now: string) {
+  const cleanCategory = category.trim();
+  if (!cleanCategory) throw new Error(t("Choose a category."));
+  await db.runAsync("UPDATE debts SET kind = 'deferred', category = ?, account = NULL, updated_at = ? WHERE id = ?", [cleanCategory, now, debtId]);
+  await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_id = ? AND deleted_at IS NULL", [now, now, debtId]);
+  await refreshPaymentRowsInside(db, debtId, now);
+}
+
+/** Payments of a debt saved by an older version without a ledger row. */
+export async function listLegacyPaymentsInside(db: Db, debtId: number): Promise<DebtPayment[]> {
+  const rows = await db.getAllAsync<DbPayment>(
+    "SELECT *, NULL AS transaction_id, NULL AS transaction_uid FROM debt_payments WHERE debt_id = ? AND deleted_at IS NULL AND legacy = 1 ORDER BY substr(date, 7, 4) || substr(date, 4, 2) || substr(date, 1, 2), id",
+    [debtId]
+  );
+  return rows.map(fromPaymentDb);
 }
 
 // ---------------------------------------------------------------------------
