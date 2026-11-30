@@ -103,12 +103,24 @@ type BottomSheetModalProps = {
 };
 
 export function BottomSheetModal({ visible, title, children, footer, headerAction, onClose }: BottomSheetModalProps) {
+  const backdrop = useModalBackdrop(visible);
+  // The body (with its keyboard tracking) only exists while the Modal shows it: the many
+  // sheets that sit hidden across the app then cost nothing on mount or keyboard changes.
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <BottomSheetBody title={title} footer={footer} headerAction={headerAction} onClose={onClose} backdrop={backdrop}>
+        {children}
+      </BottomSheetBody>
+    </Modal>
+  );
+}
+
+function BottomSheetBody({ title, children, footer, headerAction, onClose, backdrop }: Omit<BottomSheetModalProps, "visible"> & { backdrop: string }) {
   const styles = useStyles();
   const { space } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const { scrollRef, trackScroll } = useKeepFocusedFieldVisible();
-  const backdrop = useModalBackdrop(visible);
   const sheetScrollY = useRef(0);
   const shouldHandleSheetSwipe = (gesture: { dx: number; dy: number }) =>
     sheetScrollY.current <= 0 && gesture.dy > 12 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
@@ -125,7 +137,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
   );
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <>
       {/* The whole sheet, footer included, rides up with the keyboard; the list then scrolls the field into view. */}
       <KeyboardAvoidingView style={[styles.root, { backgroundColor: backdrop }]} behavior="padding">
         {/* The backdrop colour sits on the outer view, so the strip behind the keyboard is dimmed too. */}
@@ -162,7 +174,7 @@ export function BottomSheetModal({ visible, title, children, footer, headerActio
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </>
   );
 }
 
