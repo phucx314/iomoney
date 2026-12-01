@@ -3,8 +3,7 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
 import { MovingArt } from "../../ambience/movingArt";
-import { Glints } from "../../ambience/scenes";
-import { seeded } from "../../ambience/engine";
+import { ArtPiece, TwinklingPieces } from "../../ambience/scenes";
 
 /**
  * Cosmic Voyage artwork. Palette mapping (ArtPalette):
@@ -44,7 +43,8 @@ function StarField({
   seed,
   sparkles = 3,
   opacity = 1,
-  onDark
+  onDark,
+  skip = NONE
 }: {
   x?: number;
   y?: number;
@@ -56,6 +56,8 @@ function StarField({
   opacity?: number;
   /** Drawn on a dark surface (the hero card) even in light mode. */
   onDark?: boolean;
+  /** Stars (by index) left out here because the caller draws them as pieces (see fieldStarPieces). */
+  skip?: number[];
 }) {
   const { art, dark } = useTheme();
   const stars = seededStars(count, seed);
@@ -65,16 +67,76 @@ function StarField({
   return (
     <G opacity={opacity}>
       {stars.map((star, index) =>
-        index < sparkles ? (
-          <G key={index} transform={place(x + star.x * width, y + star.y * height, 0, 0.35 + star.r * 0.35)}>
-            <Sparkle color={glint} />
+        skip.includes(index) ? null : (
+          <G key={index} transform={`translate(${x + star.x * width} ${y + star.y * height})`}>
+            <FieldStar star={star} sparkle={index < sparkles} dot={dot} glint={glint} />
           </G>
-        ) : (
-          <Circle key={index} cx={x + star.x * width} cy={y + star.y * height} r={0.6 + star.r * 0.9} fill={dot} opacity={0.35 + star.r * 0.5} />
         )
       )}
     </G>
   );
+}
+
+type SeededStar = ReturnType<typeof seededStars>[number];
+
+/** One star of a StarField, drawn around (0, 0): a sparkle or a dot. */
+function FieldStar({ star, sparkle, dot, glint }: { star: SeededStar; sparkle: boolean; dot: string; glint: string }) {
+  if (sparkle) {
+    return (
+      <G transform={`scale(${0.35 + star.r * 0.35})`}>
+        <Sparkle color={glint} />
+      </G>
+    );
+  }
+  return <Circle r={0.6 + star.r * 0.9} fill={dot} opacity={0.35 + star.r * 0.5} />;
+}
+
+const NONE: number[] = [];
+
+type FieldBox = { x: number; y: number; width: number; height: number; count: number; seed: number; sparkles: number };
+
+/**
+ * Which stars of a StarField twinkle: all its sparkles and the first few dots, leaving out
+ * any star under `clear` circles [x, y, r] (planets, moons), since moving pieces are drawn
+ * on top of the art.
+ */
+function twinklingStars(field: FieldBox, dots: number, clear: [number, number, number][]) {
+  const picked: number[] = [];
+  let dotsLeft = dots;
+  seededStars(field.count, field.seed).forEach((star, index) => {
+    const sx = field.x + star.x * field.width;
+    const sy = field.y + star.y * field.height;
+    if (clear.some(([cx, cy, r]) => Math.hypot(sx - cx, sy - cy) < r)) return;
+    if (index < field.sparkles) picked.push(index);
+    else if (dotsLeft > 0) {
+      picked.push(index);
+      dotsLeft -= 1;
+    }
+  });
+  return picked;
+}
+
+/**
+ * The chosen stars of a StarField as art pieces (same place, shape and colour), so the card
+ * twinkles its own stars. Pass the same indices as that StarField's `skip` so they are not
+ * drawn twice. `opacity` is the opacity of the group the StarField sits in.
+ */
+function fieldStarPieces(field: FieldBox, indices: number[], colors: { dot: string; glint: string }, opacity: number): ArtPiece[] {
+  const stars = seededStars(field.count, field.seed);
+  return indices.map((index) => {
+      const star = stars[index];
+      const sparkle = index < field.sparkles;
+      return {
+        x: field.x + star.x * field.width,
+        y: field.y + star.y * field.height,
+        size: sparkle ? Math.ceil(12 * (0.35 + star.r * 0.35) + 2) : 6,
+        draw: (
+          <G opacity={opacity}>
+            <FieldStar star={star} sparkle={sparkle} dot={colors.dot} glint={colors.glint} />
+          </G>
+        )
+      };
+    });
 }
 
 /** Ringed planet of radius r, centered on (0, 0). `id` names its gradient (must be unique per screen). */
@@ -219,28 +281,28 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
+  const field = { x: width * 0.3, y: 6, width: width * 0.68, height: height - 12, count: 26, seed: 19, sparkles: 3 };
+  // The field's own sparkles and five of its dots twinkle (in place) with animations on; none under the planet or moon.
+  const twinkling = twinklingStars(field, 5, [
+    [width - 62, height * 0.36, 46],
+    [width - 120, height * 0.2, 14]
+  ]);
   return (
     <MovingArt width={width} height={height}>
       <G opacity={art.heroOpacity}>
         <Nebula id="cosmosHeroPink" x={width * 0.78} y={height * 0.7} rx={width * 0.34} ry={height * 0.36} color={art.fern} opacity={0.55} />
         <Nebula id="cosmosHeroBlue" x={width * 0.45} y={height * 0.95} rx={width * 0.4} ry={height * 0.3} color={art.moss} opacity={0.5} />
-        <StarField x={width * 0.3} y={6} width={width * 0.68} height={height - 12} count={26} seed={19} sparkles={3} onDark />
+        <StarField {...field} onDark skip={twinkling} />
       </G>
+      <TwinklingPieces pieces={fieldStarPieces(field, twinkling, { dot: art.vein, glint: art.flowerCenter }, art.heroOpacity)} min={0.15} />
       <G transform={place(width - 62, height * 0.36, 0, 1)}>
         <Planet r={24} id="cosmosHeroPlanet" />
       </G>
       <G transform={place(width - 120, height * 0.2, 0, 1)}>
         <Crescent r={7} color={art.flowerAlt} />
       </G>
-      <Glints spots={twinkleSpots(width * 0.3, 6, width * 0.68, height - 12, 4, 19)} color={art.flowerCenter} star />
     </MovingArt>
   );
-}
-
-/** Spots [x, y, size] for twinkling stars inside a star field's box. */
-function twinkleSpots(x: number, y: number, width: number, height: number, count: number, seed: number): [number, number, number][] {
-  const random = seeded(seed * 31 + 5);
-  return Array.from({ length: count }, () => [x + random() * width, y + random() * height, 6 + random() * 5]);
 }
 
 function EmptyArt({ size, variant = "generic" }: { size: number; variant?: EmptyArtVariant }) {

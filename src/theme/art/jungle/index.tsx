@@ -3,7 +3,7 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { Berries, FernFrond, Hibiscus, MonsteraLeaf, PalmFrond, place, Plumeria, Pot, SimpleLeaf } from "./primitives";
 import { MovingArt } from "../../ambience/movingArt";
-import { FallingPetals } from "../../ambience/scenes";
+import { ArtPiece, FallingPieces } from "../../ambience/scenes";
 
 /** Canopy hanging into the top-right corner of the app header. */
 function HeaderArt({ width, height }: ArtSizeProps) {
@@ -53,6 +53,23 @@ function BackdropArt({ width, height }: ArtSizeProps) {
 /** Leaves and a flower layered on the dashboard overview card. */
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
+  // The card's frangipani, and two more of the same flower waiting above the card (they
+  // only exist while it falls). With animations on, they drift down and turn slowly.
+  const frangipani: ArtPiece[] = [
+    [width - 26, height * 0.36, 30, false],
+    [width * 0.5, -height * 0.4, 100, true],
+    [width * 0.72, -height * 0.85, -20, true]
+  ].map(([x, y, turn, extra]) => ({
+    x: x as number,
+    y: y as number,
+    size: 24,
+    extra: extra as boolean,
+    draw: (
+      <G transform={`rotate(${turn}) scale(0.34)`}>
+        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
+      </G>
+    )
+  }));
   return (
     <MovingArt width={width} height={height}>
       <G opacity={art.heroOpacity}>
@@ -69,11 +86,7 @@ function HeroArt({ width, height }: ArtSizeProps) {
       <G transform={place(width - 58, height * 0.6, -12, 0.62)}>
         <Hibiscus petal={art.flower} center={art.flowerCenter} throat={art.leafDeep} />
       </G>
-      <G transform={place(width - 26, height * 0.36, 30, 0.34)}>
-        <Plumeria petal={art.flowerAlt} center={art.flowerCenter} />
-      </G>
-      <FallingPetals width={width} height={height} count={2} seed={23} colors={[art.leafLight, art.leaf]} leaf from={0.4} />
-      <FallingPetals width={width} height={height} count={2} seed={29} colors={[art.flowerAlt, art.flower]} from={0.55} />
+      <FallingPieces pieces={frangipani} travel={height} duration={13000} wobble={14} spin={160} seed={23} />
     </MovingArt>
   );
 }

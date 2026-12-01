@@ -2,9 +2,8 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Plumeria, Pot } from "../jungle/primitives";
-import { withAlpha } from "../../color";
 import { MovingArt } from "../../ambience/movingArt";
-import { BlowingSand } from "../../ambience/scenes";
+import { TwinklingPieces } from "../../ambience/scenes";
 
 /**
  * Desert Dunes artwork. Palette mapping (ArtPalette):
@@ -159,20 +158,25 @@ function HeroArt({ width, height }: ArtSizeProps) {
       <G transform={place(width - 34, height + 8, 4, 0.82)}>
         <Saguaro color={art.leafDeep} shade={art.leaf} bloom={art.flower} opacity={0.95} />
       </G>
+      {/* Night sky sparkles; with animations on they twinkle where they are. By day the card has nothing loose to move. */}
       {dark ? (
-        <G>
-          {[
+        <TwinklingPieces
+          pieces={[
             [width * 0.52, 24, 0.5],
             [width * 0.66, 48, 0.32],
             [width * 0.8, 20, 0.42]
-          ].map(([x, y, s]) => (
-            <G key={`${x}`} transform={place(x, y, 0, s)}>
-              <Sparkle color={art.flowerCenter} />
-            </G>
-          ))}
-        </G>
+          ].map(([x, y, s]) => ({
+            x,
+            y,
+            size: Math.ceil(12 * s + 2),
+            draw: (
+              <G transform={`scale(${s})`}>
+                <Sparkle color={art.flowerCenter} />
+              </G>
+            )
+          }))}
+        />
       ) : null}
-      <BlowingSand width={width} height={height} count={6} seed={37} color={withAlpha(dark ? art.flowerCenter : art.flowerAlt, 0.7)} from={0.7} to={0.95} />
     </MovingArt>
   );
 }

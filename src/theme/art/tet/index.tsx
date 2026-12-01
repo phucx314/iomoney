@@ -3,7 +3,7 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
 import { MovingArt } from "../../ambience/movingArt";
-import { FallingPetals } from "../../ambience/scenes";
+import { ArtPiece, FallingPieces, TwinklingPieces } from "../../ambience/scenes";
 
 /**
  * Tet 2027 (Year of the Goat) artwork. Palette mapping (ArtPalette):
@@ -205,8 +205,53 @@ function BackdropArt({ width, height }: ArtSizeProps) {
   );
 }
 
+/** The card's blossom branch, placed with place(width + x, y, rotate, scale). */
+const HERO_BRANCH = { x: 10, y: -6, rotate: 168, scale: 0.95 };
+
+/**
+ * One petal of the branch's own blossoms (same shape, colour and size), set off from the
+ * middle of each blossom that sits on the card. The blossoms stay on the branch: they are
+ * where the petals come from.
+ */
+function branchPetals(width: number, color: string): ArtPiece[] {
+  const a = (HERO_BRANCH.rotate * Math.PI) / 180;
+  const pieces: ArtPiece[] = [];
+  BLOOMS.forEach(([bx, by, s], index) => {
+    const x = width + HERO_BRANCH.x + HERO_BRANCH.scale * (bx * Math.cos(a) - by * Math.sin(a));
+    const y = HERO_BRANCH.y + HERO_BRANCH.scale * (bx * Math.sin(a) + by * Math.cos(a));
+    if (x > width - 10 || y < 4 || pieces.length >= 5) return;
+    const k = s * 0.85 * HERO_BRANCH.scale;
+    pieces.push({
+      x,
+      y,
+      size: Math.ceil(14 * k + 3),
+      extra: true,
+      draw: (
+        <G transform={`rotate(${index * 67}) scale(${k}) translate(0 6.9)`}>
+          <Path d={PETAL} fill={color} />
+        </G>
+      )
+    });
+  });
+  return pieces;
+}
+
 function HeroArt({ width, height }: ArtSizeProps) {
   const { art } = useTheme();
+  const sparkles: ArtPiece[] = [
+    [width * 0.5, 30],
+    [width * 0.62, 62],
+    [width * 0.76, height - 30]
+  ].map(([x, y]) => ({
+    x,
+    y,
+    size: 10,
+    draw: (
+      <G transform="scale(0.6)">
+        <Sparkle color={art.flowerCenter} />
+      </G>
+    )
+  }));
   return (
     <MovingArt width={width} height={height}>
       <Defs>
@@ -216,22 +261,14 @@ function HeroArt({ width, height }: ArtSizeProps) {
         </RadialGradient>
       </Defs>
       <Circle cx={width - 50} cy={height * 0.26} r={78} fill="url(#tetGlow)" opacity={art.heroOpacity} />
-      <G transform={place(width + 10, -6, 168, 0.95)}>
+      <G transform={place(width + HERO_BRANCH.x, HERO_BRANCH.y, HERO_BRANCH.rotate, HERO_BRANCH.scale)}>
         <BlossomBranch petal={art.flowerAlt} center={art.potShade} stem={art.stem} leaf={art.leaf} />
       </G>
       <G transform={place(width - 36, height * 0.28, 0, 0.62)}>
         <Lantern body={art.flowerAlt} trim={art.potShade} length={10} />
       </G>
-      {[
-        [width * 0.5, 30],
-        [width * 0.62, 62],
-        [width * 0.76, height - 30]
-      ].map(([x, y]) => (
-        <G key={`${x}`} transform={place(x, y, 0, 0.6)}>
-          <Sparkle color={art.flowerCenter} />
-        </G>
-      ))}
-      <FallingPetals width={width} height={height} count={5} seed={97} colors={[art.flowerAlt, art.flower]} from={0.35} />
+      <TwinklingPieces pieces={sparkles} />
+      <FallingPieces pieces={branchPetals(width, art.flowerAlt)} travel={height} duration={10000} wobble={14} spin={300} seed={97} />
     </MovingArt>
   );
 }

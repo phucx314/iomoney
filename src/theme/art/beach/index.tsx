@@ -3,7 +3,14 @@ import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { PalmFrond, place } from "../jungle/primitives";
 import { MovingArt } from "../../ambience/movingArt";
-import { RisingBubbles } from "../../ambience/scenes";
+import { GlidingPieces, TwinklingPieces } from "../../ambience/scenes";
+
+/** The card's gulls (sparkles at night): [share of width, y, size]. */
+const HERO_SKY: [number, number, number][] = [
+  [0.55, 26, 1],
+  [0.63, 40, 0.7],
+  [0.7, 18, 0.8]
+];
 
 /**
  * Summer Beach artwork. Palette mapping (ArtPalette):
@@ -286,14 +293,30 @@ function HeroArt({ width, height }: ArtSizeProps) {
       <G transform={`translate(${width - 22} ${height + 6}) scale(-0.86 0.86)`}>
         <PalmTree trunk={art.leafDeep} frond={art.leafDeep} shade={art.leaf} nut={art.leafDeep} opacity={0.9} />
       </G>
-      <SkyLife gullColor="rgba(255, 255, 255, 0.85)"
-        spots={[
-          [width * 0.55, 26, 1],
-          [width * 0.63, 40, 0.7],
-          [width * 0.7, 18, 0.8]
-        ]}
-      />
-      <RisingBubbles width={width} height={height} count={4} seed={53} color="rgba(255, 255, 255, 0.28)" from={0.35} />
+      {/* The sky's gulls by day (with animations on they glide slowly across), sparkles by night (they twinkle in place). */}
+      {dark ? (
+        <TwinklingPieces
+          pieces={HERO_SKY.map(([fx, y, s]) => ({
+            x: width * fx,
+            y,
+            size: Math.ceil(6 * s + 2),
+            draw: <Sparkle color={art.flowerCenter} size={s * 0.5} />
+          }))}
+        />
+      ) : (
+        <GlidingPieces
+          pieces={HERO_SKY.map(([fx, y, s]) => ({
+            x: width * fx,
+            y,
+            size: Math.ceil(2 * (8 * s + 2)),
+            draw: <Gull color="rgba(255, 255, 255, 0.85)" size={s} />
+          }))}
+          travel={width}
+          duration={30000}
+          wobble={3}
+          seed={53}
+        />
+      )}
     </MovingArt>
   );
 }

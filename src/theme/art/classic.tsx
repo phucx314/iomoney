@@ -2,9 +2,7 @@ import { Image } from "react-native";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useTheme } from "../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../types";
-import { withAlpha } from "../color";
 import { MovingArt } from "../ambience/movingArt";
-import { RisingBubbles } from "../ambience/scenes";
 
 /** Quiet geometric artwork for the Classic Slate theme. */
 
@@ -36,8 +34,8 @@ function HeroArt({ width, height }: ArtSizeProps) {
       {[40, 72, 104, 136].map((r) => (
         <Circle key={r} cx={width - 10} cy={height + 6} r={r} fill="none" stroke={colors.onHero} strokeWidth={1.2} />
       ))}
+      {/* Nothing small and loose to move here, so the Classic card stays still with animations on. */}
       <Circle cx={width - 46} cy={34} r={10} fill={colors.onHero} opacity={0.5} />
-      <RisingBubbles width={width} height={height} count={4} seed={11} color={withAlpha(colors.onHero, 0.14)} from={0.45} />
     </MovingArt>
   );
 }

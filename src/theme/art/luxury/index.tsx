@@ -2,9 +2,8 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGr
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place } from "../jungle/primitives";
-import { withAlpha } from "../../color";
 import { MovingArt } from "../../ambience/movingArt";
-import { FallingSnow } from "../../ambience/scenes";
+import { TwinklingPieces } from "../../ambience/scenes";
 
 /**
  * Noir & Gold artwork: art deco fans, marble veins and cut gems. Palette mapping (ArtPalette):
@@ -219,15 +218,22 @@ function HeroArt({ width, height }: ArtSizeProps) {
       <G transform={place(width - 44, 40, 0, 0.95)}>
         <Gem color="url(#luxuryHeroGold)" light={art.flowerCenter} edge={art.leafDeep} />
       </G>
-      {[
-        [width - 78, 24, 0.45],
-        [width - 20, 70, 0.32]
-      ].map(([x, y, s]) => (
-        <G key={`${x}`} transform={place(x, y, 0, s)}>
-          <Sparkle color={art.frond} />
-        </G>
-      ))}
-      <FallingSnow width={width} height={height} count={5} seed={67} color={withAlpha(art.leaf, 0.75)} flakeEvery={0} size={1.8} duration={12000} from={0.3} />
+      {/* The two gold sparkles; with animations on they twinkle where they are. */}
+      <TwinklingPieces
+        pieces={[
+          [width - 78, 24, 0.45],
+          [width - 20, 70, 0.32]
+        ].map(([x, y, s]) => ({
+          x,
+          y,
+          size: Math.ceil(12 * s + 2),
+          draw: (
+            <G transform={`scale(${s})`}>
+              <Sparkle color={art.frond} />
+            </G>
+          )
+        }))}
+      />
     </MovingArt>
   );
 }

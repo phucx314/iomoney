@@ -2,9 +2,8 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop }
 import { useTheme } from "../../ThemeProvider";
 import type { ArtSizeProps, EmptyArtVariant, ThemeArtwork } from "../../types";
 import { place, Pot } from "../jungle/primitives";
-import { withAlpha } from "../../color";
 import { MovingArt } from "../../ambience/movingArt";
-import { FallingSnow } from "../../ambience/scenes";
+import { ArtPiece, FallingPieces } from "../../ambience/scenes";
 
 /**
  * Christmas Eve artwork. Palette mapping (ArtPalette):
@@ -209,22 +208,42 @@ function pineHook(x: number, y: number, rotate: number, scale: number, t: number
   return { x: x + scale * (p.x * Math.cos(a) - p.y * Math.sin(a)), y: y + scale * (p.x * Math.sin(a) + p.y * Math.cos(a)) };
 }
 
+/** The card's snowflakes [x, y, scale]; with animations on, these are the ones that fall. */
+function heroFlakes(width: number, height: number): [number, number, number][] {
+  return [
+    [width * 0.46, 26, 0.9],
+    [width * 0.62, 70, 0.7],
+    [width * 0.74, 22, 0.6],
+    [width * 0.9, height - 40, 0.8]
+  ];
+}
+
+/** Three more of the same flakes, waiting above the card; they only exist while snow falls. */
+function extraFlakes(width: number, height: number): [number, number, number][] {
+  return [
+    [width * 0.3, -height * 0.3, 0.7],
+    [width * 0.55, -height * 0.62, 0.8],
+    [width * 0.84, -height * 0.9, 0.6]
+  ];
+}
+
 function HeroArt({ width, height }: ArtSizeProps) {
-  const { art, colors } = useTheme();
+  const { art } = useTheme();
+  const flake = ([x, y, s]: [number, number, number], extra?: boolean): ArtPiece => ({
+    x,
+    y,
+    size: Math.ceil(2 * (10 * s + 1.5)),
+    extra,
+    draw: (
+      <G opacity={art.heroOpacity} transform={`scale(${s})`}>
+        <Snowflake color={art.flowerCenter} />
+      </G>
+    )
+  });
+  const flakes = [...heroFlakes(width, height).map((spot) => flake(spot)), ...extraFlakes(width, height).map((spot) => flake(spot, true))];
   return (
     <MovingArt width={width} height={height}>
-      <G opacity={art.heroOpacity}>
-        {[
-          [width * 0.46, 26, 0.9],
-          [width * 0.62, 70, 0.7],
-          [width * 0.74, 22, 0.6],
-          [width * 0.9, height - 40, 0.8]
-        ].map(([x, y, s]) => (
-          <G key={`${x}${y}`} transform={place(x, y, 0, s)}>
-            <Snowflake color={art.flowerCenter} />
-          </G>
-        ))}
-      </G>
+      <FallingPieces pieces={flakes} travel={height} duration={12000} wobble={8} spin={90} seed={83} />
       {/* The baubles hang from points on the twig and are drawn under the branch, so each string
           starts among the needles. */}
       {HERO_BAUBLES.map((bauble, index) => {
@@ -245,7 +264,6 @@ function HeroArt({ width, height }: ArtSizeProps) {
       <G transform={place(width - 40, height - 30, -14, 0.9)}>
         <Holly leaf={art.leafLight} shade={art.leaf} berry={art.flower} />
       </G>
-      <FallingSnow width={width} height={height} count={8} seed={83} color={withAlpha(colors.onHero, 0.75)} />
     </MovingArt>
   );
 }

@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { AccessibilityInfo, AppState, StyleProp, ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -62,7 +62,10 @@ export function seeded(seed: number) {
   };
 }
 
-/** 0 -> 1 over `duration`, again and again, starting part way through (`phase` 0..1). */
+/**
+ * 0 -> 1 over `duration`, again and again, the first trip starting at `phase` (below 0:
+ * that far before the card).
+ */
 function useCycle(duration: number, phase: number) {
   const value = useSharedValue(phase);
   useEffect(() => {
@@ -87,66 +90,67 @@ function usePingPong(duration: number, delay = 0) {
   return value;
 }
 
-type Direction = "down" | "up" | "right";
-
 /**
- * Something that travels across the screen and wraps around: snow and petals fall
- * ("down"), bubbles rise ("up"), clouds and sand drift ("right"). It wobbles sideways
- * by `wobble` px and can spin.
+ * One of the art's own drawn pieces (a snowflake, a petal, a gull) travelling across the
+ * card and wrapping around: "down" falls, "right" glides. It starts exactly where the art
+ * draws it (centre x, y), so switching animations on sets that piece moving instead of
+ * adding a new one. It wobbles sideways by up to `wobble` px and can turn.
  */
 export function Mover({
   direction,
-  start,
-  travel,
+  x,
+  y,
   size,
+  travel,
   duration,
-  phase,
   wobble = 0,
   wobbleDuration = 3000,
   spin = 0,
-  opacity = 1,
   children
 }: {
-  direction: Direction;
-  /** Fixed coordinate across the travel axis (x for down/up, y for right). */
-  start: number;
-  /** Screen length along the travel axis. */
-  travel: number;
+  direction: "down" | "right";
+  /** Centre of the piece where the art draws it. Extra copies start outside the card. */
+  x: number;
+  y: number;
+  /** Side of the square the piece is drawn in. */
   size: number;
+  /** Card length along the travel axis. */
+  travel: number;
+  /** Time for one trip across the card. */
   duration: number;
-  phase: number;
   wobble?: number;
   wobbleDuration?: number;
   /** Degrees turned per trip. */
   spin?: number;
-  opacity?: number;
   children: ReactNode;
 }) {
-  const progress = useCycle(duration, phase);
-  const sway = usePingPong(wobbleDuration, Math.round(phase * wobbleDuration));
+  const home = direction === "down" ? y : x;
+  const span = travel + size;
+  // Share of the trip already behind the piece at its home spot (below 0 when it waits outside the card).
+  const start = (home + size / 2) / span;
+  const progress = useCycle(duration, start);
+  const sway = usePingPong(wobbleDuration);
   const style = useAnimatedStyle(() => {
-    const along = -size + progress.value * (travel + size * 2);
-    const side = (sway.value - 0.5) * 2 * wobble;
-    const rotate = `${progress.value * spin}deg`;
+    const along = -size / 2 + progress.value * span - home;
+    const side = sway.value * wobble;
+    const rotate = `${(progress.value - start) * spin}deg`;
     if (direction === "right") return { transform: [{ translateX: along }, { translateY: side }, { rotate }] };
-    return { transform: [{ translateX: side }, { translateY: direction === "down" ? along : travel - along }, { rotate }] };
+    return { transform: [{ translateX: side }, { translateY: along }, { rotate }] };
   });
-  const base: StyleProp<ViewStyle> =
-    direction === "right"
-      ? { position: "absolute", left: 0, top: start, width: size, height: size, opacity }
-      : { position: "absolute", left: start, top: 0, width: size, height: size, opacity };
-  return <Animated.View style={[base, style]}>{children}</Animated.View>;
+  return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }, style]}>{children}</Animated.View>;
 }
 
-/** Fades in and out on the spot (opacity only, it never moves): twinkling stars. */
+/**
+ * Dims and brightens on the spot (opacity only, it never moves): the art's drawn stars and
+ * sparkles. Starts fully lit, as drawn.
+ */
 export function Twinkle({
   x,
   y,
   size,
   duration,
   delay,
-  min = 0.15,
-  max = 1,
+  min = 0.2,
   children
 }: {
   x: number;
@@ -155,15 +159,9 @@ export function Twinkle({
   duration: number;
   delay: number;
   min?: number;
-  max?: number;
   children: ReactNode;
 }) {
   const glow = usePingPong(duration, delay);
-  const style = useAnimatedStyle(() => ({ opacity: min + (max - min) * glow.value }));
-  return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, opacity: min }, style]}>{children}</Animated.View>;
-}
-
-/** A plain round dot (snow, sand, dust): cheaper than an SVG. */
-export function Dot({ size, color }: { size: number; color: string }) {
-  return <Animated.View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
+  const style = useAnimatedStyle(() => ({ opacity: 1 - (1 - min) * glow.value }));
+  return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }, style]}>{children}</Animated.View>;
 }
