@@ -118,7 +118,7 @@ export function PlanningScreen({
             <PlanningRow key={budget.id} last={index === budgets.length - 1}>
               <CategoryIcon category={budget.category} size={40} />
               <View style={common.flex}>
-                <Text style={common.rowTitle}>{categoryLabel(budget.category)}</Text>
+                <Text style={common.rowTitle} numberOfLines={2}>{categoryLabel(budget.category)}</Text>
                 <Text style={common.rowMeta}>
                   {monthLabel(budget.month)} / {t("{{spent}} of {{limit}}", { spent: compactVnd(budget.spentAmount), limit: compactVnd(budget.limitAmount) })}
                 </Text>
@@ -140,7 +140,7 @@ export function PlanningScreen({
             <PlanningRow key={account.id} last={index === accounts.length - 1}>
               <RowIcon icon="wallet" color={colors.accent} />
               <View style={common.flex}>
-                <Text style={common.rowTitle}>{account.name}</Text>
+                <Text style={common.rowTitle} numberOfLines={2}>{account.name}</Text>
                 <Text style={common.rowMeta}>
                   {t("Opening {{amount}} / {{count}} records", { amount: compactVnd(account.openingBalance), count: account.transactionCount })}
                 </Text>
@@ -163,7 +163,7 @@ export function PlanningScreen({
             <PlanningRow key={rule.id} last={index === recurringRules.length - 1}>
               <RowIcon icon="refresh" color={rule.active ? colors.sync : colors.muted} />
               <View style={common.flex}>
-                <Text style={common.rowTitle}>{rule.note}</Text>
+                <Text style={common.rowTitle} numberOfLines={2}>{rule.note}</Text>
                 <Text style={common.rowMeta}>
                   {rule.frequency === "weekly" ? t("Weekly") : rule.frequency === "monthly" ? t("Monthly") : t("Yearly")} / {t("next {{date}}", { date: rule.nextDate })} / {rule.account}
                 </Text>
@@ -191,7 +191,7 @@ export function PlanningScreen({
             <PlanningRow key={`${row.ruleId}-${row.date}`} last={index === upcomingRecurring.length - 1}>
               <RowIcon icon="calendar" color={colors.muted} />
               <View style={common.flex}>
-                <Text style={common.rowTitle}>{row.note}</Text>
+                <Text style={common.rowTitle} numberOfLines={2}>{row.note}</Text>
                 <Text style={common.rowMeta}>
                   {t("Planned {{date}}", { date: row.date })} / {categoryLabel(row.category)} / {row.account}
                 </Text>
@@ -210,7 +210,7 @@ export function PlanningScreen({
               <PlanningRow key={reminder.debtId} last={index === reminders.length - 1}>
                 <RowIcon icon={overdue ? "alert" : "calendar"} color={overdue ? colors.danger : colors.warning} />
                 <View style={common.flex}>
-                  <Text style={common.rowTitle}>{reminder.counterpartyName}</Text>
+                  <Text style={common.rowTitle} numberOfLines={2}>{reminder.counterpartyName}</Text>
                   <Text style={common.rowMeta}>
                     {overdue ? t("{{count}} days overdue", { count: Math.abs(reminder.daysUntilDue) }) : t("Due in {{count}} days", { count: reminder.daysUntilDue })} / {reminder.dueDate}
                   </Text>

@@ -10,7 +10,9 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     fontSize: type.size.body,
     fontFamily: f.numeric,
     letterSpacing: type.letterSpacing.tight,
-    fontVariant: ["tabular-nums" as const, "lining-nums" as const]
+    fontVariant: ["tabular-nums" as const, "lining-nums" as const],
+    // Beside a title in a row, the amount stays whole and the title wraps instead.
+    flexShrink: 0
   });
   return {
     flex: { flex: 1 },

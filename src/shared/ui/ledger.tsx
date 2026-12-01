@@ -72,7 +72,7 @@ const useStyles = makeStyles((t) => {
       flexShrink: 1
     },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
-    amountCol: { alignItems: "flex-end", gap: 3 },
+    amountCol: { alignItems: "flex-end", gap: 3, flexShrink: 0 },
     tagRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: space.xs },
     tag: {
       flexDirection: "row",
@@ -80,12 +80,14 @@ const useStyles = makeStyles((t) => {
       gap: 3,
       paddingHorizontal: space.xs + 2,
       paddingVertical: 1,
+      maxWidth: "100%",
       borderRadius: radius.round,
       backgroundColor: c.surfaceSoft,
       borderWidth: 1,
       borderColor: c.border
     },
-    tagText: { color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, fontFamily: f.bold },
+    tagIcon: { flexShrink: 0 },
+    tagText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, fontFamily: f.bold },
     metric: {
       flexGrow: 1,
       flexBasis: "45%",
@@ -302,8 +304,10 @@ function Tag({ icon, text, color }: { icon: IconName; text: string; color: strin
   const styles = useStyles();
   return (
     <View style={styles.tag}>
-      <Icon name={icon} size={11} color={color} />
-      <Text style={styles.tagText}>{text}</Text>
+      <Icon name={icon} size={11} color={color} style={styles.tagIcon} />
+      <Text style={styles.tagText} numberOfLines={1}>
+        {text}
+      </Text>
     </View>
   );
 }

@@ -828,15 +828,15 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
 });
 
 /**
- * Name and amount of a debt row. They share a line only when both fit whole;
- * otherwise the amount drops to its own line, so a long name never gets squeezed.
+ * Name and amount of a debt row. The amount keeps its own column on the first line;
+ * a long name wraps to a second line beside it, then ends with an ellipsis.
  */
 function RowHeader({ name, amount, color }: { name: string; amount: string; color: string }) {
   const styles = useStyles();
   const common = useCommonStyles();
   return (
     <View style={styles.rowHeader}>
-      <Text style={[styles.rowTitle, styles.rowName]} numberOfLines={1}>
+      <Text style={[styles.rowTitle, styles.rowName]} numberOfLines={2}>
         {name}
       </Text>
       <Text style={[common.amountNeutral, styles.rowAmount, { color }]} numberOfLines={1}>
@@ -1066,9 +1066,9 @@ const useStyles = makeStyles((t) => {
     debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
-    // Wraps: the amount moves under the name when both do not fit on one line.
-    rowHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm },
-    rowName: { flexShrink: 1 },
+    // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.
+    rowHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    rowName: { flex: 1, minWidth: 0 },
     // Same text boxes as the Ledger rows (shared/ui/ledger.tsx txTitle / txMetaText).
     rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
     rowMeta: {
@@ -1094,7 +1094,7 @@ const useStyles = makeStyles((t) => {
       borderWidth: 1,
       backgroundColor: c.surface
     },
-    historyEnd: { alignItems: "flex-end" },
+    historyEnd: { alignItems: "flex-end", flexShrink: 0 },
     settlePillText: { flexShrink: 1, fontSize: type.size.label, fontFamily: type.fontFamily.bold },
     actionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
     actionPill: {
