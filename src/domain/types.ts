@@ -263,7 +263,7 @@ export type CleanupItem = {
 export type UndoItem = {
   id: number;
   action: "create" | "update" | "delete";
-  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "debt_batch" | "counterparty_merge";
+  targetType: "transaction" | "debt" | "debt_payment" | "transaction_batch" | "debt_batch" | "counterparty_merge" | "counterparty";
   targetId: number | null;
   label: string;
   createdAt: string;
@@ -507,4 +507,6 @@ export type Tab =
   | "undo"
   | "review"
   | "backup"
-  | "contacts";
+  | "contacts"
+  /** One person's page in the contact book. */
+  | "contact";
