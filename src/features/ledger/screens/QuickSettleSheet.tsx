@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { DebtSummary } from "../../../domain/types";
+import { DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { BottomSheetModal, ChipGroup, DateField, PrimaryButton, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { categoryLabel } from "../../../domain/category";
+import { PaymentQrList } from "../components/PaymentQr";
 import { t } from "../../../i18n";
 
 /** One debt ("Pay all" on a row) or every open debt with one person ("Settle with X"). */
@@ -20,6 +21,8 @@ type QuickSettleSheetProps = {
   busy: boolean;
   onClose: () => void;
   onConfirm: (date: string, account: string) => void;
+  /** The person's payment QR codes: shown when the user is paying them. */
+  qrCodes?: PaymentQrCode[];
 };
 
 /**
@@ -27,7 +30,7 @@ type QuickSettleSheetProps = {
  * before saving: an expense / income in the debt's category for pay-later debts, or a
  * move in the chosen account (not income or expense) for cash debts.
  */
-export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClose, onConfirm }: QuickSettleSheetProps) {
+export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClose, onConfirm, qrCodes }: QuickSettleSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -91,6 +94,8 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
         {collect > 0 ? <Text style={[styles.amount, { color: colors.debtReceivable }]}>{t("They owe you {{amount}}", { amount: formatVnd(collect) })}</Text> : null}
         {pay > 0 ? <Text style={[styles.amount, { color: colors.debtPayable }]}>{t("You owe {{amount}}", { amount: formatVnd(pay) })}</Text> : null}
       </View>
+
+      {pay > 0 && (qrCodes?.length ?? 0) > 0 ? <PaymentQrList codes={qrCodes ?? []} personName={target.personName} /> : null}
 
       <View style={styles.effects}>
         {open.map((debt) => (

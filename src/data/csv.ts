@@ -16,9 +16,10 @@ const HEADER = [
 /**
  * Native CSV versions: 1 transactions only; 2 + categories; 3 + counterparties and debts;
  * 4 + debt payments; 5 = debt rework (debt kind / category / account, payment legacy flag,
- * transfer id); 6 + "amount not sure" flag on transactions and debts. Older versions still import.
+ * transfer id); 6 + "amount not sure" flag on transactions and debts; 7 + a person's other
+ * emails. Older versions still import. Payment QR images and photos are not in the CSV.
  */
-const IOMONEY_SCHEMA_VERSION = "6";
+const IOMONEY_SCHEMA_VERSION = "7";
 
 /** True when a native CSV version string is `min` or newer ("6" >= 5). */
 const atLeast = (version: string, min: number) => Number(version) >= min;
@@ -117,7 +118,9 @@ const IOMONEY_V5_HEADER = [
   "counterparty_email"
 ];
 
-const IOMONEY_HEADER = [...IOMONEY_V5_HEADER, "transaction_amount_uncertain", "debt_amount_uncertain"];
+const IOMONEY_V6_HEADER = [...IOMONEY_V5_HEADER, "transaction_amount_uncertain", "debt_amount_uncertain"];
+
+const IOMONEY_HEADER = [...IOMONEY_V6_HEADER, "counterparty_other_emails"];
 
 const IOMONEY_COLUMN = IOMONEY_HEADER.reduce<Record<string, number>>((acc, name, index) => {
   acc[name] = index;
@@ -234,11 +237,12 @@ export function toMoneyLoverCsv(transactions: Transaction[]): string {
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
 }
 
-/** Which native CSV version a file is ("1".."6"), or null when it is not an IOMoney native CSV. */
+/** Which native CSV version a file is ("1".."7"), or null when it is not an IOMoney native CSV. */
 export function iomoneyCsvVersion(text: string): string | null {
   const firstLine = (parseCsv(text)[0] ?? []).map((cell) => cell.trim());
   const same = (header: string[]) => firstLine.length === header.length && header.every((name, index) => firstLine[index] === name);
-  if (same(IOMONEY_HEADER)) return "6";
+  if (same(IOMONEY_HEADER)) return "7";
+  if (same(IOMONEY_V6_HEADER)) return "6";
   if (same(IOMONEY_V5_HEADER)) return "5";
   if (same(IOMONEY_V4_HEADER)) return "4";
   if (same(IOMONEY_V3_HEADER)) return "3";
@@ -260,13 +264,14 @@ export function parseIOMoneyCsv(text: string): {
   if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
-  const validV6Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV7Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV6Header = header.length === IOMONEY_V6_HEADER.length && IOMONEY_V6_HEADER.every((name, index) => header[index] === name);
   const validV5Header = header.length === IOMONEY_V5_HEADER.length && IOMONEY_V5_HEADER.every((name, index) => header[index] === name);
   const validV4Header = header.length === IOMONEY_V4_HEADER.length && IOMONEY_V4_HEADER.every((name, index) => header[index] === name);
   const validV3Header = header.length === IOMONEY_V3_HEADER.length && IOMONEY_V3_HEADER.every((name, index) => header[index] === name);
   const validV2Header = header.length === IOMONEY_V2_HEADER.length && IOMONEY_V2_HEADER.every((name, index) => header[index] === name);
   const validV1Header = header.length === IOMONEY_V1_HEADER.length && IOMONEY_V1_HEADER.every((name, index) => header[index] === name);
-  if (!validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
+  if (!validV7Header && !validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
     return {
       rows: [],
       categoryMetadata: [],
@@ -284,7 +289,8 @@ export function parseIOMoneyCsv(text: string): {
   const debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }> = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV6Header) parseIOMoneyV4Row(cells, rowNo, "6", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
+    if (validV7Header) parseIOMoneyV4Row(cells, rowNo, "7", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
+    else if (validV6Header) parseIOMoneyV4Row(cells, rowNo, "6", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV5Header) parseIOMoneyV4Row(cells, rowNo, "5", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV4Header) parseIOMoneyV4Row(cells, rowNo, "4", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV3Header) parseIOMoneyV3Row(cells, rowNo, parsed, categoryMetadata, counterparties, debts, invalidRows);
@@ -332,6 +338,7 @@ export function toIOMoneyCsv(
       tx.transferId ?? "",
       ...emptyCells(5),
       tx.amountUncertain ? "True" : "False",
+      "",
       ""
     ]),
     ...categoryMetadata.map((category) => [
@@ -360,6 +367,7 @@ export function toIOMoneyCsv(
       ...emptyCells(32),
       ...emptyCells(6),
       "",
+      "",
       ""
     ]),
     ...counterparties.map((counterparty) => [
@@ -378,7 +386,8 @@ export function toIOMoneyCsv(
       ...emptyCells(5),
       counterparty.email ?? "",
       "",
-      ""
+      "",
+      (counterparty.otherEmails ?? []).join("; ")
     ]),
     ...debts.map((debt) => [
       IOMONEY_SCHEMA_VERSION,
@@ -404,7 +413,8 @@ export function toIOMoneyCsv(
       "",
       "",
       "",
-      debt.amountUncertain ? "True" : "False"
+      debt.amountUncertain ? "True" : "False",
+      ""
     ]),
     ...debtPayments.map((payment) => [
       IOMONEY_SCHEMA_VERSION,
@@ -423,6 +433,7 @@ export function toIOMoneyCsv(
       payment.deletedAt ?? "",
       ...emptyCells(4),
       payment.legacy ? "True" : "False",
+      "",
       "",
       "",
       ""
@@ -510,7 +521,7 @@ function parseIOMoneyV3Row(
 function parseIOMoneyV4Row(
   cells: string[],
   rowNo: number,
-  version: "4" | "5" | "6",
+  version: "4" | "5" | "6" | "7",
   parsed: NativeCsvTransaction[],
   categoryMetadata: CategoryMetadata[],
   counterparties: Array<Omit<Counterparty, "id">>,
@@ -518,7 +529,8 @@ function parseIOMoneyV4Row(
   debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>,
   invalidRows: Array<{ row: number; reason: string }>
 ) {
-  const expected = version === "6" ? IOMONEY_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
+  const expected =
+    version === "7" ? IOMONEY_HEADER.length : version === "6" ? IOMONEY_V6_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
   if (cells.length !== expected) {
     invalidRows.push({ row: rowNo, reason: `expected ${expected} columns, got ${cells.length}` });
     return;
@@ -569,7 +581,9 @@ function parseIOMoneyTransactionRow(
             ? IOMONEY_V4_HEADER.length
             : schemaVersion === "5"
               ? IOMONEY_V5_HEADER.length
-              : IOMONEY_HEADER.length;
+              : schemaVersion === "6"
+                ? IOMONEY_V6_HEADER.length
+                : IOMONEY_HEADER.length;
   if (cells.length !== expectedLength) {
     invalidRows.push({ row: rowNo, reason: `expected ${expectedLength} columns, got ${cells.length}` });
     return;
@@ -668,6 +682,9 @@ function parseIOMoneyCounterpartyRow(
     type: counterpartyType,
     phone: cells[IOMONEY_COLUMN.counterparty_phone] || "",
     email: cells[IOMONEY_COLUMN.counterparty_email] || "",
+    otherEmails: cells.length >= IOMONEY_HEADER.length // the column exists from v7
+      ? (cells[IOMONEY_COLUMN.counterparty_other_emails] || "").split(";").map((item) => item.trim()).filter(Boolean)
+      : [],
     note: cells[IOMONEY_COLUMN.counterparty_note] || "",
     createdAt: cells[IOMONEY_COLUMN.counterparty_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.counterparty_updated_at] || new Date().toISOString(),

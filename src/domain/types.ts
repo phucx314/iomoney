@@ -154,7 +154,10 @@ export type Counterparty = {
   type: CounterpartyType;
   /** The number reminders are sent to. */
   phone: string;
+  /** The main email (from contacts: the one marked primary, else the first). */
   email: string;
+  /** The contact's other emails. */
+  otherEmails?: string[];
   /** Contact on this phone it is linked to (never exported). */
   contactId?: string | null;
   /** Photo copied into the app's storage. */
@@ -198,6 +201,20 @@ export type Debt = {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+};
+
+/** A payment QR image of a person (VietQR, bank, MoMo...). */
+export type PaymentQrCode = {
+  id: number;
+  uid: string;
+  counterpartyUid: string;
+  /** Optional, e.g. "Vietcombank", "MoMo". */
+  label: string;
+  /** Copy in the app's own folder. */
+  imageUri: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type DebtSummary = Debt & {

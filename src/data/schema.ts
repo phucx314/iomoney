@@ -1,5 +1,6 @@
 import { database } from "./database";
 import { seedDefaultCategoriesInside } from "./categoryRepository";
+import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
@@ -185,11 +186,14 @@ export async function initDb() {
   await ensureColumn("counterparties", "avatar_uri", "TEXT");
   await ensureColumn("counterparties", "contact_synced_at", "TEXT");
   await ensureColumn("counterparties", "last_reminded_at", "TEXT");
+  // Every email of the contact after the first one (newline-separated); `email` is the main one.
+  await ensureColumn("counterparties", "other_emails", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("backup_snapshots", "kind", "TEXT NOT NULL DEFAULT 'manual'");
   await ensureColumn("backup_snapshots", "status", "TEXT NOT NULL DEFAULT 'ok'");
   await ensureColumn("backup_snapshots", "bytes", "INTEGER NOT NULL DEFAULT 0");
   await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
+  await db.execAsync(PAYMENT_QR_TABLE_SQL);
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");
