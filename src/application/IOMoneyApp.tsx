@@ -75,6 +75,7 @@ import {
   DebtPaymentDraft,
   DebtPaymentHistory,
   DebtSummary,
+  PaymentQrCode,
   OverpaymentChoice,
   PeriodFilter,
   ReportGroup,
@@ -127,10 +128,20 @@ import {
   listAvatarUrisInUse,
   nameDisambiguators,
   personLabel,
+  setPersonEmail,
   setPersonPhone,
   unlinkContact
 } from "../data/contactsRepository";
+import {
+  addPaymentQrCode,
+  deletePaymentQrCode,
+  listPaymentQrCodes,
+  listPaymentQrImagesInUse,
+  movePaymentQrCode,
+  setPaymentQrLabel
+} from "../data/paymentQrRepository";
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
+import { pickPaymentQrImage, prunePaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -224,6 +235,8 @@ export function IOMoneyApp() {
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
   const [personSheetId, setPersonSheetId] = useState<number | null>(null);
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
+  // Payment QR codes of every person (images in the app's folder; keyed by person uid).
+  const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const {
@@ -1832,6 +1845,19 @@ export function IOMoneyApp() {
 
   // Same identity on every render, always the latest logic: memoized screens, rows and sheets
   // then skip the renders a new arrow function would otherwise force on them.
+  // Re-read with people: merges, undo and restores move or re-attach QR codes.
+  const refreshPaymentQr = useCallback(async () => {
+    setPaymentQrCodes(await listPaymentQrCodes());
+  }, []);
+  useEffect(() => {
+    if (ready) refreshPaymentQr().catch(() => undefined);
+  }, [ready, counterparties, refreshPaymentQr]);
+  // Stable arrays per sheet, so the memoized sheets only re-render when their own codes change.
+  const personSheetUid = counterparties.find((item) => item.id === personSheetId)?.uid ?? null;
+  const personSheetQr = useMemo(() => paymentQrCodes.filter((code) => code.counterpartyUid === personSheetUid), [paymentQrCodes, personSheetUid]);
+  const quickSettleUid = quickSettle ? counterparties.find((item) => item.id === quickSettle.debts[0]?.counterpartyId)?.uid ?? null : null;
+  const quickSettleQr = useMemo(() => paymentQrCodes.filter((code) => code.counterpartyUid === quickSettleUid), [paymentQrCodes, quickSettleUid]);
+
   const h = useStableHandlers({
     openProfile,
     openNotifications,
@@ -1928,6 +1954,47 @@ export function IOMoneyApp() {
       openReminder(person.id);
     },
     mergePerson,
+    savePersonEmail: async (person: Counterparty, email: string) => {
+      await setPersonEmail(person.id, email);
+      await refresh();
+    },
+    addPaymentQr: async (person: Counterparty, source: "library" | "camera") => {
+      try {
+        const imageUri = await pickPaymentQrImage(source);
+        if (!imageUri) return;
+        await addPaymentQrCode(person.uid, imageUri);
+        await refreshPaymentQr();
+        notify(t("QR code added. Tap its label to name it."));
+      } catch (error) {
+        notify(
+          error instanceof Error && error.message === "camera-denied"
+            ? t("Camera access is off. Allow it in the phone's Settings, or pick the QR from your photos.")
+            : t("Could not add the QR code.")
+        );
+      }
+    },
+    renamePaymentQr: async (code: PaymentQrCode, label: string) => {
+      if (label.trim() === code.label) return;
+      await setPaymentQrLabel(code.id, label);
+      await refreshPaymentQr();
+    },
+    movePaymentQr: async (code: PaymentQrCode, step: -1 | 1) => {
+      await movePaymentQrCode(code.id, step);
+      await refreshPaymentQr();
+    },
+    deletePaymentQr: (code: PaymentQrCode) =>
+      requestConfirmation({
+        title: t("Delete this QR code?"),
+        message: code.label ? t("{{label}} is removed from this person.", { label: code.label }) : t("The QR image is removed from this person."),
+        confirmText: t("Delete"),
+        confirmIcon: "trash",
+        destructive: true,
+        onConfirm: async () => {
+          await deletePaymentQrCode(code.id);
+          await refreshPaymentQr();
+          listPaymentQrImagesInUse().then(prunePaymentQrImages).catch(() => undefined);
+        }
+      }),
     closeReminder: () => setReminderPersonId(null),
     markPersonReminded: async (person: Counterparty) => {
       await markReminded(person.id);
@@ -2346,6 +2413,7 @@ export function IOMoneyApp() {
         busy={busy}
         onClose={h.closeQuickSettle}
         onConfirm={h.confirmQuickSettle}
+        qrCodes={quickSettleQr}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoPersonSheet
@@ -2359,6 +2427,12 @@ export function IOMoneyApp() {
         onChoosePhone={h.savePersonPhone}
         onRemind={h.remindFromPersonSheet}
         onMerge={h.mergePerson}
+        onSaveEmail={h.savePersonEmail}
+        qrCodes={personSheetQr}
+        onAddQr={h.addPaymentQr}
+        onRenameQr={h.renamePaymentQr}
+        onMoveQr={h.movePaymentQr}
+        onDeleteQr={h.deletePaymentQr}
       />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}

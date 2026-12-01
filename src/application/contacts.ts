@@ -76,7 +76,13 @@ function snapshotOf(contact: Contacts.ExistingContact, avatarUri: string | null)
     id: contact.id ?? "",
     name: contact.name ?? [contact.firstName, contact.lastName].filter(Boolean).join(" "),
     phones: (contact.phoneNumbers ?? []).filter((phone) => phone.number).map((phone) => ({ label: phone.label ?? "", number: phone.number ?? "" })),
-    emails: (contact.emails ?? []).map((email) => email.email ?? "").filter(Boolean),
+    // The email marked primary on the phone first, then the others; no duplicates.
+    emails: [...new Set(
+      [...(contact.emails ?? [])]
+        .sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)))
+        .map((email) => (email.email ?? "").trim())
+        .filter(Boolean)
+    )],
     avatarUri
   };
 }

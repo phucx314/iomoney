@@ -117,3 +117,11 @@ export {
   softDeleteSmartNote,
   updateSmartNoteParse
 } from "./smartNoteRepository";
+export {
+  addPaymentQrCode,
+  deletePaymentQrCode,
+  listPaymentQrCodes,
+  listPaymentQrImagesInUse,
+  movePaymentQrCode,
+  setPaymentQrLabel
+} from "./paymentQrRepository";

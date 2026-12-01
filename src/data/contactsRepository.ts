@@ -6,6 +6,7 @@ import { database } from "./database";
 import { listCounterparties } from "./debtRepository";
 import { categoryLabel } from "../domain/category";
 import { recordUndoItemInside } from "./maintenanceRepository";
+import { movePaymentQrCodesInside } from "./paymentQrRepository";
 
 /**
  * People and their phone contacts. Only people the user links are stored (never the whole
@@ -19,6 +20,7 @@ export type ContactSnapshot = {
   id: string;
   name: string;
   phones: Array<{ label: string; number: string }>;
+  /** Main email first (the one marked primary on the phone), then the others. */
   emails: string[];
   /** Photo already copied into the app's storage, if the contact has one. */
   avatarUri: string | null;
@@ -105,9 +107,9 @@ export async function linkContact(counterpartyId: number, contact: ContactSnapsh
   const now = new Date().toISOString();
   await db.runAsync(
     `UPDATE counterparties
-     SET contact_id = ?, phone = ?, email = ?, avatar_uri = COALESCE(?, avatar_uri), contact_synced_at = ?, updated_at = ?
+     SET contact_id = ?, phone = ?, ${EMAIL_FROM_CONTACT}, avatar_uri = COALESCE(?, avatar_uri), contact_synced_at = ?, updated_at = ?
      WHERE id = ?`,
-    [contact.id, pickPrimaryPhone(contact.phones), contact.emails[0] ?? "", contact.avatarUri, now, now, counterpartyId]
+    [contact.id, pickPrimaryPhone(contact.phones), ...emailParams(contact), contact.avatarUri, now, now, counterpartyId]
   );
 }
 
@@ -117,14 +119,19 @@ export async function createPersonFromContact(contact: ContactSnapshot) {
   const now = new Date().toISOString();
   const taken = await db.getFirstAsync<{ id: number }>("SELECT id FROM counterparties WHERE contact_id = ? AND deleted_at IS NULL", [contact.id]);
   if (taken) {
-    // Already here: only the photo is brought up to date.
-    if (contact.avatarUri) await db.runAsync("UPDATE counterparties SET avatar_uri = ?, updated_at = ? WHERE id = ?", [contact.avatarUri, now, taken.id]);
+    // Already here: the photo and emails are brought up to date (an email typed by hand stays when the contact has none).
+    await db.runAsync(`UPDATE counterparties SET avatar_uri = COALESCE(?, avatar_uri), ${EMAIL_FROM_CONTACT}, updated_at = ? WHERE id = ?`, [
+      contact.avatarUri,
+      ...emailParams(contact),
+      now,
+      taken.id
+    ]);
     return taken.id;
   }
   const result = await db.runAsync(
-    `INSERT INTO counterparties (uid, name, type, phone, email, note, contact_id, avatar_uri, contact_synced_at, created_at, updated_at, deleted_at)
-     VALUES (?, ?, 'person', ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
-    [makeUid(), contact.name.trim() || "Contact", pickPrimaryPhone(contact.phones), contact.emails[0] ?? "", contact.id, contact.avatarUri, now, now, now]
+    `INSERT INTO counterparties (uid, name, type, phone, email, other_emails, note, contact_id, avatar_uri, contact_synced_at, created_at, updated_at, deleted_at)
+     VALUES (?, ?, 'person', ?, ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
+    [makeUid(), contact.name.trim() || "Contact", pickPrimaryPhone(contact.phones), contact.emails[0] ?? "", contact.emails.slice(1).join("\n"), contact.id, contact.avatarUri, now, now, now]
   );
   return Number(result.lastInsertRowId);
 }
@@ -145,11 +152,29 @@ export async function refreshFromContact(counterpartyId: number, contact: Contac
   const stillThere = keepPhone && contact.phones.some((phone) => normalizePhone(phone.number) === normalizePhone(keepPhone));
   await db.runAsync(
     `UPDATE counterparties
-     SET phone = ?, email = ?, avatar_uri = COALESCE(?, avatar_uri), contact_synced_at = ?, updated_at = ?
+     SET phone = ?, ${EMAIL_FROM_CONTACT}, avatar_uri = COALESCE(?, avatar_uri), contact_synced_at = ?, updated_at = ?
      WHERE id = ?`,
-    [stillThere ? keepPhone : pickPrimaryPhone(contact.phones), contact.emails[0] ?? "", contact.avatarUri, now, now, counterpartyId]
+    [stillThere ? keepPhone : pickPrimaryPhone(contact.phones), ...emailParams(contact), contact.avatarUri, now, now, counterpartyId]
   );
   return true;
+}
+
+/**
+ * Emails from a contact: the contact's main email and the others. When the contact has no
+ * email at all, what the person already has (e.g. typed by hand) is kept.
+ */
+const EMAIL_FROM_CONTACT = "email = CASE WHEN ? <> '' THEN ? ELSE email END, other_emails = CASE WHEN ? <> '' THEN ? ELSE other_emails END";
+
+function emailParams(contact: ContactSnapshot) {
+  const main = contact.emails[0]?.trim() ?? "";
+  const others = contact.emails.slice(1).map((item) => item.trim()).filter(Boolean).join("\n");
+  return [main, main, main, others];
+}
+
+/** Email typed by hand on the person sheet. */
+export async function setPersonEmail(counterpartyId: number, email: string) {
+  const db = await database();
+  await db.runAsync("UPDATE counterparties SET email = ?, updated_at = ? WHERE id = ?", [email.trim(), new Date().toISOString(), counterpartyId]);
 }
 
 export async function setPersonPhone(counterpartyId: number, phone: string) {
@@ -191,7 +216,7 @@ export async function clearContactData() {
   const db = await database();
   const photos = (await db.getAllAsync<{ avatar_uri: string }>("SELECT avatar_uri FROM counterparties WHERE avatar_uri IS NOT NULL")).map((row) => row.avatar_uri);
   await db.runAsync(
-    "UPDATE counterparties SET phone = '', email = '', avatar_uri = NULL, contact_id = NULL, contact_synced_at = NULL, updated_at = ?",
+    "UPDATE counterparties SET phone = '', email = '', other_emails = '', avatar_uri = NULL, contact_id = NULL, contact_synced_at = NULL, updated_at = ?",
     [new Date().toISOString()]
   );
   return photos;
@@ -212,18 +237,20 @@ export async function mergePeople(fromId: number, intoId: number) {
       "SELECT * FROM counterparties WHERE id = ? AND deleted_at IS NULL",
       [fromId]
     );
-    const into = await db.getFirstAsync<{ id: number; name: string; phone: string; email: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at: string | null }>(
-      "SELECT id, name, phone, email, contact_id, avatar_uri, last_reminded_at FROM counterparties WHERE id = ? AND deleted_at IS NULL",
+    const into = await db.getFirstAsync<{ id: number; uid: string; name: string; phone: string; email: string; other_emails: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at: string | null }>(
+      "SELECT id, uid, name, phone, email, other_emails, contact_id, avatar_uri, last_reminded_at FROM counterparties WHERE id = ? AND deleted_at IS NULL",
       [intoId]
     );
     if (!from || !into) throw new Error(t("Person not found."));
     const debtIds = (await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE counterparty_id = ?", [fromId])).map((row) => row.id);
+    // Their payment QR codes go along (Undo moves them back).
+    const qrIds = await movePaymentQrCodesInside(db, String(from.uid), into.uid, now);
     await recordUndoItemInside(db, {
       action: "update",
       targetType: "counterparty_merge",
       targetId: fromId,
       label: t("Merged {{from}} into {{into}}", { from: from.name, into: into.name }),
-      payload: { mergedPerson: from, intoId, debtIds, intoBefore: into }
+      payload: { mergedPerson: from, intoId, debtIds, intoBefore: into, qrIds }
     });
     await db.runAsync("UPDATE debts SET counterparty_id = ?, updated_at = ? WHERE counterparty_id = ?", [intoId, now, fromId]);
     // Keep details the target lacks.
@@ -231,12 +258,13 @@ export async function mergePeople(fromId: number, intoId: number) {
       `UPDATE counterparties
        SET phone = CASE WHEN phone = '' THEN ? ELSE phone END,
            email = CASE WHEN email = '' THEN ? ELSE email END,
+           other_emails = CASE WHEN other_emails = '' THEN ? ELSE other_emails END,
            contact_id = COALESCE(contact_id, ?),
            avatar_uri = COALESCE(avatar_uri, ?),
            last_reminded_at = CASE WHEN last_reminded_at IS NULL OR (? IS NOT NULL AND ? > last_reminded_at) THEN ? ELSE last_reminded_at END,
            updated_at = ?
        WHERE id = ?`,
-      [from.phone, from.email, from.contact_id, from.avatar_uri, from.last_reminded_at ?? null, from.last_reminded_at ?? null, from.last_reminded_at ?? null, now, intoId]
+      [from.phone, from.email, (from.other_emails as string | undefined) ?? "", from.contact_id, from.avatar_uri, from.last_reminded_at ?? null, from.last_reminded_at ?? null, from.last_reminded_at ?? null, now, intoId]
     );
     await db.runAsync("UPDATE counterparties SET contact_id = NULL, deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, fromId]);
   });

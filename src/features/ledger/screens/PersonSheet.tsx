@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { ContactSnapshot, nameDisambiguators, netOwedBy, normalizePhone, personLabel } from "../../../data/contactsRepository";
-import { Counterparty, DebtSummary } from "../../../domain/types";
-import { BottomSheetModal, CounterpartyIcon, DetailRow, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
+import { Counterparty, DebtSummary, PaymentQrCode } from "../../../domain/types";
+import { BottomSheetModal, CounterpartyIcon, DetailRow, Field, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
+import { PaymentQrList } from "../components/PaymentQr";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
@@ -21,21 +22,48 @@ type PersonSheetProps = {
   onChoosePhone: (person: Counterparty, phone: string) => void;
   onRemind: (person: Counterparty) => void;
   onMerge: (from: Counterparty, into: Counterparty) => void;
+  onSaveEmail: (person: Counterparty, email: string) => void;
+  /** This person's payment QR codes, in order. */
+  qrCodes: PaymentQrCode[];
+  onAddQr: (person: Counterparty, source: "library" | "camera") => void;
+  onRenameQr: (code: PaymentQrCode, label: string) => void;
+  onMoveQr: (code: PaymentQrCode, step: -1 | 1) => void;
+  onDeleteQr: (code: PaymentQrCode) => void;
 };
 
 /** One person: contact details, which number reminders go to, remind, merge. */
-export function PersonSheet({ person, people, debts, contact, onClose, onLinkContact, onUnlinkContact, onChoosePhone, onRemind, onMerge }: PersonSheetProps) {
+export function PersonSheet({
+  person,
+  people,
+  debts,
+  contact,
+  onClose,
+  onLinkContact,
+  onUnlinkContact,
+  onChoosePhone,
+  onRemind,
+  onMerge,
+  onSaveEmail,
+  qrCodes,
+  onAddQr,
+  onRenameQr,
+  onMoveQr,
+  onDeleteQr
+}: PersonSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
   const [choosingPhone, setChoosingPhone] = useState(false);
   const [merging, setMerging] = useState(false);
   const [mergeTarget, setMergeTarget] = useState("");
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailText, setEmailText] = useState("");
 
   useEffect(() => {
     setChoosingPhone(false);
     setMerging(false);
     setMergeTarget("");
+    setEditingEmail(false);
   }, [person?.id]);
 
   if (!person) return null;
@@ -62,7 +90,29 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
       </View>
 
       <DetailRow label={t("Phone")} value={person.phone || t("None")} />
-      {person.email ? <DetailRow label={t("Email")} value={person.email} /> : null}
+      {editingEmail ? (
+        <View style={styles.merge}>
+          <Field label={t("Email")} value={emailText} onChangeText={setEmailText} keyboardType="email-address" />
+          <SecondaryButton
+            icon="check"
+            text={t("Save email")}
+            onPress={() => {
+              onSaveEmail(person, emailText);
+              setEditingEmail(false);
+            }}
+          />
+        </View>
+      ) : (
+        <ActionOption
+          icon="edit"
+          text={person.email ? t("Email: {{email}} (change)", { email: person.email }) : t("Add email")}
+          onPress={() => {
+            setEmailText(person.email);
+            setEditingEmail(true);
+          }}
+        />
+      )}
+      {(person.otherEmails ?? []).length > 0 ? <DetailRow label={t("Other emails")} value={(person.otherEmails ?? []).join(", ")} /> : null}
       <DetailRow label={t("Contact")} value={person.contactId ? t("Linked") : t("Not linked")} />
 
       {phones.length >= 2 ? (
@@ -84,6 +134,15 @@ export function PersonSheet({ person, people, debts, contact, onClose, onLinkCon
           <ActionOption icon="edit" text={t("Number for messages: {{phone}} (change)", { phone: person.phone || t("none") })} onPress={() => setChoosingPhone(true)} />
         )
       ) : null}
+
+      <PaymentQrList
+        codes={qrCodes}
+        personName={label(person)}
+        onAdd={(source) => onAddQr(person, source)}
+        onRename={onRenameQr}
+        onMove={onMoveQr}
+        onDelete={onDeleteQr}
+      />
 
       {net > 0 ? <ActionOption icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} /> : null}
       <ActionOption icon="people" text={person.contactId ? t("Link a different contact") : t("Choose from contacts")} onPress={() => onLinkContact(person)} />

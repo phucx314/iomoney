@@ -24,7 +24,7 @@ type UndoPayload =
   | { debtSnapshots: DebtUndoSnapshot[] }
   | { transactionIds: number[] }
   | { debtIds: number[] }
-  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown> };
+  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown>; qrIds?: number[] };
 
 type UndoInsert = {
   action: UndoItem["action"];
@@ -182,15 +182,19 @@ export async function undoItem(undoId: number) {
       // Un-merge: the person comes back, their debts move back, the target's details are restored.
       await restoreRowInside(db, "counterparties", payload.mergedPerson);
       for (const id of payload.debtIds) await db.runAsync("UPDATE debts SET counterparty_id = ? WHERE id = ?", [payload.mergedPerson.id, id]);
-      const before = payload.intoBefore as { phone: string; email: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at?: string | null };
-      await db.runAsync("UPDATE counterparties SET phone = ?, email = ?, contact_id = ?, avatar_uri = ?, last_reminded_at = ? WHERE id = ?", [
+      const before = payload.intoBefore as { phone: string; email: string; other_emails?: string; contact_id: string | null; avatar_uri: string | null; last_reminded_at?: string | null };
+      await db.runAsync("UPDATE counterparties SET phone = ?, email = ?, other_emails = ?, contact_id = ?, avatar_uri = ?, last_reminded_at = ? WHERE id = ?", [
         before.phone,
         before.email,
+        before.other_emails ?? "",
         before.contact_id,
         before.avatar_uri,
         before.last_reminded_at ?? null,
         payload.intoId
       ]);
+      for (const id of payload.qrIds ?? []) {
+        await db.runAsync("UPDATE payment_qr_codes SET counterparty_uid = ?, updated_at = ? WHERE id = ?", [String(payload.mergedPerson.uid), now, id]);
+      }
     }
     if ("debtIds" in payload && !("mergedPerson" in payload)) {
       for (const id of payload.debtIds) {
