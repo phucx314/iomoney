@@ -394,7 +394,18 @@ export function DebtsScreen({
                 name={selectedPaymentDebt.counterpartyName}
               />
               <View style={common.flex}>
-                <Text style={styles.detailTitle}>{nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName)}</Text>
+                {/* The person opens their contact page (the details close first). */}
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={t("About {{name}}", { name: selectedPaymentDebt.counterpartyName })}
+                  onPress={() => {
+                    const counterpartyId = selectedPaymentDebt.counterpartyId;
+                    onClosePayment();
+                    onOpenPerson(counterpartyId);
+                  }}
+                >
+                  <Text style={styles.detailTitle}>{nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName)}</Text>
+                </Pressable>
                 <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? t("They owe you") : t("You owe them")}</Text>
               </View>
               {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (

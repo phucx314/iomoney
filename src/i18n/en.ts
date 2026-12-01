@@ -64,6 +64,8 @@ export const en: Record<string, string> = {
     "{{count}} debt you owed has repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening row of this debt goes to Trash.",
   "{{count}} records in this period_one": "{{count}} record in this period",
   "≈ {{count}} amounts not sure_one": "≈ {{count}} amount not sure",
+  "{{count}} people_one": "{{count}} person",
+  "{{count}} settled debts are in the Debts tab._one": "{{count}} settled debt is in the Debts tab.",
   "Kept {{count}} old debts as before._one": "Kept {{count}} old debt as before.",
   "{{count}} old debts, {{total}} in total._one": "{{count}} old debt, {{total}} in total.",
   "Answer {{count}} old debts?_one": "Answer {{count}} old debt?",

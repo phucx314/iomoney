@@ -112,7 +112,7 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { ContactsScreen, ImportChoice } from "../features/ledger/screens/ContactsScreen";
-import { PersonSheet } from "../features/ledger/screens/PersonSheet";
+import { ContactDetailScreen } from "../features/ledger/screens/ContactDetailScreen";
 import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
 import {
   clearContactData,
@@ -128,9 +128,12 @@ import {
   listAvatarUrisInUse,
   nameDisambiguators,
   personLabel,
-  setPersonEmail,
+  createPerson,
+  deletePerson as removePerson,
+  PersonDetails,
   setPersonPhone,
-  unlinkContact
+  unlinkContact,
+  updatePerson
 } from "../data/contactsRepository";
 import {
   addPaymentQrCode,
@@ -183,7 +186,6 @@ const MemoEditorModal = memo(EditorModal);
 const MemoTransferModal = memo(TransferModal);
 const MemoDebtEditorModal = memo(DebtEditorModal);
 const MemoQuickSettleSheet = memo(QuickSettleSheet);
-const MemoPersonSheet = memo(PersonSheet);
 const MemoReminderSheet = memo(ReminderSheet);
 
 /** The theme's full-screen art: a large SVG, drawn again only when the theme or window size changes. */
@@ -233,7 +235,9 @@ export function IOMoneyApp() {
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
+  // The person whose contact page is open, and where its back button returns to.
   const [personSheetId, setPersonSheetId] = useState<number | null>(null);
+  const [contactBackTab, setContactBackTab] = useState<Tab>("contacts");
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
@@ -296,7 +300,8 @@ export function IOMoneyApp() {
     undo: 0,
     review: 0,
     backup: 0,
-    contacts: 0
+    contacts: 0,
+    contact: 0
   });
   const themeController = useThemeController();
   // Re-renders the whole app when the language changes (Settings > Language).
@@ -868,8 +873,12 @@ export function IOMoneyApp() {
     }
   };
 
+  /** Opens a person's contact page (from Contacts, a Debts person row or a debt's details). */
   const openPerson = async (personId: number) => {
+    if (tab !== "contact") setContactBackTab(tab);
     setPersonSheetId(personId);
+    scrollOffsets.current.contact = 0;
+    setTab("contact");
     setPersonContact(null);
     const person = counterparties.find((item) => item.id === personId);
     if (!person?.contactId || (await contactsAccess()) !== "granted") return;
@@ -908,7 +917,8 @@ export function IOMoneyApp() {
   const mergePerson = async (from: Counterparty, into: Counterparty) => {
     try {
       await mergePeople(from.id, into.id);
-      setPersonSheetId(null);
+      // The merged person is gone: show the one they were merged into.
+      setPersonSheetId(into.id);
       await refresh();
       const undo = (await listUndoItems())[0];
       setUndoToast({
@@ -1392,8 +1402,8 @@ export function IOMoneyApp() {
         setReminderPersonId(null);
         return true;
       }
-      if (personSheetId !== null) {
-        setPersonSheetId(null);
+      if (tab === "contact") {
+        setTab(contactBackTab);
         return true;
       }
       if (transferDraft) {
@@ -1440,7 +1450,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId]);
+  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId, contactBackTab]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1938,7 +1948,6 @@ export function IOMoneyApp() {
     saveDebtDraft,
     closeQuickSettle: () => setQuickSettle(null),
     confirmQuickSettle,
-    closePersonSheet: () => setPersonSheetId(null),
     linkPersonContact,
     unlinkPersonContact: async (person: Counterparty) => {
       deletePhoto(await unlinkContact(person.id));
@@ -1950,14 +1959,71 @@ export function IOMoneyApp() {
       await refresh();
     },
     remindFromPersonSheet: (person: Counterparty) => {
-      setPersonSheetId(null);
       openReminder(person.id);
     },
-    mergePerson,
-    savePersonEmail: async (person: Counterparty, email: string) => {
-      await setPersonEmail(person.id, email);
-      await refresh();
+    savePerson: async (person: Counterparty, details: PersonDetails) => {
+      try {
+        await updatePerson(person.id, details);
+        await refresh();
+        notify(t("Contact saved."));
+        return true;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : t("Save failed"));
+        return false;
+      }
     },
+    addPerson: async (details: PersonDetails) => {
+      try {
+        const id = await createPerson(details);
+        await refresh();
+        notify(t("Contact added."));
+        return id;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : t("Save failed"));
+        return null;
+      }
+    },
+    deletePerson: (person: Counterparty) =>
+      requestConfirmation({
+        title: t("Delete contact?"),
+        message: t("{{name}} goes to Trash. You can undo it.", { name: person.name }),
+        confirmText: t("Delete"),
+        confirmIcon: "trash",
+        destructive: true,
+        onConfirm: async () => {
+          try {
+            await removePerson(person.id);
+            setTab(contactBackTab === "contact" ? "contacts" : contactBackTab);
+            await refresh();
+            const undo = (await listUndoItems())[0];
+            setUndoToast({
+              id: Date.now(),
+              message: t("Deleted contact {{name}}", { name: person.name }),
+              onUndo: async () => {
+                if (undo) await undoMaintenanceItem(undo.id);
+                await refresh();
+              }
+            });
+          } catch (error) {
+            notify(error instanceof Error ? error.message : t("Delete failed"));
+          }
+        }
+      }),
+    refreshPersonFromPhone: async (person: Counterparty) => {
+      if (!person.contactId || !(await ensureContactsAccess())) return;
+      const contact = await readContact(person.contactId).catch(() => null);
+      const stillThere = await refreshFromContact(person.id, contact, person.phone);
+      setPersonContact(contact);
+      await refresh();
+      tidyContactPhotos();
+      notify(stillThere ? t("Updated from your phone contacts.") : t("This contact is no longer in your address book. Saved details are kept."));
+    },
+    openDebtFromContact: (debt: DebtSummary) => {
+      setTab("debts");
+      openDebtPayment(debt);
+    },
+    closeContactPage: () => setTab(contactBackTab === "contact" ? "contacts" : contactBackTab),
+    mergePerson,
     addPaymentQr: async (person: Counterparty, source: "library" | "camera") => {
       try {
         const imageUri = await pickPaymentQrImage(source);
@@ -2310,8 +2376,38 @@ export function IOMoneyApp() {
         />
       ) : null}
 
+      {tab === "contact" ? (
+        <ContactDetailScreen
+          person={counterparties.find((item) => item.id === personSheetId) ?? null}
+          people={counterparties}
+          debts={debts}
+          contact={personContact}
+          qrCodes={personSheetQr}
+          busy={busy}
+          onBack={h.closeContactPage}
+          onSave={h.savePerson}
+          onDelete={h.deletePerson}
+          onRefreshFromPhone={h.refreshPersonFromPhone}
+          onLinkContact={h.linkPersonContact}
+          onUnlinkContact={h.unlinkPersonContact}
+          onChoosePhone={h.savePersonPhone}
+          onRemind={h.remindFromPersonSheet}
+          onMerge={h.mergePerson}
+          onOpenDebt={h.openDebtFromContact}
+          onNewDebt={h.openDebtCreateForPerson}
+          onAddQr={h.addPaymentQr}
+          onRenameQr={h.renamePaymentQr}
+          onMoveQr={h.movePaymentQr}
+          onDeleteQr={h.deletePaymentQr}
+          scrollOffset={scrollOffsets.current.contact}
+          onScrollOffsetChange={(offset) => saveScrollOffset("contact", offset)}
+        />
+      ) : null}
+
       {tab === "contacts" ? (
         <ContactsScreen
+          onOpenPerson={h.openPerson}
+          onAddPerson={h.addPerson}
           people={counterparties}
           debts={debts}
           busy={busy}
@@ -2416,24 +2512,6 @@ export function IOMoneyApp() {
         qrCodes={quickSettleQr}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
-      <MemoPersonSheet
-        person={counterparties.find((item) => item.id === personSheetId) ?? null}
-        people={counterparties}
-        debts={debts}
-        contact={personContact}
-        onClose={h.closePersonSheet}
-        onLinkContact={h.linkPersonContact}
-        onUnlinkContact={h.unlinkPersonContact}
-        onChoosePhone={h.savePersonPhone}
-        onRemind={h.remindFromPersonSheet}
-        onMerge={h.mergePerson}
-        onSaveEmail={h.savePersonEmail}
-        qrCodes={personSheetQr}
-        onAddQr={h.addPaymentQr}
-        onRenameQr={h.renamePaymentQr}
-        onMoveQr={h.movePaymentQr}
-        onDeleteQr={h.deletePaymentQr}
-      />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}
         displayName={(() => {

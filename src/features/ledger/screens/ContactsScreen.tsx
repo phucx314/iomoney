@@ -14,9 +14,13 @@ import {
   setReminderTemplate
 } from "../../../data/contactsRepository";
 import { Counterparty, DebtSummary } from "../../../domain/types";
+import { netOwedBy } from "../../../domain/people";
+import { formatVnd } from "../../../shared/format";
 import {
   Card,
   ChipGroup,
+  CounterpartyIcon,
+  Field,
   FocusFrame,
   NavRow,
   PageModal,
@@ -46,13 +50,31 @@ type ContactsScreenProps = {
   onImport: (choices: ImportChoice[]) => Promise<void>;
   onRefreshAll: () => void;
   onClearContactData: () => void;
+  /** Opens a person's page in the contact book. */
+  onOpenPerson: (counterpartyId: number) => void;
+  /** Adds a person by hand; returns the new id, or null when it failed. */
+  onAddPerson: (details: { name: string; phone: string; email: string; note: string }) => Promise<number | null>;
   notify: (message: string) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
 
-/** Settings > Contacts. */
-export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, onImport, onRefreshAll, onClearContactData, notify, scrollOffset, onScrollOffsetChange }: ContactsScreenProps) {
+/** Settings > Contacts: the contact book (people, search, add, import) and the reminder message. */
+export function ContactsScreen({
+  people,
+  debts,
+  busy,
+  onBack,
+  onLoadContacts,
+  onImport,
+  onRefreshAll,
+  onClearContactData,
+  onOpenPerson,
+  onAddPerson,
+  notify,
+  scrollOffset,
+  onScrollOffsetChange
+}: ContactsScreenProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const theme = useTheme();
@@ -62,6 +84,29 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
   const [importing, setImporting] = useState<ContactSnapshot[] | null>(null);
   const linkedCount = people.filter((person) => person.contactId).length;
   const { language } = useI18n();
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [newPerson, setNewPerson] = useState({ name: "", phone: "", email: "", note: "" });
+  const extras = useMemo(() => nameDisambiguators(people), [people]);
+  // People A-Z with what they owe (net of what the user owes them), filtered by name / phone / email.
+  const book = useMemo(() => {
+    const needle = normalizeName(query);
+    return people
+      .filter((person) => !person.deletedAt)
+      .filter(
+        (person) =>
+          !needle ||
+          normalizeName(person.name).includes(needle) ||
+          person.phone.replace(/\D/g, "").includes(query.replace(/\D/g, "") || "\u0000") ||
+          [person.email, ...(person.otherEmails ?? [])].some((email) => email.toLowerCase().includes(query.trim().toLowerCase()))
+      )
+      .map((person) => ({ person, net: netOwedBy(debts.filter((debt) => debt.counterpartyId === person.id)).net }))
+      .sort((a, b) => a.person.name.localeCompare(b.person.name, language === "vi" ? "vi" : "en", { sensitivity: "base" }));
+  }, [people, debts, query, language]);
+  const loadImport = async () => {
+    const contacts = await onLoadContacts();
+    if (contacts) setImporting(contacts);
+  };
 
   // Reloaded when the language changes: an unchanged default follows the language.
   useEffect(() => {
@@ -99,20 +144,68 @@ export function ContactsScreen({ people, debts, busy, onBack, onLoadContacts, on
   return (
     <View style={common.content}>
       <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
-      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
+        <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search name, phone or email")} />
+        <View style={[common.buttonRow, styles.bookActions]}>
+          <View style={common.flex}>
+            <SecondaryButton icon="add" text={t("Add contact")} onPress={() => setAdding((open) => !open)} />
+          </View>
+          <View style={common.flex}>
+            <SecondaryButton icon="people" text={t("Import from phone")} onPress={() => (busy ? undefined : loadImport())} disabled={busy} />
+          </View>
+        </View>
+        {adding ? (
+          <Card style={common.spaced}>
+            <Field label={t("Name")} value={newPerson.name} onChangeText={(name) => setNewPerson({ ...newPerson, name })} />
+            <Field label={t("Phone number")} value={newPerson.phone} onChangeText={(phone) => setNewPerson({ ...newPerson, phone })} keyboardType="phone-pad" />
+            <Field label={t("Email")} value={newPerson.email} onChangeText={(email) => setNewPerson({ ...newPerson, email })} keyboardType="email-address" />
+            <PrimaryButton
+              icon="save"
+              text={t("Save contact")}
+              disabled={busy || !newPerson.name.trim()}
+              onPress={async () => {
+                const id = await onAddPerson(newPerson);
+                if (id === null) return;
+                setNewPerson({ name: "", phone: "", email: "", note: "" });
+                setAdding(false);
+                onOpenPerson(id);
+              }}
+            />
+          </Card>
+        ) : null}
+
+        <SectionHeader title={t("People")} subtitle={t("{{count}} people", { count: book.length })} />
+        <Card>
+          {book.length === 0 ? <Text style={common.muted}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
+          {book.map(({ person, net }, index) => (
+            <Pressable key={person.id} style={[styles.personRow, index < book.length - 1 && styles.personDivider]} onPress={() => onOpenPerson(person.id)}>
+              <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
+              <View style={common.flex}>
+                <Text style={common.rowTitle} numberOfLines={2}>
+                  {personLabel(person, extras)}
+                </Text>
+                {person.phone || person.email ? (
+                  <Text style={common.rowMeta} numberOfLines={1}>
+                    {person.phone || person.email}
+                  </Text>
+                ) : null}
+              </View>
+              {net !== 0 ? (
+                <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
+                  {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
+                </Text>
+              ) : null}
+            </Pressable>
+          ))}
+        </Card>
+
+        <SectionHeader title={t("Phone contacts")} />
         <Card>
           <NavRow
             icon="people"
             title={t("Import from contacts")}
             subtitle={t("{{count}} people are linked. Only people you tick are saved.", { count: linkedCount })}
-            onPress={
-              busy
-                ? undefined
-                : async () => {
-                    const contacts = await onLoadContacts();
-                    if (contacts) setImporting(contacts);
-                  }
-            }
+            onPress={busy ? undefined : loadImport}
           />
           <NavRow icon="refresh" title={t("Refresh all")} subtitle={t("Update phone numbers, emails and photos from contacts")} onPress={busy ? undefined : onRefreshAll} />
           <NavRow icon="trash" title={t("Clear contact data")} subtitle={t("Remove phone numbers, emails and photos. Debts stay.")} onPress={busy ? undefined : onClearContactData} last />
@@ -288,6 +381,10 @@ function ContactImportModal({
 }
 
 const useStyles = makeStyles((t) => ({
+  bookActions: { marginTop: t.space.sm, marginBottom: t.space.sm },
+  personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.sm },
+  personDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.bold },
   template: {
     minHeight: 140,
     textAlignVertical: "top",

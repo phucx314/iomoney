@@ -24,7 +24,8 @@ type UndoPayload =
   | { debtSnapshots: DebtUndoSnapshot[] }
   | { transactionIds: number[] }
   | { debtIds: number[] }
-  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown>; qrIds?: number[] };
+  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown>; qrIds?: number[] }
+  | { counterparty: RowSnapshot };
 
 type UndoInsert = {
   action: UndoItem["action"];
@@ -167,6 +168,8 @@ export async function undoItem(undoId: number) {
       }
     }
     if ("debt" in payload) await restoreDebtSnapshotInside(db, payload, now);
+    // A person edited or removed from the contact book: their row as it was.
+    if ("counterparty" in payload) await restoreRowInside(db, "counterparties", payload.counterparty);
     if ("debtSnapshots" in payload) {
       for (const snapshot of payload.debtSnapshots) await restoreDebtSnapshotInside(db, snapshot, now);
     }

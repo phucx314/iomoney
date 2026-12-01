@@ -171,6 +171,83 @@ function emailParams(contact: ContactSnapshot) {
   return [main, main, main, others];
 }
 
+// ---------------------------------------------------------------------------
+// Contact book: people added, edited or removed by hand
+// ---------------------------------------------------------------------------
+
+export type PersonDetails = { name: string; phone: string; email: string; note: string };
+
+/** A person added by hand in the contact book. Same-name people are allowed (told apart by their phone). */
+export async function createPerson(details: PersonDetails) {
+  const name = details.name.trim();
+  if (!name) throw new Error(t("Enter a name."));
+  const db = await database();
+  const now = new Date().toISOString();
+  const result = await db.runAsync(
+    `INSERT INTO counterparties (uid, name, type, phone, email, other_emails, note, created_at, updated_at, deleted_at)
+     VALUES (?, ?, 'person', ?, ?, '', ?, ?, ?, NULL)`,
+    [makeUid(), name, details.phone.trim(), details.email.trim(), details.note.trim(), now, now]
+  );
+  return Number(result.lastInsertRowId);
+}
+
+/** Edits a person's name, phone, email and note. Undo puts the old details back. */
+export async function updatePerson(counterpartyId: number, details: PersonDetails) {
+  const name = details.name.trim();
+  if (!name) throw new Error(t("Enter a name."));
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const before = await db.getFirstAsync<Record<string, unknown> & { id: number; name: string }>("SELECT * FROM counterparties WHERE id = ? AND deleted_at IS NULL", [counterpartyId]);
+    if (!before) throw new Error(t("Person not found."));
+    await recordUndoItemInside(db, {
+      action: "update",
+      targetType: "counterparty",
+      targetId: counterpartyId,
+      label: t("Edited {{name}}", { name: before.name }),
+      payload: { counterparty: before }
+    });
+    await db.runAsync("UPDATE counterparties SET name = ?, phone = ?, email = ?, note = ?, updated_at = ? WHERE id = ?", [
+      name,
+      details.phone.trim(),
+      details.email.trim(),
+      details.note.trim(),
+      now,
+      counterpartyId
+    ]);
+  });
+}
+
+/** Debts (not in Trash) a person still has: they block deleting the person. */
+export async function countPersonDebts(counterpartyId: number) {
+  const db = await database();
+  const row = await db.getFirstAsync<{ total: number }>("SELECT COUNT(*) AS total FROM debts WHERE counterparty_id = ? AND deleted_at IS NULL", [counterpartyId]);
+  return row?.total ?? 0;
+}
+
+/**
+ * Removes a person from the contact book (to Trash; Undo brings them back). Only a person with
+ * no debts: their debts would lose who they are with, so those are merged or deleted first.
+ */
+export async function deletePerson(counterpartyId: number) {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const before = await db.getFirstAsync<Record<string, unknown> & { id: number; name: string }>("SELECT * FROM counterparties WHERE id = ? AND deleted_at IS NULL", [counterpartyId]);
+    if (!before) throw new Error(t("Person not found."));
+    const debts = await db.getFirstAsync<{ total: number }>("SELECT COUNT(*) AS total FROM debts WHERE counterparty_id = ? AND deleted_at IS NULL", [counterpartyId]);
+    if ((debts?.total ?? 0) > 0) throw new Error(t("{{name}} still has debts. Merge them into another person or delete those debts first.", { name: before.name }));
+    await recordUndoItemInside(db, {
+      action: "delete",
+      targetType: "counterparty",
+      targetId: counterpartyId,
+      label: t("Deleted contact {{name}}", { name: before.name }),
+      payload: { counterparty: before }
+    });
+    await db.runAsync("UPDATE counterparties SET contact_id = NULL, deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, counterpartyId]);
+  });
+}
+
 /** Email typed by hand on the person sheet. */
 export async function setPersonEmail(counterpartyId: number, email: string) {
   const db = await database();
