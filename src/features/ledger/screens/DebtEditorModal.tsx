@@ -25,7 +25,7 @@ import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../.
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
-import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
+import { categoryLabel, debtAutoCategory, isDebtAutoCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
 type DebtEditorModalProps = {
@@ -94,6 +94,8 @@ export function DebtEditorModal({
   const [moreOpen, setMoreOpen] = useState(false);
   const [dateChoice, setDateChoice] = useState<DateChoice>("today");
   const [dueChoice, setDueChoice] = useState<DueChoice>("none");
+  // Set once the user picks a category here; until then it follows the toggles.
+  const [categoryPicked, setCategoryPicked] = useState(false);
 
   useEffect(() => {
     if (!visible || !draft) return;
@@ -102,6 +104,17 @@ export function DebtEditorModal({
     setDateChoice(draft.date === today ? "today" : draft.date === addDaysToCsvDate(today, -1) ? "yesterday" : "pick");
     setDueChoice(draft.dueDate ? "pick" : "none");
     setMoreOpen(Boolean(draft.dueDate));
+    setCategoryPicked(false);
+    // What the pickers show is what gets saved: fill an empty category / account with the real default.
+    const missingCategory = !editing && !draft.category.trim();
+    const missingAccount = !draft.account?.trim();
+    if (missingCategory || missingAccount) {
+      onChange({
+        ...draft,
+        ...(missingCategory ? { category: debtAutoCategory(draft.direction, draft.kind) } : {}),
+        ...(missingAccount ? { account: accounts[0] ?? "Cash" } : {})
+      });
+    }
   }, [visible, resetKey]);
 
   useEffect(() => {
@@ -149,11 +162,18 @@ export function DebtEditorModal({
   const accountOptions = Array.from(new Set([...(draft.account ? [draft.account] : []), ...accounts, "Cash"]));
   const tone = draft.direction === "they_owe_me" ? colors.debtReceivable : colors.debtPayable;
   const theyOwe = draft.direction === "they_owe_me";
+  /**
+   * The category follows "Which way" and "Did money change hands now?" (debtAutoCategory) until
+   * the user picks one in this form; a category that is not one of the automatic ones (e.g. "Eating
+   * out" from this person's last debt, or an existing debt's) is never replaced.
+   */
+  const withAutoCategory = (next: DebtDraft): DebtDraft =>
+    !categoryPicked && (!next.category.trim() || isDebtAutoCategory(next.category)) ? { ...next, category: debtAutoCategory(next.direction, next.kind) } : next;
 
   /** Choosing a person fills the rest from the last debt with them (new debts only). */
   const choosePerson = (person: Counterparty) => {
     const latest = [...debts].filter((debt) => debt.counterpartyId === person.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    onChange({
+    onChange(withAutoCategory({
       ...draft,
       counterpartyId: person.id,
       newCounterpartyName: "",
@@ -166,7 +186,7 @@ export function DebtEditorModal({
             account: latest.account ?? draft.account
           }
         : {})
-    });
+    }));
   };
   const typePerson = (name: string) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: name, newCounterpartyType: "person" });
   const setAmount = (value: string) => {
@@ -244,7 +264,7 @@ export function DebtEditorModal({
           options={DIRECTIONS}
           value={draft.direction}
           onChange={(direction) => {
-            if (!locked) onChange({ ...draft, direction });
+            if (!locked) onChange(withAutoCategory({ ...draft, direction }));
           }}
           label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
         />
@@ -253,7 +273,7 @@ export function DebtEditorModal({
           options={KINDS}
           value={draft.kind}
           onChange={(kind) => {
-            if (!locked) onChange({ ...draft, kind });
+            if (!locked) onChange(withAutoCategory({ ...draft, kind }));
           }}
           label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
         />
@@ -284,12 +304,29 @@ export function DebtEditorModal({
 
         {draft.kind === "deferred" ? (
           categoryOptions.length > 0 ? (
-            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} label={categoryLabel} leading={categoryLeading} />
+            <SelectButton
+              title={t("Category (what it was for)")}
+              options={categoryOptions}
+              value={draft.category}
+              onChange={(category) => {
+                setCategoryPicked(true);
+                onChange({ ...draft, category });
+              }}
+              label={categoryLabel}
+              leading={categoryLeading}
+            />
           ) : (
-            <Field label={t("Category (what it was for)")} value={draft.category} onChangeText={(category) => onChange({ ...draft, category })} />
+            <Field
+              label={t("Category (what it was for)")}
+              value={draft.category}
+              onChangeText={(category) => {
+                setCategoryPicked(true);
+                onChange({ ...draft, category });
+              }}
+            />
           )
         ) : (
-          <SelectButton title={t("Account")} options={accountOptions} value={draft.account || accountOptions[0]} onChange={(account) => onChange({ ...draft, account })} />
+          <SelectButton title={t("Account")} options={accountOptions} value={draft.account} onChange={(account) => onChange({ ...draft, account })} />
         )}
       </Card>
 

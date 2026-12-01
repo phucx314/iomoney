@@ -158,6 +158,26 @@ export function builtInCategoriesMatching(query: string): string[] {
   return [...BUILT_IN_SET].filter((name) => normalizeName(name).includes(needle) || normalizeName(categoryLabel(name)).includes(needle));
 }
 
+/**
+ * The category a debt starts with, from its direction and kind, matching how the app books it:
+ * - pay later, I owe them: each payment is an expense -> "Debt - payment";
+ * - pay later, they owe me: each payment is income -> "Debt - repayment";
+ * - money moved (cash), they owe me: money lent -> "Debt - lent";
+ * - money moved (cash), I owe them: money borrowed -> "Debt - borrowed".
+ * (Cash debts book their rows under "Debt"; the stored category only labels the debt.)
+ */
+export function debtAutoCategory(direction: "they_owe_me" | "i_owe_them", kind: "cash" | "deferred") {
+  if (kind === "deferred") return direction === "i_owe_them" ? "Debt - payment" : "Debt - repayment";
+  return direction === "they_owe_me" ? "Debt - lent" : "Debt - borrowed";
+}
+
+const DEBT_AUTO_CATEGORIES = new Set(["Debt - payment", "Debt - repayment", "Debt - lent", "Debt - borrowed"]);
+
+/** True for a category debtAutoCategory sets (so it may be switched when the toggles change). */
+export function isDebtAutoCategory(name: string) {
+  return DEBT_AUTO_CATEGORIES.has(name.trim());
+}
+
 /** Category names in the order a person reads them: by the shown label, in the app's language. */
 export function sortCategoriesByLabel(names: string[]): string[] {
   return [...names].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), i18n.language === "vi" ? "vi" : "en", { sensitivity: "base" }));

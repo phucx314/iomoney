@@ -735,7 +735,11 @@ export function IOMoneyApp() {
   const openTransactionCreate = () => {
     setAddChooserOpen(false);
     setPendingSmartDraftId(null);
-    openCreate();
+    // A new row starts as an expense: preset the category of the latest plain expense the user added.
+    const lastExpense = [...recent]
+      .filter((tx) => tx.amount < 0 && tx.reportGroup === "expense" && !tx.transferId && !tx.debtId && !tx.debtPaymentId && tx.category.trim())
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    openCreate(lastExpense ? { category: lastExpense.category } : {});
   };
 
   // The widgets' + button opens iomoney://add: start a new transaction.

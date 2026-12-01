@@ -27,8 +27,9 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
   const [recurrence, setRecurrence] = useState<RecurrenceDraft>(DEFAULT_RECURRENCE);
   const [recurrenceBaseline, setRecurrenceBaseline] = useState<RecurrenceDraft>(DEFAULT_RECURRENCE);
 
-  const openCreate = () => {
-    const blank = makeBlankTransaction(todayCsvDate());
+  /** `defaults`: e.g. the last-used category, so a new row starts where the user usually is. */
+  const openCreate = (defaults: Partial<TransactionInput> = {}) => {
+    const blank = { ...makeBlankTransaction(todayCsvDate()), ...defaults };
     openCreateFromDraft(blank);
   };
 
@@ -107,7 +108,9 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
     setBusy(true);
     try {
       // The app is VND only; old rows in another currency are fixed on the Review old data screen.
-      const normalized = { ...draft, note: draft.note.trim(), category: draft.category.trim(), currency: editing ? draft.currency : "VND" };
+      // No category chosen: "Other Expense" / "Other Income" by the sign (never a silent wrong preset).
+      const category = draft.category.trim() || (draft.amount < 0 || Object.is(draft.amount, -0) ? "Other Expense" : "Other Income");
+      const normalized = { ...draft, note: draft.note.trim(), category, currency: editing ? draft.currency : "VND" };
       if (!editing && recurrence.enabled) {
         // Only the rule is saved. It adds each row on its day; upcoming ones show in Planning.
         const { firstTransactionId } = await createRecurringRule(normalized, recurrence);
