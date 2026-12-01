@@ -2,7 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
-import { ComponentType, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentType, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, BackHandler, Linking, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
@@ -148,6 +148,7 @@ import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, MemoAddMe
 import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
+import { KeptScreen } from "../shared/ui/keepAlive";
 import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
@@ -178,6 +179,9 @@ const MemoReminderSheet = memo(ReminderSheet);
 const ThemeBackdrop = memo(function ThemeBackdrop({ Art, width, height }: { Art: ComponentType<{ width: number; height: number }>; width: number; height: number }) {
   return <Art width={width} height={height} />;
 });
+
+/** Ledger is built this long after start-up, out of sight, so even the first tap on its tab is instant. */
+const LEDGER_PREWARM_DELAY_MS = 1500;
 
 /** Settings key: "0" hides the debt money in / out blocks on Home and Reports; anything else shows them. */
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
@@ -288,6 +292,20 @@ export function IOMoneyApp() {
   const theme = useTheme();
   const styles = useStyles();
   const window = useWindowDimensions();
+
+  // Ledger stays mounted once built (see KeptScreen): its list of up to hundreds of rows is
+  // the slowest page to build, and the tab is opened often. Built ahead shortly after start-up,
+  // as a low-priority render, or right away when the tab is opened first.
+  const [ledgerKept, setLedgerKept] = useState(false);
+  useEffect(() => {
+    if (ledgerKept || !ready) return;
+    if (tab === "transactions") {
+      setLedgerKept(true);
+      return;
+    }
+    const timer = setTimeout(() => startTransition(() => setLedgerKept(true)), LEDGER_PREWARM_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [ledgerKept, ready, tab]);
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
     scrollOffsets.current[targetTab] = offset;
@@ -2060,28 +2078,30 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "transactions" ? (
-        <MemoTransactionsScreen
-          key={`transactions-${language}`}
-          filter={filter}
-          setFilter={setFilter}
-          monthOptions={monthOptions}
-          categoryOptions={categoryOptions}
-          transactions={transactions}
-          ledgerSummary={ledgerSummary}
-          onLoadMore={loadMoreTransactions}
-          onOpenTransaction={h.openLedgerEntry}
-          selectedIds={selectedTransactionIds}
-          onToggleSelection={toggleTransactionSelection}
-          onClearSelection={h.clearTransactionSelection}
-          onMoveSelected={h.moveSelectedTransactions}
-          onMarkSelectedImportant={h.markSelectedImportant}
-          onUnmarkSelectedImportant={h.unmarkSelectedImportant}
-          onDeleteSelected={h.deleteSelectedTransactions}
-          busy={busy}
-          scrollOffset={scrollOffsets.current.transactions}
-          onScrollOffsetChange={h.saveTransactionsScroll}
-        />
+      {ledgerKept || tab === "transactions" ? (
+        <KeptScreen active={tab === "transactions"}>
+          <MemoTransactionsScreen
+            key={`transactions-${language}`}
+            filter={filter}
+            setFilter={setFilter}
+            monthOptions={monthOptions}
+            categoryOptions={categoryOptions}
+            transactions={transactions}
+            ledgerSummary={ledgerSummary}
+            onLoadMore={loadMoreTransactions}
+            onOpenTransaction={h.openLedgerEntry}
+            selectedIds={selectedTransactionIds}
+            onToggleSelection={toggleTransactionSelection}
+            onClearSelection={h.clearTransactionSelection}
+            onMoveSelected={h.moveSelectedTransactions}
+            onMarkSelectedImportant={h.markSelectedImportant}
+            onUnmarkSelectedImportant={h.unmarkSelectedImportant}
+            onDeleteSelected={h.deleteSelectedTransactions}
+            busy={busy}
+            scrollOffset={scrollOffsets.current.transactions}
+            onScrollOffsetChange={h.saveTransactionsScroll}
+          />
+        </KeptScreen>
       ) : null}
 
       {tab === "sync" ? (
