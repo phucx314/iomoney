@@ -271,8 +271,8 @@ function HeroArt({ width, height }: ArtSizeProps) {
     <MovingArt width={width} height={height}>
       <Defs>
         <RadialGradient id="beachHeroSun" cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={dark ? 0.9 : 1} />
-          <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.8 : 1} />
+          <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={1} />
+          <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={1} />
         </RadialGradient>
       </Defs>
       <G opacity={art.heroOpacity}>
@@ -282,8 +282,20 @@ function HeroArt({ width, height }: ArtSizeProps) {
         <Path d={waveLine(-30, width + 10, height - 11, 1.6, 46)} stroke={art.vein} strokeWidth={1.4} fill="none" opacity={0.55} />
         <Path d={`M${width - 150},${height} C${width - 110},${height - 16} ${width - 60},${height - 22} ${width},${height - 26} V${height} Z`} fill={art.ground} />
       </G>
-      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 34 : 42} fill={dark ? art.flowerCenter : "#FFFFFF"} opacity={dark ? 0.08 : 0.2} />
-      <Circle cx={width - 70} cy={height * 0.3} r={dark ? 24 : 30} fill="url(#beachHeroSun)" opacity={dark ? 0.85 : 1} />
+      {/* Sun by day; at night the header's full moon (craters, soft glow). */}
+      {dark ? (
+        <G>
+          <Circle cx={width - 70} cy={height * 0.3} r={40} fill={art.flowerCenter} opacity={0.08} />
+          <Circle cx={width - 70} cy={height * 0.3} r={24} fill={art.flowerAlt} />
+          <Circle cx={width - 70 - 24 * 0.3} cy={height * 0.3 - 24 * 0.2} r={24 * 0.22} fill={art.flowerCenter} opacity={0.6} />
+          <Circle cx={width - 70 + 24 * 0.35} cy={height * 0.3 + 24 * 0.3} r={24 * 0.16} fill={art.flowerCenter} opacity={0.6} />
+        </G>
+      ) : (
+        <G>
+          <Circle cx={width - 70} cy={height * 0.3} r={42} fill="#FFFFFF" opacity={0.2} />
+          <Circle cx={width - 70} cy={height * 0.3} r={30} fill="url(#beachHeroSun)" />
+        </G>
+      )}
       <Clouds
         spots={[
           [width * 0.5, 34, 0.7],

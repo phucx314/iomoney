@@ -107,6 +107,18 @@ function SkyBody({ x, y, r }: { x: number; y: number; r: number }) {
   );
 }
 
+/** The card's night moon: a crescent (same shape as SkyBody's) in two soft rings of glow. */
+function HeroMoon({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
+  return (
+    <G>
+      {/* The glow sits on the lit side (the crescent is the left edge of the disc). */}
+      <Circle cx={x - r * 0.45} cy={y} r={r * 2} fill={color} opacity={0.06} />
+      <Circle cx={x - r * 0.45} cy={y} r={r * 1.4} fill={color} opacity={0.1} />
+      <Path d={`M${x},${y - r} A${r},${r} 0 0 0 ${x},${y + r} A${r * 0.62},${r} 0 0 1 ${x},${y - r} Z`} fill={color} />
+    </G>
+  );
+}
+
 function dunePath(width: number, height: number, top: number, wave: number) {
   return `M0,${height * top} C${width * 0.22},${height * (top - wave)} ${width * 0.42},${height * (top + wave * 0.6)} ${width * 0.66},${height * (top - wave * 0.4)} S${width * 0.92},${height * (top - wave * 0.8)} ${width},${height * (top - wave * 0.2)} V${height} H0 Z`;
 }
@@ -146,12 +158,13 @@ function HeroArt({ width, height }: ArtSizeProps) {
     <MovingArt width={width} height={height}>
       <Defs>
         <RadialGradient id="desertSun" cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={dark ? 0.95 : 1} />
-          <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={dark ? 0.9 : 1} />
+          <Stop offset="0" stopColor={art.flowerCenter} stopOpacity={1} />
+          <Stop offset="1" stopColor={art.flowerAlt} stopOpacity={1} />
         </RadialGradient>
       </Defs>
       <G opacity={art.heroOpacity}>
-        <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={dark ? 0.55 : 0.75} />
+        {/* Sun by day; at night a crescent moon with a soft glow, like the header's. */}
+        {dark ? <HeroMoon x={width - 56} y={height * 0.28} r={24} color={art.flowerCenter} /> : <Circle cx={width - 52} cy={height * 0.28} r={42} fill="url(#desertSun)" opacity={0.75} />}
         <Path d={dunePath(width, height, 0.8, 0.12)} fill={art.potShade} opacity={0.5} />
         <Path d={dunePath(width, height, 0.92, -0.06)} fill={art.potShade} opacity={0.8} />
       </G>
