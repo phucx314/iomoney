@@ -284,6 +284,7 @@ export const DEBTS_TABLE_SQL = (name: string) => `
     date TEXT NOT NULL,
     due_date TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
+    amount_uncertain INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     deleted_at TEXT,

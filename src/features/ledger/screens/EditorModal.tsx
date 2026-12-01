@@ -64,6 +64,8 @@ export function EditorModal({
   const [newCategoryIcon, setNewCategoryIcon] = useState<AppIcon>("pricetag");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [amountText, setAmountText] = useState("");
+  // Editing a row marked "not sure": typing a new amount means it is known now, so the mark goes (once).
+  const [clearUncertainOnType, setClearUncertainOnType] = useState(false);
 
   useEffect(() => {
     if (!draft) {
@@ -87,6 +89,7 @@ export function EditorModal({
 
   useEffect(() => {
     if (visible && draft) setAmountText(formatMoneyInput(Math.abs(draft.amount)));
+    setClearUncertainOnType(Boolean(visible && editing && draft?.amountUncertain));
   }, [visible]);
 
   if (!draft) return null;
@@ -97,13 +100,18 @@ export function EditorModal({
     return normalizeReportGroup(amount, category, metadata?.defaultReportGroup ?? fallback);
   };
   const editableReportGroup = draft.reportGroup === "expense" ? categoryDefaultGroup(draft.category, 1, null) : draft.reportGroup;
-  const updateAmount = (value: string, nextIsExpense = amountIsExpense) => {
+  const updateAmount = (value: string, nextIsExpense = amountIsExpense, clearUncertain = false) => {
     setAmountText(value);
     const absAmount = Math.abs(parseMoneyInput(value));
     const amount = nextIsExpense ? -absAmount : absAmount;
     const fallback = draft.reportGroup === "expense" ? null : draft.reportGroup;
     const reportGroup = nextIsExpense ? "expense" : categoryDefaultGroup(draft.category, amount, fallback);
-    onChange({ ...draft, amount, reportGroup });
+    onChange({ ...draft, amount, reportGroup, ...(clearUncertain ? { amountUncertain: false } : {}) });
+  };
+  /** The user typed an amount (not just flipped the sign). */
+  const typeAmount = (value: string) => {
+    updateAmount(value, amountIsExpense, clearUncertainOnType);
+    if (clearUncertainOnType) setClearUncertainOnType(false);
   };
   const toggleAmountSign = () => {
     if (debtLinked) return;
@@ -153,10 +161,10 @@ export function EditorModal({
         <AmountField
           label={t("Amount")}
           value={amountText}
-          onChangeText={updateAmount}
+          onChangeText={typeAmount}
           onBlur={() => setAmountText(formatMoneyInput(Math.abs(draft.amount)))}
           calculatorValue={Math.abs(draft.amount)}
-          onCalculatorApply={(amount) => updateAmount(formatMoneyInput(amount))}
+          onCalculatorApply={(amount) => typeAmount(formatMoneyInput(amount))}
           hint={t("Use the sign button for outcome/income. Zero is allowed for notes.")}
           sign={
             <Pressable
@@ -168,6 +176,15 @@ export function EditorModal({
               <Icon name={amountIsExpense ? "minus" : "add"} size={20} strokeWidth={2.6} color={amountIsExpense ? colors.expense : colors.income} />
             </Pressable>
           }
+        />
+        <CheckboxRow
+          checked={Boolean(draft.amountUncertain)}
+          label={t("Not sure of the amount")}
+          hint={draft.amountUncertain ? t("Enter an estimate, or leave 0 if you don't know yet. Find these later with the \"Amount not sure\" filter.") : undefined}
+          onPress={() => {
+            setClearUncertainOnType(false);
+            onChange({ ...draft, amountUncertain: !draft.amountUncertain });
+          }}
         />
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("What was it for?")} />
         <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />

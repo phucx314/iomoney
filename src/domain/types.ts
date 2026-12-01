@@ -25,6 +25,8 @@ export type Transaction = {
   event: string;
   excludeReport: boolean;
   important: boolean;
+  /** "Not sure of the amount": an estimate, or 0 when not known yet. Totals count it as entered. */
+  amountUncertain?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -93,6 +95,7 @@ export type NativeCsvTransaction = {
   event: string;
   excludeReport: boolean;
   important: boolean;
+  amountUncertain?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -115,6 +118,8 @@ export type MonthlySummary = {
   /** Debt money out (lent, repayments made). Reported apart from expense. */
   debtCashOut: number;
   count: number;
+  /** Rows in this summary whose amount is "not sure" (the totals are then approximate). */
+  uncertainCount?: number;
 };
 
 export type CategorySummary = {
@@ -188,6 +193,8 @@ export type Debt = {
   date: string;
   dueDate: string;
   note: string;
+  /** "Not sure of the amount": principal is an estimate, or 0 when not known yet. */
+  amountUncertain?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -260,6 +267,8 @@ export type DebtDraft = {
   date: string;
   dueDate: string;
   note: string;
+  /** "Not sure of the amount": allows 0 (not known yet) or an estimate. */
+  amountUncertain?: boolean;
 };
 
 export type DebtPaymentDraft = {
@@ -448,6 +457,8 @@ export type TransactionFilter = {
   flow: "all" | "expense" | "income";
   scope: "all" | "operating" | "debt";
   sort: TransactionSort;
+  /** Only rows whose amount is marked "not sure" (to find and fix them later). */
+  uncertainOnly?: boolean;
 };
 
 export type TransactionSort = "dateDesc" | "createdDesc" | "updatedDesc" | "amountDesc" | "amountAsc";

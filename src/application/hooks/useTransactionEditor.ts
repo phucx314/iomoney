@@ -56,7 +56,8 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
       date: tx.date,
       event: tx.event,
       excludeReport: tx.excludeReport,
-      important: tx.important
+      important: tx.important,
+      amountUncertain: Boolean(tx.amountUncertain)
     };
     setSelectedTransaction(null);
     setEditing(tx);

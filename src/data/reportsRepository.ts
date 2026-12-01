@@ -41,6 +41,7 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
     debt_cash_in: number | null;
     debt_cash_out: number | null;
     count: number;
+    uncertain_count: number | null;
   }>(
     `SELECT
        SUM(CASE WHEN ${OPERATING_ROW} AND amount > 0 AND report_group = 'income' THEN amount ELSE 0 END) AS income,
@@ -51,7 +52,8 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
        SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense,
        SUM(CASE WHEN ${IS_DEBT_IN} THEN ABS(amount) ELSE 0 END) AS debt_cash_in,
        SUM(CASE WHEN ${IS_DEBT_OUT} THEN ABS(amount) ELSE 0 END) AS debt_cash_out,
-       COUNT(*) AS count
+       COUNT(*) AS count,
+       SUM(CASE WHEN amount_uncertain = 1 THEN 1 ELSE 0 END) AS uncertain_count
      FROM transactions
      WHERE ${COUNTED} ${periodWhere.where ? `AND ${periodWhere.where}` : ""}`,
     periodWhere.params
@@ -69,7 +71,8 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
     net: totalInflow - expense,
     debtCashIn: row?.debt_cash_in ?? 0,
     debtCashOut: row?.debt_cash_out ?? 0,
-    count: row?.count ?? 0
+    count: row?.count ?? 0,
+    uncertainCount: row?.uncertain_count ?? 0
   };
 }
 

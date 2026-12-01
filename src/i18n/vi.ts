@@ -1204,6 +1204,15 @@ export const vi: Record<string, string> = {
   "Selling items": "Bán đồ",
   "Gift received": "Được tặng",
 
+  // ---------- Amount not sure ----------
+  "Not sure of the amount": "Chưa rõ số tiền",
+  "Amount not sure": "Chưa rõ số tiền",
+  "Only amounts not sure": "Chỉ các khoản chưa rõ số tiền",
+  'Rows marked "Not sure of the amount", to fix them once you know.': 'Các dòng được đánh dấu "Chưa rõ số tiền", để sửa lại khi đã biết.',
+  'Enter an estimate, or leave 0 if you don\x27t know yet. Find these later with the "Amount not sure" filter.':
+    'Nhập số ước tính, hoặc để 0 nếu chưa biết. Sau này tìm lại bằng bộ lọc "Chưa rõ số tiền".',
+  "≈ {{count}} amounts not sure": "≈ {{count}} khoản chưa rõ số tiền",
+
   // ---------- Widget ----------
   "Add transaction": "Thêm giao dịch",
   "Latest: {{text}}": "Gần nhất: {{text}}",

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
-import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
 import { monthLabel } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
@@ -43,7 +43,8 @@ export function TransactionFilterSheet({
       flow: "all",
       period: { mode: "month", month: "all" },
       categories: [],
-      sort: "dateDesc"
+      sort: "dateDesc",
+      uncertainOnly: false
     });
   // Stable, so the (memoized) category rows only re-render when their own tick changes.
   const toggleDraftCategory = useCallback(
@@ -125,6 +126,12 @@ export function TransactionFilterSheet({
         value={draftFilter.sort}
         onChange={(sort) => setDraftFilter({ ...draftFilter, sort })}
         label={sortLabel}
+      />
+      <CheckboxRow
+        checked={Boolean(draftFilter.uncertainOnly)}
+        label={t("Only amounts not sure")}
+        hint={t("Rows marked \"Not sure of the amount\", to fix them once you know.")}
+        onPress={() => setDraftFilter({ ...draftFilter, uncertainOnly: !draftFilter.uncertainOnly })}
       />
       <View style={common.field}>
         <Text style={common.fieldLabel}>{t("Categories")}</Text>

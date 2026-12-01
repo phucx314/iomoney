@@ -28,7 +28,7 @@ import {
   SuggestionChips,
   useCommonStyles
 } from "../../../shared/components";
-import { compactVnd, formatVnd } from "../../../shared/format";
+import { approx, compactVnd, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
@@ -40,7 +40,8 @@ import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
 import type { IconName } from "../../../shared/icons/Icon";
 
-type DebtStatusFilter = "active" | "completed" | "all";
+/** "uncertain": debts whose amount is marked "not sure", to find and fix them later. */
+type DebtStatusFilter = "active" | "completed" | "all" | "uncertain";
 type DebtDirectionFilter = "all" | DebtDirection;
 type DebtViewMode = "debt" | "person";
 
@@ -80,7 +81,7 @@ type DebtsScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
-const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all"];
+const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all", "uncertain"];
 const DIRECTION_OPTIONS: DebtDirectionFilter[] = ["all", "they_owe_me", "i_owe_them"];
 const SORT_OPTIONS: DebtSort[] = ["updatedDesc", "createdDesc", "principalDesc", "remainingDesc", "dueAsc"];
 const VIEW_MODE_OPTIONS: DebtViewMode[] = ["debt", "person"];
@@ -182,7 +183,8 @@ export function DebtsScreen({
       const statusMatch =
         filters.status === "all" ||
         (filters.status === "active" && debt.status !== "settled") ||
-        (filters.status === "completed" && debt.status === "settled");
+        (filters.status === "completed" && debt.status === "settled") ||
+        (filters.status === "uncertain" && Boolean(debt.amountUncertain));
       const directionMatch = directionFilter === "all" || debt.direction === directionFilter;
       const queryMatch =
         !cleanQuery ||
@@ -400,11 +402,11 @@ export function DebtsScreen({
               ) : null}
             </View>
             <View>
-              <DetailRow label={t("Principal")} value={formatVnd(selectedPaymentDebt.principal)} />
+              <DetailRow label={t("Principal")} value={formatVndMaybe(selectedPaymentDebt.principal, selectedPaymentDebt.amountUncertain)} />
               <DetailRow label={t("Paid")} value={formatVnd(selectedPaymentDebt.paidAmount)} />
               <DetailRow
                 label={t("Remaining")}
-                value={formatVnd(selectedPaymentDebt.remainingAmount)}
+                value={formatVndMaybe(selectedPaymentDebt.remainingAmount, selectedPaymentDebt.amountUncertain)}
                 valueStyle={selectedPaymentDebt.direction === "they_owe_me" ? common.amountDebtReceivable : common.amountDebtPayable}
               />
               <DetailRow label={t("Status")} value={statusLabelFromDebt(selectedPaymentDebt.status)} />
@@ -620,7 +622,7 @@ function DebtRow({
         {selectionMode ? <SelectionMark selected={selected} /> : null}
         <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} photoUri={photoUri} name={debt.counterpartyName} />
         <View style={common.flex}>
-          <RowHeader name={displayName ?? debt.counterpartyName} amount={formatVnd(debt.remainingAmount)} color={tone} />
+          <RowHeader name={displayName ?? debt.counterpartyName} amount={formatVndMaybe(debt.remainingAmount, debt.amountUncertain)} color={tone} />
           <Text style={styles.rowMeta} numberOfLines={2}>
             {metaParts.join(" / ")}
           </Text>
@@ -747,7 +749,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
             <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
           </Pressable>
           <View style={common.flex}>
-            <RowHeader name={displayName} amount={formatVnd(group.net)} color={netTone} />
+            <RowHeader name={displayName} amount={approx(formatVnd(group.net), group.debts.some((debt) => debt.amountUncertain && debt.status !== "settled"))} color={netTone} />
             <Text style={styles.rowMeta} numberOfLines={2}>
               {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
             </Text>
@@ -1012,6 +1014,7 @@ function debtPaymentArrowIcon(debt: Pick<DebtSummary, "direction">): "arrow-up" 
 function statusLabel(status: DebtStatusFilter) {
   if (status === "active") return t("Active");
   if (status === "completed") return t("Completed");
+  if (status === "uncertain") return t("Amount not sure");
   return t("All");
 }
 

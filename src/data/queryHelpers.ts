@@ -28,6 +28,7 @@ export type DbTransaction = {
   exclude_report: number;
   report_group: ReportGroup | null;
   important: number;
+  amount_uncertain?: number | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -81,6 +82,7 @@ export function applyTransactionFilter(filter: TransactionFilter, where: string[
   if (filter.scope === "operating") where.push("report_group <> 'debt'");
   if (filter.scope === "debt") where.push("(report_group = 'debt' OR debt_id IS NOT NULL OR debt_payment_id IS NOT NULL)");
 
+  if (filter.uncertainOnly) where.push("amount_uncertain = 1");
   if (filter.flow === "expense") where.push("amount < 0");
   if (filter.flow === "income") where.push("amount > 0");
 }
@@ -110,6 +112,7 @@ export function fromDb(row: DbTransaction): Transaction {
     event: row.event,
     excludeReport: row.exclude_report === 1,
     important: row.important === 1,
+    amountUncertain: row.amount_uncertain === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at

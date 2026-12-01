@@ -4,7 +4,7 @@ import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowT
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
-import { compactVnd, formatSignedVnd } from "../format";
+import { compactVnd, formatSignedVnd, formatVndMaybe } from "../format";
 import { FitText } from "./fitText";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
@@ -274,7 +274,7 @@ export function TransactionListItem({
         <TransactionTags tx={tx} />
       </View>
       <View style={styles.amountCol}>
-        <Text style={amountStyle(amountTone)}>{formatSignedVnd(tx.amount)}</Text>
+        <Text style={amountStyle(amountTone)}>{formatVndMaybe(tx.amount, tx.amountUncertain, formatSignedVnd)}</Text>
         {tx.important ? <Icon name="star-filled" size={14} color={theme.colors.warning} /> : null}
       </View>
     </Pressable>

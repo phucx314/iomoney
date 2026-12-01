@@ -3,24 +3,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
 import { nameDisambiguators, personLabel } from "../../../domain/people";
 import { Counterparty, DebtDirection, DebtDraft, DebtKind, DebtSummary } from "../../../domain/types";
-import {
-  AmountField,
-  Card,
-  categoryLeading,
-  ChipGroup,
-  DateField,
-  Field,
-  FocusFrame,
-  Icon,
-  PageModal,
-  PrimaryButton,
-  SecondaryButton,
-  SegmentedControl,
-  SelectButton,
-  SuggestionChips,
-  useCommonStyles,
-  useFieldFocus
-} from "../../../shared/components";
+import { AmountField, Card, categoryLeading, CheckboxRow, ChipGroup, DateField, Field, FocusFrame, Icon, PageModal, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, SuggestionChips, useCommonStyles, useFieldFocus } from "../../../shared/components";
 import { addDaysToCsvDate, csvDateToPickerDate, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
@@ -96,6 +79,8 @@ export function DebtEditorModal({
   const [dueChoice, setDueChoice] = useState<DueChoice>("none");
   // Set once the user picks a category here; until then it follows the toggles.
   const [categoryPicked, setCategoryPicked] = useState(false);
+  // Editing a debt marked "not sure": typing a new amount means it is known now, so the mark goes (once).
+  const [clearUncertainOnType, setClearUncertainOnType] = useState(false);
 
   useEffect(() => {
     if (!visible || !draft) return;
@@ -105,6 +90,7 @@ export function DebtEditorModal({
     setDueChoice(draft.dueDate ? "pick" : "none");
     setMoreOpen(Boolean(draft.dueDate));
     setCategoryPicked(false);
+    setClearUncertainOnType(Boolean(editing && draft.amountUncertain));
     // What the pickers show is what gets saved: fill an empty category / account with the real default.
     const missingCategory = !editing && !draft.category.trim();
     const missingAccount = !draft.account?.trim();
@@ -191,7 +177,8 @@ export function DebtEditorModal({
   const typePerson = (name: string) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: name, newCounterpartyType: "person" });
   const setAmount = (value: string) => {
     setAmountText(value);
-    onChange({ ...draft, amount: Math.abs(parseMoneyInput(value)) });
+    onChange({ ...draft, amount: Math.abs(parseMoneyInput(value)), ...(clearUncertainOnType ? { amountUncertain: false } : {}) });
+    if (clearUncertainOnType) setClearUncertainOnType(false);
   };
   const pickDate = (choice: DateChoice) => {
     setDateChoice(choice);
@@ -208,7 +195,8 @@ export function DebtEditorModal({
     if (choice === "month") onChange({ ...draft, dueDate: pickerDateToCsvDate(new Date(from.getFullYear(), from.getMonth() + 1, from.getDate())) });
     if (choice === "pick" && !draft.dueDate) onChange({ ...draft, dueDate: addDaysToCsvDate(draft.date, 7) });
   };
-  const canSave = !busy && draft.amount > 0 && Boolean(draft.counterpartyId || draft.newCounterpartyName.trim()) && (draft.kind === "cash" || Boolean(draft.category.trim()));
+  // "Not sure of the amount" may stay at 0 (not known yet).
+  const canSave = !busy && (draft.amount > 0 || Boolean(draft.amountUncertain)) && Boolean(draft.counterpartyId || draft.newCounterpartyName.trim()) && (draft.kind === "cash" || Boolean(draft.category.trim()));
 
   return (
     <PageModal
@@ -292,6 +280,15 @@ export function DebtEditorModal({
           sign={<Icon name={theyOwe ? "arrow-up" : "arrow-down"} size={18} color={tone} />}
         />
         <ChipGroup options={amountChips} value={draft.amount || null} onChange={(amount) => setAmount(formatMoneyInput(amount))} label={(amount) => compactVnd(amount)} />
+        <CheckboxRow
+          checked={Boolean(draft.amountUncertain)}
+          label={t("Not sure of the amount")}
+          hint={draft.amountUncertain ? t("Enter an estimate, or leave 0 if you don't know yet. Find these later with the \"Amount not sure\" filter.") : undefined}
+          onPress={() => {
+            setClearUncertainOnType(false);
+            onChange({ ...draft, amountUncertain: !draft.amountUncertain });
+          }}
+        />
         <Text style={common.hint}>
           {draft.kind === "deferred"
             ? theyOwe

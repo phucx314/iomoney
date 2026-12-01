@@ -278,7 +278,10 @@ export function DashboardScreen({
               />
             </Pressable>
           </View>
-          <Text style={styles.records}>{t("{{count}} records in this period", { count: summary?.count ?? 0 })}</Text>
+          <Text style={styles.records}>
+            {t("{{count}} records in this period", { count: summary?.count ?? 0 })}
+            {summary?.uncertainCount ? ` · ${t("≈ {{count}} amounts not sure", { count: summary.uncertainCount })}` : ""}
+          </Text>
         </LinearGradient>
       </View>
 

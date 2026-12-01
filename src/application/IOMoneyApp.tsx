@@ -1014,7 +1014,8 @@ export function IOMoneyApp() {
         amount: debt.principal,
         category: debt.category ?? "",
         account: debt.account ?? accountBalances[0]?.name ?? "Cash",
-        note: debt.note
+        note: debt.note,
+        amountUncertain: Boolean(debt.amountUncertain)
       },
       false
     );
@@ -1100,7 +1101,8 @@ export function IOMoneyApp() {
       account: debt.account ?? accountBalances[0]?.name ?? "Cash",
       date: debt.date,
       dueDate: debt.dueDate,
-      note: debt.note
+      note: debt.note,
+      amountUncertain: Boolean(debt.amountUncertain)
     });
   };
 
@@ -2415,7 +2417,9 @@ function transactionInputFromSmartDraft(smartDraft: SmartNoteDraft): Transaction
     date: result.date,
     event: result.event,
     excludeReport: result.excludeReport,
-    important: result.important
+    important: result.important,
+    // No amount found in the note: kept as "not sure" so it shows up in that filter.
+    amountUncertain: result.amount === 0
   };
 }
 

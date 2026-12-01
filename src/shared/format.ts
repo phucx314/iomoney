@@ -27,6 +27,21 @@ export function formatVndIn(value: number, language: "en" | "vi") {
   return value < 0 ? `-${money}` : money;
 }
 
+/**
+ * An amount marked "not sure": "≈ 500.000đ?" for an estimate, "?đ" / "? VND" when it is not
+ * known yet (0). Not marked: the plain amount. `format` picks the plain style (e.g. signed).
+ */
+export function formatVndMaybe(value: number, uncertain: boolean | null | undefined, format: (value: number) => string = formatVnd) {
+  if (!uncertain) return format(value);
+  if (!value) return currentLanguage() === "vi" ? "?đ" : "? VND";
+  return `≈ ${format(value)}?`;
+}
+
+/** "≈ " in front of a total that includes amounts marked "not sure". */
+export function approx(text: string, includesUncertain: boolean | null | undefined) {
+  return includesUncertain ? `≈ ${text}` : text;
+}
+
 export function formatSignedVnd(value: number) {
   if (value > 0) return `+${formatVnd(value)}`;
   return formatVnd(value);

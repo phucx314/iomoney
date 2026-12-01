@@ -175,6 +175,7 @@ export async function initDb() {
   await ensureColumn("transactions", "transfer_id", "TEXT");
   // Rows a recurring rule made (or adopted) point at it, so the rule never makes that date twice.
   await ensureColumn("transactions", "recurring_rule_id", "INTEGER");
+  await ensureColumn("transactions", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");
   // Backups: manual / auto / pre_restore, outcome, size, and the folder they were written to
   // (NULL = old snapshot inside the app's own storage).
   // Contacts: email, the phone's contact id (this device only), a copied photo, and when
@@ -190,6 +191,8 @@ export async function initDb() {
   await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await runPendingMigrations(db);
+  // After migrations: the debt rework rebuilds the debts table.
+  await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");
   // Default categories for new users, and the missing ones for existing users (once).
   await seedDefaultCategoriesInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");

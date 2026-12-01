@@ -3,7 +3,7 @@ import { categoryLabel, transactionFlowTone } from "../../../domain/category";
 import { REPORT_GROUP_LABEL } from "../../../domain/reportGroup";
 import { Transaction } from "../../../domain/types";
 import { BottomSheetModal, CategoryIcon, DangerButton, DetailRow, Pill, PrimaryButton, useAmountStyle, useCommonStyles } from "../../../shared/components";
-import { formatSignedVnd } from "../../../shared/format";
+import { formatSignedVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 
@@ -45,8 +45,9 @@ export function TransactionDetailsModal({ transaction, onClose, onEdit, onDelete
         <CategoryIcon category={transaction.category} flow={transaction.amount > 0 ? "income" : "expense"} flowTone={amountTone} size={56} />
         <View style={common.flex}>
           <Text style={styles.title}>{transaction.note}</Text>
-          <Text style={[amountStyle(amountTone), styles.amount]}>{formatSignedVnd(transaction.amount)}</Text>
+          <Text style={[amountStyle(amountTone), styles.amount]}>{formatVndMaybe(transaction.amount, transaction.amountUncertain, formatSignedVnd)}</Text>
           <View style={styles.pills}>
+            {transaction.amountUncertain ? <Pill text={t("Amount not sure")} icon="help" color={colors.warning} background={colors.warningSoft} /> : null}
             {transaction.important ? <Pill text={t("Important")} icon="star-filled" color={colors.warning} background={colors.warningSoft} /> : null}
             {transaction.excludeReport ? <Pill text={t("Excluded")} icon="minus-circle" color={colors.subtle} background={colors.neutralSoft} /> : null}
           </View>

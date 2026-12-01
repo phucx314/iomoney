@@ -93,7 +93,16 @@ export function TransactionsScreen({
   const debtScope = filter.scope === "debt";
   const outColor = debtScope ? colors.debtReceivable : colors.expense;
   const inColor = debtScope ? colors.debtPayable : colors.income;
-  const filterSummary = [t(LEDGER_SCOPE_LABEL[filter.scope]), flowLabel(filter.flow, filter.scope), periodSummary, categorySummary, sortLabel(filter.sort)].join(" / ");
+  const filterSummary = [
+    t(LEDGER_SCOPE_LABEL[filter.scope]),
+    flowLabel(filter.flow, filter.scope),
+    periodSummary,
+    categorySummary,
+    sortLabel(filter.sort),
+    filter.uncertainOnly ? t("Amount not sure") : null
+  ]
+    .filter(Boolean)
+    .join(" / ");
   const hasActiveFilters =
     filter.query.trim().length > 0 ||
     filter.scope !== "all" ||
@@ -101,10 +110,11 @@ export function TransactionsScreen({
     filter.period.mode !== "month" ||
     filter.period.month !== "all" ||
     filter.categories.length > 0 ||
-    filter.sort !== "dateDesc";
+    filter.sort !== "dateDesc" ||
+    Boolean(filter.uncertainOnly);
   const resetFilters = () => {
     setSearchText("");
-    setFilter({ query: "", scope: "all", flow: "all", period: { mode: "month", month: "all" }, categories: [], sort: "dateDesc" });
+    setFilter({ query: "", scope: "all", flow: "all", period: { mode: "month", month: "all" }, categories: [], sort: "dateDesc", uncertainOnly: false });
   };
 
   useEffect(() => {

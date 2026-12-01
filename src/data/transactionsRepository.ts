@@ -198,8 +198,8 @@ export async function importNativeTransactionsInside(db: Awaited<ReturnType<type
         }
         const result = await db.runAsync(
           `INSERT INTO transactions
-            (uid, external_id, note, amount, category, report_group, debt_id, transfer_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM debts WHERE uid = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (uid, external_id, note, amount, category, report_group, debt_id, transfer_id, account, currency, date, event, exclude_report, important, amount_uncertain, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, (SELECT id FROM debts WHERE uid = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(uid) DO UPDATE SET
              transfer_id = excluded.transfer_id,
              external_id = excluded.external_id,
@@ -214,6 +214,7 @@ export async function importNativeTransactionsInside(db: Awaited<ReturnType<type
              event = excluded.event,
              exclude_report = excluded.exclude_report,
              important = excluded.important,
+             amount_uncertain = excluded.amount_uncertain,
              created_at = excluded.created_at,
              updated_at = excluded.updated_at,
              deleted_at = excluded.deleted_at`,
@@ -232,6 +233,7 @@ export async function importNativeTransactionsInside(db: Awaited<ReturnType<type
             row.event,
             row.excludeReport ? 1 : 0,
             row.important ? 1 : 0,
+            row.amountUncertain ? 1 : 0,
             row.createdAt,
             row.updatedAt,
             row.deletedAt
@@ -266,7 +268,7 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
     await db.runAsync(
       `UPDATE transactions
        SET external_id = ?, note = ?, amount = ?, category = ?, account = ?, currency = ?,
-           report_group = ?, debt_id = ?, date = ?, event = ?, exclude_report = ?, important = ?, updated_at = ?, deleted_at = NULL
+           report_group = ?, debt_id = ?, date = ?, event = ?, exclude_report = ?, important = ?, amount_uncertain = ?, updated_at = ?, deleted_at = NULL
        WHERE id = ?`,
       [
         input.externalId,
@@ -281,6 +283,7 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
         input.event,
         input.excludeReport ? 1 : 0,
         input.important ? 1 : 0,
+        input.amountUncertain ? 1 : 0,
         now,
         id
       ]
@@ -289,8 +292,8 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
   } else {
     const result = await db.runAsync(
       `INSERT INTO transactions
-        (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, amount_uncertain, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
       [
         input.uid ?? makeUid(),
         input.externalId,
@@ -305,6 +308,7 @@ export async function upsertTransaction(input: TransactionInput, id?: number) {
         input.event,
         input.excludeReport ? 1 : 0,
         input.important ? 1 : 0,
+        input.amountUncertain ? 1 : 0,
         now,
         now
       ]

@@ -76,6 +76,7 @@ type DbDebt = {
   date: string;
   due_date: string;
   note: string;
+  amount_uncertain?: number | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -216,6 +217,7 @@ export async function createDebt(draft: DebtDraft): Promise<number> {
       date: draft.date || todayCsvDate(),
       dueDate: draft.dueDate,
       note: draft.note.trim(),
+      amountUncertain: Boolean(draft.amountUncertain),
       now
     });
     await captureDebtCreateUndoInside(db, debtId, draft.direction === "they_owe_me" ? t("Added money owed to you") : t("Added money you owe"));
@@ -235,13 +237,14 @@ async function insertDebtInside(
     date: string;
     dueDate: string;
     note: string;
+    amountUncertain?: boolean;
     now: string;
   }
 ) {
   const result = await db.runAsync(
     `INSERT INTO debts
-       (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+       (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("debt"),
       debt.counterpartyId,
@@ -253,6 +256,7 @@ async function insertDebtInside(
       debt.date,
       debt.dueDate,
       debt.note,
+      debt.amountUncertain ? 1 : 0,
       debt.now,
       debt.now
     ]
@@ -287,7 +291,7 @@ export async function updateDebt(debtId: number, draft: DebtDraft): Promise<void
     const category = draft.kind === "deferred" ? draft.category.trim() : null;
     await db.runAsync(
       `UPDATE debts
-       SET counterparty_id = ?, direction = ?, kind = ?, principal = ?, category = ?, account = ?, date = ?, due_date = ?, note = ?, updated_at = ?
+       SET counterparty_id = ?, direction = ?, kind = ?, principal = ?, category = ?, account = ?, date = ?, due_date = ?, note = ?, amount_uncertain = ?, updated_at = ?
        WHERE id = ?`,
       [
         counterpartyId,
@@ -299,6 +303,7 @@ export async function updateDebt(debtId: number, draft: DebtDraft): Promise<void
         draft.date || todayCsvDate(),
         draft.dueDate,
         draft.note.trim(),
+        draft.amountUncertain ? 1 : 0,
         now,
         debtId
       ]
@@ -367,11 +372,18 @@ export async function recordDebtPayment(draft: DebtPaymentDraft, overpayment?: O
         )
       : null;
     const remaining = debt.principal - (debt.paidAmount - (existing?.amount ?? 0));
-    if (remaining <= EPSILON) throw new Error(t("This debt is already fully paid."));
-
     let amount = requested;
     const extra = requested - remaining;
-    if (extra > EPSILON) {
+    if (debt.amountUncertain) {
+      // The amount was only an estimate (or unknown): a payment above it is what was owed, so
+      // the debt grows to what has been paid instead of asking about an "overpayment".
+      if (extra > EPSILON) {
+        await db.runAsync("UPDATE debts SET principal = ?, updated_at = ? WHERE id = ?", [debt.principal + extra, now, debt.id]);
+        if (debt.kind === "cash") await writeOpeningRowInside(db, debt.id, now);
+      }
+    } else if (remaining <= EPSILON) {
+      throw new Error(t("This debt is already fully paid."));
+    } else if (extra > EPSILON) {
       if (!overpayment) throw new OverpaymentError(remaining, extra);
       amount = remaining;
     }
@@ -570,17 +582,17 @@ async function writeOpeningRowInside(db: Db, debtId: number, now: string) {
   if (existing) {
     await db.runAsync(
       `UPDATE transactions
-       SET note = ?, amount = ?, category = ?, report_group = 'debt', account = ?, currency = 'VND', date = ?, updated_at = ?, deleted_at = NULL
+       SET note = ?, amount = ?, category = ?, report_group = 'debt', account = ?, currency = 'VND', date = ?, amount_uncertain = ?, updated_at = ?, deleted_at = NULL
        WHERE id = ?`,
-      [note, amount, DEBT_CATEGORY, debt.account || "Cash", debt.date, now, existing.id]
+      [note, amount, DEBT_CATEGORY, debt.account || "Cash", debt.date, debt.amount_uncertain ? 1 : 0, now, existing.id]
     );
     return;
   }
   await db.runAsync(
     `INSERT INTO transactions
-       (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-     VALUES (?, NULL, ?, ?, ?, 'debt', ?, ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
-    [makeUid("tx"), note, amount, DEBT_CATEGORY, debtId, debt.account || "Cash", debt.date, now, now]
+       (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, amount_uncertain, created_at, updated_at, deleted_at)
+     VALUES (?, NULL, ?, ?, ?, 'debt', ?, ?, 'VND', ?, '', 0, 0, ?, ?, ?, NULL)`,
+    [makeUid("tx"), note, amount, DEBT_CATEGORY, debtId, debt.account || "Cash", debt.date, debt.amount_uncertain ? 1 : 0, now, now]
   );
 }
 
@@ -766,8 +778,8 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
       if (!counterparty) continue;
       await db.runAsync(
         `INSERT INTO debts
-           (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
            counterparty_id = excluded.counterparty_id,
            direction = excluded.direction,
@@ -778,6 +790,7 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
            date = excluded.date,
            due_date = excluded.due_date,
            note = excluded.note,
+           amount_uncertain = excluded.amount_uncertain,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at`,
         [
@@ -791,6 +804,7 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
           debt.date,
           debt.dueDate,
           debt.note,
+          debt.amountUncertain ? 1 : 0,
           debt.createdAt || now,
           debt.updatedAt || now,
           debt.deletedAt
@@ -868,7 +882,8 @@ export async function clearDebtData(): Promise<void> {
 
 function validateDebtDraft(draft: DebtDraft) {
   const amount = Math.abs(draft.amount);
-  if (!Number.isFinite(amount) || amount <= 0) throw new Error(t("Debt amount must be more than zero."));
+  // "Not sure of the amount" may be left at 0 (not known yet).
+  if (!Number.isFinite(amount) || (amount <= 0 && !draft.amountUncertain)) throw new Error(t("Debt amount must be more than zero."));
   if (draft.kind === "deferred" && !draft.category.trim()) throw new Error(t("Choose a category: it is what each payment counts as."));
   if (!draft.counterpartyId && !draft.newCounterpartyName.trim()) throw new Error(t("Choose who this debt is with."));
 }
@@ -924,6 +939,7 @@ function fromDebtDb(row: DbDebt): Debt {
     date: row.date,
     dueDate: row.due_date,
     note: row.note,
+    amountUncertain: row.amount_uncertain === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at
@@ -939,7 +955,8 @@ function fromDebtSummaryDb(row: DbDebtSummary): DebtSummary {
     counterpartyType: row.counterparty_type,
     paidAmount,
     remainingAmount,
-    status: debtStatus(row.principal, paidAmount),
+    // An unknown amount (0, not sure) is still open, not "settled".
+    status: row.amount_uncertain === 1 && row.principal <= EPSILON && paidAmount <= EPSILON ? "open" : debtStatus(row.principal, paidAmount),
     paymentCount: row.payment_count ?? 0,
     legacyPaymentCount: row.legacy_payment_count ?? 0
   };
