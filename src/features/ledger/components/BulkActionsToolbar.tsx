@@ -1,9 +1,12 @@
 import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BottomSheetModal, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
+import { BottomSheetModal, categoryLeading, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
+
+const moveLabel = (category: string) => (category ? categoryLabel(category) : t("Choose category"));
+const moveLeading = (category: string, size: number) => (category ? categoryLeading(category, size) : null);
 
 type BulkActionsToolbarProps = {
   selectedCount: number;
@@ -142,7 +145,8 @@ export function BulkActionsToolbar({
             onMoveSelected(category);
             setMoveOpen(false);
           }}
-          label={(category) => (category ? categoryLabel(category) : t("Choose category"))}
+          label={moveLabel}
+          leading={moveLeading}
         />
       </BottomSheetModal>
     </>

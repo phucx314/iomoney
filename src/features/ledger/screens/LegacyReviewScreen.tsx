@@ -18,6 +18,7 @@ import {
 import { ConfirmDialogState } from "../../../application/confirmDialog";
 import {
   Card,
+  categoryLeading,
   Checkbox,
   EmptyState,
   Field,
@@ -576,6 +577,7 @@ function LegacyDebtCard({
               value={category}
               onChange={setCategory}
               label={categoryLabel}
+              leading={categoryLeading}
             />
           ) : null}
           {legacyPayments.length > 0 ? (
@@ -740,7 +742,7 @@ function BatchAnswerCard({
         />
       </View>
       {answer === "deferred" ? (
-        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} />
+        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} leading={categoryLeading} />
       ) : null}
       {paymentCount > 0 ? (
         <TickRow

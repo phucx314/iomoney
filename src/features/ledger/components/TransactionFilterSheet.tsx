@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
-import { BottomSheetModal, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
 import { monthLabel } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
@@ -11,6 +11,8 @@ import { t } from "../../../i18n";
 const FLOW_OPTIONS: TransactionFilter["flow"][] = ["all", "expense", "income"];
 const PERIOD_MODE_OPTIONS: PeriodFilter["mode"][] = ["month", "range"];
 const SORT_OPTIONS: TransactionFilter["sort"][] = ["dateDesc", "createdDesc", "updatedDesc", "amountDesc", "amountAsc"];
+/** The "All categories" row's key; not a category name anyone can type. */
+const ALL = "\u0000all";
 
 type TransactionFilterSheetProps = {
   visible: boolean;
@@ -43,13 +45,20 @@ export function TransactionFilterSheet({
       categories: [],
       sort: "dateDesc"
     });
-  const toggleDraftCategory = (category: string) =>
-    setDraftFilter({
-      ...draftFilter,
-      categories: draftFilter.categories.includes(category)
-        ? draftFilter.categories.filter((selected) => selected !== category)
-        : [...draftFilter.categories, category]
-    });
+  // Stable, so the (memoized) category rows only re-render when their own tick changes.
+  const toggleDraftCategory = useCallback(
+    (category: string) =>
+      setDraftFilter((draft) => ({
+        ...draft,
+        categories:
+          category === ALL
+            ? []
+            : draft.categories.includes(category)
+              ? draft.categories.filter((selected) => selected !== category)
+              : [...draft.categories, category]
+      })),
+    []
+  );
 
   useEffect(() => {
     if (visible) setDraftFilter(filter);
@@ -120,13 +129,14 @@ export function TransactionFilterSheet({
       <View style={common.field}>
         <Text style={common.fieldLabel}>{t("Categories")}</Text>
         <View style={styles.panel}>
-          <CategoryOption label={t("All categories")} active={draftFilter.categories.length === 0} onPress={() => setDraftFilter({ ...draftFilter, categories: [] })} />
+          <CategoryOption category={ALL} label={t("All categories")} active={draftFilter.categories.length === 0} onPress={toggleDraftCategory} />
           {selectableCategories.map((category) => (
             <CategoryOption
               key={category}
+              category={category}
               label={categoryLabel(category)}
               active={draftFilter.categories.includes(category)}
-              onPress={() => toggleDraftCategory(category)}
+              onPress={toggleDraftCategory}
             />
           ))}
           {selectableCategories.length === 0 ? <Text style={styles.empty}>{t("No categories yet.")}</Text> : null}
@@ -144,17 +154,28 @@ export function sortLabel(sort: TransactionFilter["sort"]) {
   return t("Date newest");
 }
 
-function CategoryOption({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+const CategoryOption = memo(function CategoryOption({
+  category,
+  label,
+  active,
+  onPress
+}: {
+  category: string;
+  label: string;
+  active: boolean;
+  onPress: (category: string) => void;
+}) {
   const styles = useStyles();
   return (
-    <Pressable style={[styles.option, active && styles.optionActive]} onPress={onPress}>
+    <Pressable style={[styles.option, active && styles.optionActive]} onPress={() => onPress(category)}>
+      {category === ALL ? <AllCategoriesIcon size={32} /> : <CategoryIcon category={category} size={32} />}
       <Text style={[styles.optionText, active && styles.optionTextActive]} numberOfLines={1}>
         {label}
       </Text>
       <Checkbox checked={active} />
     </Pressable>
   );
-}
+});
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -162,8 +183,9 @@ const useStyles = makeStyles((t) => {
   return {
     panel: { borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
     option: {
-      minHeight: 50,
+      minHeight: 52,
       paddingHorizontal: space.md + 2,
+      paddingVertical: space.sm,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",

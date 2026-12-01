@@ -6,6 +6,7 @@ import { Counterparty, DebtDirection, DebtDraft, DebtKind, DebtSummary } from ".
 import {
   AmountField,
   Card,
+  categoryLeading,
   ChipGroup,
   DateField,
   Field,
@@ -283,7 +284,7 @@ export function DebtEditorModal({
 
         {draft.kind === "deferred" ? (
           categoryOptions.length > 0 ? (
-            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} label={categoryLabel} />
+            <SelectButton title={t("Category (what it was for)")} options={categoryOptions} value={draft.category || categoryOptions[0]} onChange={(category) => onChange({ ...draft, category })} label={categoryLabel} leading={categoryLeading} />
           ) : (
             <Field label={t("Category (what it was for)")} value={draft.category} onChangeText={(category) => onChange({ ...draft, category })} />
           )

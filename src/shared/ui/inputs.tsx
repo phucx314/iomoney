@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { ReactNode, useState } from "react";
+import { memo, ReactNode, useCallback, useRef, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
@@ -382,28 +382,47 @@ export function ChipGroup<T extends string | number>({
   );
 }
 
+const plainLabel = (option: string) => option;
+
+/** Something drawn in front of an option's label (e.g. a category's icon), at the given size. */
+export type SelectLeading<T extends string> = (value: T, size: number) => ReactNode;
+
 export function SelectButton<T extends string>({
   title,
   options,
   value,
   onChange,
-  label = (option: T) => option
+  label = plainLabel,
+  leading
 }: {
   title: string;
   options: T[];
   value: T;
   onChange: (value: T) => void;
   label?: (value: T) => string;
+  /** Keep it a stable (module-level) function so the option rows stay memoized. */
+  leading?: SelectLeading<T>;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const backdrop = useModalBackdrop(open);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const pick = useCallback((item: T) => {
+    onChangeRef.current(item);
+    setOpen(false);
+  }, []);
+  const renderItem = useCallback(
+    ({ item }: { item: T }) => <SelectOption item={item} active={item === value} label={label} leading={leading} onPick={pick} />,
+    [label, leading, pick, value]
+  );
   return (
     <View style={common.field}>
       <Text style={common.fieldLabel}>{title}</Text>
       <Pressable style={styles.select} onPress={() => setOpen(true)}>
+        {leading ? leading(value, 28) : null}
         <Text style={styles.selectText} numberOfLines={1}>
           {label(value)}
         </Text>
@@ -419,23 +438,7 @@ export function SelectButton<T extends string>({
             <FlatList
               data={options}
               keyExtractor={(item) => item}
-              renderItem={({ item }) => {
-                const active = item === value;
-                return (
-                  <Pressable
-                    style={[styles.option, active && styles.optionActive]}
-                    onPress={() => {
-                      onChange(item);
-                      setOpen(false);
-                    }}
-                  >
-                    <Text style={[styles.optionText, active && styles.optionTextActive]} numberOfLines={1}>
-                      {label(item)}
-                    </Text>
-                    {active ? <Icon name="check" size={20} color={colors.accent} /> : null}
-                  </Pressable>
-                );
-              }}
+              renderItem={renderItem}
               ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
             />
           </Pressable>
@@ -444,6 +447,28 @@ export function SelectButton<T extends string>({
     </View>
   );
 }
+
+type SelectOptionProps<T extends string> = {
+  item: T;
+  active: boolean;
+  label: (value: T) => string;
+  leading?: SelectLeading<T>;
+  onPick: (value: T) => void;
+};
+
+const SelectOption = memo(function SelectOption<T extends string>({ item, active, label, leading, onPick }: SelectOptionProps<T>) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable style={[styles.option, active && styles.optionActive]} onPress={() => onPick(item)}>
+      {leading ? leading(item, 32) : null}
+      <Text style={[styles.optionText, active && styles.optionTextActive]} numberOfLines={1}>
+        {label(item)}
+      </Text>
+      {active ? <Icon name="check" size={20} color={colors.accent} /> : null}
+    </Pressable>
+  );
+}) as <T extends string>(props: SelectOptionProps<T>) => ReactNode;
 
 export function DateField({
   label,

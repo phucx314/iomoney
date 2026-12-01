@@ -145,6 +145,22 @@ export function CategoryIcon({
   );
 }
 
+/** For SelectButton's `leading`: the category's own icon in front of its label. */
+export function categoryLeading(category: string, size: number) {
+  return <CategoryIcon category={category} size={size} />;
+}
+
+/** "All categories": the same tinted circle, with a generic four-squares glyph in the accent colour. */
+export function AllCategoriesIcon({ size = 40 }: { size?: number }) {
+  const styles = useStyles();
+  const theme = useTheme();
+  return (
+    <View style={[styles.iconBox, { width: size, height: size, backgroundColor: softTint(theme, theme.colors.accent) }]}>
+      <Icon name="grid" size={Math.max(18, Math.round(size * 0.52))} color={theme.colors.accent} />
+    </View>
+  );
+}
+
 /** Avatar-like icon for a debt counterparty, with a direction badge. */
 export function CounterpartyIcon({
   type,

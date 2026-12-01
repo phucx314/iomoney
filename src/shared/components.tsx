@@ -24,7 +24,7 @@ export {
   StatTile,
   useRestoredScroll
 } from "./ui/layout";
-export { CategoryIcon, CounterpartyIcon, Metric, MetricGrid, toneColor, TransactionListItem, useAmountStyle, useCategoryColor } from "./ui/ledger";
+export { AllCategoriesIcon, categoryLeading, CategoryIcon, CounterpartyIcon, Metric, MetricGrid, toneColor, TransactionListItem, useAmountStyle, useCategoryColor } from "./ui/ledger";
 export type { MetricTone } from "./ui/ledger";
 export { AppHeader, isMainTab, TabBar } from "./ui/navigation";
 export { MemoAddMenu } from "./ui/addMenu";

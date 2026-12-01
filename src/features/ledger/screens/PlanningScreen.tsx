@@ -4,6 +4,8 @@ import { AccountBalance, BudgetStatus, DebtReminder, RecurringRule, UpcomingRecu
 import {
   BottomSheetModal,
   Card,
+  CategoryIcon,
+  categoryLeading,
   EmptyState,
   Field,
   Icon,
@@ -114,6 +116,7 @@ export function PlanningScreen({
           {budgets.length === 0 ? <EmptyState variant="planning" size={96} title={t("No budget limits")} text={t("Set a monthly limit for a category to watch it grow.")} /> : null}
           {budgets.map((budget, index) => (
             <PlanningRow key={budget.id} last={index === budgets.length - 1}>
+              <CategoryIcon category={budget.category} size={40} />
               <View style={common.flex}>
                 <Text style={common.rowTitle}>{categoryLabel(budget.category)}</Text>
                 <Text style={common.rowMeta}>
@@ -226,7 +229,7 @@ export function PlanningScreen({
         footer={<PrimaryButton icon="save" text={t("Save budget")} onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
       >
         <SelectButton title={t("Month")} options={selectableMonths} value={budgetMonth} onChange={setBudgetMonth} label={monthLabel} />
-        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} />
+        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} leading={categoryLeading} />
         <Field
           label={t("Limit amount")}
           value={budgetAmount}
