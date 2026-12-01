@@ -177,15 +177,8 @@ function BackdropArt({ width, height }: ArtSizeProps) {
   );
 }
 
-/** Gold double frame on the overview card: [inset, stroke width, opacity]. */
-const FRAME_INSETS: [number, number, number][] = [
-  [7, 0.8, 0.4],
-  [11, 0.5, 0.25]
-];
-
-/** The overview card (DashboardScreen `hero`) is rounded with `radius.xl`. */
 function HeroArt({ width, height }: ArtSizeProps) {
-  const { art, radius } = useTheme();
+  const { art } = useTheme();
   return (
     <MovingArt width={width} height={height}>
       <Defs>
@@ -199,21 +192,6 @@ function HeroArt({ width, height }: ArtSizeProps) {
         <G transform={`translate(${width - 4} ${height + 6})`}>
           <DecoFan r={Math.min(150, height * 0.95)} from={180} to={270} color={art.leaf} rays={11} rings={[0.26, 0.48, 0.7, 0.86, 1]} width={1} opacity={0.4} />
         </G>
-        {FRAME_INSETS.map(([inset, strokeWidth, opacity]) => (
-          <Rect
-            key={inset}
-            x={inset}
-            y={inset}
-            width={width - inset * 2}
-            height={height - inset * 2}
-            // Concentric with the card's corners: the card's radius minus the inset.
-            rx={Math.max(0, radius.xl - inset)}
-            stroke={art.leaf}
-            strokeWidth={strokeWidth}
-            fill="none"
-            opacity={opacity}
-          />
-        ))}
       </G>
       <G transform={place(width - 44, 40, 0, 0.95)}>
         <Gem color="url(#luxuryHeroGold)" light={art.flowerCenter} edge={art.leafDeep} />
