@@ -1,110 +1,156 @@
-import { useState } from "react";
-import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Image, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { sharePaymentQr } from "../../../application/paymentQr";
+import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
+import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import { findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
 import { t } from "../../../i18n";
-import { Icon, IconButton, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
+import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { PaymentQrCard, QrImage } from "./PaymentQrCard";
+import { PaymentQrSheet, SaveQrResult } from "./PaymentQrSheet";
+
+/** "Techcombank", "MoMo", the label the user gave, or just "Payment QR". */
+export function paymentQrTitle(code: PaymentQrCode) {
+  return findBank(code.bankId)?.shortName || code.label || t("Payment QR");
+}
 
 /**
- * A person's payment QR codes: thumbnails with labels. Tapping one opens it full screen, big
- * enough to scan from another phone, with Share (to pay from a bank app, or save it).
- * With \`onAdd\` etc. the list can also add, rename, reorder and delete (person sheet).
+ * A person's payment QR codes. Tapping one opens it full screen, big enough to scan from another
+ * phone, with copy and share. With `onSave` etc. the list can also add, edit, reorder and delete
+ * (contact page).
  */
 export function PaymentQrList({
   codes,
   personName,
-  onAdd,
-  onRename,
+  onSave,
+  onReadAgain,
   onMove,
   onDelete
 }: {
   codes: PaymentQrCode[];
   personName: string;
-  onAdd?: (source: "library" | "camera") => void;
-  onRename?: (code: PaymentQrCode, label: string) => void;
+  onSave?: (draft: PaymentQrDraft, code: PaymentQrCode | null) => Promise<SaveQrResult>;
+  /** Scan an old image again; false when it still cannot be read. */
+  onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
   onMove?: (code: PaymentQrCode, step: -1 | 1) => void;
   onDelete?: (code: PaymentQrCode) => void;
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
-  const [open, setOpen] = useState<PaymentQrCode | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [labelText, setLabelText] = useState("");
-  const manage = Boolean(onAdd);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<{ code: PaymentQrCode | null } | null>(null);
+  const manage = Boolean(onSave);
+  const open = codes.find((code) => code.id === openId) ?? null;
 
   return (
     <View style={styles.wrap}>
       <Text style={common.fieldLabel}>{t("Payment QR codes")}</Text>
       {codes.length === 0 ? <Text style={common.hint}>{manage ? t("Add their bank or MoMo QR to pay them back quickly.") : t("No payment QR yet.")}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {codes.map((code, index) => (
-          <View key={code.id} style={styles.item}>
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel={code.label || t("Payment QR")} onPress={() => setOpen(code)} style={styles.thumbFrame}>
-              <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />
-            </Pressable>
-            {editingId === code.id ? (
-              <TextInput
-                value={labelText}
-                onChangeText={setLabelText}
-                autoFocus
-                placeholder={t("Label, e.g. MoMo")}
-                placeholderTextColor={colors.placeholder}
-                style={styles.labelInput}
-                onBlur={() => {
-                  onRename?.(code, labelText);
-                  setEditingId(null);
-                }}
-                onSubmitEditing={() => {
-                  onRename?.(code, labelText);
-                  setEditingId(null);
-                }}
-              />
-            ) : (
-              <Pressable
-                disabled={!manage}
-                onPress={() => {
-                  setLabelText(code.label);
-                  setEditingId(code.id);
-                }}
-              >
-                <Text style={styles.label} numberOfLines={1}>
-                  {code.label || (manage ? t("Add label") : t("Payment QR"))}
-                </Text>
+      {codes.map((code, index) => {
+        const bank = findBank(code.bankId);
+        const details = [code.accountNumber, code.accountName].filter(Boolean).join(" · ");
+        return (
+          <View key={code.id} style={[styles.item, index < codes.length - 1 && styles.divider]}>
+            <View style={styles.itemTop}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Show QR: {{name}}", { name: paymentQrTitle(code) })} onPress={() => setOpenId(code.id)} style={styles.itemMain}>
+                <View style={[styles.thumbFrame, bank ? { borderColor: bank.color } : null]}>
+                  {code.payload ? <QrImage payload={code.payload} size={52} /> : <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />}
+                </View>
+                <View style={common.flex}>
+                  <Text style={common.rowTitle} numberOfLines={1}>
+                    {paymentQrTitle(code)}
+                  </Text>
+                  {details ? (
+                    <Text style={common.rowMeta} numberOfLines={1}>
+                      {details}
+                    </Text>
+                  ) : null}
+                  {bank && code.label && code.label !== bank.shortName ? (
+                    <Text style={common.rowMeta} numberOfLines={1}>
+                      {code.label}
+                    </Text>
+                  ) : null}
+                  {!code.payload ? <Text style={common.rowMeta}>{code.unreadable ? t("Saved as a picture: add it again to copy the account.") : t("Saved as a picture.")}</Text> : null}
+                </View>
               </Pressable>
-            )}
-            {manage ? (
-              <View style={styles.tools}>
-                {index > 0 ? <IconButton icon="chevron-left" size={15} label={t("Move left")} onPress={() => onMove?.(code, -1)} /> : null}
-                <IconButton icon="trash" size={15} color={colors.danger} label={t("Delete QR code")} onPress={() => onDelete?.(code)} />
-                {index < codes.length - 1 ? <IconButton icon="chevron-right" size={15} label={t("Move right")} onPress={() => onMove?.(code, 1)} /> : null}
-              </View>
-            ) : null}
+            </View>
+            <View style={styles.tools}>
+              <CopyAccountPill accountNumber={code.accountNumber} />
+              {manage ? (
+                <View style={styles.manage}>
+                  {index > 0 ? <IconButton icon="chevron-up" size={15} label={t("Move up")} onPress={() => onMove?.(code, -1)} /> : null}
+                  {code.payload ? <IconButton icon="edit" size={15} label={t("Edit QR details")} onPress={() => setSheet({ code })} /> : null}
+                  <IconButton icon="trash" size={15} color={colors.danger} label={t("Delete QR code")} onPress={() => onDelete?.(code)} />
+                </View>
+              ) : null}
+            </View>
           </View>
-        ))}
-      </ScrollView>
-      {manage ? (
-        <View style={common.buttonRow}>
-          <View style={common.flex}>
-            <SecondaryButton icon="image" text={t("From photos")} onPress={() => onAdd?.("library")} />
-          </View>
-          <View style={common.flex}>
-            <SecondaryButton icon="add" text={t("Take photo")} onPress={() => onAdd?.("camera")} />
-          </View>
-        </View>
-      ) : null}
-      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpen(null)} />
+        );
+      })}
+      {manage ? <SecondaryButton icon="add" text={t("Add payment QR")} onPress={() => setSheet({ code: null })} style={styles.stackButton} /> : null}
+      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
+      {onSave ? <PaymentQrSheet visible={Boolean(sheet)} personName={personName} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={onSave} /> : null}
     </View>
   );
 }
 
-/** Full-screen QR, big and on a plain background so another phone or a bank app can scan it. */
-export function PaymentQrViewer({ code, personName, onClose }: { code: PaymentQrCode | null; personName: string; onClose: () => void }) {
+/** "Copied" for a moment after a copy. */
+function useCopied() {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const copy = async (accountNumber: string) => {
+    await copyAccountNumber(accountNumber).catch(() => undefined);
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2500);
+  };
+  return { copied, copy };
+}
+
+function CopyAccountPill({ accountNumber }: { accountNumber: string }) {
+  const { copied, copy } = useCopied();
+  if (!accountNumber) return null;
+  return <PillButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account")} onPress={() => copy(accountNumber)} />;
+}
+
+/** Full-screen QR: the card, big and plain enough for another phone or a bank app to scan. */
+export function PaymentQrViewer({
+  code,
+  personName,
+  onClose,
+  onReadAgain
+}: {
+  code: PaymentQrCode | null;
+  personName: string;
+  onClose: () => void;
+  onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
+}) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, space } = useTheme();
+  const { width } = useWindowDimensions();
+  const card = useRef<View>(null);
+  const { copied, copy } = useCopied();
+  const [message, setMessage] = useState("");
+
+  useEffect(() => setMessage(""), [code?.id]);
+
+  const share = async () => {
+    if (!code) return;
+    try {
+      const title = [personName, paymentQrTitle(code)].join(" · ");
+      await (code.payload ? shareQrCard(card, title) : shareQrImage(code.imageUri, title));
+    } catch {
+      setMessage(t("Could not share the QR code."));
+    }
+  };
+
   return (
     <Modal visible={Boolean(code)} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.viewer, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
@@ -113,30 +159,111 @@ export function PaymentQrViewer({ code, personName, onClose }: { code: PaymentQr
             <Text style={styles.viewerName} numberOfLines={1}>
               {personName}
             </Text>
-            {code?.label ? (
+            {code ? (
               <Text style={styles.viewerLabel} numberOfLines={1}>
-                {code.label}
+                {[paymentQrTitle(code), code.label].filter((item, index, list) => item && list.indexOf(item) === index).join(" · ")}
               </Text>
             ) : null}
           </View>
           <IconButton icon="close" label={t("Close")} onPress={onClose} bordered />
         </View>
-        {code ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
+        {code?.payload ? (
+          <ScrollView contentContainerStyle={styles.cardArea}>
+            {/* Not collapsable: this view is captured as the shared picture. */}
+            <View ref={card} collapsable={false}>
+              <PaymentQrCard
+                bank={findBank(code.bankId)}
+                payload={code.payload}
+                accountNumber={code.accountNumber}
+                accountName={code.accountName}
+                label={code.label}
+                size={Math.min(width - space.lg * 2, 380)}
+              />
+            </View>
+          </ScrollView>
+        ) : null}
+        {code && !code.payload ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
+        {message ? <Text style={styles.viewerHint}>{message}</Text> : null}
         <View style={styles.viewerActions}>
           <Icon name="info" size={14} color={colors.muted} />
-          <Text style={styles.viewerHint}>{t("Turn your screen brightness up if the scan fails.")}</Text>
+          <Text style={styles.viewerHint}>
+            {code && !code.payload ? t("This QR is an old picture. Add it again to copy its account number.") : t("Turn your screen brightness up if the scan fails.")}
+          </Text>
         </View>
-        {code ? (
-          <PrimaryButton
-            icon="share"
-            text={t("Share or save")}
-            onPress={() => {
-              sharePaymentQr(code.imageUri, code.label || personName).catch(() => undefined);
-            }}
+        {code && !code.payload && onReadAgain ? (
+          <SecondaryButton
+            icon="refresh"
+            text={t("Read this picture again")}
+            style={styles.stackButton}
+            onPress={async () => setMessage((await onReadAgain(code)) ? "" : t("No single payment QR could be read in this picture."))}
           />
         ) : null}
+        {code?.accountNumber ? (
+          <SecondaryButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} style={styles.stackButton} onPress={() => copy(code.accountNumber)} />
+        ) : null}
+        {code ? <PrimaryButton icon="share" text={t("Share or save")} onPress={share} style={styles.stackButton} /> : null}
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Pay someone back by transfer: their accounts, each with copy and show QR. With one account the
+ * number is copied as soon as it opens.
+ */
+export function PayAccountSheet({ target, onClose }: { target: { personName: string; codes: PaymentQrCode[] } | null; onClose: () => void }) {
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [open, setOpen] = useState<PaymentQrCode | null>(null);
+
+  useEffect(() => {
+    setCopiedId(null);
+    setOpen(null);
+    const accounts = target?.codes.filter((code) => code.accountNumber) ?? [];
+    if (accounts.length !== 1) return;
+    copyAccountNumber(accounts[0].accountNumber)
+      .then(() => setCopiedId(accounts[0].id))
+      .catch(() => undefined);
+  }, [target]);
+
+  if (!target) return null;
+  return (
+    <BottomSheetModal visible title={t("Pay {{name}}", { name: target.personName })} onClose={onClose}>
+      {target.codes.map((code, index) => {
+        const copied = copiedId === code.id;
+        return (
+          <View key={code.id} style={[styles.account, index < target.codes.length - 1 && styles.divider]}>
+            <Text style={common.rowTitle}>{paymentQrTitle(code)}</Text>
+            {code.accountNumber ? (
+              <Text style={styles.accountNumber} selectable>
+                {code.accountNumber}
+              </Text>
+            ) : null}
+            {code.accountName ? <Text style={common.rowMeta}>{code.accountName}</Text> : null}
+            <View style={[common.buttonRow, styles.accountActions]}>
+              {code.accountNumber ? (
+                <View style={common.flex}>
+                  <PrimaryButton
+                    icon={copied ? "check" : "copy"}
+                    text={copied ? t("Copied") : t("Copy account")}
+                    onPress={() => {
+                      copyAccountNumber(code.accountNumber)
+                        .then(() => setCopiedId(code.id))
+                        .catch(() => undefined);
+                    }}
+                  />
+                </View>
+              ) : null}
+              <View style={common.flex}>
+                <SecondaryButton icon="grid" text={t("Show QR")} onPress={() => setOpen(code)} />
+              </View>
+            </View>
+          </View>
+        );
+      })}
+      <PaymentQrViewer code={open} personName={target.personName} onClose={() => setOpen(null)} />
+    </BottomSheetModal>
   );
 }
 
@@ -145,39 +272,37 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     wrap: { gap: space.sm, marginTop: space.md },
-    row: { gap: space.md, paddingVertical: space.xs },
-    item: { width: 112, gap: 4, alignItems: "center" },
+    item: { paddingVertical: space.xs + 2 },
+    itemTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    itemMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
+    divider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     thumbFrame: {
-      width: 112,
-      height: 112,
+      width: 58,
+      height: 58,
       borderRadius: radius.md,
-      borderWidth: 1,
+      borderWidth: 2,
       borderColor: c.border,
       backgroundColor: c.surfaceRaised,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center"
     },
-    thumb: { width: 104, height: 104 },
-    label: { color: c.text, fontSize: type.size.label, fontFamily: f.bold, maxWidth: 112 },
-    labelInput: {
-      width: 112,
-      borderBottomWidth: 1,
-      borderBottomColor: c.accent,
-      color: c.text,
-      fontSize: type.size.label,
-      fontFamily: f.medium,
-      paddingVertical: 2,
-      textAlign: "center"
-    },
-    tools: { flexDirection: "row", alignItems: "center", gap: 2 },
+    thumb: { width: 52, height: 52 },
+    tools: { flexDirection: "row", alignItems: "center", gap: space.sm, marginLeft: 58 + space.md },
+    manage: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: 2 },
+    // Buttons flex in rows by default; in this column they size to their content.
+    stackButton: { flex: 0, flexBasis: "auto" },
     viewer: { flex: 1, backgroundColor: c.background, paddingHorizontal: space.lg, gap: space.md },
     viewerHead: { flexDirection: "row", alignItems: "center", gap: space.md },
     viewerTitles: { flex: 1 },
     viewerName: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold },
     viewerLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium },
     viewerImage: { flex: 1, width: "100%", borderRadius: radius.lg, backgroundColor: c.surfaceRaised },
+    cardArea: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
     viewerActions: { flexDirection: "row", alignItems: "center", gap: space.xs, justifyContent: "center" },
-    viewerHint: { color: c.muted, fontSize: type.size.caption, fontFamily: f.medium }
+    viewerHint: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
+    account: { paddingVertical: space.md },
+    accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
+    accountActions: { marginTop: space.sm }
   };
 });

@@ -87,5 +87,8 @@ export const en: Record<string, string> = {
   "{{count}} rows in {{currency}}_one": "{{count}} row in {{currency}}",
   "Opening {{amount}} / {{count}} records_one": "Opening {{amount}} / {{count}} record",
   "Upcoming {{amount}} in {{count}} dated rows (not in balance yet)_one": "Upcoming {{amount}} in {{count}} dated row (not in balance yet)",
-  "Similar raw note exists {{count}} times._one": "Similar raw note exists {{count}} time."
+  "Similar raw note exists {{count}} times._one": "Similar raw note exists {{count}} time.",
+  "{{count}} pictures were too large or missing and were left out._one": "{{count}} picture was too large or missing and was left out.",
+  "{{count}} contacts in this file_one": "{{count}} contact in this file",
+  "{{count}} already here: only what they lack is added, nothing is overwritten._one": "{{count}} already here: only what is missing is added, nothing is overwritten."
 };

@@ -203,15 +203,27 @@ export type Debt = {
   deletedAt: string | null;
 };
 
-/** A payment QR image of a person (VietQR, bank, MoMo...). */
+/**
+ * A person's payment QR (VietQR, bank, wallet). What the code says is stored (`payload`) and the
+ * QR is drawn from it. Codes added before 2.9 that could not be read keep their image instead
+ * (`payload` empty, `imageUri` set).
+ */
 export type PaymentQrCode = {
   id: number;
   uid: string;
   counterpartyUid: string;
   /** Optional, e.g. "Vietcombank", "MoMo". */
   label: string;
-  /** Copy in the app's own folder. */
+  /** Text inside the QR; empty for an old image that could not be read. */
+  payload: string;
+  /** Id in domain/banks.ts, or null (unknown bank, "other"). */
+  bankId: string | null;
+  accountNumber: string;
+  accountName: string;
+  /** Old image (copy in the app's own folder); empty once the payload is known. */
   imageUri: string;
+  /** Old image that was scanned and has no readable QR: the user may add it again. */
+  unreadable: boolean;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;

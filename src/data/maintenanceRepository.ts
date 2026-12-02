@@ -25,7 +25,8 @@ type UndoPayload =
   | { transactionIds: number[] }
   | { debtIds: number[] }
   | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown>; qrIds?: number[] }
-  | { counterparty: RowSnapshot };
+  | { counterparty: RowSnapshot }
+  | { contactsImport: { createdIds: number[]; before: Array<RowSnapshot & { deleted_at: string | null }>; createdQrIds: number[]; revivedQrIds: number[] } };
 
 type UndoInsert = {
   action: UndoItem["action"];
@@ -170,6 +171,20 @@ export async function undoItem(undoId: number) {
     if ("debt" in payload) await restoreDebtSnapshotInside(db, payload, now);
     // A person edited or removed from the contact book: their row as it was.
     if ("counterparty" in payload) await restoreRowInside(db, "counterparties", payload.counterparty);
+    if ("contactsImport" in payload) {
+      // Contacts import: people as they were, added ones to Trash (unless they have debts by now).
+      const { createdIds, before, createdQrIds, revivedQrIds } = payload.contactsImport;
+      const hasDebts = async (id: number) => Boolean(await db.getFirstAsync("SELECT id FROM debts WHERE counterparty_id = ? AND deleted_at IS NULL LIMIT 1", [id]));
+      for (const row of before) {
+        if (!(row.deleted_at && (await hasDebts(row.id)))) await restoreRowInside(db, "counterparties", row);
+      }
+      for (const id of createdIds) {
+        if (!(await hasDebts(id))) await db.runAsync("UPDATE counterparties SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [now, now, id]);
+      }
+      for (const id of [...createdQrIds, ...revivedQrIds]) {
+        await db.runAsync("UPDATE payment_qr_codes SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [now, now, id]);
+      }
+    }
     if ("debtSnapshots" in payload) {
       for (const snapshot of payload.debtSnapshots) await restoreDebtSnapshotInside(db, snapshot, now);
     }

@@ -194,6 +194,11 @@ export async function initDb() {
   await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await db.execAsync(PAYMENT_QR_TABLE_SQL);
+  await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
+  await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("payment_qr_codes", "account_name", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("payment_qr_codes", "decode_state", "TEXT NOT NULL DEFAULT ''");
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");

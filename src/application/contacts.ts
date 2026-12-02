@@ -5,6 +5,7 @@ import { Directory, File, Paths } from "expo-file-system";
 // photos are copied with the legacy copyAsync, which opens them through the ContentResolver.
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import { ContactSnapshot } from "../data/contactsRepository";
+import { unusedFileNames } from "../shared/unusedFiles";
 
 /**
  * The phone's address book, read only, and only when the user taps something that needs
@@ -136,16 +137,16 @@ async function copyPhotoFrom(contactId: string, sourceUri: string) {
 
 /**
  * Deletes contact photo copies ("cp-*") that no person refers to any more (each refresh saves
- * a new copy). `inUse` must include people in Trash, so Undo still finds their photo.
+ * a new copy). `inUse` must include people in Trash, so Undo still finds their photo. Compared by
+ * file name; the newest copies are left alone (shared/unusedFiles.ts).
  */
 export function pruneContactPhotos(inUse: string[]) {
   try {
     const folder = new Directory(Paths.document, "avatars");
     if (!folder.exists) return;
-    const keep = new Set(inUse);
-    for (const item of folder.list()) {
-      if (item instanceof File && item.name.startsWith("cp-") && !keep.has(item.uri)) item.delete();
-    }
+    const files = folder.list().filter((item): item is File => item instanceof File);
+    const unused = new Set(unusedFileNames(files.map((item) => item.name), inUse, "cp-"));
+    for (const item of files) if (unused.has(item.name)) item.delete();
   } catch (error) {
     logPhotoError("cleanup", "-", error);
   }

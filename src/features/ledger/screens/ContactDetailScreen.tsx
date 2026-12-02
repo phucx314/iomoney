@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { ContactSnapshot, PersonDetails } from "../../../data/contactsRepository";
+import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { categoryLabel } from "../../../domain/category";
 import { canRemind, nameDisambiguators, netOwedBy, normalizePhone, personLabel } from "../../../domain/people";
 import { Counterparty, DebtSummary, PaymentQrCode } from "../../../domain/types";
@@ -23,6 +24,7 @@ import { formatVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { PaymentQrList } from "../components/PaymentQr";
+import type { SaveQrResult } from "../components/PaymentQrSheet";
 import { remindedAgo } from "./ReminderSheet";
 
 type ContactDetailScreenProps = {
@@ -45,8 +47,8 @@ type ContactDetailScreenProps = {
   onMerge: (from: Counterparty, into: Counterparty) => void;
   onOpenDebt: (debt: DebtSummary) => void;
   onNewDebt: (counterpartyId: number) => void;
-  onAddQr: (person: Counterparty, source: "library" | "camera") => void;
-  onRenameQr: (code: PaymentQrCode, label: string) => void;
+  onSaveQr: (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null) => Promise<SaveQrResult>;
+  onReadQrAgain: (code: PaymentQrCode) => Promise<boolean>;
   onMoveQr: (code: PaymentQrCode, step: -1 | 1) => void;
   onDeleteQr: (code: PaymentQrCode) => void;
   scrollOffset: number;
@@ -75,8 +77,8 @@ export function ContactDetailScreen({
   onMerge,
   onOpenDebt,
   onNewDebt,
-  onAddQr,
-  onRenameQr,
+  onSaveQr,
+  onReadQrAgain,
   onMoveQr,
   onDeleteQr,
   scrollOffset,
@@ -218,8 +220,8 @@ export function ContactDetailScreen({
           <PaymentQrList
             codes={qrCodes}
             personName={label(person)}
-            onAdd={(source) => onAddQr(person, source)}
-            onRename={onRenameQr}
+            onSave={(draft, code) => onSaveQr(person, draft, code)}
+            onReadAgain={onReadQrAgain}
             onMove={onMoveQr}
             onDelete={onDeleteQr}
           />

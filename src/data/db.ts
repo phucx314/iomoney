@@ -119,9 +119,15 @@ export {
 } from "./smartNoteRepository";
 export {
   addPaymentQrCode,
+  allPaymentQrForExport,
+  convertPaymentQrImage,
   deletePaymentQrCode,
+  importPaymentQrInside,
   listPaymentQrCodes,
   listPaymentQrImagesInUse,
+  listUnreadPaymentQrImages,
+  markPaymentQrImageUnreadable,
   movePaymentQrCode,
-  setPaymentQrLabel
+  restorePaymentQrCode,
+  updatePaymentQrCode
 } from "./paymentQrRepository";

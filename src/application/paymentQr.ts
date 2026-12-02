@@ -1,61 +1,146 @@
+import * as Clipboard from "expo-clipboard";
+import { scanFromURLAsync } from "expo-camera";
 import { Directory, File, Paths } from "expo-file-system";
-// content:// uris (what the photo picker and camera may hand back on Android) cannot be read by
-// the new File API; the legacy copyAsync opens them through the ContentResolver.
-import * as LegacyFileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
+import type { RefObject } from "react";
+import type { View } from "react-native";
+import { captureRef } from "react-native-view-shot";
+import {
+  convertPaymentQrImage,
+  listPaymentQrImagesInUse,
+  listUnreadPaymentQrImages,
+  markPaymentQrImageUnreadable,
+  relinkPaymentQrImage
+} from "../data/paymentQrRepository";
+import { ParsedQr, paymentQrDraft, rankPaymentQrs, singlePaymentQr } from "../domain/vietqr";
+import { fileBaseName, unusedFileNames } from "../shared/unusedFiles";
 
 /**
- * Payment QR images (VietQR, bank, MoMo screenshots): picked from the photo library or taken
- * with the camera, then copied into the app's own folder so they survive the original being
- * deleted. expo-image-picker is already part of the app (profile photo) and declares the camera
- * permission itself, so nothing new is needed natively.
+ * Payment QR codes: read from a photo (expo-camera's scanner, on the phone) or live with the
+ * camera. Only the text inside the code is kept, never the photo. Codes are shared as a PNG of the
+ * card drawn on screen.
  */
 
-const FOLDER = "payment-qr";
+/** Where versions before 2.9 kept QR screenshots. */
+const OLD_IMAGE_FOLDER = "payment-qr";
 
-export type QrSource = "library" | "camera";
+/** The phone cannot scan images (no Google Play services): the live camera cannot either. */
+export class QrScannerUnavailableError extends Error {}
 
-/** Picks a QR image and copies it into the app. Null when cancelled or not allowed. */
-export async function pickPaymentQrImage(source: QrSource): Promise<string | null> {
-  if (source === "camera") {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new Error("camera-denied");
+/** Payment codes in an image file, the most useful first. Empty when there is none. */
+async function readQrImage(uri: string): Promise<ParsedQr[]> {
+  try {
+    const results = await scanFromURLAsync(uri, ["qr"]);
+    return rankPaymentQrs(results.map((result) => result.data ?? ""));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/ML ?Kit|Play Services/i.test(message)) throw new QrScannerUnavailableError(message);
+    throw error;
   }
+}
+
+/** Lets the user pick a photo and reads the codes in it. Null when cancelled. */
+export async function pickQrFromPhotos(): Promise<ParsedQr[] | null> {
   // No cropping: a QR code must stay whole.
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: false, quality: 1 };
-  const result = source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-  if (result.canceled || !result.assets?.[0]?.uri) return null;
-  return copyIntoApp(result.assets[0].uri);
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1 });
+  const uri = result.canceled ? null : result.assets?.[0]?.uri;
+  if (!uri) return null;
+  try {
+    return await readQrImage(uri);
+  } finally {
+    dropCachedCopy(uri);
+  }
 }
 
-async function copyIntoApp(sourceUri: string) {
-  const folder = new Directory(Paths.document, FOLDER);
-  if (!folder.exists) folder.create({ intermediates: true });
-  const extension = /\.png($|\?)/i.test(sourceUri) ? "png" : "jpg";
-  const target = new File(folder, `qr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`);
-  await LegacyFileSystem.copyAsync({ from: sourceUri, to: target.uri });
-  if (!target.exists || !target.size) throw new Error("empty image");
-  return target.uri;
+/** The picker leaves a full-size copy in the app's cache. */
+function dropCachedCopy(uri: string) {
+  try {
+    if (uri.startsWith(Paths.cache.uri)) new File(uri).delete();
+  } catch {
+    // The system clears the cache anyway.
+  }
 }
 
-/** Shares the QR image (Zalo, bank app, Save to Files / Photos...). */
-export async function sharePaymentQr(imageUri: string, title: string) {
+/**
+ * Where an old screenshot is now: its stored uri, or the file of that name in the screenshot
+ * folder (the stored path may be spelled differently or come from another install). Null when gone.
+ */
+function findOldImage(storedUri: string) {
+  try {
+    if (new File(storedUri).exists) return storedUri;
+  } catch {
+    // Not a path this phone understands: looked up by name below.
+  }
+  const name = fileBaseName(storedUri);
+  if (!name) return null;
+  const file = new File(new Directory(Paths.document, OLD_IMAGE_FOLDER), name);
+  return file.exists ? file.uri : null;
+}
+
+/** Reads an old screenshot into its row. False when it has no single readable payment code. */
+export async function readOldPaymentQrImage(id: number, imageUri: string): Promise<boolean> {
+  const code = singlePaymentQr(await readQrImage(findOldImage(imageUri) ?? imageUri));
+  const draft = code ? paymentQrDraft(code) : null;
+  if (!draft) return false;
+  await convertPaymentQrImage(id, { payload: draft.payload, bankId: draft.bankId, accountNumber: draft.accountNumber, accountName: draft.accountName });
+  return true;
+}
+
+/**
+ * Screenshots saved by versions before 2.9: each is read once. A read code replaces its image
+ * (then deleted); one that cannot be read keeps its image. A row is only marked unreadable after its
+ * image was really scanned: a missing file or a phone that cannot scan is tried again later. Returns how many were read.
+ */
+export async function convertOldPaymentQrImages(): Promise<number> {
+  const rows = await listUnreadPaymentQrImages();
+  let converted = 0;
+  for (const row of rows) {
+    try {
+      const uri = findOldImage(row.image_uri);
+      if (!uri) continue;
+      if (uri !== row.image_uri) await relinkPaymentQrImage(row.id, uri);
+      if (await readOldPaymentQrImage(row.id, uri)) converted += 1;
+      else await markPaymentQrImageUnreadable(row.id);
+    } catch (error) {
+      if (error instanceof QrScannerUnavailableError) return converted;
+      // This image could not be opened now: tried again next time.
+    }
+  }
+  if (converted > 0) await tidyOldPaymentQrImages();
+  return converted;
+}
+
+/** Deletes the screenshots no row needs any more (rows in Trash keep theirs). */
+export async function tidyOldPaymentQrImages() {
+  try {
+    const folder = new Directory(Paths.document, OLD_IMAGE_FOLDER);
+    if (!folder.exists) return;
+    // Throws (and nothing is deleted) when the list cannot be read.
+    const inUse = await listPaymentQrImagesInUse();
+    const files = folder.list().filter((item): item is File => item instanceof File);
+    const unused = new Set(unusedFileNames(files.map((item) => item.name), inUse, "qr-"));
+    for (const item of files) if (unused.has(item.name)) item.delete();
+  } catch (error) {
+    if (__DEV__) console.warn("[payment-qr] cleanup failed:", error instanceof Error ? error.message : error);
+  }
+}
+
+/** Shares an old screenshot that could not be read (Zalo, bank app, Save to Files / Photos...). */
+export async function shareQrImage(imageUri: string, title: string) {
   if (!(await Sharing.isAvailableAsync())) return false;
   await Sharing.shareAsync(imageUri, { mimeType: imageUri.endsWith(".png") ? "image/png" : "image/jpeg", dialogTitle: title });
   return true;
 }
 
-/** Deletes QR image copies no live QR code refers to (deleted codes, failed adds). */
-export function prunePaymentQrImages(inUse: string[]) {
-  try {
-    const folder = new Directory(Paths.document, FOLDER);
-    if (!folder.exists) return;
-    const keep = new Set(inUse);
-    for (const item of folder.list()) {
-      if (item instanceof File && item.name.startsWith("qr-") && !keep.has(item.uri)) item.delete();
-    }
-  } catch (error) {
-    if (__DEV__) console.warn("[payment-qr] cleanup failed:", error instanceof Error ? error.message : error);
-  }
+/** Shares the QR card as it is drawn on screen, as a PNG. */
+export async function shareQrCard(card: RefObject<View | null>, title: string) {
+  if (!(await Sharing.isAvailableAsync())) return false;
+  const uri = await captureRef(card, { format: "png", quality: 1, result: "tmpfile", fileName: "iomoney-qr" });
+  await Sharing.shareAsync(uri.startsWith("file://") ? uri : `file://${uri}`, { mimeType: "image/png", dialogTitle: title });
+  return true;
+}
+
+export function copyAccountNumber(accountNumber: string) {
+  return Clipboard.setStringAsync(accountNumber);
 }
