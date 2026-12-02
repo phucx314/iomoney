@@ -381,10 +381,10 @@ function ContactImportModal({
 }
 
 const useStyles = makeStyles((t) => ({
-  bookActions: { marginTop: t.space.sm, marginBottom: t.space.sm },
+  bookActions: { marginTop: t.space.sm },
   personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md },
   privacy: { marginTop: 0, paddingBottom: t.space.md },
-  personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.bold },
+  personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
   template: {
     minHeight: 140,
     textAlignVertical: "top",

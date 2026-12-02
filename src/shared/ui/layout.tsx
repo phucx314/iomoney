@@ -36,7 +36,7 @@ const useStyles = makeStyles((t) => {
     // No font padding + a fixed line height: Android then centers the glyphs in the box,
     // so the title lines up with the action pill next to it.
     sectionTitle: { color: c.text, fontSize: type.size.title + 1, lineHeight: 24, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
-    sectionSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
+    sectionSubtitle: { color: c.muted, fontSize: type.size.label, includeFontPadding: false, fontFamily: f.medium },
     screenHeader: {
       height: sizing.secondaryHeader,
       paddingHorizontal: space.lg,
@@ -99,7 +99,7 @@ const useStyles = makeStyles((t) => {
     statLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     statRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     checkboxRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },
-    checkboxLabel: { color: c.text, fontSize: type.size.body, fontFamily: f.bold },
+    checkboxLabel: { color: c.text, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.bold },
     checkbox: {
       width: 24,
       height: 24,

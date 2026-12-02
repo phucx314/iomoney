@@ -308,11 +308,11 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     hero: { flexDirection: "row", alignItems: "center", gap: space.md },
-    name: { color: c.text, fontSize: type.size.title + 2, fontFamily: f.extraBold },
-    net: { fontSize: type.size.bodyLarge, fontFamily: f.bold, marginTop: 2 },
+    name: { color: c.text, fontSize: type.size.title + 2, includeFontPadding: false, fontFamily: f.extraBold },
+    net: { fontSize: type.size.bodyLarge, includeFontPadding: false, fontFamily: f.bold, marginTop: 2 },
     form: { gap: space.sm },
     contactRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    value: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.bold },
+    value: { color: c.text, fontSize: type.size.bodyLarge, includeFontPadding: false, fontFamily: f.bold },
     roundButton: {
       minHeight: 36,
       paddingHorizontal: space.md,
@@ -322,7 +322,7 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
-    roundText: { color: c.accent, fontSize: type.size.label, fontFamily: f.bold },
+    roundText: { color: c.accent, fontSize: type.size.label, includeFontPadding: false, fontFamily: f.bold },
     debtRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     settledHint: { marginTop: 0 },
     danger: { marginTop: space.lg, gap: space.xs }

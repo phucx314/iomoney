@@ -63,11 +63,11 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     profileRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-    profileName: { color: c.text, fontSize: type.size.title + 1, fontFamily: f.extraBold },
+    profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, fontFamily: f.extraBold },
     themeList: { gap: space.sm, paddingBottom: space.md },
     appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-    rowLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
-    rowValue: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold, marginTop: 1 },
+    rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, fontFamily: f.extraBold },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
     themeCard: {
       flexDirection: "row",

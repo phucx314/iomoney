@@ -189,7 +189,7 @@ export function CounterpartyIcon({
       {photoUri ? (
         <Image source={{ uri: photoUri }} style={{ width: size, height: size, borderRadius: size / 2 }} />
       ) : initial ? (
-        <Text style={{ color, fontSize: Math.round(size * 0.42), fontFamily: theme.typography.fontFamily.extraBold }}>{initial}</Text>
+        <Text style={{ color, fontSize: Math.round(size * 0.42), includeFontPadding: false, fontFamily: theme.typography.fontFamily.extraBold }}>{initial}</Text>
       ) : (
         <Icon name={type === "organization" ? "organization" : "person"} size={Math.round(size * 0.5)} color={color} />
       )}

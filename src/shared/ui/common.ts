@@ -11,6 +11,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     fontFamily: f.numeric,
     letterSpacing: type.letterSpacing.tight,
     fontVariant: ["tabular-nums" as const, "lining-nums" as const],
+    includeFontPadding: false,
     // Beside a title in a row, the amount stays whole and the title wraps instead.
     flexShrink: 0
   });
@@ -47,10 +48,12 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     spaced: { marginTop: space.md },
     spacedLarge: { marginTop: space.xl },
     title: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
-    rowTitle: { color: c.text, fontSize: type.size.body, fontFamily: f.bold },
-    rowMeta: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: 2 },
-    body: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20 },
-    muted: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium },
+    // Android's font padding is about 3dp above our fonts and 1dp below, so rows looked top-heavy:
+    // fixed line boxes without it, as in the Ledger rows (ledger.tsx).
+    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    rowMeta: { color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, fontFamily: f.medium, marginTop: 2 },
+    body: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20, includeFontPadding: false },
+    muted: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
     label: {
       color: c.muted,
       fontSize: type.size.caption,
@@ -75,14 +78,15 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       borderBottomColor: c.divider
     },
     detailRowLast: { borderBottomWidth: 0 },
-    detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium },
-    detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold },
-    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17 },
+    detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
+    detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold, includeFontPadding: false },
+    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17, includeFontPadding: false },
     field: { gap: space.xs + 2 },
     fieldLabel: {
       color: c.subtle,
       fontSize: type.size.label,
       fontFamily: f.bold,
+      includeFontPadding: false,
       letterSpacing: type.letterSpacing.normal
     },
     rangeGrid: { flexDirection: "row", gap: space.md },
