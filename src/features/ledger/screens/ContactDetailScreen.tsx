@@ -143,7 +143,7 @@ export function ContactDetailScreen({
         </Card>
 
         <SectionHeader title={t("Details")} actionText={editing ? undefined : t("Edit")} actionIcon="edit" onAction={editing ? undefined : startEdit} />
-        <Card>
+        <Card style={editing ? undefined : common.rowsCard}>
           {editing ? (
             <View style={styles.form}>
               <Field label={t("Name")} value={form.name} onChangeText={(name) => setForm({ ...form, name })} />
@@ -169,15 +169,15 @@ export function ContactDetailScreen({
           ) : (
             <>
               {person.phone ? (
-                <View style={styles.contactRow}>
+                <View style={[common.rowsCardRow, styles.contactRow, common.rowDivider]}>
                   <View style={common.flex}>
                     <Text style={common.fieldLabel}>{t("Phone")}</Text>
                     <Text style={styles.value}>{person.phone}</Text>
                   </View>
-                  <Pressable accessibilityLabel={t("Call {{name}}", { name: person.name })} style={styles.roundButton} onPress={() => open_(`tel:${normalizePhone(person.phone)}`)}>
+                  <Pressable hitSlop={6} accessibilityLabel={t("Call {{name}}", { name: person.name })} style={styles.roundButton} onPress={() => open_(`tel:${normalizePhone(person.phone)}`)}>
                     <Text style={styles.roundText}>{t("Call")}</Text>
                   </Pressable>
-                  <Pressable accessibilityLabel={t("Text {{name}}", { name: person.name })} style={styles.roundButton} onPress={() => open_(`sms:${normalizePhone(person.phone)}`)}>
+                  <Pressable hitSlop={6} accessibilityLabel={t("Text {{name}}", { name: person.name })} style={styles.roundButton} onPress={() => open_(`sms:${normalizePhone(person.phone)}`)}>
                     <Text style={styles.roundText}>SMS</Text>
                   </Pressable>
                 </View>
@@ -185,27 +185,29 @@ export function ContactDetailScreen({
                 <DetailRow label={t("Phone")} value={t("None")} />
               )}
               {phones.length >= 2 ? (
-                choosingPhone ? (
-                  <SelectButton
-                    title={t("Number for messages")}
-                    options={phones.map((phone) => phone.number)}
-                    value={phones.find((phone) => normalizePhone(phone.number) === normalizePhone(person.phone))?.number ?? phones[0].number}
-                    onChange={(phone) => {
-                      onChoosePhone(person, phone);
-                      setChoosingPhone(false);
-                    }}
-                    label={(number) => {
-                      const phoneLabel = phones.find((phone) => phone.number === number)?.label;
-                      return phoneLabel ? `${number} (${phoneLabel})` : number;
-                    }}
-                  />
-                ) : (
-                  <ActionOption icon="edit" text={t("Number for messages: {{phone}} (change)", { phone: person.phone || t("none") })} onPress={() => setChoosingPhone(true)} />
-                )
+                <View style={[common.rowsCardRow, common.rowDivider]}>
+                  {choosingPhone ? (
+                    <SelectButton
+                      title={t("Number for messages")}
+                      options={phones.map((phone) => phone.number)}
+                      value={phones.find((phone) => normalizePhone(phone.number) === normalizePhone(person.phone))?.number ?? phones[0].number}
+                      onChange={(phone) => {
+                        onChoosePhone(person, phone);
+                        setChoosingPhone(false);
+                      }}
+                      label={(number) => {
+                        const phoneLabel = phones.find((phone) => phone.number === number)?.label;
+                        return phoneLabel ? `${number} (${phoneLabel})` : number;
+                      }}
+                    />
+                  ) : (
+                    <ActionOption icon="edit" text={t("Number for messages: {{phone}} (change)", { phone: person.phone || t("none") })} onPress={() => setChoosingPhone(true)} />
+                  )}
+                </View>
               ) : null}
-              {emails.length === 0 ? <DetailRow label={t("Email")} value={t("None")} /> : null}
+              {emails.length === 0 ? <DetailRow label={t("Email")} value={t("None")} last /> : null}
               {emails.map((email, index) => (
-                <Pressable key={email} style={styles.contactRow} onPress={() => open_(`mailto:${email}`)} accessibilityLabel={t("Email {{address}}", { address: email })}>
+                <Pressable key={email} style={[common.rowsCardRow, styles.contactRow, index < emails.length - 1 && common.rowDivider]} onPress={() => open_(`mailto:${email}`)} accessibilityLabel={t("Email {{address}}", { address: email })}>
                   <View style={common.flex}>
                     <Text style={common.fieldLabel}>{index === 0 ? t("Email") : t("Other emails")}</Text>
                     <Text style={styles.value}>{email}</Text>
@@ -228,12 +230,12 @@ export function ContactDetailScreen({
         </Card>
 
         <SectionHeader title={t("Debts")} actionText={t("New debt")} actionIcon="add" onAction={() => onNewDebt(person.id)} />
-        <Card>
-          {open.length === 0 ? <Text style={common.muted}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text> : null}
+        <Card style={common.rowsCard}>
+          {open.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text> : null}
           {open.map((debt, index) => {
             const theyOwe = debt.direction === "they_owe_me";
             return (
-              <Pressable key={debt.id} style={[styles.debtRow, index < open.length - 1 && styles.divider]} onPress={() => onOpenDebt(debt)}>
+              <Pressable key={debt.id} style={[common.rowsCardRow, styles.debtRow, index < open.length - 1 && common.rowDivider]} onPress={() => onOpenDebt(debt)}>
                 <View style={common.flex}>
                   <Text style={common.rowTitle} numberOfLines={1}>
                     {debt.note || categoryLabel(debt.category) || t("Debt")}
@@ -249,8 +251,12 @@ export function ContactDetailScreen({
               </Pressable>
             );
           })}
-          {open.length > 0 && settledCount > 0 ? <Text style={common.hint}>{t("{{count}} settled debts are in the Debts tab.", { count: settledCount })}</Text> : null}
-          {canRemind(person.id, debts) ? <ActionOption icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} /> : null}
+          {(open.length > 0 && settledCount > 0) || canRemind(person.id, debts) ? (
+            <View style={common.rowsCardFooter}>
+              {open.length > 0 && settledCount > 0 ? <Text style={[common.hint, styles.settledHint]}>{t("{{count}} settled debts are in the Debts tab.", { count: settledCount })}</Text> : null}
+              {canRemind(person.id, debts) ? <ActionOption icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} /> : null}
+            </View>
+          ) : null}
         </Card>
 
         <SectionHeader title={t("Phone contacts")} />
@@ -305,7 +311,7 @@ const useStyles = makeStyles((t) => {
     name: { color: c.text, fontSize: type.size.title + 2, fontFamily: f.extraBold },
     net: { fontSize: type.size.bodyLarge, fontFamily: f.bold, marginTop: 2 },
     form: { gap: space.sm },
-    contactRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs + 2 },
+    contactRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
     value: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.bold },
     roundButton: {
       minHeight: 36,
@@ -317,8 +323,8 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     roundText: { color: c.accent, fontSize: type.size.label, fontFamily: f.bold },
-    debtRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
-    divider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    debtRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+    settledHint: { marginTop: 0 },
     danger: { marginTop: space.lg, gap: space.xs }
   };
 });

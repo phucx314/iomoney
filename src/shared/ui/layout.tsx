@@ -76,14 +76,7 @@ const useStyles = makeStyles((t) => {
     pillIcon: { flexShrink: 0 },
     progressTrack: { height: 8, borderRadius: radius.round, backgroundColor: c.control, overflow: "hidden", marginTop: space.sm },
     progressFill: { height: "100%", borderRadius: radius.round },
-    navRow: {
-      minHeight: sizing.row + 4,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.md,
-      paddingVertical: space.sm
-    },
-    navRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider },
+    navRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     navIcon: {
       width: 42,
       height: 42,
@@ -274,6 +267,7 @@ export function ProgressBar({ ratio, color, style }: { ratio: number; color: str
   );
 }
 
+/** Tappable row of a `rowsCard` Card. */
 export function NavRow({
   icon,
   title,
@@ -298,7 +292,7 @@ export function NavRow({
   const color = tint ?? colors.accent;
   return (
     <Pressable
-      style={({ pressed }) => [styles.navRow, !last && styles.navRowDivider, pressed && onPress && { opacity: 0.7 }]}
+      style={({ pressed }) => [common.rowsCardRow, styles.navRow, !last && common.rowDivider, pressed && onPress && { opacity: 0.7 }]}
       onPress={onPress}
       disabled={!onPress}
     >
@@ -338,10 +332,10 @@ export function MiniStat({ label, value }: { label: string; value: string }) {
   return <StatTile label={label} value={value} />;
 }
 
-export function DetailRow({ label, value, valueStyle }: { label: string; value: string; valueStyle?: StyleProp<any> }) {
+export function DetailRow({ label, value, valueStyle, last }: { label: string; value: string; valueStyle?: StyleProp<any>; last?: boolean }) {
   const common = useCommonStyles();
   return (
-    <View style={common.detailRow}>
+    <View style={[common.detailRow, last && common.detailRowLast]}>
       <Text style={common.detailLabel}>{label}</Text>
       <Text style={[common.detailValue, valueStyle]}>{value}</Text>
     </View>

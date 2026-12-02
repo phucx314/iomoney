@@ -15,9 +15,7 @@ type CategoriesScreenProps = {
 };
 
 const useStyles = makeStyles((t) => ({
-  card: { paddingVertical: t.space.xs, gap: 0 },
-  row: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.md },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  row: { flexDirection: "row", alignItems: "center", gap: t.space.md },
   rowHeader: { flexDirection: "row", alignItems: "center", gap: t.space.sm }
 }));
 
@@ -53,12 +51,12 @@ function CategorySection({ title, items, flow, first }: { title: string; items: 
   return (
     <>
       <SectionHeader title={title} subtitle={items.length > 0 ? `${t("{{count}} categories", { count: items.length })} / ${formatSignedVnd(flow === "income" ? total : -total)}` : undefined} first={first} />
-      <Card style={styles.card}>
+      <Card style={common.rowsCard}>
         {items.length === 0 ? (
           <EmptyState variant="generic" size={92} title={t("No category data")} text={t("Nothing recorded in this period.")} />
         ) : (
           items.map((item, index) => (
-            <View key={`${flow}-${item.category}`} style={[styles.row, index < items.length - 1 && styles.rowDivider]}>
+            <View key={`${flow}-${item.category}`} style={[common.rowsCardRow, styles.row, index < items.length - 1 && common.rowDivider]}>
               <CategoryIcon category={item.category} flow={flow} size={38} />
               <View style={common.flex}>
                 <View style={styles.rowHeader}>

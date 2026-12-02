@@ -33,9 +33,7 @@ const RANGE_OPTIONS: CashflowRange[] = ["6", "12", "all"];
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   return {
-    card: { paddingVertical: space.xs, gap: 0 },
-    row: { paddingVertical: space.md, gap: space.sm },
-    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    row: { gap: space.sm },
     rowHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
     rowNet: { flexDirection: "row", alignItems: "center", gap: space.xs },
     bars: { gap: 5 },
@@ -75,14 +73,14 @@ export function CashflowTrendScreen({ trend, onBack, onOpenMonthCategories, scro
         </View>
 
         <SectionHeader title={t("Monthly comparison")} />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {visibleTrend.length === 0 ? (
             <EmptyState variant="planning" size={96} title={t("No cashflow data yet")} text={t("Add or import records to compare months.")} />
           ) : (
             visibleTrend.map((point, index) => (
               <Pressable
                 key={point.month}
-                style={({ pressed }) => [styles.row, index < visibleTrend.length - 1 && styles.rowDivider, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [common.rowsCardRow, styles.row, index < visibleTrend.length - 1 && common.rowDivider, pressed && { opacity: 0.7 }]}
                 onPress={() => onOpenMonthCategories(point.month)}
               >
                 <View style={styles.rowHeader}>

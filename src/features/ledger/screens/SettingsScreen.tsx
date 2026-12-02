@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Pressable, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, Switch, Text, View, ViewStyle } from "react-native";
 import { Card, Icon, IconName, NavRow, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
@@ -64,9 +64,8 @@ const useStyles = makeStyles((t) => {
   return {
     profileRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     profileName: { color: c.text, fontSize: type.size.title + 1, fontFamily: f.extraBold },
-    themeList: { gap: space.sm, marginTop: space.sm },
-    appearanceRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md },
-    appearanceDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider, paddingBottom: space.md, marginBottom: space.md },
+    themeList: { gap: space.sm, paddingBottom: space.md },
+    appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     rowLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     rowValue: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold, marginTop: 1 },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
@@ -105,9 +104,7 @@ const useStyles = makeStyles((t) => {
     },
     modeTileActive: { borderColor: c.accent, backgroundColor: c.selection },
     modeLabel: { flexShrink: 1, textAlign: "center", color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.bold },
-    modeLabelActive: { color: c.accent },
-    toggleDivider: { marginTop: space.xs, paddingTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
-    languageLabel: { marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider }
+    modeLabelActive: { color: c.accent }
   };
 });
 
@@ -165,11 +162,11 @@ export function SettingsScreen({
       </Card>
 
       <SectionHeader title={t("Appearance")} />
-      <Card>
+      <Card style={common.rowsCard}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: themesOpen }}
-          style={[styles.appearanceRow, styles.appearanceDivider]}
+          style={[common.rowsCardRow, styles.appearanceRow, !themesOpen && common.rowDivider]}
           onPress={() => setThemesOpen((open) => !open)}
         >
           <ThemeSwatch definition={currentTheme} style={styles.smallSwatch} />
@@ -182,7 +179,7 @@ export function SettingsScreen({
           <Icon name={themesOpen ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
         </Pressable>
         {themesOpen ? (
-          <View style={[styles.themeList, styles.appearanceDivider]}>
+          <View style={[styles.themeList, common.rowDivider]}>
             {themes.map((item) => {
               const active = item.id === themeId;
               return (
@@ -211,27 +208,29 @@ export function SettingsScreen({
             })}
           </View>
         ) : null}
-        <Text style={styles.rowLabel}>{t("Mode")}</Text>
-        <View style={[styles.modeRow, styles.appearanceDivider]}>
-          {MODE_OPTIONS.map((option) => {
-            const active = option.mode === themeMode;
-            return (
-              <Pressable
-                key={option.mode}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                style={[styles.modeTile, active && styles.modeTileActive]}
-                onPress={() => onThemeModeChange(option.mode)}
-              >
-                <Icon name={option.icon} size={18} color={active ? colors.accent : colors.subtle} />
-                <Text style={[styles.modeLabel, active && styles.modeLabelActive]} numberOfLines={2}>
-                  {t(option.label)}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View style={[common.rowsCardRow, common.rowDivider]}>
+          <Text style={styles.rowLabel}>{t("Mode")}</Text>
+          <View style={styles.modeRow}>
+            {MODE_OPTIONS.map((option) => {
+              const active = option.mode === themeMode;
+              return (
+                <Pressable
+                  key={option.mode}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.modeTile, active && styles.modeTileActive]}
+                  onPress={() => onThemeModeChange(option.mode)}
+                >
+                  <Icon name={option.icon} size={18} color={active ? colors.accent : colors.subtle} />
+                  <Text style={[styles.modeLabel, active && styles.modeLabelActive]} numberOfLines={2}>
+                    {t(option.label)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-        <View style={styles.appearanceRow}>
+        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
           <View style={common.flex}>
             <Text style={styles.rowValue}>{t("Frosted blur")}</Text>
             <Text style={common.rowMeta}>{blurEnabled ? t("Glass effect on bars, chips and dialogs") : t("Off: solid surfaces, lighter on slow phones")}</Text>
@@ -246,7 +245,7 @@ export function SettingsScreen({
             ios_backgroundColor={colors.controlStrong}
           />
         </View>
-        <View style={[styles.appearanceRow, styles.toggleDivider]}>
+        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
           <View style={common.flex}>
             <Text style={styles.rowValue}>{t("Theme animations")}</Text>
             <Text style={common.rowMeta}>
@@ -267,7 +266,7 @@ export function SettingsScreen({
             ios_backgroundColor={colors.controlStrong}
           />
         </View>
-        <View style={[styles.appearanceRow, styles.toggleDivider]}>
+        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
           <View style={common.flex}>
             <Text style={styles.rowValue}>{t("Show debt cashflow")}</Text>
             <Text style={common.rowMeta}>
@@ -282,34 +281,36 @@ export function SettingsScreen({
             ios_backgroundColor={colors.controlStrong}
           />
         </View>
-        <Text style={[styles.rowLabel, styles.languageLabel]}>{t("Language")}</Text>
-        <View style={styles.modeRow}>
-          {LANGUAGES.map((option) => {
-            const active = option.id === language;
-            return (
-              <Pressable
-                key={option.id}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                style={[styles.modeTile, active && styles.modeTileActive]}
-                onPress={() => onLanguageChange(option.id)}
-              >
-                <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
-              </Pressable>
-            );
-          })}
+        <View style={common.rowsCardRow}>
+          <Text style={styles.rowLabel}>{t("Language")}</Text>
+          <View style={styles.modeRow}>
+            {LANGUAGES.map((option) => {
+              const active = option.id === language;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.modeTile, active && styles.modeTileActive]}
+                  onPress={() => onLanguageChange(option.id)}
+                >
+                  <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </Card>
 
       <SectionHeader title={t("Money tools")} />
-      <Card>
+      <Card style={common.rowsCard}>
         <NavRow icon="calendar" title={t("Planning")} subtitle={t("Budgets, accounts, recurring rules, reminders, backups")} onPress={onOpenPlanning} />
         <NavRow icon="chart-bar" title={t("Reports")} subtitle={t("Cashflow, categories, best and weakest months")} onPress={onOpenReports} tint={colors.sync} />
         <NavRow icon="sprout" title={t("Smart Notes")} subtitle={t("Natural language capture, parsed drafts, duplicate checks")} onPress={onOpenSmartNotes} tint={colors.highlight} last />
       </Card>
 
       <SectionHeader title={t("Local data")} />
-      <Card>
+      <Card style={common.rowsCard}>
         <NavRow icon="people" title={t("Contacts")} subtitle={t("Import people, reminder message, contact data")} onPress={onOpenContacts} tint={colors.debtReceivable} />
         <NavRow icon="save" title={t("Backup")} subtitle={t("Daily CSV backup to a folder you choose, and restore")} onPress={onOpenBackup} tint={colors.sync} />
         <NavRow icon="swap" title={t("CSV sync")} subtitle={t("Import, export, backup, clear local data")} onPress={onOpenSync} />
@@ -322,7 +323,7 @@ export function SettingsScreen({
         />
         <NavRow icon="undo" title={t("Undo history")} subtitle={t("Restore up to 10 recent create, edit, or delete actions")} onPress={onOpenUndo} tint={colors.debtPayable} />
         <NavRow icon="trash-forever" title={t("Deleted items")} subtitle={t("Preview and permanently purge soft-deleted records")} onPress={onOpenCleanup} tint={colors.danger} last />
-        <StatRow>
+        <StatRow style={common.rowsCardFooter}>
           <StatTile label={t("Records")} value={String(total)} />
           <StatTile label={t("Categories")} value={String(categories)} />
           <StatTile label={t("Months")} value={String(months)} />

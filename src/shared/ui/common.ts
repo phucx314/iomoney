@@ -37,6 +37,13 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       overflow: "hidden",
       ...t.shadow.card
     },
+    // A Card made of divided rows. Rows bring their own space.md above and below, so the dividers
+    // sit evenly; with the card's space.xs, the first and last row keep the card's side inset.
+    rowsCard: { paddingVertical: space.xs, gap: 0 },
+    rowsCardRow: { paddingVertical: space.md },
+    /** Other content after the last row. */
+    rowsCardFooter: { paddingBottom: space.md, gap: space.md },
+    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     spaced: { marginTop: space.md },
     spacedLarge: { marginTop: space.xl },
     title: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
@@ -67,6 +74,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.divider
     },
+    detailRowLast: { borderBottomWidth: 0 },
     detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium },
     detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold },
     hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17 },

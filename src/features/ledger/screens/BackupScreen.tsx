@@ -212,28 +212,31 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
     <View style={common.content}>
       <ScreenHeader title={t("Backup")} subtitle={t("A CSV copy of your data, every day")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-        <Card>
-          <CheckboxRow
-            checked={Boolean(state?.enabled)}
-            label={t("Back up every day")}
-            hint={t("Runs the first time you open the app each day, and skips days with no changes.")}
-            onPress={busy ? () => undefined : toggleAuto}
-          />
+        <Card style={common.rowsCard}>
+          <View style={[common.rowsCardRow, common.rowDivider]}>
+            <CheckboxRow
+              checked={Boolean(state?.enabled)}
+              label={t("Back up every day")}
+              hint={t("Runs the first time you open the app each day, and skips days with no changes.")}
+              onPress={busy ? () => undefined : toggleAuto}
+            />
+          </View>
           <NavRow
             icon="folder"
             title={state?.dirName ?? t("No folder chosen")}
             subtitle={Platform.OS === "ios" ? t("In the Files app, On My iPhone > IOMoney") : t("Tip: a folder such as Documents/IOMoney Backup, or a synced Google Drive folder")}
             onPress={busy ? undefined : changeFolder}
             trailing={<Text style={styles.link}>{t("Change")}</Text>}
-            last
           />
-          <Text style={[styles.status, status?.status === "error" && { color: colors.expense }]}>{statusText}</Text>
-          <Text style={common.hint}>{t("Keeps the {{count}} newest backups. Only files this app created are ever removed.", { count: BACKUP_KEEP })}</Text>
-          <Text style={common.hint}>{t("Backup files include phone numbers and bank accounts. Keep them somewhere safe.")}</Text>
-          {/* Stacked: side by side, "Sao lưu ngay" was cut off on 360dp phones. */}
-          <View style={[styles.actions, styles.actionStack]}>
-            <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} style={styles.stackButton} />
-            <SecondaryButton icon="refresh" text={t("Restore...")} onPress={openRestore} disabled={busy} style={styles.stackButton} />
+          <View style={[common.rowsCardRow, styles.statusBlock]}>
+            <Text style={[styles.status, status?.status === "error" && { color: colors.expense }]}>{statusText}</Text>
+            <Text style={common.hint}>{t("Keeps the {{count}} newest backups. Only files this app created are ever removed.", { count: BACKUP_KEEP })}</Text>
+            <Text style={common.hint}>{t("Backup files include phone numbers and bank accounts. Keep them somewhere safe.")}</Text>
+            {/* Stacked: side by side, "Sao lưu ngay" was cut off on 360dp phones. */}
+            <View style={[styles.actions, styles.actionStack]}>
+              <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} style={styles.stackButton} />
+              <SecondaryButton icon="refresh" text={t("Restore...")} onPress={openRestore} disabled={busy} style={styles.stackButton} />
+            </View>
           </View>
         </Card>
 
@@ -245,7 +248,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
         <ListCard>
           {backups.length === 0 ? <Text style={[common.muted, styles.empty]}>{t("No backups yet.")}</Text> : null}
           {backups.map((backup, index) => (
-            <View key={backup.id} style={[styles.row, index < backups.length - 1 && styles.rowDivider]}>
+            <View key={backup.id} style={[common.rowsCardRow, styles.row, index < backups.length - 1 && common.rowDivider]}>
               <Text style={common.rowTitle} numberOfLines={1}>
                 {backup.status === "error" ? t("Failed") : backup.filename}
               </Text>
@@ -313,12 +316,12 @@ function formatWhen(iso: string) {
 
 const useStyles = makeStyles((t) => ({
   link: { color: t.colors.accent, fontSize: t.typography.size.label + 1, fontFamily: t.typography.fontFamily.bold },
-  status: { color: t.colors.text, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold, marginTop: t.space.sm },
+  status: { color: t.colors.text, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold },
+  statusBlock: { gap: t.space.xs },
   actions: { marginTop: t.space.md },
   actionStack: { gap: t.space.sm },
   // Buttons flex in rows by default; in this column they size to their content.
   stackButton: { flex: 0, flexBasis: "auto" },
-  empty: { padding: t.space.lg },
-  row: { paddingHorizontal: t.space.lg, paddingVertical: t.space.md },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider }
+  empty: { paddingHorizontal: t.space.lg, paddingVertical: t.space.md },
+  row: { paddingHorizontal: t.space.lg }
 }));

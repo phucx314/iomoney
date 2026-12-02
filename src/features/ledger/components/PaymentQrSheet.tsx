@@ -138,21 +138,24 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
           <View style={styles.preview}>
             <QrCode value={draft.payload} size={184} radius={18} />
           </View>
-          {bankLocked ? (
-            <DetailRow label={t("Bank")} value={bankLabel(draft.bankId ?? OTHER)} />
-          ) : (
-            <SelectButton title={t("Bank or wallet")} options={BANK_OPTIONS} value={draft.bankId ?? OTHER} onChange={(id) => setDraft({ ...draft, bankId: id || null })} label={bankLabel} leading={bankLeading} />
-          )}
-          {exact ? (
-            <DetailRow label={t("Account number")} value={draft.accountNumber} />
-          ) : (
-            <Field
-              label={t("Account or phone number")}
-              value={draft.accountNumber}
-              onChangeText={(accountNumber) => setDraft({ ...draft, accountNumber })}
-              hint={t("This QR does not say its account number. Type it to be able to copy it.")}
-            />
-          )}
+          {/* Two detail rows share their divider; otherwise these are fields. */}
+          <View style={bankLocked ? undefined : styles.stack}>
+            {bankLocked ? (
+              <DetailRow label={t("Bank")} value={bankLabel(draft.bankId ?? OTHER)} />
+            ) : (
+              <SelectButton title={t("Bank or wallet")} options={BANK_OPTIONS} value={draft.bankId ?? OTHER} onChange={(id) => setDraft({ ...draft, bankId: id || null })} label={bankLabel} leading={bankLeading} />
+            )}
+            {exact ? (
+              <DetailRow label={t("Account number")} value={draft.accountNumber} last />
+            ) : (
+              <Field
+                label={t("Account or phone number")}
+                value={draft.accountNumber}
+                onChangeText={(accountNumber) => setDraft({ ...draft, accountNumber })}
+                hint={t("This QR does not say its account number. Type it to be able to copy it.")}
+              />
+            )}
+          </View>
           {amount ? <Text style={common.hint}>{t("This QR asks for exactly {{amount}}: it may only work for one payment.", { amount: formatVnd(amount) })}</Text> : null}
           <Field label={t("Account holder")} value={draft.accountName} onChangeText={(accountName) => setDraft({ ...draft, accountName })} />
           <Field label={t("Label")} value={draft.label} onChangeText={(label) => setDraft({ ...draft, label })} placeholder={t("Optional, e.g. salary account")} />

@@ -48,14 +48,14 @@ export function PaymentQrList({
   const open = codes.find((code) => code.id === openId) ?? null;
 
   return (
-    <View style={styles.wrap}>
+    <View>
       <Text style={common.fieldLabel}>{t("Payment QR codes")}</Text>
-      {codes.length === 0 ? <Text style={common.hint}>{manage ? t("Add their bank or MoMo QR to pay them back quickly.") : t("No payment QR yet.")}</Text> : null}
+      {codes.length === 0 ? <Text style={[common.hint, styles.emptyHint]}>{manage ? t("Add their bank or MoMo QR to pay them back quickly.") : t("No payment QR yet.")}</Text> : null}
       {codes.map((code, index) => {
         const bank = findBank(code.bankId);
         const details = [code.accountNumber, code.accountName].filter(Boolean).join(" · ");
         return (
-          <View key={code.id} style={[styles.item, index < codes.length - 1 && styles.divider]}>
+          <View key={code.id} style={[common.rowsCardRow, index < codes.length - 1 && common.rowDivider]}>
             <View style={styles.itemTop}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Show QR: {{name}}", { name: paymentQrTitle(code) })} onPress={() => setOpenId(code.id)} style={styles.itemMain}>
                 <View style={[styles.thumbFrame, bank ? { borderColor: bank.color } : null]}>
@@ -234,41 +234,43 @@ export function PayAccountSheet({ target, onClose }: { target: { personName: str
   if (!target) return null;
   return (
     <BottomSheetModal visible title={t("Pay {{name}}", { name: target.personName })} onClose={onClose}>
-      {target.codes.map((code, index) => {
-        const copied = copiedId === code.id;
-        return (
-          <View key={code.id} style={[styles.account, index < target.codes.length - 1 && styles.divider]}>
-            <View style={[styles.bankHead, styles.accountHead]}>
-              <BankMark bankId={code.bankId} height={26} />
-              <Text style={[common.rowTitle, common.flex]}>{paymentQrTitle(code)}</Text>
-            </View>
-            {code.accountNumber ? (
-              <Text style={styles.accountNumber} selectable>
-                {code.accountNumber}
-              </Text>
-            ) : null}
-            {code.accountName ? <Text style={common.rowMeta}>{code.accountName}</Text> : null}
-            <View style={[common.buttonRow, styles.accountActions]}>
+      <View>
+        {target.codes.map((code, index) => {
+          const copied = copiedId === code.id;
+          return (
+            <View key={code.id} style={[common.rowsCardRow, index === 0 && styles.accountFirst, index < target.codes.length - 1 && common.rowDivider]}>
+              <View style={[styles.bankHead, styles.accountHead]}>
+                <BankMark bankId={code.bankId} height={26} />
+                <Text style={[common.rowTitle, common.flex]}>{paymentQrTitle(code)}</Text>
+              </View>
               {code.accountNumber ? (
-                <View style={common.flex}>
-                  <PrimaryButton
-                    icon={copied ? "check" : "copy"}
-                    text={copied ? t("Copied") : t("Copy account")}
-                    onPress={() => {
-                      copyAccountNumber(code.accountNumber)
-                        .then(() => setCopiedId(code.id))
-                        .catch(() => undefined);
-                    }}
-                  />
-                </View>
+                <Text style={styles.accountNumber} selectable>
+                  {code.accountNumber}
+                </Text>
               ) : null}
-              <View style={common.flex}>
-                <SecondaryButton icon="grid" text={t("Show QR")} onPress={() => setOpen(code)} />
+              {code.accountName ? <Text style={common.rowMeta}>{code.accountName}</Text> : null}
+              <View style={[common.buttonRow, styles.accountActions]}>
+                {code.accountNumber ? (
+                  <View style={common.flex}>
+                    <PrimaryButton
+                      icon={copied ? "check" : "copy"}
+                      text={copied ? t("Copied") : t("Copy account")}
+                      onPress={() => {
+                        copyAccountNumber(code.accountNumber)
+                          .then(() => setCopiedId(code.id))
+                          .catch(() => undefined);
+                      }}
+                    />
+                  </View>
+                ) : null}
+                <View style={common.flex}>
+                  <SecondaryButton icon="grid" text={t("Show QR")} onPress={() => setOpen(code)} />
+                </View>
               </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
       <PaymentQrViewer code={open} personName={target.personName} onClose={() => setOpen(null)} />
     </BottomSheetModal>
   );
@@ -278,12 +280,10 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
-    wrap: { gap: space.sm },
+    emptyHint: { marginBottom: space.md },
     bankHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    item: { paddingVertical: space.xs + 2 },
     itemTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
     itemMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
-    divider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     thumbFrame: {
       width: 58,
       height: 58,
@@ -311,7 +311,7 @@ const useStyles = makeStyles((t) => {
     cardArea: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
     viewerActions: { flexDirection: "row", alignItems: "center", gap: space.xs, justifyContent: "center" },
     viewerHint: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
-    account: { paddingVertical: space.md },
+    accountFirst: { paddingTop: 0 },
     accountHead: { marginBottom: space.xs },
     accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
     accountActions: { marginTop: space.sm }

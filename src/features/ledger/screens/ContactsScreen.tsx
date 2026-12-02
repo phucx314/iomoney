@@ -175,10 +175,10 @@ export function ContactsScreen({
         ) : null}
 
         <SectionHeader title={t("People")} subtitle={t("{{count}} people", { count: book.length })} />
-        <Card>
-          {book.length === 0 ? <Text style={common.muted}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
+        <Card style={common.rowsCard}>
+          {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
           {book.map(({ person, net }, index) => (
-            <Pressable key={person.id} style={[styles.personRow, index < book.length - 1 && styles.personDivider]} onPress={() => onOpenPerson(person.id)}>
+            <Pressable key={person.id} style={[common.rowsCardRow, styles.personRow, index < book.length - 1 && common.rowDivider]} onPress={() => onOpenPerson(person.id)}>
               <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
               <View style={common.flex}>
                 <Text style={common.rowTitle} numberOfLines={2}>
@@ -200,7 +200,7 @@ export function ContactsScreen({
         </Card>
 
         <SectionHeader title={t("Phone contacts")} />
-        <Card>
+        <Card style={common.rowsCard}>
           <NavRow
             icon="people"
             title={t("Import from contacts")}
@@ -209,7 +209,7 @@ export function ContactsScreen({
           />
           <NavRow icon="refresh" title={t("Refresh all")} subtitle={t("Update phone numbers, emails and photos from contacts")} onPress={busy ? undefined : onRefreshAll} />
           <NavRow icon="trash" title={t("Clear contact data")} subtitle={t("Remove phone numbers, emails and photos. Debts stay.")} onPress={busy ? undefined : onClearContactData} last />
-          <Text style={common.hint}>{t("Contact details stay on this phone. Nothing is uploaded.")}</Text>
+          <Text style={[common.hint, styles.privacy]}>{t("Contact details stay on this phone. Nothing is uploaded.")}</Text>
         </Card>
 
         <SectionHeader title={t("Reminder message")} subtitle={t("Used by Remind to pay. Edit it freely, e.g. add your bank account.")} />
@@ -329,9 +329,9 @@ function ContactImportModal({
       }
     >
       <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search contacts")} />
-      <Card>
-        {visible.length === 0 ? <Text style={common.muted}>{t("No contacts to show.")}</Text> : null}
-        {visible.slice(0, 300).map(({ contact, match }) => {
+      <Card style={common.rowsCard}>
+        {visible.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{t("No contacts to show.")}</Text> : null}
+        {visible.slice(0, 300).map(({ contact, match }, index, shown) => {
           const target = ticked[contact.id];
           const isTicked = target !== undefined;
           // Same name but another phone: most likely someone else, so a new person unless the user picks.
@@ -348,7 +348,7 @@ function ContactImportModal({
                   ? t("Several people with this name: choose one")
                   : t("New person");
           return (
-            <View key={contact.id} style={styles.row}>
+            <View key={contact.id} style={[common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider]}>
               <Pressable style={styles.rowMain} onPress={() => toggle(contact.id, defaultTarget)}>
                 <SelectionMark selected={isTicked} />
                 <View style={common.flex}>
@@ -382,8 +382,8 @@ function ContactImportModal({
 
 const useStyles = makeStyles((t) => ({
   bookActions: { marginTop: t.space.sm, marginBottom: t.space.sm },
-  personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.sm },
-  personDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
+  personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md },
+  privacy: { marginTop: 0, paddingBottom: t.space.md },
   personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.bold },
   template: {
     minHeight: 140,
@@ -411,6 +411,6 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.surfaceSoft,
     marginBottom: t.space.md
   },
-  row: { paddingVertical: t.space.sm, borderBottomWidth: 1, borderBottomColor: t.colors.divider, gap: t.space.xs },
+  row: { gap: t.space.xs },
   rowMain: { flexDirection: "row", alignItems: "center", gap: t.space.md }
 }));

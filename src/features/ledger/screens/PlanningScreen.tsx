@@ -48,17 +48,15 @@ type PlanningScreenProps = {
 };
 
 const useStyles = makeStyles((t) => {
-  const { colors: c, space, radius } = t;
+  const { space, radius } = t;
   return {
-    card: { paddingVertical: space.xs, gap: 0 },
-    row: { minHeight: t.sizing.row, flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
-    rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    row: { flexDirection: "row", alignItems: "center", gap: space.md },
     rowIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     actions: { flexDirection: "row", gap: space.xs },
     smallButton: { width: 34, height: 34 },
     // Planned rows are not money yet: dimmed so they never read as real entries.
     plannedAmount: { opacity: 0.6 },
-    emptyText: { paddingVertical: space.lg }
+    emptyText: { paddingVertical: space.md }
   };
 });
 
@@ -112,7 +110,7 @@ export function PlanningScreen({
       <ScreenHeader title={t("Planning")} subtitle={t("Budgets, accounts and routines")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
         <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} first />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {budgets.length === 0 ? <EmptyState variant="planning" size={96} title={t("No budget limits")} text={t("Set a monthly limit for a category to watch it grow.")} /> : null}
           {budgets.map((budget, index) => (
             <PlanningRow key={budget.id} last={index === budgets.length - 1}>
@@ -134,7 +132,7 @@ export function PlanningScreen({
         </Card>
 
         <SectionHeader title={t("Accounts")} actionText={t("Add")} onAction={() => setAccountOpen(true)} />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {accounts.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("No accounts yet.")}</Text> : null}
           {accounts.map((account, index) => (
             <PlanningRow key={account.id} last={index === accounts.length - 1}>
@@ -157,7 +155,7 @@ export function PlanningScreen({
         </Card>
 
         <SectionHeader title={t("Recurring rules")} />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {recurringRules.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Create a repeated transaction to save a rule here.")}</Text> : null}
           {recurringRules.map((rule, index) => (
             <PlanningRow key={rule.id} last={index === recurringRules.length - 1}>
@@ -185,7 +183,7 @@ export function PlanningScreen({
         </Card>
 
         <SectionHeader title={t("Planned")} subtitle={t("What your recurring rules will add. Each row is saved on its day.")} />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {upcomingRecurring.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Nothing planned in the next 45 days.")}</Text> : null}
           {upcomingRecurring.map((row, index) => (
             <PlanningRow key={`${row.ruleId}-${row.date}`} last={index === upcomingRecurring.length - 1}>
@@ -202,7 +200,7 @@ export function PlanningScreen({
         </Card>
 
         <SectionHeader title={t("Debt reminders")} actionText={t("Notify")} actionIcon="bell" onAction={onGenerateDebtReminders} />
-        <Card style={styles.card}>
+        <Card style={common.rowsCard}>
           {reminders.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("No overdue or upcoming debts in the next 7 days.")}</Text> : null}
           {reminders.map((reminder, index) => {
             const overdue = reminder.daysUntilDue < 0;
@@ -260,7 +258,8 @@ export function PlanningScreen({
 
 function PlanningRow({ children, last }: { children: ReactNode; last: boolean }) {
   const styles = useStyles();
-  return <View style={[styles.row, !last && styles.rowDivider]}>{children}</View>;
+  const common = useCommonStyles();
+  return <View style={[common.rowsCardRow, styles.row, !last && common.rowDivider]}>{children}</View>;
 }
 
 function RowIcon({ icon, color }: { icon: IconName; color: string }) {
