@@ -33,7 +33,8 @@
       "versionCode": 33,
       "package": "com.local.iomoney",
       "blockedPermissions": [
-        "android.permission.WRITE_CONTACTS"
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -102,6 +103,14 @@
         }
       ],
       "expo-background-task",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "IOMoney uses the camera to scan payment QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-contacts",
         {
