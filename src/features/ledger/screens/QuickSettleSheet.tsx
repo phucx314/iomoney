@@ -95,7 +95,11 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
         {pay > 0 ? <Text style={[styles.amount, { color: colors.debtPayable }]}>{t("You owe {{amount}}", { amount: formatVnd(pay) })}</Text> : null}
       </View>
 
-      {pay > 0 && (qrCodes?.length ?? 0) > 0 ? <PaymentQrList codes={qrCodes ?? []} personName={target.personName} /> : null}
+      {pay > 0 && (qrCodes?.length ?? 0) > 0 ? (
+        <View style={common.spaced}>
+          <PaymentQrList codes={qrCodes ?? []} personName={target.personName} />
+        </View>
+      ) : null}
 
       <View style={styles.effects}>
         {open.map((debt) => (

@@ -1,20 +1,19 @@
-import Svg, { Path, Rect } from "react-native-svg";
+import { View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
+
+/** Four modules around a code of 29 (the shortest links): longer codes get more. */
+const QUIET_SHARE = 4 / (29 + 8);
 
 /**
- * The only place BankQrCard draws a QR code. STUB until react-native-qrcode-svg is installed: it
- * draws a dashed frame that can never be mistaken for (or scanned as) a real code. To switch,
- * replace the body with
- *
- *   <QRCode value={value} size={size} ecl="M" onError={() => undefined} />
- *
- * Without `onError` the library throws on an empty or too long value. No quietZone: the white
- * panel around it is the quiet zone.
+ * A QR code, black on white on every theme, with the white margin scanners need inside `size`.
+ * Nothing is drawn when the text is empty or too long for a QR (without `onError` the library
+ * would throw).
  */
-export function QrCode({ value, size }: { value: string; size: number }) {
+export function QrCode({ value, size, radius = 0 }: { value: string; size: number; radius?: number }) {
+  const quiet = Math.ceil(size * QUIET_SHARE);
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={value ? "QR" : undefined}>
-      <Rect x={2} y={2} width={96} height={96} rx={8} fill="#FFFFFF" stroke="#B8BCC2" strokeWidth={1.5} strokeDasharray="5 4" />
-      <Path d="M34,44 V34 H44 M56,34 H66 V44 M66,56 V66 H56 M44,66 H34 V56" stroke="#8A9099" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
+    <View style={{ width: size, height: size, padding: quiet, borderRadius: radius, backgroundColor: "#FFFFFF" }}>
+      <QRCode value={value} size={size - quiet * 2} color="#000000" backgroundColor="#FFFFFF" ecl="M" onError={() => undefined} />
+    </View>
   );
 }

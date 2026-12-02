@@ -548,8 +548,9 @@ export const BankArt = memo(function BankArt({
   shortName,
   start,
   end,
+  wideHeader,
   ...ink
-}: Ink & { id?: string; shortName?: string; start: string; end: string }) {
+}: Ink & { id?: string; shortName?: string; start: string; end: string; wideHeader?: boolean }) {
   // Gradient ids are global on web, so each card needs its own.
   const gradient = `bank${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const mid = mixColor(start, end, 0.35);
@@ -560,11 +561,11 @@ export const BankArt = memo(function BankArt({
           <Stop offset="0" stopColor={start} />
           <Stop offset="1" stopColor={end} />
         </LinearGradient>
-        <LinearGradient id={`${gradient}h`} x1="0" y1="0" x2="1" y2="0">
+        <RadialGradient id={`${gradient}h`} cx="0.5" cy="0.5" r="0.5">
           <Stop offset="0" stopColor={start} stopOpacity={0.9} />
-          <Stop offset="0.55" stopColor={start} stopOpacity={0.75} />
+          <Stop offset="0.6" stopColor={start} stopOpacity={0.75} />
           <Stop offset="1" stopColor={start} stopOpacity={0} />
-        </LinearGradient>
+        </RadialGradient>
         <RadialGradient id={`${gradient}a`} cx="0.5" cy="0.5" r="0.5">
           <Stop offset="0" stopColor={mid} stopOpacity={0.9} />
           <Stop offset="0.6" stopColor={mid} stopOpacity={0.7} />
@@ -575,7 +576,7 @@ export const BankArt = memo(function BankArt({
       <Rect width={W} height={H} fill={`url(#${gradient})`} />
       {pickMotif(id, shortName)(ink)}
       {/* The card's own color, faded over the art where the bank name and the account are written. */}
-      <Rect width={230} height={92} fill={`url(#${gradient}h)`} />
+      <Ellipse cx={wideHeader ? 190 : 80} cy={44} rx={wideHeader ? 210 : 170} ry={74} fill={`url(#${gradient}h)`} />
       <Ellipse cx={160} cy={394} rx={166} ry={58} fill={`url(#${gradient}a)`} />
     </Svg>
   );

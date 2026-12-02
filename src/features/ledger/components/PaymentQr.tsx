@@ -8,8 +8,10 @@ import { PaymentQrCode } from "../../../domain/types";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
-import { PaymentQrCard, QrImage } from "./PaymentQrCard";
+import { BankMark } from "./BankMark";
+import { BankQrCard } from "./BankQrCard";
 import { PaymentQrSheet, SaveQrResult } from "./PaymentQrSheet";
+import { QrCode } from "./QrCode";
 
 /** "Techcombank", "MoMo", the label the user gave, or just "Payment QR". */
 export function paymentQrTitle(code: PaymentQrCode) {
@@ -57,14 +59,17 @@ export function PaymentQrList({
             <View style={styles.itemTop}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("Show QR: {{name}}", { name: paymentQrTitle(code) })} onPress={() => setOpenId(code.id)} style={styles.itemMain}>
                 <View style={[styles.thumbFrame, bank ? { borderColor: bank.color } : null]}>
-                  {code.payload ? <QrImage payload={code.payload} size={52} /> : <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />}
+                  {code.payload ? <QrCode value={code.payload} size={54} /> : <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />}
                 </View>
                 <View style={common.flex}>
-                  <Text style={common.rowTitle} numberOfLines={1}>
-                    {paymentQrTitle(code)}
-                  </Text>
+                  <View style={styles.bankHead}>
+                    <BankMark bankId={code.bankId} height={20} />
+                    <Text style={[common.rowTitle, common.flex]} numberOfLines={1}>
+                      {paymentQrTitle(code)}
+                    </Text>
+                  </View>
                   {details ? (
-                    <Text style={common.rowMeta} numberOfLines={1}>
+                    <Text style={common.rowMeta} numberOfLines={2}>
                       {details}
                     </Text>
                   ) : null}
@@ -77,7 +82,7 @@ export function PaymentQrList({
                 </View>
               </Pressable>
             </View>
-            <View style={styles.tools}>
+            <View style={[styles.tools, !manage && styles.toolsIndent]}>
               <CopyAccountPill accountNumber={code.accountNumber} />
               {manage ? (
                 <View style={styles.manage}>
@@ -169,17 +174,16 @@ export function PaymentQrViewer({
         </View>
         {code?.payload ? (
           <ScrollView contentContainerStyle={styles.cardArea}>
-            {/* Not collapsable: this view is captured as the shared picture. */}
-            <View ref={card} collapsable={false}>
-              <PaymentQrCard
-                bank={findBank(code.bankId)}
-                payload={code.payload}
-                accountNumber={code.accountNumber}
-                accountName={code.accountName}
-                label={code.label}
-                size={Math.min(width - space.lg * 2, 380)}
-              />
-            </View>
+            {/* This view is captured as the shared picture. */}
+            <BankQrCard
+              ref={card}
+              bank={findBank(code.bankId)}
+              payload={code.payload}
+              accountNumber={code.accountNumber}
+              accountName={code.accountName}
+              label={code.label}
+              size={Math.min(width - space.lg * 2, 380)}
+            />
           </ScrollView>
         ) : null}
         {code && !code.payload ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
@@ -234,7 +238,10 @@ export function PayAccountSheet({ target, onClose }: { target: { personName: str
         const copied = copiedId === code.id;
         return (
           <View key={code.id} style={[styles.account, index < target.codes.length - 1 && styles.divider]}>
-            <Text style={common.rowTitle}>{paymentQrTitle(code)}</Text>
+            <View style={[styles.bankHead, styles.accountHead]}>
+              <BankMark bankId={code.bankId} height={26} />
+              <Text style={[common.rowTitle, common.flex]}>{paymentQrTitle(code)}</Text>
+            </View>
             {code.accountNumber ? (
               <Text style={styles.accountNumber} selectable>
                 {code.accountNumber}
@@ -271,7 +278,8 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
-    wrap: { gap: space.sm, marginTop: space.md },
+    wrap: { gap: space.sm },
+    bankHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
     item: { paddingVertical: space.xs + 2 },
     itemTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
     itemMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
@@ -288,8 +296,10 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     thumb: { width: 52, height: 52 },
-    tools: { flexDirection: "row", alignItems: "center", gap: space.sm, marginLeft: 58 + space.md },
-    manage: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: 2 },
+    // Wraps on narrow screens, so the buttons never cover each other.
+    tools: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, marginTop: space.xs },
+    toolsIndent: { marginLeft: 58 + space.md },
+    manage: { flexDirection: "row", gap: 2, marginLeft: "auto" },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },
     viewer: { flex: 1, backgroundColor: c.background, paddingHorizontal: space.lg, gap: space.md },
@@ -302,6 +312,7 @@ const useStyles = makeStyles((t) => {
     viewerActions: { flexDirection: "row", alignItems: "center", gap: space.xs, justifyContent: "center" },
     viewerHint: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
     account: { paddingVertical: space.md },
+    accountHead: { marginBottom: space.xs },
     accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
     accountActions: { marginTop: space.sm }
   };

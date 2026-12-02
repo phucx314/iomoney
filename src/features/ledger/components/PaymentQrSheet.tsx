@@ -12,7 +12,8 @@ import { BottomSheetModal, DetailRow, Field, IconButton, PrimaryButton, Secondar
 import { formatVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
-import { QrImage } from "./PaymentQrCard";
+import { bankLeading } from "./BankMark";
+import { QrCode } from "./QrCode";
 
 export type SaveQrResult = "ok" | "exists" | "error";
 
@@ -135,12 +136,12 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
       {draft ? (
         <View style={styles.stack}>
           <View style={styles.preview}>
-            <QrImage payload={draft.payload} size={168} />
+            <QrCode value={draft.payload} size={184} radius={18} />
           </View>
           {bankLocked ? (
             <DetailRow label={t("Bank")} value={bankLabel(draft.bankId ?? OTHER)} />
           ) : (
-            <SelectButton title={t("Bank or wallet")} options={BANK_OPTIONS} value={draft.bankId ?? OTHER} onChange={(id) => setDraft({ ...draft, bankId: id || null })} label={bankLabel} />
+            <SelectButton title={t("Bank or wallet")} options={BANK_OPTIONS} value={draft.bankId ?? OTHER} onChange={(id) => setDraft({ ...draft, bankId: id || null })} label={bankLabel} leading={bankLeading} />
           )}
           {exact ? (
             <DetailRow label={t("Account number")} value={draft.accountNumber} />
