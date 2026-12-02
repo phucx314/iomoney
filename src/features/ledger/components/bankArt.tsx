@@ -423,6 +423,37 @@ const pills: Motif = ({ alt, light, dark }) => (
   </>
 );
 
+/** Voucher, 84 x 48 around (0,0): a notch on each long side and a dashed tear line. */
+function Ticket({ fill, line, opacity }: { fill: string; line: string; opacity: number }) {
+  return (
+    <G opacity={opacity}>
+      <Path d="M-36,-24 H8 A7,7 0 0 0 22,-24 H36 A6,6 0 0 1 42,-18 V18 A6,6 0 0 1 36,24 H22 A7,7 0 0 0 8,24 H-36 A6,6 0 0 1 -42,18 V-18 A6,6 0 0 1 -36,-24 Z" fill={fill} />
+      <Line x1={15} y1={-12} x2={15} y2={14} stroke={line} strokeWidth={2} strokeDasharray="4 5" />
+      <Path d="M-28,-7 H-2 M-28,6 H-12" stroke={line} strokeWidth={5} strokeLinecap="round" />
+    </G>
+  );
+}
+
+const tickets: Motif = ({ alt, light, dark }) => (
+  <>
+    <Circle cx={300} cy={24} r={96} fill={alt} opacity={0.3} />
+    <G transform="translate(318 112) rotate(-38) scale(0.9)">
+      <Ticket fill={light} line={dark} opacity={0.3} />
+    </G>
+    <G transform="translate(276 36) rotate(-16) scale(1.05)">
+      <Ticket fill={alt} line={dark} opacity={0.9} />
+    </G>
+    <G transform="translate(8 414) rotate(28) scale(1.1)">
+      <Ticket fill={alt} line={dark} opacity={0.75} />
+    </G>
+    <G transform="translate(308 420) rotate(-32) scale(0.8)">
+      <Ticket fill={light} line={dark} opacity={0.22} />
+    </G>
+    <Circle cx={16} cy={322} r={5} fill={light} opacity={0.4} />
+    <Circle cx={304} cy={150} r={4} fill={light} opacity={0.4} />
+  </>
+);
+
 /** Quiet rings for a bank we do not know. */
 const rings: Motif = ({ light, dark }) => (
   <>
@@ -458,7 +489,8 @@ const MOTIFS: Record<string, Motif> = {
   timo: dots,
   cake: sprinkles,
   momo: blobs,
-  zalopay: pills
+  zalopay: pills,
+  shopeepay: tickets
 };
 
 /** Other ids and names the same bank goes by. */
