@@ -214,8 +214,13 @@ export type PaymentQrCode = {
   counterpartyUid: string;
   /** Optional, e.g. "Vietcombank", "MoMo". */
   label: string;
-  /** Text inside the QR; empty for an old image that could not be read. */
+  /**
+   * Text inside the QR. Empty for an old image that could not be read, and for a typed account
+   * that only can be copied (wallets, other banks).
+   */
   payload: string;
+  /** "typed": the user typed the account; its QR, if any, is made from it and changes with it. */
+  source: "scan" | "typed";
   /** Id in domain/banks.ts, or null (unknown bank, "other"). */
   bankId: string | null;
   accountNumber: string;

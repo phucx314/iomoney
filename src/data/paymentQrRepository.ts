@@ -1,10 +1,12 @@
 import { PaymentQrCode } from "../domain/types";
-import { parsePaymentQr } from "../domain/vietqr";
+import { cleanAccountNumber, isAccountNumber, parsePaymentQr, paymentAccountKey, typedQrPayload } from "../domain/vietqr";
 import { database } from "./database";
 
 /**
  * Payment QR codes of a person (VietQR, bank, wallets): 0..n per person, each with an optional
- * label. Only the text inside the QR is stored; the code is drawn again from it. Rows are keyed by
+ * label. Only the text inside the QR is stored; the code is drawn again from it. An account can
+ * also be typed (`source` "typed"): its payload is made from the bank and number, or stays empty
+ * when the account can only be copied (domain/vietqr.ts). Rows are keyed by
  * the person's uid, not id, so a restore from CSV (which recreates people with the same uids)
  * keeps them attached. Versions before 2.9 stored a screenshot instead: those rows have an
  * `image_uri` and no payload until they are read (convertPaymentQrImage), and are not in the CSV.
@@ -37,19 +39,23 @@ type DbQr = {
   account_number: string;
   account_name: string;
   decode_state: string;
+  source: string;
   sort_order: number;
   created_at: string;
   updated_at: string;
 };
 
 /** What is saved for a code: the QR's text and who it pays. */
-export type PaymentQrDraft = Pick<PaymentQrCode, "payload" | "bankId" | "accountNumber" | "accountName" | "label">;
+export type PaymentQrDraft = Pick<PaymentQrCode, "payload" | "bankId" | "accountNumber" | "accountName" | "label" | "source">;
 
 /** A code as it is written to backups. */
 export type PaymentQrRecord = PaymentQrDraft & Pick<PaymentQrCode, "uid" | "counterpartyUid" | "sortOrder" | "createdAt" | "updatedAt">;
 
-/** The same QR is already saved for this person. */
+/** The same QR or account is already saved for this person. */
 export class PaymentQrExistsError extends Error {}
+
+/** A scanned code is for an account that was typed before: it can take its place. */
+export class PaymentQrTypedExistsError extends Error {}
 
 function fromDb(row: DbQr): PaymentQrCode {
   return {
@@ -58,11 +64,12 @@ function fromDb(row: DbQr): PaymentQrCode {
     counterpartyUid: row.counterparty_uid,
     label: row.label,
     payload: row.payload,
+    source: row.source === "typed" ? "typed" : "scan",
     bankId: row.bank_id,
     accountNumber: row.account_number,
     accountName: row.account_name,
     imageUri: row.image_uri,
-    unreadable: !row.payload && row.decode_state === "failed",
+    unreadable: !row.payload && Boolean(row.image_uri) && row.decode_state === "failed",
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -80,41 +87,139 @@ export function makePaymentQrUid() {
   return `qr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Adds a QR code at the end of the person's list. The same QR twice is refused. */
-export async function addPaymentQrCode(counterpartyUid: string, draft: PaymentQrDraft) {
+/**
+ * What is stored for a code, or null when it holds nothing usable. A typed account is cleaned and
+ * its QR made here, so the two always agree; a scanned VietQR keeps the bank and account it pays.
+ */
+export function storedQrFields(draft: PaymentQrDraft): PaymentQrDraft | null {
+  const accountName = draft.accountName.trim();
+  const label = draft.label.trim();
+  if (draft.source === "typed") {
+    const accountNumber = cleanAccountNumber(draft.accountNumber);
+    if (!isAccountNumber(accountNumber)) return null;
+    return { source: "typed", payload: typedQrPayload(draft.bankId, accountNumber), bankId: draft.bankId, accountNumber, accountName, label };
+  }
   const payload = draft.payload.trim();
-  if (!payload) throw new Error("empty payload");
-  const db = await database();
-  const now = new Date().toISOString();
-  const same = await db.getFirstAsync<{ id: number }>(
-    "SELECT id FROM payment_qr_codes WHERE counterparty_uid = ? AND payload = ? AND deleted_at IS NULL",
-    [counterpartyUid, payload]
-  );
-  if (same) throw new PaymentQrExistsError("already saved");
+  if (!payload) return null;
+  return { source: "scan", payload, ...exactAccount(payload, draft), accountName, label };
+}
+
+/** The bank and account a scanned VietQR pays; other codes keep what the user chose. */
+function exactAccount(payload: string, item: Pick<PaymentQrDraft, "bankId" | "accountNumber">) {
+  const parsed = parsePaymentQr(payload);
+  if (parsed.kind !== "vietqr") return { bankId: item.bankId, accountNumber: item.accountNumber.trim() };
+  return { bankId: parsed.bankId ?? item.bankId, accountNumber: parsed.accountNumber };
+}
+
+/** The person's live codes with the same QR text or the same account. */
+async function sameCodesInside(db: Db, counterpartyUid: string, fields: PaymentQrDraft, exceptId = 0) {
+  const key = paymentAccountKey(fields);
+  const rows = await db.getAllAsync<DbQr>("SELECT * FROM payment_qr_codes WHERE counterparty_uid = ? AND deleted_at IS NULL AND id <> ? ORDER BY sort_order, id", [
+    counterpartyUid,
+    exceptId
+  ]);
+  return rows.map(fromDb).filter((row) => (fields.payload !== "" && row.payload === fields.payload) || (key !== "" && paymentAccountKey(row) === key));
+}
+
+/** True when the person already has this QR or account, in a row that is not one of `exceptUids`. */
+export async function hasSameCodeInside(db: Db, counterpartyUid: string, fields: PaymentQrDraft, exceptUids?: Set<string>) {
+  return (await sameCodesInside(db, counterpartyUid, fields)).some((row) => !exceptUids?.has(row.uid));
+}
+
+async function insertInside(db: Db, counterpartyUid: string, fields: PaymentQrDraft, order: number | null, now: string) {
   const last = await db.getFirstAsync<{ next: number | null }>(
     "SELECT MAX(sort_order) + 1 AS next FROM payment_qr_codes WHERE counterparty_uid = ? AND deleted_at IS NULL",
     [counterpartyUid]
   );
   const result = await db.runAsync(
     `INSERT INTO payment_qr_codes
-       (uid, counterparty_uid, label, image_uri, payload, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, NULL)`,
-    [makePaymentQrUid(), counterpartyUid, draft.label.trim(), payload, draft.bankId, draft.accountNumber.trim(), draft.accountName.trim(), last?.next ?? 0, now, now]
+       (uid, counterparty_uid, label, image_uri, payload, source, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+    [makePaymentQrUid(), counterpartyUid, fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, order ?? last?.next ?? 0, now, now]
   );
   return Number(result.lastInsertRowId);
 }
 
-/** Edits what is shown for a code. The QR itself (payload) never changes. */
-export async function updatePaymentQrCode(id: number, details: Omit<PaymentQrDraft, "payload">) {
+/**
+ * Adds a code or a typed account at the end of the person's list. The same QR or account twice is
+ * refused; PaymentQrTypedExistsError when a scan matches only typed accounts.
+ */
+export async function addPaymentQrCode(counterpartyUid: string, draft: PaymentQrDraft) {
+  const fields = storedQrFields(draft);
+  if (!fields) throw new Error("nothing to save");
   const db = await database();
-  await db.runAsync("UPDATE payment_qr_codes SET label = ?, bank_id = ?, account_number = ?, account_name = ?, updated_at = ? WHERE id = ?", [
-    details.label.trim(),
-    details.bankId,
-    details.accountNumber.trim(),
-    details.accountName.trim(),
-    new Date().toISOString(),
-    id
-  ]);
+  const now = new Date().toISOString();
+  let id = 0;
+  await db.withTransactionAsync(async () => {
+    const same = await sameCodesInside(db, counterpartyUid, fields);
+    if (same.length > 0) {
+      const onlyTyped = fields.source === "scan" && same.every((row) => row.source === "typed");
+      throw onlyTyped ? new PaymentQrTypedExistsError("typed before") : new PaymentQrExistsError("already saved");
+    }
+    id = await insertInside(db, counterpartyUid, fields, null, now);
+  });
+  return id;
+}
+
+/**
+ * A scanned code takes the place of the same account typed before (which goes to Trash). The label
+ * and holder name given to the typed one stay when the new code has none.
+ */
+export async function replaceTypedPaymentQr(counterpartyUid: string, draft: PaymentQrDraft) {
+  const fields = storedQrFields(draft);
+  if (!fields || fields.source !== "scan") throw new Error("not a scanned code");
+  const db = await database();
+  const now = new Date().toISOString();
+  let id = 0;
+  let replacedIds: number[] = [];
+  await db.withTransactionAsync(async () => {
+    const same = await sameCodesInside(db, counterpartyUid, fields);
+    if (same.some((row) => row.source !== "typed")) throw new PaymentQrExistsError("already saved");
+    replacedIds = same.map((row) => row.id);
+    for (const row of same) await db.runAsync("UPDATE payment_qr_codes SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, row.id]);
+    const kept = { ...fields, label: fields.label || same[0]?.label || "", accountName: fields.accountName || same[0]?.accountName || "" };
+    id = await insertInside(db, counterpartyUid, kept, same[0]?.sortOrder ?? null, now);
+  });
+  return { id, replacedIds };
+}
+
+/** Undo of replaceTypedPaymentQr: the typed accounts come back, the scanned code goes to Trash. */
+export async function undoReplaceTypedPaymentQr(replaced: { id: number; replacedIds: number[] }) {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("UPDATE payment_qr_codes SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, replaced.id]);
+    for (const id of replaced.replacedIds) await db.runAsync("UPDATE payment_qr_codes SET deleted_at = NULL, updated_at = ? WHERE id = ?", [now, id]);
+  });
+}
+
+/**
+ * Edits a code. A scanned QR never changes, nor the bank and account it pays; the QR of a typed
+ * account is made again from what is typed now.
+ */
+export async function updatePaymentQrCode(id: number, details: Omit<PaymentQrDraft, "payload" | "source">) {
+  const db = await database();
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<DbQr>("SELECT * FROM payment_qr_codes WHERE id = ?", [id]);
+    if (!row) throw new Error("code not found");
+    const saved = fromDb(row);
+    const draft = { ...details, payload: saved.payload, source: saved.source };
+    // An old picture has no payload yet: only its details change.
+    const fields = saved.source === "scan" && !saved.payload ? { ...draft, accountNumber: details.accountNumber.trim(), accountName: details.accountName.trim(), label: details.label.trim() } : storedQrFields(draft);
+    if (!fields) throw new Error("nothing to save");
+    // Codes that were already the same (a merge of two people) can still be edited.
+    const key = paymentAccountKey(fields);
+    if (key && key !== paymentAccountKey(saved) && (await sameCodesInside(db, saved.counterpartyUid, fields, id)).length > 0) throw new PaymentQrExistsError("already saved");
+    await db.runAsync("UPDATE payment_qr_codes SET label = ?, payload = ?, bank_id = ?, account_number = ?, account_name = ?, updated_at = ? WHERE id = ?", [
+      fields.label,
+      fields.payload,
+      fields.bankId,
+      fields.accountNumber,
+      fields.accountName,
+      new Date().toISOString(),
+      id
+    ]);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -130,10 +235,10 @@ export async function listUnreadPaymentQrImages() {
 }
 
 /** The image's QR was read: the payload takes its place (the label the user gave stays). */
-export async function convertPaymentQrImage(id: number, read: Omit<PaymentQrDraft, "label">) {
+export async function convertPaymentQrImage(id: number, read: Omit<PaymentQrDraft, "label" | "source">) {
   const db = await database();
   await db.runAsync(
-    "UPDATE payment_qr_codes SET payload = ?, bank_id = ?, account_number = ?, account_name = ?, image_uri = '', decode_state = '', updated_at = ? WHERE id = ? AND payload = ''",
+    "UPDATE payment_qr_codes SET payload = ?, bank_id = ?, account_number = ?, account_name = ?, image_uri = '', decode_state = '', updated_at = ? WHERE id = ? AND payload = '' AND image_uri <> ''",
     [read.payload, read.bankId, read.accountNumber, read.accountName, new Date().toISOString(), id]
   );
 }
@@ -156,17 +261,19 @@ export async function markPaymentQrImageUnreadable(id: number) {
 
 /** Codes for the CSV backup. Old images that could not be read have no payload and are left out. */
 export async function allPaymentQrForExport(): Promise<PaymentQrRecord[]> {
-  return (await listPaymentQrCodes()).filter((code) => code.payload);
+  return (await listPaymentQrCodes()).filter((code) => code.payload || code.source === "typed");
 }
 
 /**
- * The bank and account of a VietQR always come from the code itself, whatever a file says: a
- * copied account number must be the one the QR pays.
+ * A code read from a file. The bank and account of a VietQR always come from the code itself, and a
+ * typed account's QR from its bank and number, whatever the file says: a copied account number
+ * must be the one the QR pays. Null when there is nothing usable.
  */
-export function exactQrFields(item: Omit<PaymentQrDraft, "label">) {
-  const parsed = parsePaymentQr(item.payload);
-  if (parsed.kind !== "vietqr") return { bankId: item.bankId, accountNumber: item.accountNumber, accountName: item.accountName };
-  return { bankId: parsed.bankId ?? item.bankId, accountNumber: parsed.accountNumber, accountName: item.accountName || parsed.accountName };
+export function qrFieldsFromFile(item: PaymentQrDraft): PaymentQrDraft | null {
+  const fields = storedQrFields(item);
+  if (!fields || fields.source === "typed" || fields.accountName) return fields;
+  const parsed = parsePaymentQr(fields.payload);
+  return parsed.kind === "vietqr" ? { ...fields, accountName: parsed.accountName } : fields;
 }
 
 /** Codes from an imported CSV (people are matched by uid). */
@@ -179,21 +286,26 @@ export async function importPaymentQr(records: PaymentQrRecord[]) {
 
 /**
  * Writes codes from a backup, by uid. A code here with a newer change (an edit or a delete) stays
- * as it is, unless `replace` (restoring a whole backup).
+ * as it is, unless `replace` (restoring a whole backup). An account the person already has in
+ * another row, not from this file, is not added a second time.
  */
 export async function importPaymentQrInside(db: Db, records: PaymentQrRecord[], replace = false) {
+  const uids = new Set(records.map((item) => item.uid));
   for (const item of records) {
-    if (!item.uid || !item.counterpartyUid || !item.payload) continue;
-    const exact = exactQrFields(item);
+    const fields = item.uid && item.counterpartyUid ? qrFieldsFromFile(item) : null;
+    if (!fields) continue;
+    const here = await db.getFirstAsync<{ id: number }>("SELECT id FROM payment_qr_codes WHERE uid = ? AND deleted_at IS NULL", [item.uid]);
+    if (!here && (await hasSameCodeInside(db, item.counterpartyUid, fields, uids))) continue;
     await db.runAsync(
       `INSERT INTO payment_qr_codes
-         (uid, counterparty_uid, label, image_uri, payload, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, NULL)
+         (uid, counterparty_uid, label, image_uri, payload, source, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, NULL)
        ON CONFLICT(uid) DO UPDATE SET
          counterparty_uid = excluded.counterparty_uid,
          label = excluded.label,
          image_uri = '',
          payload = excluded.payload,
+         source = excluded.source,
          bank_id = excluded.bank_id,
          account_number = excluded.account_number,
          account_name = excluded.account_name,
@@ -201,7 +313,7 @@ export async function importPaymentQrInside(db: Db, records: PaymentQrRecord[], 
          updated_at = excluded.updated_at,
          deleted_at = NULL
        ${replace ? "" : "WHERE excluded.updated_at > payment_qr_codes.updated_at"}`,
-      [item.uid, item.counterpartyUid, item.label, item.payload, exact.bankId, exact.accountNumber, exact.accountName, item.sortOrder, item.createdAt, item.updatedAt]
+      [item.uid, item.counterpartyUid, fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, item.sortOrder, item.createdAt, item.updatedAt]
     );
   }
 }

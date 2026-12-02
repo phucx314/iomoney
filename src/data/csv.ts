@@ -18,10 +18,11 @@ const HEADER = [
  * Native CSV versions: 1 transactions only; 2 + categories; 3 + counterparties and debts;
  * 4 + debt payments; 5 = debt rework (debt kind / category / account, payment legacy flag,
  * transfer id); 6 + "amount not sure" flag on transactions and debts; 7 + a person's other
- * emails; 8 + payment QR codes (their text, bank and account). Older versions still import.
+ * emails; 8 + payment QR codes (their text, bank and account); 9 + accounts typed by hand (which may have no
+ * QR). Older versions still import.
  * Photos are not in the CSV.
  */
-const IOMONEY_SCHEMA_VERSION = "8";
+const IOMONEY_SCHEMA_VERSION = "9";
 
 /** True when a native CSV version string is `min` or newer ("6" >= 5). */
 const atLeast = (version: string, min: number) => Number(version) >= min;
@@ -124,7 +125,7 @@ const IOMONEY_V6_HEADER = [...IOMONEY_V5_HEADER, "transaction_amount_uncertain",
 
 const IOMONEY_V7_HEADER = [...IOMONEY_V6_HEADER, "counterparty_other_emails"];
 
-const IOMONEY_HEADER = [
+const IOMONEY_V8_HEADER = [
   ...IOMONEY_V7_HEADER,
   "payment_qr_uid",
   "payment_qr_counterparty_uid",
@@ -137,6 +138,8 @@ const IOMONEY_HEADER = [
   "payment_qr_created_at",
   "payment_qr_updated_at"
 ];
+
+const IOMONEY_HEADER = [...IOMONEY_V8_HEADER, "payment_qr_source"];
 
 const IOMONEY_COLUMN = IOMONEY_HEADER.reduce<Record<string, number>>((acc, name, index) => {
   acc[name] = index;
@@ -253,11 +256,12 @@ export function toMoneyLoverCsv(transactions: Transaction[]): string {
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
 }
 
-/** Which native CSV version a file is ("1".."8"), or null when it is not an IOMoney native CSV. */
+/** Which native CSV version a file is ("1".."9"), or null when it is not an IOMoney native CSV. */
 export function iomoneyCsvVersion(text: string): string | null {
   const firstLine = (parseCsv(text)[0] ?? []).map((cell) => cell.trim());
   const same = (header: string[]) => firstLine.length === header.length && header.every((name, index) => firstLine[index] === name);
-  if (same(IOMONEY_HEADER)) return "8";
+  if (same(IOMONEY_HEADER)) return "9";
+  if (same(IOMONEY_V8_HEADER)) return "8";
   if (same(IOMONEY_V7_HEADER)) return "7";
   if (same(IOMONEY_V6_HEADER)) return "6";
   if (same(IOMONEY_V5_HEADER)) return "5";
@@ -282,7 +286,8 @@ export function parseIOMoneyCsv(text: string): {
   if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
-  const validV8Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV9Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV8Header = header.length === IOMONEY_V8_HEADER.length && IOMONEY_V8_HEADER.every((name, index) => header[index] === name);
   const validV7Header = header.length === IOMONEY_V7_HEADER.length && IOMONEY_V7_HEADER.every((name, index) => header[index] === name);
   const validV6Header = header.length === IOMONEY_V6_HEADER.length && IOMONEY_V6_HEADER.every((name, index) => header[index] === name);
   const validV5Header = header.length === IOMONEY_V5_HEADER.length && IOMONEY_V5_HEADER.every((name, index) => header[index] === name);
@@ -290,7 +295,7 @@ export function parseIOMoneyCsv(text: string): {
   const validV3Header = header.length === IOMONEY_V3_HEADER.length && IOMONEY_V3_HEADER.every((name, index) => header[index] === name);
   const validV2Header = header.length === IOMONEY_V2_HEADER.length && IOMONEY_V2_HEADER.every((name, index) => header[index] === name);
   const validV1Header = header.length === IOMONEY_V1_HEADER.length && IOMONEY_V1_HEADER.every((name, index) => header[index] === name);
-  if (!validV8Header && !validV7Header && !validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
+  if (!validV9Header && !validV8Header && !validV7Header && !validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
     return {
       rows: [],
       categoryMetadata: [],
@@ -310,7 +315,9 @@ export function parseIOMoneyCsv(text: string): {
   const paymentQr: PaymentQrRecord[] = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV8Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "8") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    if (validV9Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "9") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    else if (validV8Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V8_HEADER.length && cells[0] === "8") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    else if (validV9Header) parseIOMoneyV4Row(cells, rowNo, "9", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV8Header) parseIOMoneyV4Row(cells, rowNo, "8", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV7Header) parseIOMoneyV4Row(cells, rowNo, "7", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV6Header) parseIOMoneyV4Row(cells, rowNo, "6", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
@@ -475,7 +482,8 @@ export function toIOMoneyCsv(
       code.accountName,
       String(code.sortOrder),
       code.createdAt,
-      code.updatedAt
+      code.updatedAt,
+      code.source
     ])
     // Every record row has as many cells as the header.
   ].map((row) => [...row, ...emptyCells(IOMONEY_HEADER.length - row.length)]);
@@ -561,7 +569,7 @@ function parseIOMoneyV3Row(
 function parseIOMoneyV4Row(
   cells: string[],
   rowNo: number,
-  version: "4" | "5" | "6" | "7" | "8",
+  version: "4" | "5" | "6" | "7" | "8" | "9",
   parsed: NativeCsvTransaction[],
   categoryMetadata: CategoryMetadata[],
   counterparties: Array<Omit<Counterparty, "id">>,
@@ -570,7 +578,7 @@ function parseIOMoneyV4Row(
   invalidRows: Array<{ row: number; reason: string }>
 ) {
   const expected =
-    version === "8" ? IOMONEY_HEADER.length : version === "7" ? IOMONEY_V7_HEADER.length : version === "6" ? IOMONEY_V6_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
+    version === "9" ? IOMONEY_HEADER.length : version === "8" ? IOMONEY_V8_HEADER.length : version === "7" ? IOMONEY_V7_HEADER.length : version === "6" ? IOMONEY_V6_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
   if (cells.length !== expected) {
     invalidRows.push({ row: rowNo, reason: `expected ${expected} columns, got ${cells.length}` });
     return;
@@ -625,7 +633,9 @@ function parseIOMoneyTransactionRow(
                 ? IOMONEY_V6_HEADER.length
                 : schemaVersion === "7"
                   ? IOMONEY_V7_HEADER.length
-                  : IOMONEY_HEADER.length;
+                  : schemaVersion === "8"
+                    ? IOMONEY_V8_HEADER.length
+                    : IOMONEY_HEADER.length;
   if (cells.length !== expectedLength) {
     invalidRows.push({ row: rowNo, reason: `expected ${expectedLength} columns, got ${cells.length}` });
     return;
@@ -840,8 +850,9 @@ function parseIOMoneyPaymentQrRow(cells: string[], rowNo: number, paymentQr: Pay
   const uid = cells[IOMONEY_COLUMN.payment_qr_uid];
   const counterpartyUid = cells[IOMONEY_COLUMN.payment_qr_counterparty_uid];
   const payload = cells[IOMONEY_COLUMN.payment_qr_payload];
-  if (!uid || !counterpartyUid || !payload) {
-    invalidRows.push({ row: rowNo, reason: "payment_qr_uid, payment_qr_counterparty_uid and payment_qr_payload are required" });
+  const source = cells[IOMONEY_COLUMN.payment_qr_source] === "typed" ? "typed" : "scan";
+  if (!uid || !counterpartyUid || !(source === "typed" ? cells[IOMONEY_COLUMN.payment_qr_account_number] : payload)) {
+    invalidRows.push({ row: rowNo, reason: "payment_qr_uid, payment_qr_counterparty_uid and payment_qr_payload (or a typed account number) are required" });
     return;
   }
   paymentQr.push({
@@ -849,6 +860,7 @@ function parseIOMoneyPaymentQrRow(cells: string[], rowNo: number, paymentQr: Pay
     counterpartyUid,
     label: cells[IOMONEY_COLUMN.payment_qr_label] || "",
     payload,
+    source,
     bankId: cells[IOMONEY_COLUMN.payment_qr_bank_id] || null,
     accountNumber: cells[IOMONEY_COLUMN.payment_qr_account_number] || "",
     accountName: cells[IOMONEY_COLUMN.payment_qr_account_name] || "",

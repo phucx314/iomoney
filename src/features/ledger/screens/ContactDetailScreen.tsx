@@ -52,7 +52,7 @@ type ContactDetailScreenProps = {
   onMerge: (from: Counterparty, into: Counterparty) => void;
   onOpenDebt: (debt: DebtSummary) => void;
   onNewDebt: (counterpartyId: number) => void;
-  onSaveQr: (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null) => Promise<SaveQrResult>;
+  onSaveQr: (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped?: boolean) => Promise<SaveQrResult>;
   onReadQrAgain: (code: PaymentQrCode) => Promise<boolean>;
   onMoveQr: (code: PaymentQrCode, step: -1 | 1) => void;
   onDeleteQr: (code: PaymentQrCode) => void;
@@ -235,7 +235,7 @@ export function ContactDetailScreen({
             codes={qrCodes}
             personName={label(person)}
             holderName={person.name}
-            onSave={(draft, code) => onSaveQr(person, draft, code)}
+            onSave={(draft, code, replaceTyped) => onSaveQr(person, draft, code, replaceTyped)}
             onReadAgain={onReadQrAgain}
             onMove={onMoveQr}
             onDelete={onDeleteQr}

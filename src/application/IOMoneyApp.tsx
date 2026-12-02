@@ -140,9 +140,14 @@ import {
   movePaymentQrCode,
   PaymentQrDraft,
   PaymentQrExistsError,
+  PaymentQrTypedExistsError,
+  replaceTypedPaymentQr,
   restorePaymentQrCode,
+  undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "../data/paymentQrRepository";
+import { hasPaymentQr } from "../domain/vietqr";
+import type { SaveQrResult } from "../features/ledger/components/PaymentQrSheet";
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
@@ -2031,15 +2036,25 @@ export function IOMoneyApp() {
     },
     closeContactPage: () => setTab(contactBackTab === "contact" ? "contacts" : contactBackTab),
     mergePerson,
-    /** Adds a code, or edits the details of a saved one. */
-    savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null): Promise<"ok" | "exists" | "error"> => {
+    /** Adds a code or typed account (a scan can take the place of a typed one), or edits a saved one. */
+    savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped = false): Promise<SaveQrResult> => {
       try {
         if (code) await updatePaymentQrCode(code.id, draft);
-        else await addPaymentQrCode(person.uid, draft);
+        else if (replaceTyped) {
+          const replaced = await replaceTypedPaymentQr(person.uid, draft);
+          setUndoToast({
+            id: Date.now(),
+            message: t("Replaced the typed account"),
+            onUndo: async () => {
+              await undoReplaceTypedPaymentQr(replaced);
+              await refreshPaymentQr();
+            }
+          });
+        } else await addPaymentQrCode(person.uid, draft);
         await refreshPaymentQr();
         return "ok";
       } catch (error) {
-        return error instanceof PaymentQrExistsError ? "exists" : "error";
+        return error instanceof PaymentQrTypedExistsError ? "typed" : error instanceof PaymentQrExistsError ? "exists" : "error";
       }
     },
     readPaymentQrAgain: async (code: PaymentQrCode) => {
@@ -2056,7 +2071,7 @@ export function IOMoneyApp() {
     },
     deletePaymentQr: (code: PaymentQrCode) =>
       requestConfirmation({
-        title: t("Delete this QR code?"),
+        title: hasPaymentQr(code) ? t("Delete this QR code?") : t("Delete this account?"),
         message: t("It is removed from this person. You can undo it."),
         confirmText: t("Delete"),
         confirmIcon: "trash",
@@ -2066,7 +2081,7 @@ export function IOMoneyApp() {
           await refreshPaymentQr();
           setUndoToast({
             id: Date.now(),
-            message: t("Deleted QR code"),
+            message: hasPaymentQr(code) ? t("Deleted QR code") : t("Deleted account"),
             onUndo: async () => {
               await restorePaymentQrCode(code.id);
               await refreshPaymentQr();

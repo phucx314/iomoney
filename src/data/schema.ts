@@ -199,6 +199,7 @@ export async function initDb() {
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "account_name", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "decode_state", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("payment_qr_codes", "source", "TEXT NOT NULL DEFAULT 'scan'");
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");

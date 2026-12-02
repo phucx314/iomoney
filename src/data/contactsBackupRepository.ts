@@ -6,7 +6,8 @@ import { t } from "../i18n";
 import { database } from "./database";
 import { listCounterparties } from "./debtRepository";
 import { recordUndoItemInside } from "./maintenanceRepository";
-import { exactQrFields, makePaymentQrUid } from "./paymentQrRepository";
+import type { PaymentQrDraft } from "./paymentQrRepository";
+import { hasSameCodeInside, makePaymentQrUid, qrFieldsFromFile } from "./paymentQrRepository";
 
 /**
  * Contacts backup: every person in the contact book with their photo and payment QR codes, in one
@@ -16,7 +17,8 @@ import { exactQrFields, makePaymentQrUid } from "./paymentQrRepository";
  */
 
 export const CONTACTS_BACKUP_FORMAT = "iomoney-contacts";
-export const CONTACTS_BACKUP_VERSION = 1;
+/** 2 + accounts typed by hand (`source`), which may have no QR. */
+export const CONTACTS_BACKUP_VERSION = 2;
 
 export type BackupImage = { mime: string; base64: string };
 
@@ -24,6 +26,7 @@ export type ContactsBackupQr = {
   uid: string;
   label: string;
   payload: string;
+  source: PaymentQrCode["source"];
   bankId: string | null;
   accountNumber: string;
   accountName: string;
@@ -82,11 +85,12 @@ export function toContactsBackup(
       updatedAt: person.updatedAt,
       avatar: images.avatars.get(person.id) ?? null,
       paymentQr: codes
-        .filter((code) => code.counterpartyUid === person.uid && (code.payload || images.qr.has(code.id)))
+        .filter((code) => code.counterpartyUid === person.uid && (code.payload || code.source === "typed" || images.qr.has(code.id)))
         .map((code) => ({
           uid: code.uid,
           label: code.label,
           payload: code.payload,
+          source: code.source,
           bankId: code.bankId,
           accountNumber: code.accountNumber,
           accountName: code.accountName,
@@ -113,16 +117,25 @@ function readImage(value: unknown): BackupImage | null {
 
 function readQr(value: unknown): ContactsBackupQr | null {
   const item = record(value);
+  const source = item.source === "typed" ? "typed" : "scan";
   const payload = text(item.payload);
-  const image = payload ? null : readImage(item.image);
-  if (!payload && !image) return null;
-  if (payload && parsePaymentQr(payload).kind === "damaged") return null;
+  if (source === "scan" && payload && parsePaymentQr(payload).kind === "damaged") return null;
+  const image = payload || source === "typed" ? null : readImage(item.image);
+  const details: PaymentQrDraft = {
+    payload,
+    source,
+    bankId: findBank(text(item.bankId))?.id ?? null,
+    accountNumber: text(item.accountNumber),
+    accountName: text(item.accountName),
+    label: text(item.label)
+  };
+  // An old picture has no payload to check against.
+  const fields = image ? details : qrFieldsFromFile(details);
+  if (!fields) return null;
   const now = new Date().toISOString();
   return {
     uid: text(item.uid) || makePaymentQrUid(),
-    label: text(item.label),
-    payload,
-    ...exactQrFields({ payload, bankId: findBank(text(item.bankId))?.id ?? null, accountNumber: text(item.accountNumber), accountName: text(item.accountName) }),
+    ...fields,
     sortOrder: Number(item.sortOrder) || 0,
     createdAt: text(item.createdAt) || now,
     updatedAt: text(item.updatedAt) || now,
@@ -327,12 +340,9 @@ async function importCodesInside(
   const last = await db.getFirstAsync<{ next: number | null }>("SELECT MAX(sort_order) + 1 AS next FROM payment_qr_codes WHERE counterparty_uid = ? AND deleted_at IS NULL", [personUid]);
   let order = last?.next ?? 0;
   for (const code of [...codes].sort((a, b) => a.sortOrder - b.sortOrder)) {
-    const imageUri = code.payload ? "" : images.get(code.uid) ?? "";
-    if (!code.payload && !imageUri) continue;
-    if (code.payload) {
-      const same = await db.getFirstAsync<{ id: number }>("SELECT id FROM payment_qr_codes WHERE counterparty_uid = ? AND payload = ? AND deleted_at IS NULL", [personUid, code.payload]);
-      if (same) continue;
-    }
+    const imageUri = code.image ? images.get(code.uid) ?? "" : "";
+    if (!code.payload && code.source !== "typed" && !imageUri) continue;
+    if (await hasSameCodeInside(db, personUid, code)) continue;
     const known = await db.getFirstAsync<{ id: number; deleted_at: string | null }>("SELECT id, deleted_at FROM payment_qr_codes WHERE uid = ?", [code.uid]);
     if (known && !known.deleted_at) continue;
     if (known) {
@@ -341,9 +351,9 @@ async function importCodesInside(
     } else {
       const result = await db.runAsync(
         `INSERT INTO payment_qr_codes
-           (uid, counterparty_uid, label, image_uri, payload, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [code.uid, personUid, code.label, imageUri, code.payload, code.bankId, code.accountNumber, code.accountName, order, code.createdAt, now]
+           (uid, counterparty_uid, label, image_uri, payload, source, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [code.uid, personUid, code.label, imageUri, code.payload, code.source, code.bankId, code.accountNumber, code.accountName, order, code.createdAt, now]
       );
       createdIds.push(Number(result.lastInsertRowId));
     }

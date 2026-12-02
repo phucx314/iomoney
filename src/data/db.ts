@@ -128,6 +128,8 @@ export {
   listUnreadPaymentQrImages,
   markPaymentQrImageUnreadable,
   movePaymentQrCode,
+  replaceTypedPaymentQr,
   restorePaymentQrCode,
+  undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "./paymentQrRepository";

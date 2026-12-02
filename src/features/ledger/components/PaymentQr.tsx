@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
-import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
+import { hasPaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
-import { PaymentQrSheet, SaveQrResult } from "./PaymentQrSheet";
+import { PaymentQrSheet, SaveQr } from "./PaymentQrSheet";
 import { QrCode } from "./QrCode";
 
 /** Codes shown before "show more": in a person's list, and when choosing an account to pay. */
@@ -19,12 +19,12 @@ const FIRST_ACCOUNTS = 5;
 
 /** "Techcombank", "MoMo", the label the user gave, or just "Payment QR". */
 export function paymentQrTitle(code: PaymentQrCode) {
-  return findBank(code.bankId)?.shortName || code.label || t("Payment QR");
+  return findBank(code.bankId)?.shortName || code.label || (hasPaymentQr(code) ? t("Payment QR") : t("Account"));
 }
 
 /**
- * A person's payment QR codes. Tapping one opens it full screen, big enough to scan from another
- * phone, with copy and share. With `onSave` etc. the list can also add, edit, reorder and delete
+ * A person's payment QR codes and typed accounts. Tapping a QR opens it full screen, big enough to
+ * scan from another phone, with copy and share; an account without one can be copied. With `onSave` etc. the list can also add, edit, reorder and delete
  * (contact page).
  */
 export function PaymentQrList({
@@ -40,7 +40,7 @@ export function PaymentQrList({
   personName: string;
   /** The plain contact name, see PaymentQrSheet. */
   holderName?: string;
-  onSave?: (draft: PaymentQrDraft, code: PaymentQrCode | null) => Promise<SaveQrResult>;
+  onSave?: SaveQr;
   /** Scan an old image again; false when it still cannot be read. */
   onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
   onMove?: (code: PaymentQrCode, step: -1 | 1) => void;
@@ -54,8 +54,8 @@ export function PaymentQrList({
   const [shown, setShown] = useState(FIRST_CODES);
   const manage = Boolean(onSave);
   // A new code goes to the end of the list: make sure it is seen.
-  const save = async (draft: PaymentQrDraft, code: PaymentQrCode | null): Promise<SaveQrResult> => {
-    const result = onSave ? await onSave(draft, code) : "error";
+  const save: SaveQr = async (draft, code, replaceTyped) => {
+    const result = onSave ? await onSave(draft, code, replaceTyped) : "error";
     if (result === "ok" && !code && codes.length >= FIRST_CODES) setShown(codes.length + 1);
     return result;
   };
@@ -63,8 +63,8 @@ export function PaymentQrList({
 
   return (
     <View>
-      <Text style={common.fieldLabel}>{t("Payment QR codes")}</Text>
-      {codes.length === 0 ? <Text style={[common.hint, styles.emptyHint]}>{manage ? t("Add their bank or MoMo QR to pay them back quickly.") : t("No payment QR yet.")}</Text> : null}
+      <Text style={common.fieldLabel}>{t("Accounts and payment QR")}</Text>
+      {codes.length === 0 ? <Text style={[common.hint, styles.emptyHint]}>{manage ? t("Add their bank account or QR to pay them back quickly.") : t("No account or QR yet.")}</Text> : null}
       <ShowMoreList
         items={codes}
         first={FIRST_CODES}
@@ -77,9 +77,21 @@ export function PaymentQrList({
           return (
             <View key={code.id} style={[common.rowsCardRow, !last && common.rowDivider]}>
               <View style={styles.itemTop}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t("Show QR: {{name}}", { name: paymentQrTitle(code) })} onPress={() => setOpenId(code.id)} style={styles.itemMain}>
+                <Pressable
+                  accessibilityRole={hasPaymentQr(code) ? "button" : undefined}
+                  accessibilityLabel={hasPaymentQr(code) ? t("Show QR: {{name}}", { name: paymentQrTitle(code) }) : undefined}
+                  disabled={!hasPaymentQr(code)}
+                  onPress={() => setOpenId(code.id)}
+                  style={styles.itemMain}
+                >
                   <View style={[styles.thumbFrame, bank ? { borderColor: bank.color } : null]}>
-                    {code.payload ? <QrCode value={code.payload} size={54} /> : <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />}
+                    {code.payload ? (
+                      <QrCode value={code.payload} size={54} />
+                    ) : code.imageUri ? (
+                      <Image source={{ uri: code.imageUri }} style={styles.thumb} resizeMode="contain" />
+                    ) : (
+                      <BankMark bankId={code.bankId} height={24} />
+                    )}
                   </View>
                   <View style={common.flex}>
                     <View style={styles.bankHead}>
@@ -98,7 +110,8 @@ export function PaymentQrList({
                         {code.label}
                       </Text>
                     ) : null}
-                    {!code.payload ? <Text style={common.rowMeta}>{code.unreadable ? t("Saved as a picture: add it again to copy the account.") : t("Saved as a picture.")}</Text> : null}
+                    {code.source === "typed" ? <Text style={common.rowMeta}>{code.payload ? t("Typed by hand.") : t("Typed by hand, no QR.")}</Text> : null}
+                    {code.imageUri && !code.payload ? <Text style={common.rowMeta}>{code.unreadable ? t("Saved as a picture: add it again to copy the account.") : t("Saved as a picture.")}</Text> : null}
                   </View>
                 </Pressable>
               </View>
@@ -107,8 +120,8 @@ export function PaymentQrList({
                 {manage ? (
                   <View style={styles.manage}>
                     {index > 0 ? <IconButton icon="chevron-up" size={15} label={t("Move up")} onPress={() => onMove?.(code, -1)} /> : null}
-                    {code.payload ? <IconButton icon="edit" size={15} label={t("Edit QR details")} onPress={() => setSheet({ code })} /> : null}
-                    <IconButton icon="trash" size={15} color={colors.danger} label={t("Delete QR code")} onPress={() => onDelete?.(code)} />
+                    {code.payload || code.source === "typed" ? <IconButton icon="edit" size={15} label={code.source === "typed" ? t("Edit account") : t("Edit QR details")} onPress={() => setSheet({ code })} /> : null}
+                    <IconButton icon="trash" size={15} color={colors.danger} label={hasPaymentQr(code) ? t("Delete QR code") : t("Delete account")} onPress={() => onDelete?.(code)} />
                   </View>
                 ) : null}
               </View>
@@ -116,7 +129,7 @@ export function PaymentQrList({
           );
         }}
       />
-      {manage ? <SecondaryButton icon="add" text={t("Add payment QR")} onPress={() => setSheet({ code: null })} style={styles.stackButton} /> : null}
+      {manage ? <SecondaryButton icon="add" text={t("Add account or QR")} onPress={() => setSheet({ code: null })} style={styles.stackButton} /> : null}
       <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
       {onSave ? <PaymentQrSheet visible={Boolean(sheet)} personName={personName} holderName={holderName ?? ""} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={save} /> : null}
     </View>
@@ -207,12 +220,16 @@ export function PaymentQrViewer({
             />
           </ScrollView>
         ) : null}
-        {code && !code.payload ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
+        {code?.imageUri && !code.payload ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
         {message ? <Text style={styles.viewerHint}>{message}</Text> : null}
         <View style={styles.viewerActions}>
           <Icon name="info" size={14} color={colors.muted} />
           <Text style={styles.viewerHint}>
-            {code && !code.payload ? t("This QR is an old picture. Add it again to copy its account number.") : t("Turn your screen brightness up if the scan fails.")}
+            {code && !code.payload
+              ? t("This QR is an old picture. Add it again to copy its account number.")
+              : code?.source === "typed"
+                ? t("Made from a typed account number: check the recipient's name before sending money.")
+                : t("Turn your screen brightness up if the scan fails.")}
           </Text>
         </View>
         {code && !code.payload && onReadAgain ? (
@@ -288,9 +305,11 @@ export function PayAccountSheet({ target, onClose }: { target: { personName: str
                       />
                     </View>
                   ) : null}
-                  <View style={common.flex}>
-                    <SecondaryButton icon="grid" text={t("Show QR")} onPress={() => setOpen(code)} />
-                  </View>
+                  {hasPaymentQr(code) ? (
+                    <View style={common.flex}>
+                      <SecondaryButton icon="grid" text={t("Show QR")} onPress={() => setOpen(code)} />
+                    </View>
+                  ) : null}
                 </View>
               </View>
             );

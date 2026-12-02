@@ -1,4 +1,4 @@
-import { bankByBin } from "./banks";
+import { bankByBin, findBank } from "./banks";
 
 /**
  * Reads what a payment QR says. VietQR (NAPAS) is EMVCo TLV text: two digits id, two digits
@@ -26,6 +26,9 @@ export type ParsedQr =
   | { kind: "damaged"; payload: string };
 
 const NAPAS_GUID = "A000000727";
+/** Transfer to an account (a card number would be QRIBFTTC, which is never made here). */
+const TO_ACCOUNT = "QRIBFTTA";
+const ACCOUNT_NUMBER = /^[0-9A-Za-z]{1,40}$/;
 
 type Tlv = Map<string, string>;
 
@@ -84,7 +87,7 @@ function parseEmv(payload: string): ParsedQr {
   const beneficiary = napas?.get("00") === NAPAS_GUID ? parseTlv(napas.get("01") ?? "") : null;
   const bin = beneficiary?.get("00") ?? "";
   const accountNumber = (beneficiary?.get("01") ?? "").trim();
-  if (!/^\d{6}$/.test(bin) || !/^[0-9A-Za-z]{1,40}$/.test(accountNumber)) return { kind: "other", payload, accountName };
+  if (!/^\d{6}$/.test(bin) || !ACCOUNT_NUMBER.test(accountNumber)) return { kind: "other", payload, accountName };
   const amount = Number(fields.get("54"));
   return {
     kind: "vietqr",
@@ -128,8 +131,73 @@ export function paymentQrDraft(code: ParsedQr) {
     bankId: code.kind === "other" ? null : code.bankId,
     accountNumber: code.kind === "other" ? "" : code.accountNumber,
     accountName: code.accountName,
-    label: code.kind === "vietqr" ? code.walletLabel : ""
+    label: code.kind === "vietqr" ? code.walletLabel : "",
+    source: "scan" as const
   };
+}
+
+// ---------------------------------------------------------------------------
+// Accounts typed by hand
+// ---------------------------------------------------------------------------
+
+/** An account number without the spaces, dots and dashes people write in it. Always text: zeros at the start count. */
+export function cleanAccountNumber(typed: string) {
+  return typed.normalize("NFKC").replace(/[\s.\-\u2010-\u2015\u2212\u200B-\u200D\u2060\uFEFF]/g, "");
+}
+
+/** What a VietQR can hold: letters and digits, 40 at most. `account` is already cleaned. */
+export function isAccountNumber(account: string) {
+  return ACCOUNT_NUMBER.test(account);
+}
+
+const tlv = (id: string, value: string) => id + String(value.length).padStart(2, "0") + value;
+
+/** A static VietQR for a bank account: no amount and no name inside. */
+export function buildVietQr(bin: string, account: string) {
+  if (!/^\d{6}$/.test(bin) || !ACCOUNT_NUMBER.test(account)) throw new Error("not a bank account");
+  const beneficiary = tlv("00", bin) + tlv("01", account);
+  const body =
+    tlv("00", "01") +
+    tlv("01", "11") +
+    tlv("38", tlv("00", NAPAS_GUID) + tlv("01", beneficiary) + tlv("02", TO_ACCOUNT)) +
+    tlv("53", "704") +
+    tlv("58", "VN") +
+    "6304";
+  return body + crc16(body);
+}
+
+/**
+ * The QR made for a typed account, or "" when it can only be copied: for a wallet a phone number is
+ * not known to be a valid transfer target, and for other banks the BIN is not known.
+ */
+export function typedQrPayload(bankId: string | null, account: string) {
+  const bank = findBank(bankId);
+  return bank?.kind === "bank" && bank.bin && isAccountNumber(account) ? buildVietQr(bank.bin, account) : "";
+}
+
+/** Something to show or scan: a QR, or an old picture of one. A copy-only account has neither. */
+export function hasPaymentQr(code: { payload: string; imageUri: string }) {
+  return Boolean(code.payload || code.imageUri);
+}
+
+/**
+ * The same key = the same account, typed or scanned. "" when there is no account number, or when
+ * the code asks for a fixed amount (it does not replace a code for any amount).
+ */
+export function paymentAccountKey(code: { payload: string; bankId: string | null; accountNumber: string; label: string }) {
+  const account = cleanAccountNumber(code.accountNumber).toUpperCase();
+  if (!account) return "";
+  const parsed = code.payload ? parsePaymentQr(code.payload) : null;
+  if (parsed?.kind === "vietqr" && parsed.amount) return "";
+  // Without a known bank, the label says which one it is.
+  const bank = parsed?.kind === "vietqr" ? parsed.bankId ?? `bin:${parsed.bin}` : code.bankId ?? `other:${code.label.trim().toLowerCase()}`;
+  return `${bank}|${account}`;
+}
+
+/** Groups of four so a number can be checked by eye; short numbers and plain names stay as they are. */
+export function groupAccountNumber(account: string) {
+  const compact = cleanAccountNumber(account);
+  return compact.length >= 7 && /\d/.test(compact) ? compact.replace(/(.{4})(?=.)/g, "$1 ") : compact;
 }
 
 /**
