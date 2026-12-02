@@ -37,6 +37,7 @@ import {
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { ContactsBackupCard } from "../components/ContactsBackupCard";
 import { formatNumber } from "../../../shared/format";
 import { t } from "../../../i18n";
 
@@ -228,7 +229,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
           />
           <Text style={[styles.status, status?.status === "error" && { color: colors.expense }]}>{statusText}</Text>
           <Text style={common.hint}>{t("Keeps the {{count}} newest backups. Only files this app created are ever removed.", { count: BACKUP_KEEP })}</Text>
-          <Text style={common.hint}>{t("Backup files include phone numbers. Keep them somewhere safe.")}</Text>
+          <Text style={common.hint}>{t("Backup files include phone numbers and bank accounts. Keep them somewhere safe.")}</Text>
           {/* Stacked: side by side, "Sao lưu ngay" was cut off on 360dp phones. */}
           <View style={[styles.actions, styles.actionStack]}>
             <PrimaryButton icon="save" text={t("Back up now")} onPress={backupNow} disabled={busy} style={styles.stackButton} />
@@ -257,6 +258,9 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
             </View>
           ))}
         </ListCard>
+
+        <SectionHeader title={t("Contacts backup")} subtitle={t("With photos and payment QR")} />
+        <ContactsBackupCard onChanged={onChanged} />
       </ScrollScreen>
 
       <BottomSheetModal visible={restoreOpen} title={preview ? t("Restore this backup?") : t("Restore")} onClose={() => setRestoreOpen(false)}>

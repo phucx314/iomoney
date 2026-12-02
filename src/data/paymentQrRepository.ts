@@ -1,4 +1,5 @@
 import { PaymentQrCode } from "../domain/types";
+import { parsePaymentQr } from "../domain/vietqr";
 import { database } from "./database";
 
 /**
@@ -152,6 +153,16 @@ export async function allPaymentQrForExport(): Promise<PaymentQrRecord[]> {
   return (await listPaymentQrCodes()).filter((code) => code.payload);
 }
 
+/**
+ * The bank and account of a VietQR always come from the code itself, whatever a file says: a
+ * copied account number must be the one the QR pays.
+ */
+export function exactQrFields(item: Omit<PaymentQrDraft, "label">) {
+  const parsed = parsePaymentQr(item.payload);
+  if (parsed.kind !== "vietqr") return { bankId: item.bankId, accountNumber: item.accountNumber, accountName: item.accountName };
+  return { bankId: parsed.bankId ?? item.bankId, accountNumber: parsed.accountNumber, accountName: item.accountName || parsed.accountName };
+}
+
 /** Codes from an imported CSV (people are matched by uid). */
 export async function importPaymentQr(records: PaymentQrRecord[]) {
   const db = await database();
@@ -167,6 +178,7 @@ export async function importPaymentQr(records: PaymentQrRecord[]) {
 export async function importPaymentQrInside(db: Db, records: PaymentQrRecord[], replace = false) {
   for (const item of records) {
     if (!item.uid || !item.counterpartyUid || !item.payload) continue;
+    const exact = exactQrFields(item);
     await db.runAsync(
       `INSERT INTO payment_qr_codes
          (uid, counterparty_uid, label, image_uri, payload, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
@@ -183,7 +195,7 @@ export async function importPaymentQrInside(db: Db, records: PaymentQrRecord[], 
          updated_at = excluded.updated_at,
          deleted_at = NULL
        ${replace ? "" : "WHERE excluded.updated_at > payment_qr_codes.updated_at"}`,
-      [item.uid, item.counterpartyUid, item.label, item.payload, item.bankId, item.accountNumber, item.accountName, item.sortOrder, item.createdAt, item.updatedAt]
+      [item.uid, item.counterpartyUid, item.label, item.payload, exact.bankId, exact.accountNumber, exact.accountName, item.sortOrder, item.createdAt, item.updatedAt]
     );
   }
 }
