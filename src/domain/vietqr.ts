@@ -113,3 +113,27 @@ export function rankPaymentQrs(payloads: string[]): ParsedQr[] {
   const order = { vietqr: 0, wallet: 1, other: 2, damaged: 3 } as const;
   return [...new Set(payloads.map((item) => item.trim()).filter(Boolean))].map(parsePaymentQr).sort((a, b) => order[a.kind] - order[b.kind]);
 }
+
+/** The only payment code among those found, or null when there is none or it is not clear which one. */
+export function singlePaymentQr(codes: ParsedQr[]) {
+  const payable = codes.filter((code) => code.kind === "vietqr" || code.kind === "wallet");
+  return payable.length === 1 ? payable[0] : null;
+}
+
+/** What a scanned code saves; null for a damaged code (never saved). */
+export function paymentQrDraft(code: ParsedQr) {
+  if (code.kind === "damaged") return null;
+  return {
+    payload: code.payload,
+    bankId: code.kind === "other" ? null : code.bankId,
+    accountNumber: code.kind === "other" ? "" : code.accountNumber,
+    accountName: code.accountName,
+    label: code.kind === "vietqr" ? code.walletLabel : ""
+  };
+}
+
+/** Fixed amount inside a saved code (a QR made for one payment), or null. */
+export function paymentQrAmount(payload: string) {
+  const parsed = parsePaymentQr(payload);
+  return parsed.kind === "vietqr" ? parsed.amount : null;
+}

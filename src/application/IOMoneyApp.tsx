@@ -5,13 +5,10 @@ import { StatusBar } from "expo-status-bar";
 import { ComponentType, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, BackHandler, Linking, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { parseIOMoneyCsv, parseMoneyLoverCsv, toIOMoneyCsv, toMoneyLoverCsv } from "../data/csv";
+import { parseIOMoneyCsv, parseMoneyLoverCsv, toMoneyLoverCsv } from "../data/csv";
+import { buildNativeCsv } from "../data/nativeBackup";
 import {
-  allCounterpartiesForExport,
-  allDebtPaymentsForExport,
-  allDebtsForExport,
   allTransactionsForExport,
-  allTransactionsForNativeExport,
   clearDebtData,
   clearTransactions,
   createDebt,
@@ -138,13 +135,16 @@ import {
 import {
   addPaymentQrCode,
   deletePaymentQrCode,
+  importPaymentQr,
   listPaymentQrCodes,
-  listPaymentQrImagesInUse,
   movePaymentQrCode,
-  setPaymentQrLabel
+  PaymentQrDraft,
+  PaymentQrExistsError,
+  restorePaymentQrCode,
+  updatePaymentQrCode
 } from "../data/paymentQrRepository";
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
-import { pickPaymentQrImage, prunePaymentQrImages } from "./paymentQr";
+import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -1568,6 +1568,7 @@ export function IOMoneyApp() {
         return;
       }
       await importNativeCounterparties(parsed.counterparties);
+      await importPaymentQr(parsed.paymentQr);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
@@ -1625,20 +1626,14 @@ export function IOMoneyApp() {
   const exportIOMoneyCsv = async () => {
     setBusy(true);
     try {
-      const rows = await allTransactionsForNativeExport();
-      const [exportCounterparties, exportDebts, exportDebtPayments] = await Promise.all([
-        allCounterpartiesForExport(),
-        allDebtsForExport(),
-        allDebtPaymentsForExport()
-      ]);
-      const csv = toIOMoneyCsv(rows, categoryMetadata, exportCounterparties, exportDebts, exportDebtPayments);
+      const { csv, recordCount } = await buildNativeCsv();
       const filename = `iomoney-native-${new Date().toISOString().slice(0, 10)}.csv`;
       const output = new File(Paths.document, filename);
       output.write(csv);
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(output.uri, { mimeType: "text/csv", dialogTitle: t("Export IOMoney CSV") });
       }
-      notify(t("Exported {{count}} native records to {{file}}.", { count: rows.length, file: filename }));
+      notify(t("Exported {{count}} native records to {{file}}.", { count: recordCount, file: filename }));
     } catch (error) {
       notify(error instanceof Error ? error.message : t("IOMoney export failed"));
     } finally {
@@ -1862,6 +1857,16 @@ export function IOMoneyApp() {
   useEffect(() => {
     if (ready) refreshPaymentQr().catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr]);
+  // Screenshots saved before 2.9 become real codes, a moment after start-up.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      convertOldPaymentQrImages()
+        .then((converted) => (converted > 0 ? refreshPaymentQr() : undefined))
+        .catch(() => undefined);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [ready, refreshPaymentQr]);
   // Stable arrays per sheet, so the memoized sheets only re-render when their own codes change.
   const personSheetUid = counterparties.find((item) => item.id === personSheetId)?.uid ?? null;
   const personSheetQr = useMemo(() => paymentQrCodes.filter((code) => code.counterpartyUid === personSheetUid), [paymentQrCodes, personSheetUid]);
@@ -2024,25 +2029,24 @@ export function IOMoneyApp() {
     },
     closeContactPage: () => setTab(contactBackTab === "contact" ? "contacts" : contactBackTab),
     mergePerson,
-    addPaymentQr: async (person: Counterparty, source: "library" | "camera") => {
+    /** Adds a code, or edits the details of a saved one. */
+    savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null): Promise<"ok" | "exists" | "error"> => {
       try {
-        const imageUri = await pickPaymentQrImage(source);
-        if (!imageUri) return;
-        await addPaymentQrCode(person.uid, imageUri);
+        if (code) await updatePaymentQrCode(code.id, draft);
+        else await addPaymentQrCode(person.uid, draft);
         await refreshPaymentQr();
-        notify(t("QR code added. Tap its label to name it."));
+        return "ok";
       } catch (error) {
-        notify(
-          error instanceof Error && error.message === "camera-denied"
-            ? t("Camera access is off. Allow it in the phone's Settings, or pick the QR from your photos.")
-            : t("Could not add the QR code.")
-        );
+        return error instanceof PaymentQrExistsError ? "exists" : "error";
       }
     },
-    renamePaymentQr: async (code: PaymentQrCode, label: string) => {
-      if (label.trim() === code.label) return;
-      await setPaymentQrLabel(code.id, label);
-      await refreshPaymentQr();
+    readPaymentQrAgain: async (code: PaymentQrCode) => {
+      const read = await readOldPaymentQrImage(code.id, code.imageUri).catch(() => false);
+      if (read) {
+        await refreshPaymentQr();
+        await tidyOldPaymentQrImages();
+      }
+      return read;
     },
     movePaymentQr: async (code: PaymentQrCode, step: -1 | 1) => {
       await movePaymentQrCode(code.id, step);
@@ -2051,14 +2055,21 @@ export function IOMoneyApp() {
     deletePaymentQr: (code: PaymentQrCode) =>
       requestConfirmation({
         title: t("Delete this QR code?"),
-        message: code.label ? t("{{label}} is removed from this person.", { label: code.label }) : t("The QR image is removed from this person."),
+        message: t("It is removed from this person. You can undo it."),
         confirmText: t("Delete"),
         confirmIcon: "trash",
         destructive: true,
         onConfirm: async () => {
           await deletePaymentQrCode(code.id);
           await refreshPaymentQr();
-          listPaymentQrImagesInUse().then(prunePaymentQrImages).catch(() => undefined);
+          setUndoToast({
+            id: Date.now(),
+            message: t("Deleted QR code"),
+            onUndo: async () => {
+              await restorePaymentQrCode(code.id);
+              await refreshPaymentQr();
+            }
+          });
         }
       }),
     closeReminder: () => setReminderPersonId(null),
@@ -2395,8 +2406,8 @@ export function IOMoneyApp() {
           onMerge={h.mergePerson}
           onOpenDebt={h.openDebtFromContact}
           onNewDebt={h.openDebtCreateForPerson}
-          onAddQr={h.addPaymentQr}
-          onRenameQr={h.renamePaymentQr}
+          onSaveQr={h.savePaymentQr}
+          onReadQrAgain={h.readPaymentQrAgain}
           onMoveQr={h.movePaymentQr}
           onDeleteQr={h.deletePaymentQr}
           scrollOffset={scrollOffsets.current.contact}

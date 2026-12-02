@@ -5,19 +5,21 @@ import { Counterparty, Debt, DebtPayment, Transaction } from "../domain/types";
 import { listCategoryMetadata } from "./categoryRepository";
 import { toIOMoneyCsv } from "./csv";
 import { allCounterpartiesForExport, allDebtPaymentsForExport, allDebtsForExport } from "./debtRepository";
+import { allPaymentQrForExport } from "./paymentQrRepository";
 import { allTransactionsForNativeExport } from "./transactionsRepository";
 import { t } from "../i18n";
 
 /** Everything in the database as one IOMoney native CSV (deleted rows included). */
 export async function buildNativeCsv() {
-  const [rows, categoryMetadata, counterparties, debts, debtPayments] = await Promise.all([
+  const [rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr] = await Promise.all([
     allTransactionsForNativeExport(),
     listCategoryMetadata(),
     allCounterpartiesForExport(),
     allDebtsForExport(),
-    allDebtPaymentsForExport()
+    allDebtPaymentsForExport(),
+    allPaymentQrForExport()
   ]);
-  return { csv: toIOMoneyCsv(rows, categoryMetadata, counterparties, debts, debtPayments), recordCount: rows.length };
+  return { csv: toIOMoneyCsv(rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr), recordCount: rows.length };
 }
 
 const MIGRATION_BACKUP_DIR = "migration-backups";
