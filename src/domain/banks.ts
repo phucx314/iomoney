@@ -6,8 +6,8 @@
  */
 export type Bank = {
   id: string;
-  /** NAPAS acquirer id inside a VietQR payload. */
-  bin: string;
+  /** NAPAS acquirer id inside a VietQR payload; null when none is published (picked by hand only). */
+  bin: string | null;
   shortName: string;
   name: string;
   kind: "bank" | "wallet";
@@ -39,11 +39,13 @@ export const BANKS: Bank[] = [
   { id: "timo", bin: "963388", shortName: "Timo", name: "Ngân hàng số Timo by BVBank", kind: "bank", color: "#6D2E8C", colorAlt: "#9B5BB5" },
   { id: "cake", bin: "546034", shortName: "Cake", name: "Ngân hàng số Cake by VPBank", kind: "bank", color: "#FF3D8B", colorAlt: "#8E2DE2" },
   { id: "momo", bin: "971025", shortName: "MoMo", name: "Ví điện tử MoMo", kind: "wallet", color: "#A50064", colorAlt: "#D82D8B" },
-  { id: "zalopay", bin: "971101", shortName: "ZaloPay", name: "Ví điện tử ZaloPay", kind: "wallet", color: "#0068FF", colorAlt: "#00CF6A" }
+  { id: "zalopay", bin: "971101", shortName: "ZaloPay", name: "Ví điện tử ZaloPay", kind: "wallet", color: "#0068FF", colorAlt: "#00CF6A" },
+  // Not in the public BIN list, and its codes carry no documented mark: never detected, only picked.
+  { id: "shopeepay", bin: null, shortName: "ShopeePay", name: "Ví điện tử ShopeePay", kind: "wallet", color: "#EE4D2D", colorAlt: "#FF9A3C" }
 ];
 
 const BY_ID = new Map(BANKS.map((bank) => [bank.id, bank]));
-const BY_BIN = new Map(BANKS.map((bank) => [bank.bin, bank]));
+const BY_BIN = new Map(BANKS.flatMap((bank) => (bank.bin ? [[bank.bin, bank] as const] : [])));
 
 export function findBank(id: string | null | undefined): Bank | null {
   return id ? BY_ID.get(id) ?? null : null;
