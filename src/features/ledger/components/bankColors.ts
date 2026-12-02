@@ -36,6 +36,11 @@ export function brandTextColor(color: string) {
   return reach(color, "#000000", WHITE, 4.5);
 }
 
+/** A card color that `ink` can be read on, changed only when it has to be. */
+export function readableUnder(color: string, ink: string) {
+  return reach(color, luminance(ink) > 0.4 ? "#000000" : WHITE, ink, 5.5);
+}
+
 /**
  * Card colors from a bank's brand color. Most brands take white text once slightly deepened;
  * bright ones (orange, yellow) would turn brown, so they keep their color and take dark text.

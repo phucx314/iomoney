@@ -166,7 +166,7 @@ export function SectionHeader({
     <View style={[styles.sectionHeader, first && styles.sectionHeaderFirst]}>
       <art.SectionOrnament size={20} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.sectionTitle} numberOfLines={1}>
+        <Text style={styles.sectionTitle} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}

@@ -4,7 +4,7 @@ import type { Bank } from "../../../domain/banks";
 import { t } from "../../../i18n";
 import { makeStyles, opaqueColor, useTheme } from "../../../theme";
 import { BankArt } from "./bankArt";
-import { brandCardColors } from "./bankColors";
+import { brandCardColors, readableUnder } from "./bankColors";
 import { BankPlate, plateLogo } from "./BankMark";
 import { QrCode } from "./QrCode";
 
@@ -31,6 +31,23 @@ function groupDigits(value: string) {
   return /^\d{7,}$/.test(compact) ? compact.replace(/(\d{4})(?=\d)/g, "$1 ") : value;
 }
 
+/** Colors of a bank's card; the theme's hero colors when the bank is not known. */
+export function useCardColors(bank: Bank | null | undefined) {
+  const { colors } = useTheme();
+  return useMemo(() => {
+    if (bank) return brandCardColors(bank.color, bank.colorAlt);
+    const start = readableUnder(opaqueColor(colors.heroStart, colors.background), colors.onHero);
+    return {
+      ink: colors.onHero,
+      start,
+      end: readableUnder(opaqueColor(colors.heroEnd, colors.background), colors.onHero),
+      alt: colors.onHero,
+      light: colors.onHero,
+      dark: "#000000"
+    };
+  }, [bank, colors]);
+}
+
 /**
  * A saved payment QR on a card in the bank's colors. Only plain views and SVG, so the ref can be
  * captured as an image. The code itself always sits black on white, with a white margin.
@@ -38,19 +55,7 @@ function groupDigits(value: string) {
 export const BankQrCard = memo(
   forwardRef<View, BankQrCardProps>(function BankQrCard({ bank, payload, accountNumber, accountName, label, size = DEFAULT_SIZE }, ref) {
     const styles = useStyles();
-    const { colors } = useTheme();
-    const brand = useMemo(() => {
-      if (bank) return brandCardColors(bank.color, bank.colorAlt);
-      const start = opaqueColor(colors.heroStart, colors.background);
-      return {
-        ink: colors.onHero,
-        start,
-        end: opaqueColor(colors.heroEnd, colors.background),
-        alt: colors.onHero,
-        light: colors.onHero,
-        dark: "#000000"
-      };
-    }, [bank, colors]);
+    const brand = useCardColors(bank);
 
     const thumbnail = size < THUMBNAIL_BELOW;
     const k = size / (thumbnail ? 112 : DEFAULT_SIZE);

@@ -163,6 +163,12 @@ export function AllCategoriesIcon({ size = 40 }: { size?: number }) {
   );
 }
 
+/** First letter of the last word ("Nguyễn Hoàng Minh" -> "M"); accents stay one letter, however they are stored. */
+function nameInitial(name: string) {
+  const words = name.normalize("NFC").match(/[\p{L}\p{N}]+/gu);
+  return words ? Array.from(words[words.length - 1])[0].toLocaleUpperCase("vi") : "";
+}
+
 /** Avatar-like icon for a debt counterparty, with a direction badge. */
 export function CounterpartyIcon({
   type,
@@ -183,7 +189,7 @@ export function CounterpartyIcon({
 }) {
   const styles = useStyles();
   const theme = useTheme();
-  const initial = name ? (name.trim().split(/s+/).pop() ?? "").charAt(0).toUpperCase() : "";
+  const initial = name ? nameInitial(name) : "";
   return (
     <View style={[styles.iconBox, { width: size, height: size, borderRadius: size / 2, backgroundColor: softTint(theme, color) }]}>
       {photoUri ? (

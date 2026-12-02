@@ -65,7 +65,6 @@ export const en: Record<string, string> = {
   "{{count}} records in this period_one": "{{count}} record in this period",
   "≈ {{count}} amounts not sure_one": "≈ {{count}} amount not sure",
   "{{count}} people_one": "{{count}} person",
-  "{{count}} settled debts are in the Debts tab._one": "{{count}} settled debt is in the Debts tab.",
   "Kept {{count}} old debts as before._one": "Kept {{count}} old debt as before.",
   "{{count}} old debts, {{total}} in total._one": "{{count}} old debt, {{total}} in total.",
   "Answer {{count}} old debts?_one": "Answer {{count}} old debt?",
@@ -97,5 +96,7 @@ export const en: Record<string, string> = {
   "Show {{count}} more debts_one": "Show {{count}} more debt",
   "Show {{count}} more people_one": "Show {{count}} more person",
   "Show {{count}} more contacts_one": "Show {{count}} more contact",
-  "{{count}} ticked contacts are further down._one": "{{count}} ticked contact is further down."
+  "{{count}} ticked contacts are further down._one": "{{count}} ticked contact is further down.",
+  "{{count}} accounts_one": "{{count}} account",
+  "Show {{count}} more phone numbers_one": "Show {{count}} more phone number"
 };

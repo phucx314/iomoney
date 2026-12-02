@@ -191,7 +191,7 @@ export function ActionOption({
               <Icon name={icon} size={19} color={tint} />
             </View>
           ) : null)}
-        <Text style={[styles.optionText, destructive && styles.optionTextDanger]} numberOfLines={1}>
+        <Text style={[styles.optionText, destructive && styles.optionTextDanger]} numberOfLines={2}>
           {text}
         </Text>
       </View>
