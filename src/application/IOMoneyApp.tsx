@@ -2301,6 +2301,7 @@ export function IOMoneyApp() {
           onAddDebtForPerson={h.openDebtCreateForPerson}
           onDuplicateDebt={h.duplicateDebt}
           counterparties={counterparties}
+          paymentQrCodes={paymentQrCodes}
           onOpenPerson={h.openPerson}
           onRemindPerson={h.openReminder}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}

@@ -2,7 +2,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
-import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary } from "../../../domain/types";
+import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
   AmountField,
@@ -31,6 +31,7 @@ import {
 import { approx, compactVnd, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { PayAccountSheet } from "../components/PaymentQr";
 import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
@@ -66,6 +67,8 @@ type DebtsScreenProps = {
   onDuplicateDebt: (debt: DebtSummary) => void;
   /** People (for photos, phone numbers and "Reminded ... ago"). */
   counterparties: Counterparty[];
+  /** Everyone's payment QR codes: copy an account number where I owe someone. */
+  paymentQrCodes: PaymentQrCode[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
   /** "Add to ledger" on a legacy payment (old payment saved without a ledger row). */
@@ -100,6 +103,7 @@ export function DebtsScreen({
   onAddDebtForPerson,
   onDuplicateDebt,
   counterparties,
+  paymentQrCodes,
   onOpenPerson,
   onRemindPerson,
   onAddLegacyToLedger,
@@ -150,6 +154,19 @@ export function DebtsScreen({
     }
     return map;
   }, [debts]);
+  // People I owe who have a saved account or QR: their ids, and their codes.
+  const payCodesByPerson = useMemo(() => {
+    const byUid = new Map<string, PaymentQrCode[]>();
+    for (const code of paymentQrCodes) byUid.set(code.counterpartyUid, [...(byUid.get(code.counterpartyUid) ?? []), code]);
+    const map = new Map<number, PaymentQrCode[]>();
+    for (const [personId, open] of openDebtsByPerson) {
+      const codes = byUid.get(peopleById.get(personId)?.uid ?? "");
+      if (codes && open.some((debt) => debt.direction === "i_owe_them")) map.set(personId, codes);
+    }
+    return map;
+  }, [openDebtsByPerson, paymentQrCodes, peopleById]);
+  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
+  const openPayAccount = useCallback((codes: PaymentQrCode[], personName: string) => setPayTarget({ codes, personName }), []);
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -362,9 +379,12 @@ export function DebtsScreen({
           onAddDebtForPerson={onAddDebtForPerson}
           onOpenPerson={onOpenPerson}
           onRemindPerson={onRemindPerson}
+          payCodesByPerson={payCodesByPerson}
+          onPayAccount={openPayAccount}
         />
       </ScrollView>
 
+      <PayAccountSheet target={payTarget} onClose={() => setPayTarget(null)} />
       <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
 
       <BottomSheetModal
@@ -408,6 +428,16 @@ export function DebtsScreen({
                 </Pressable>
                 <Text style={common.rowMeta}>{selectedPaymentDebt.direction === "they_owe_me" ? t("They owe you") : t("You owe them")}</Text>
               </View>
+              {selectedPaymentDebt.direction === "i_owe_them" && payCodesByPerson.has(selectedPaymentDebt.counterpartyId) ? (
+                <IconButton
+                  icon="copy"
+                  label={t("Copy account")}
+                  color={colors.accent}
+                  onPress={() =>
+                    openPayAccount(payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [], nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName))
+                  }
+                />
+              ) : null}
               {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (
                 <IconButton icon="bell" label={t("Remind {{name}}", { name: nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName) })} color={colors.accent} onPress={() => onRemindPerson(selectedPaymentDebt.counterpartyId)} />
               ) : null}
@@ -486,6 +516,8 @@ type DebtListProps = {
   onAddDebtForPerson: (counterpartyId: number) => void;
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
+  payCodesByPerson: Map<number, PaymentQrCode[]>;
+  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
 };
 
 /** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
@@ -512,7 +544,9 @@ const DebtList = memo(function DebtList({
   onQuickSettle,
   onAddDebtForPerson,
   onOpenPerson,
-  onRemindPerson
+  onRemindPerson,
+  payCodesByPerson,
+  onPayAccount
 }: DebtListProps) {
   // Opening the tab draws the rows on screen first and the rest right after, as a
   // low-priority render, so the tab switch is not held up by rows below the fold.
@@ -550,6 +584,8 @@ const DebtList = memo(function DebtList({
               allOpenDebts={openDebtsByPerson.get(group.debts[0].counterpartyId) ?? NO_DEBTS}
               onOpenPerson={onOpenPerson}
               onRemindPerson={onRemindPerson}
+              payCodes={payCodesByPerson.get(group.debts[0].counterpartyId)}
+              onPayAccount={onPayAccount}
               peopleById={peopleById}
               onToggleDebtHistory={onToggleDebtHistory}
               onOpenPaymentEdit={onOpenPaymentEdit}
@@ -692,6 +728,8 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   person,
   onOpenPerson,
   onRemindPerson,
+  payCodes,
+  onPayAccount,
   peopleById,
   displayName,
   remindable,
@@ -706,6 +744,9 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   allOpenDebts: DebtSummary[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
+  /** Their payment codes, when I owe them. */
+  payCodes?: PaymentQrCode[];
+  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
   peopleById: Map<number, Counterparty>;
   group: DebtCounterpartyGroup;
   last: boolean;
@@ -796,6 +837,15 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
                 color={netTone}
                 accessibilityLabel={t("Settle with {{name}}", { name: displayName })}
                 onPress={() => onQuickSettle(openDebts, displayName)}
+              />
+            ) : null}
+            {payCodes ? (
+              <ActionPill
+                icon={payCodes.some((code) => code.accountNumber) ? "copy" : "grid"}
+                text={payCodes.some((code) => code.accountNumber) ? t("Copy account") : t("Show QR")}
+                color={colors.accent}
+                accessibilityLabel={t("Account and QR of {{name}}", { name: displayName })}
+                onPress={() => onPayAccount(payCodes, displayName)}
               />
             ) : null}
             <ActionPill
