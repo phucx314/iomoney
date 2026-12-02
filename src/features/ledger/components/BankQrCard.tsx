@@ -66,7 +66,7 @@ function reach(color: string, toward: string, against: string, target: number) {
 function brandColors(color: string, colorAlt: string) {
   const [r, g, b] = rgb(color);
   const orange = r > 200 && b < 80 && g > 70;
-  const onDark = !orange && contrast(color, WHITE) >= 2.7;
+  const onDark = !orange && contrast(color, WHITE) >= 2.5;
   const ink = onDark ? WHITE : INK;
   const start = onDark ? reach(color, "#000000", WHITE, 5.5) : reach(color, WHITE, INK, 5.2);
   return {
@@ -125,8 +125,8 @@ export const BankQrCard = memo(
     const qr = Math.floor(panel - quiet * 2);
     const letters = bank ? monogram(bank.shortName) : "";
     const title = bank?.shortName ?? (label || t("Payment QR"));
-    // Named in the header already when the bank is unknown.
-    const subtitle = bank ? label : undefined;
+    // Already the title when the bank is unknown or has the same name.
+    const subtitle = bank && label !== bank.shortName ? label : undefined;
     const number = accountNumber ? groupDigits(accountNumber) : "";
 
     return (

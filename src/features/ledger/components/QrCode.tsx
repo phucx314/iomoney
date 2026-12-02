@@ -1,15 +1,16 @@
 import Svg, { Path, Rect } from "react-native-svg";
 
 /**
- * The only place that draws a QR code. STUB until react-native-qrcode-svg is installed: it draws
- * a dashed frame that can never be mistaken for (or scanned as) a real code. To switch, replace
- * the body with
+ * The only place BankQrCard draws a QR code. STUB until react-native-qrcode-svg is installed: it
+ * draws a dashed frame that can never be mistaken for (or scanned as) a real code. To switch,
+ * replace the body with
  *
- *   <QRCode value={value} size={size} color="#000000" backgroundColor="#FFFFFF" ecl="M" onError={onError} />
+ *   <QRCode value={value} size={size} ecl="M" onError={() => undefined} />
  *
- * The caller already leaves a white quiet zone around it.
+ * Without `onError` the library throws on an empty or too long value. No quietZone: the white
+ * panel around it is the quiet zone.
  */
-export function QrCode({ value, size }: { value: string; size: number; onError?: () => void }) {
+export function QrCode({ value, size }: { value: string; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel={value ? "QR" : undefined}>
       <Rect x={2} y={2} width={96} height={96} rx={8} fill="#FFFFFF" stroke="#B8BCC2" strokeWidth={1.5} strokeDasharray="5 4" />
