@@ -30,6 +30,7 @@ export function paymentQrTitle(code: PaymentQrCode) {
 export function PaymentQrList({
   codes,
   personName,
+  holderName,
   onSave,
   onReadAgain,
   onMove,
@@ -37,6 +38,8 @@ export function PaymentQrList({
 }: {
   codes: PaymentQrCode[];
   personName: string;
+  /** The plain contact name, see PaymentQrSheet. */
+  holderName?: string;
   onSave?: (draft: PaymentQrDraft, code: PaymentQrCode | null) => Promise<SaveQrResult>;
   /** Scan an old image again; false when it still cannot be read. */
   onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
@@ -115,7 +118,7 @@ export function PaymentQrList({
       />
       {manage ? <SecondaryButton icon="add" text={t("Add payment QR")} onPress={() => setSheet({ code: null })} style={styles.stackButton} /> : null}
       <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
-      {onSave ? <PaymentQrSheet visible={Boolean(sheet)} personName={personName} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {onSave ? <PaymentQrSheet visible={Boolean(sheet)} personName={personName} holderName={holderName ?? ""} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={save} /> : null}
     </View>
   );
 }

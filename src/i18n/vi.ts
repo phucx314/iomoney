@@ -1335,5 +1335,6 @@ export const vi: Record<string, string> = {
   "Show {{count}} more debts": "Xem thêm {{count}} khoản nợ",
   "Show {{count}} more people": "Xem thêm {{count}} người",
   "Show {{count}} more contacts": "Xem thêm {{count}} liên hệ",
-  "{{count}} ticked contacts are further down.": "{{count}} liên hệ đã chọn nằm ở phía dưới."
+  "{{count}} ticked contacts are further down.": "{{count}} liên hệ đã chọn nằm ở phía dưới.",
+  "Taken from your contacts, please check it.": "Lấy từ danh bạ, hãy kiểm tra lại."
 };

@@ -234,6 +234,7 @@ export function ContactDetailScreen({
             key={person.id}
             codes={qrCodes}
             personName={label(person)}
+            holderName={person.name}
             onSave={(draft, code) => onSaveQr(person, draft, code)}
             onReadAgain={onReadQrAgain}
             onMove={onMoveQr}

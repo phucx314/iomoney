@@ -132,6 +132,15 @@ export function paymentQrDraft(code: ParsedQr) {
   };
 }
 
+/**
+ * A new code whose QR names no account holder starts with the contact's name, for the user to
+ * check. A name found in the QR always wins.
+ */
+export function withHolderName<T extends { accountName: string }>(draft: T, contactName: string): T {
+  const name = contactName.trim();
+  return draft.accountName.trim() || !name ? draft : { ...draft, accountName: name };
+}
+
 /** Fixed amount inside a saved code (a QR made for one payment), or null. */
 export function paymentQrAmount(payload: string) {
   const parsed = parsePaymentQr(payload);

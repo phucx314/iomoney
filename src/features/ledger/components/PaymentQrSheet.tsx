@@ -6,7 +6,7 @@ import { pickQrFromPhotos, QrScannerUnavailableError } from "../../../applicatio
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { BANKS, findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
-import { ParsedQr, parsePaymentQr, paymentQrAmount, paymentQrDraft } from "../../../domain/vietqr";
+import { ParsedQr, parsePaymentQr, paymentQrAmount, paymentQrDraft, withHolderName } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, DetailRow, Field, IconButton, PrimaryButton, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
@@ -20,6 +20,8 @@ export type SaveQrResult = "ok" | "exists" | "error";
 type PaymentQrSheetProps = {
   visible: boolean;
   personName: string;
+  /** The contact's own name, offered as account holder when a new QR names none. */
+  holderName: string;
   /** A saved code to edit its details; null to add a new one. */
   code: PaymentQrCode | null;
   onClose: () => void;
@@ -35,10 +37,12 @@ const bankLabel = (id: string) => findBank(id)?.shortName ?? t("Other");
  * names its bank and account exactly, so those are not editable; other codes let the user choose
  * the bank or wallet. Nothing is saved when no code could be read.
  */
-export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: PaymentQrSheetProps) {
+export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave }: PaymentQrSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const [draft, setDraft] = useState<PaymentQrDraft | null>(null);
+  // The holder name that came from the contact, not from the QR.
+  const [prefilledHolder, setPrefilledHolder] = useState("");
   const [choices, setChoices] = useState<ParsedQr[]>([]);
   const [problem, setProblem] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -47,11 +51,20 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
   useEffect(() => {
     if (!visible) return;
     setDraft(code ? { payload: code.payload, bankId: code.bankId, accountNumber: code.accountNumber, accountName: code.accountName, label: code.label } : null);
+    setPrefilledHolder("");
     setChoices([]);
     setProblem("");
     setScanning(false);
     setBusy(false);
   }, [visible, code]);
+
+  const startDraft = (item: ParsedQr) => {
+    const read = paymentQrDraft(item);
+    if (!read) return;
+    const next = withHolderName(read, holderName);
+    setPrefilledHolder(next === read ? "" : next.accountName);
+    setDraft(next);
+  };
 
   const takeCodes = (codes: ParsedQr[]) => {
     const usable = codes.filter((item) => item.kind !== "damaged");
@@ -64,7 +77,7 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
       return;
     }
     setProblem("");
-    if (usable.length === 1) setDraft(paymentQrDraft(usable[0]));
+    if (usable.length === 1) startDraft(usable[0]);
     else setChoices(usable);
   };
 
@@ -128,7 +141,7 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
         <View style={styles.stack}>
           <Text style={common.hint}>{t("This picture has several QR codes. Choose the one to save.")}</Text>
           {choices.map((item) => (
-            <ActionOption key={item.payload} icon="card" text={describe(item)} onPress={() => setDraft(paymentQrDraft(item))} />
+            <ActionOption key={item.payload} icon="card" text={describe(item)} onPress={() => startDraft(item)} />
           ))}
         </View>
       ) : null}
@@ -157,7 +170,12 @@ export function PaymentQrSheet({ visible, personName, code, onClose, onSave }: P
             )}
           </View>
           {amount ? <Text style={common.hint}>{t("This QR asks for exactly {{amount}}: it may only work for one payment.", { amount: formatVnd(amount) })}</Text> : null}
-          <Field label={t("Account holder")} value={draft.accountName} onChangeText={(accountName) => setDraft({ ...draft, accountName })} />
+          <Field
+            label={t("Account holder")}
+            value={draft.accountName}
+            onChangeText={(accountName) => setDraft({ ...draft, accountName })}
+            hint={prefilledHolder && draft.accountName === prefilledHolder ? t("Taken from your contacts, please check it.") : undefined}
+          />
           <Field label={t("Label")} value={draft.label} onChangeText={(label) => setDraft({ ...draft, label })} placeholder={t("Optional, e.g. salary account")} />
         </View>
       ) : null}
