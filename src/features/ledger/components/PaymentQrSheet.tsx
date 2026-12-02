@@ -253,7 +253,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
               <QrCode value={typedPayload} size={184} radius={18} />
             </View>
           ) : (
-            <Text style={common.hint}>{t("No QR is made for wallets and other banks: this account can only be copied.")}</Text>
+            <Text style={common.hint}>{t("No QR is made for wallets, other banks and numbers over 19 characters: this account can only be copied.")}</Text>
           )}
         </View>
       ) : null}

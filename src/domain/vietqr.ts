@@ -28,6 +28,11 @@ export type ParsedQr =
 const NAPAS_GUID = "A000000727";
 /** Transfer to an account (a card number would be QRIBFTTC, which is never made here). */
 const TO_ACCOUNT = "QRIBFTTA";
+/**
+ * Longest typed account a QR is made for. Believed to be the NAPAS limit, but not confirmed in its
+ * specification; longer ones are copied instead. Scanned codes are not limited by it.
+ */
+const TYPED_QR_MAX = 19;
 const ACCOUNT_NUMBER = /^[0-9A-Za-z]{1,40}$/;
 
 type Tlv = Map<string, string>;
@@ -168,11 +173,11 @@ export function buildVietQr(bin: string, account: string) {
 
 /**
  * The QR made for a typed account, or "" when it can only be copied: for a wallet a phone number is
- * not known to be a valid transfer target, and for other banks the BIN is not known.
+ * not known to be a valid transfer target, and for other banks the BIN is not known. Nor is one made for a number that may be too long for bank apps.
  */
 export function typedQrPayload(bankId: string | null, account: string) {
   const bank = findBank(bankId);
-  return bank?.kind === "bank" && bank.bin && isAccountNumber(account) ? buildVietQr(bank.bin, account) : "";
+  return bank?.kind === "bank" && bank.bin && isAccountNumber(account) && account.length <= TYPED_QR_MAX ? buildVietQr(bank.bin, account) : "";
 }
 
 /** Something to show or scan: a QR, or an old picture of one. A copy-only account has neither. */

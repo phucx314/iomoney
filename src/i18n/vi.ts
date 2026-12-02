@@ -1348,7 +1348,7 @@ export const vi: Record<string, string> = {
   "Account number (not a card number)": "Số tài khoản (không phải số thẻ)",
   "Enter letters and digits only, 40 at most.": "Chỉ nhập chữ và số, tối đa 40 ký tự.",
   "IOMoney cannot check this with the bank. Before you send money, check the recipient's name in your banking app.": "IOMoney không kiểm tra được với ngân hàng. Trước khi chuyển tiền, hãy xem tên người nhận trong ứng dụng ngân hàng.",
-  "No QR is made for wallets and other banks: this account can only be copied.": "Không tạo mã QR cho ví và ngân hàng khác: tài khoản này chỉ sao chép được.",
+  "No QR is made for wallets, other banks and numbers over 19 characters: this account can only be copied.": "Không tạo mã QR cho ví, ngân hàng khác và số dài hơn 19 ký tự: tài khoản này chỉ sao chép được.",
   "Typed by hand.": "Nhập tay.",
   "Typed by hand, no QR.": "Nhập tay, không có QR.",
   "Made from a typed account number: check the recipient's name before sending money.": "Tạo từ số tài khoản nhập tay: hãy xem tên người nhận trước khi chuyển tiền.",
