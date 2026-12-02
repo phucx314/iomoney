@@ -90,5 +90,12 @@ export const en: Record<string, string> = {
   "Similar raw note exists {{count}} times._one": "Similar raw note exists {{count}} time.",
   "{{count}} pictures were too large or missing and were left out._one": "{{count}} picture was too large or missing and was left out.",
   "{{count}} contacts in this file_one": "{{count}} contact in this file",
-  "{{count}} already here: only what they lack is added, nothing is overwritten._one": "{{count}} already here: only what is missing is added, nothing is overwritten."
+  "{{count}} already here: only what they lack is added, nothing is overwritten._one": "{{count}} already here: only what is missing is added, nothing is overwritten.",
+  "Show {{count}} more emails_one": "Show {{count}} more email",
+  "Show {{count}} more QR codes_one": "Show {{count}} more QR code",
+  "Show {{count}} more accounts_one": "Show {{count}} more account",
+  "Show {{count}} more debts_one": "Show {{count}} more debt",
+  "Show {{count}} more people_one": "Show {{count}} more person",
+  "Show {{count}} more contacts_one": "Show {{count}} more contact",
+  "{{count}} ticked contacts are further down._one": "{{count}} ticked contact is further down."
 };

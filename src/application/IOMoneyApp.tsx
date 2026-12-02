@@ -108,7 +108,7 @@ import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScree
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
-import { ContactsScreen, ImportChoice } from "../features/ledger/screens/ContactsScreen";
+import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
 import { ContactDetailScreen } from "../features/ledger/screens/ContactDetailScreen";
 import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
 import {
@@ -303,6 +303,8 @@ export function IOMoneyApp() {
     contacts: 0,
     contact: 0
   });
+  // Kept with the scroll offset: people shown in Contacts ("show more").
+  const contactsShown = useRef(PEOPLE_BATCH);
   const themeController = useThemeController();
   // Re-renders the whole app when the language changes (Settings > Language).
   const { language } = useI18n();
@@ -2429,6 +2431,10 @@ export function IOMoneyApp() {
           onRefreshAll={refreshAllContacts}
           onClearContactData={requestClearContactData}
           notify={notify}
+          initialShown={contactsShown.current}
+          onShownChange={(count) => {
+            contactsShown.current = count;
+          }}
           scrollOffset={scrollOffsets.current.contacts}
           onScrollOffsetChange={(offset) => saveScrollOffset("contacts", offset)}
         />

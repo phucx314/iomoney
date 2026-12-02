@@ -18,6 +18,7 @@ import {
   SecondaryButton,
   SectionHeader,
   SelectButton,
+  ShowMoreList,
   useCommonStyles
 } from "../../../shared/components";
 import { formatVnd, formatVndMaybe } from "../../../shared/format";
@@ -26,6 +27,10 @@ import { ActionOption } from "../components/BulkActionsToolbar";
 import { PaymentQrList } from "../components/PaymentQr";
 import type { SaveQrResult } from "../components/PaymentQrSheet";
 import { remindedAgo } from "./ReminderSheet";
+
+/** Rows shown before "show more". */
+const FIRST_EMAILS = 3;
+const FIRST_DEBTS = 5;
 
 type ContactDetailScreenProps = {
   person: Counterparty | null;
@@ -206,20 +211,27 @@ export function ContactDetailScreen({
                 </View>
               ) : null}
               {emails.length === 0 ? <DetailRow label={t("Email")} value={t("None")} last /> : null}
-              {emails.map((email, index) => (
-                <Pressable key={email} style={[common.rowsCardRow, styles.contactRow, index < emails.length - 1 && common.rowDivider]} onPress={() => open_(`mailto:${email}`)} accessibilityLabel={t("Email {{address}}", { address: email })}>
-                  <View style={common.flex}>
-                    <Text style={common.fieldLabel}>{index === 0 ? t("Email") : t("Other emails")}</Text>
-                    <Text style={styles.value}>{email}</Text>
-                  </View>
-                </Pressable>
-              ))}
+              <ShowMoreList
+                key={person.id}
+                items={emails}
+                first={FIRST_EMAILS}
+                moreText={(count) => t("Show {{count}} more emails", { count })}
+                renderItem={(email, index, last) => (
+                  <Pressable key={email} style={[common.rowsCardRow, styles.contactRow, !last && common.rowDivider]} onPress={() => open_(`mailto:${email}`)} accessibilityLabel={t("Email {{address}}", { address: email })}>
+                    <View style={common.flex}>
+                      <Text style={common.fieldLabel}>{index === 0 ? t("Email") : t("Other emails")}</Text>
+                      <Text style={styles.value}>{email}</Text>
+                    </View>
+                  </Pressable>
+                )}
+              />
             </>
           )}
         </Card>
 
         <Card style={common.spaced}>
           <PaymentQrList
+            key={person.id}
             codes={qrCodes}
             personName={label(person)}
             onSave={(draft, code) => onSaveQr(person, draft, code)}
@@ -232,25 +244,31 @@ export function ContactDetailScreen({
         <SectionHeader title={t("Debts")} actionText={t("New debt")} actionIcon="add" onAction={() => onNewDebt(person.id)} />
         <Card style={common.rowsCard}>
           {open.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text> : null}
-          {open.map((debt, index) => {
-            const theyOwe = debt.direction === "they_owe_me";
-            return (
-              <Pressable key={debt.id} style={[common.rowsCardRow, styles.debtRow, index < open.length - 1 && common.rowDivider]} onPress={() => onOpenDebt(debt)}>
-                <View style={common.flex}>
-                  <Text style={common.rowTitle} numberOfLines={1}>
-                    {debt.note || categoryLabel(debt.category) || t("Debt")}
+          <ShowMoreList
+            key={person.id}
+            items={open}
+            first={FIRST_DEBTS}
+            moreText={(count) => t("Show {{count}} more debts", { count })}
+            renderItem={(debt, _index, last) => {
+              const theyOwe = debt.direction === "they_owe_me";
+              return (
+                <Pressable key={debt.id} style={[common.rowsCardRow, styles.debtRow, !last && common.rowDivider]} onPress={() => onOpenDebt(debt)}>
+                  <View style={common.flex}>
+                    <Text style={common.rowTitle} numberOfLines={1}>
+                      {debt.note || categoryLabel(debt.category) || t("Debt")}
+                    </Text>
+                    <Text style={common.rowMeta}>
+                      {debt.date} · {theyOwe ? t("Owes me") : t("I owe them")}
+                      {debt.dueDate ? ` · ${t("Due {{date}}", { date: debt.dueDate })}` : ""}
+                    </Text>
+                  </View>
+                  <Text style={[common.amountNeutral, { color: theyOwe ? colors.debtReceivable : colors.debtPayable }]}>
+                    {formatVndMaybe(debt.remainingAmount, debt.amountUncertain)}
                   </Text>
-                  <Text style={common.rowMeta}>
-                    {debt.date} · {theyOwe ? t("Owes me") : t("I owe them")}
-                    {debt.dueDate ? ` · ${t("Due {{date}}", { date: debt.dueDate })}` : ""}
-                  </Text>
-                </View>
-                <Text style={[common.amountNeutral, { color: theyOwe ? colors.debtReceivable : colors.debtPayable }]}>
-                  {formatVndMaybe(debt.remainingAmount, debt.amountUncertain)}
-                </Text>
-              </Pressable>
-            );
-          })}
+                </Pressable>
+              );
+            }}
+          />
           {(open.length > 0 && settledCount > 0) || canRemind(person.id, debts) ? (
             <View style={common.rowsCardFooter}>
               {open.length > 0 && settledCount > 0 ? <Text style={[common.hint, styles.settledHint]}>{t("{{count}} settled debts are in the Debts tab.", { count: settledCount })}</Text> : null}

@@ -1327,5 +1327,13 @@ export const vi: Record<string, string> = {
   "no phone": "không có số",
   "Backup files include phone numbers and bank accounts. Keep them somewhere safe.": "Tệp sao lưu có chứa số điện thoại và số tài khoản. Hãy cất ở nơi an toàn.",
   "Contacts backup": "Sao lưu danh bạ",
-  "With photos and payment QR": "Kèm ảnh và QR thanh toán"
+  "With photos and payment QR": "Kèm ảnh và QR thanh toán",
+  "Show less": "Thu gọn",
+  "Show {{count}} more emails": "Xem thêm {{count}} email",
+  "Show {{count}} more QR codes": "Xem thêm {{count}} mã QR",
+  "Show {{count}} more accounts": "Xem thêm {{count}} tài khoản",
+  "Show {{count}} more debts": "Xem thêm {{count}} khoản nợ",
+  "Show {{count}} more people": "Xem thêm {{count}} người",
+  "Show {{count}} more contacts": "Xem thêm {{count}} liên hệ",
+  "{{count}} ticked contacts are further down.": "{{count}} liên hệ đã chọn nằm ở phía dưới."
 };

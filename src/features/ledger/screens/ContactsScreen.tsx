@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import {
   ContactMatch,
@@ -31,11 +31,16 @@ import {
   SecondaryButton,
   SectionHeader,
   SelectionMark,
+  ShowMoreList,
   useCommonStyles,
   useFieldFocus
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { t, useI18n } from "../../../i18n";
+
+/** Rows drawn at once: hundreds of people or contacts in one go would lag. */
+export const PEOPLE_BATCH = 30;
+const IMPORT_BATCH = 100;
 
 /** One row of the bulk import: the contact, how it matches, and what to do with it. */
 export type ImportChoice = { contact: ContactSnapshot; targetId: number | null };
@@ -55,6 +60,9 @@ type ContactsScreenProps = {
   /** Adds a person by hand; returns the new id, or null when it failed. */
   onAddPerson: (details: { name: string; phone: string; email: string; note: string }) => Promise<number | null>;
   notify: (message: string) => void;
+  /** How many people were shown last time, so coming back from a person keeps the place. */
+  initialShown: number;
+  onShownChange: (count: number) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -72,6 +80,8 @@ export function ContactsScreen({
   onOpenPerson,
   onAddPerson,
   notify,
+  initialShown,
+  onShownChange,
   scrollOffset,
   onScrollOffsetChange
 }: ContactsScreenProps) {
@@ -85,10 +95,24 @@ export function ContactsScreen({
   const linkedCount = people.filter((person) => person.contactId).length;
   const { language } = useI18n();
   const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(initialShown);
+  const showPeople = (count: number) => {
+    setShown(count);
+    onShownChange(count);
+  };
   const [adding, setAdding] = useState(false);
   const [newPerson, setNewPerson] = useState({ name: "", phone: "", email: "", note: "" });
   const extras = useMemo(() => nameDisambiguators(people), [people]);
   // People A-Z with what they owe (net of what the user owes them), filtered by name / phone / email.
+  const debtsByPerson = useMemo(() => {
+    const groups = new Map<number, DebtSummary[]>();
+    for (const debt of debts) {
+      const group = groups.get(debt.counterpartyId);
+      if (group) group.push(debt);
+      else groups.set(debt.counterpartyId, [debt]);
+    }
+    return groups;
+  }, [debts]);
   const book = useMemo(() => {
     const needle = normalizeName(query);
     return people
@@ -100,9 +124,9 @@ export function ContactsScreen({
           person.phone.replace(/\D/g, "").includes(query.replace(/\D/g, "") || "\u0000") ||
           [person.email, ...(person.otherEmails ?? [])].some((email) => email.toLowerCase().includes(query.trim().toLowerCase()))
       )
-      .map((person) => ({ person, net: netOwedBy(debts.filter((debt) => debt.counterpartyId === person.id)).net }))
+      .map((person) => ({ person, net: netOwedBy(debtsByPerson.get(person.id) ?? []).net }))
       .sort((a, b) => a.person.name.localeCompare(b.person.name, language === "vi" ? "vi" : "en", { sensitivity: "base" }));
-  }, [people, debts, query, language]);
+  }, [people, debtsByPerson, query, language]);
   const loadImport = async () => {
     const contacts = await onLoadContacts();
     if (contacts) setImporting(contacts);
@@ -145,7 +169,14 @@ export function ContactsScreen({
     <View style={common.content}>
       <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
-        <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search name, phone or email")} />
+        <SearchBox
+          value={query}
+          onChangeText={(text) => {
+            setQuery(text);
+            showPeople(PEOPLE_BATCH);
+          }}
+          placeholder={t("Search name, phone or email")}
+        />
         <View style={[common.buttonRow, styles.bookActions]}>
           <View style={common.flex}>
             <SecondaryButton icon="add" text={t("Add contact")} onPress={() => setAdding((open) => !open)} />
@@ -177,26 +208,17 @@ export function ContactsScreen({
         <SectionHeader title={t("People")} subtitle={t("{{count}} people", { count: book.length })} />
         <Card style={common.rowsCard}>
           {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
-          {book.map(({ person, net }, index) => (
-            <Pressable key={person.id} style={[common.rowsCardRow, styles.personRow, index < book.length - 1 && common.rowDivider]} onPress={() => onOpenPerson(person.id)}>
-              <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
-              <View style={common.flex}>
-                <Text style={common.rowTitle} numberOfLines={2}>
-                  {personLabel(person, extras)}
-                </Text>
-                {person.phone || person.email ? (
-                  <Text style={common.rowMeta} numberOfLines={1}>
-                    {person.phone || person.email}
-                  </Text>
-                ) : null}
-              </View>
-              {net !== 0 ? (
-                <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
-                  {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
-                </Text>
-              ) : null}
-            </Pressable>
-          ))}
+          <ShowMoreList
+            items={book}
+            first={PEOPLE_BATCH}
+            step={PEOPLE_BATCH}
+            shown={shown}
+            onShownChange={showPeople}
+            moreText={(count) => t("Show {{count}} more people", { count })}
+            renderItem={({ person, net }, _index, last) => (
+              <PersonRow key={person.id} person={person} label={personLabel(person, extras)} net={net} last={last} onOpen={onOpenPerson} />
+            )}
+          />
         </Card>
 
         <SectionHeader title={t("Phone contacts")} />
@@ -262,9 +284,50 @@ export function ContactsScreen({
   );
 }
 
+/** Memoized, so typing in the search box or the message does not redraw every person. */
+const PersonRow = memo(function PersonRow({
+  person,
+  label,
+  net,
+  last,
+  onOpen
+}: {
+  person: Counterparty;
+  label: string;
+  net: number;
+  last: boolean;
+  onOpen: (counterpartyId: number) => void;
+}) {
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable style={[common.rowsCardRow, styles.personRow, !last && common.rowDivider]} onPress={() => onOpen(person.id)}>
+      <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
+      <View style={common.flex}>
+        <Text style={common.rowTitle} numberOfLines={2}>
+          {label}
+        </Text>
+        {person.phone || person.email ? (
+          <Text style={common.rowMeta} numberOfLines={1}>
+            {person.phone || person.email}
+          </Text>
+        ) : null}
+      </View>
+      {net !== 0 ? (
+        <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
+          {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+});
+
 /**
  * Address book with search and checkboxes. Sure matches start ticked; suggestions and new
- * people only when the user ticks them (no hundreds of people created by accident).
+ * people only when the user ticks them (no hundreds of people created by accident). Sure matches come
+ * first, so what starts ticked is on screen. Search, the ticks and the import cover every contact,
+ * drawn or not.
  */
 function ContactImportModal({
   contacts,
@@ -282,33 +345,50 @@ function ContactImportModal({
   onImport: (choices: ImportChoice[]) => void;
 }) {
   const common = useCommonStyles();
-  const styles = useStyles();
-  const { colors } = useTheme();
   const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(IMPORT_BATCH);
   const linked = useMemo(() => new Set(people.map((person) => person.contactId).filter(Boolean)), [people]);
-  const rows = useMemo(
-    () =>
-      contacts
-        .filter((contact) => !linked.has(contact.id))
-        .map((contact) => ({ contact, match: matchContact(contact, people) as ContactMatch })),
-    [contacts, people, linked]
-  );
+  const rows = useMemo(() => {
+    const all = contacts
+      .filter((contact) => !linked.has(contact.id))
+      .map((contact) => ({ contact, match: matchContact(contact, people) as ContactMatch }));
+    return [...all.filter((row) => row.match.status === "sure"), ...all.filter((row) => row.match.status !== "sure")];
+  }, [contacts, people, linked]);
   const [ticked, setTicked] = useState<Record<string, number | null | undefined>>(() =>
     Object.fromEntries(rows.filter((row) => row.match.status === "sure").map((row) => [row.contact.id, row.match.status === "sure" ? row.match.counterparty.id : null]))
   );
-  const visible = query.trim() ? rows.filter((row) => normalizeName(row.contact.name).includes(normalizeName(query))) : rows;
-  const debtCount = (id: number) => debts.filter((debt) => debt.counterpartyId === id).length;
+  const visible = useMemo(() => {
+    const needle = normalizeName(query);
+    return needle ? rows.filter((row) => normalizeName(row.contact.name).includes(needle)) : rows;
+  }, [rows, query]);
+  const debtCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const debt of debts) counts.set(debt.counterpartyId, (counts.get(debt.counterpartyId) ?? 0) + 1);
+    return counts;
+  }, [debts]);
   const extras = useMemo(() => nameDisambiguators(people), [people]);
-  const label = (person: Counterparty) => personLabel(person, extras);
+  const label = useCallback((person: Counterparty) => personLabel(person, extras), [extras]);
   const chosen = Object.entries(ticked).filter(([, target]) => target !== undefined);
 
-  const toggle = (contactId: string, defaultTarget: number | null) =>
-    setTicked((current) => {
-      const next = { ...current };
-      if (next[contactId] !== undefined) delete next[contactId];
-      else next[contactId] = defaultTarget;
-      return next;
+  const toggle = useCallback(
+    (contactId: string, defaultTarget: number | null) =>
+      setTicked((current) => {
+        const next = { ...current };
+        if (next[contactId] !== undefined) delete next[contactId];
+        else next[contactId] = defaultTarget;
+        return next;
+      }),
+    []
+  );
+  const choose = useCallback((contactId: string, target: number | null) => setTicked((current) => ({ ...current, [contactId]: target })), []);
+  const importTicked = () => {
+    const byId = new Map(contacts.map((contact) => [contact.id, contact]));
+    const choices = chosen.flatMap(([id, targetId]) => {
+      const contact = byId.get(id);
+      return contact ? [{ contact, targetId: targetId ?? null }] : [];
     });
+    onImport(choices);
+  };
 
   return (
     <PageModal
@@ -323,62 +403,116 @@ function ContactImportModal({
             icon="check"
             text={t("Import {{count}}", { count: chosen.length })}
             disabled={busy || chosen.length === 0}
-            onPress={() => onImport(chosen.map(([id, targetId]) => ({ contact: contacts.find((contact) => contact.id === id)!, targetId: targetId ?? null })))}
+            onPress={importTicked}
           />
         </>
       }
     >
-      <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search contacts")} />
+      <SearchBox
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text);
+          setShown(IMPORT_BATCH);
+        }}
+        placeholder={t("Search contacts")}
+      />
       <Card style={common.rowsCard}>
         {visible.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{t("No contacts to show.")}</Text> : null}
-        {visible.slice(0, 300).map(({ contact, match }, index, shown) => {
-          const target = ticked[contact.id];
-          const isTicked = target !== undefined;
-          // Same name but another phone: most likely someone else, so a new person unless the user picks.
-          const defaultTarget =
-            match.status === "sure" ? match.counterparty.id : match.status === "new" || (match.status === "suggest" && match.differentPhone) ? null : match.candidates[0].id;
-          const status =
-            match.status === "sure"
-              ? t("Matches {{name}} ({{count}} debts)", { name: label(match.counterparty), count: debtCount(match.counterparty.id) })
-              : match.status === "suggest" && match.differentPhone
-                ? t("Same name as {{name}}, other phone: added as a new person", { name: label(match.candidates[0]) })
-              : match.status === "suggest"
-                ? t("Maybe {{names}}?", { names: match.candidates.map(label).join(" / ") })
-                : match.status === "choose"
-                  ? t("Several people with this name: choose one")
-                  : t("New person");
-          return (
-            <View key={contact.id} style={[common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider]}>
-              <Pressable style={styles.rowMain} onPress={() => toggle(contact.id, defaultTarget)}>
-                <SelectionMark selected={isTicked} />
-                <View style={common.flex}>
-                  <Text style={common.rowTitle} numberOfLines={1}>
-                    {contact.name}
-                  </Text>
-                  <Text style={[common.rowMeta, match.status === "sure" && { color: colors.income }]} numberOfLines={2}>
-                    {status}
-                    {contact.phones[0] ? ` · ${contact.phones[0].number}` : ""}
-                  </Text>
-                </View>
-              </Pressable>
-              {isTicked && (match.status === "suggest" || match.status === "choose") ? (
-                <ChipGroup
-                  options={[...match.candidates.map((item) => item.id), -1]}
-                  value={target ?? -1}
-                  onChange={(id) => setTicked((current) => ({ ...current, [contact.id]: id === -1 ? null : id }))}
-                  label={(id) => {
-                    const candidate = match.candidates.find((item) => item.id === id);
-                    return id === -1 || !candidate ? t("New person") : label(candidate);
-                  }}
-                />
-              ) : null}
-            </View>
-          );
-        })}
+        <ShowMoreList
+          items={visible}
+          first={IMPORT_BATCH}
+          step={IMPORT_BATCH}
+          shown={shown}
+          onShownChange={setShown}
+          moreText={(count) => t("Show {{count}} more contacts", { count })}
+          note={(hidden) => {
+            const count = hidden.filter((row) => ticked[row.contact.id] !== undefined).length;
+            return count > 0 ? t("{{count}} ticked contacts are further down.", { count }) : "";
+          }}
+          renderItem={({ contact, match }, _index, last) => (
+            <ImportRow
+              key={contact.id}
+              contact={contact}
+              match={match}
+              target={ticked[contact.id]}
+              debtCount={match.status === "sure" ? debtCounts.get(match.counterparty.id) ?? 0 : 0}
+              label={label}
+              last={last}
+              onToggle={toggle}
+              onChoose={choose}
+            />
+          )}
+        />
       </Card>
     </PageModal>
   );
 }
+
+/** `target`: undefined = not ticked, null = a new person, else the person to link. */
+const ImportRow = memo(function ImportRow({
+  contact,
+  match,
+  target,
+  debtCount,
+  label,
+  last,
+  onToggle,
+  onChoose
+}: {
+  contact: ContactSnapshot;
+  match: ContactMatch;
+  target: number | null | undefined;
+  debtCount: number;
+  label: (person: Counterparty) => string;
+  last: boolean;
+  onToggle: (contactId: string, defaultTarget: number | null) => void;
+  onChoose: (contactId: string, target: number | null) => void;
+}) {
+  const common = useCommonStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const isTicked = target !== undefined;
+  // Same name but another phone: most likely someone else, so a new person unless the user picks.
+  const defaultTarget =
+    match.status === "sure" ? match.counterparty.id : match.status === "new" || (match.status === "suggest" && match.differentPhone) ? null : match.candidates[0].id;
+  const status =
+    match.status === "sure"
+      ? t("Matches {{name}} ({{count}} debts)", { name: label(match.counterparty), count: debtCount })
+      : match.status === "suggest" && match.differentPhone
+        ? t("Same name as {{name}}, other phone: added as a new person", { name: label(match.candidates[0]) })
+        : match.status === "suggest"
+          ? t("Maybe {{names}}?", { names: match.candidates.map(label).join(" / ") })
+          : match.status === "choose"
+            ? t("Several people with this name: choose one")
+            : t("New person");
+  return (
+    <View style={[common.rowsCardRow, styles.row, !last && common.rowDivider]}>
+      <Pressable style={styles.rowMain} onPress={() => onToggle(contact.id, defaultTarget)}>
+        <SelectionMark selected={isTicked} />
+        <View style={common.flex}>
+          <Text style={common.rowTitle} numberOfLines={1}>
+            {contact.name}
+          </Text>
+          <Text style={[common.rowMeta, match.status === "sure" && { color: colors.income }]} numberOfLines={2}>
+            {status}
+            {contact.phones[0] ? ` · ${contact.phones[0].number}` : ""}
+          </Text>
+        </View>
+      </Pressable>
+      {isTicked && (match.status === "suggest" || match.status === "choose") ? (
+        <ChipGroup
+          options={[...match.candidates.map((item) => item.id), -1]}
+          value={target ?? -1}
+          onChange={(id) => onChoose(contact.id, id === -1 ? null : id)}
+          label={(id) => {
+            const candidate = match.candidates.find((item) => item.id === id);
+            return id === -1 || !candidate ? t("New person") : label(candidate);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+});
 
 const useStyles = makeStyles((t) => ({
   bookActions: { marginTop: t.space.sm },
