@@ -138,6 +138,12 @@ export async function convertPaymentQrImage(id: number, read: Omit<PaymentQrDraf
   );
 }
 
+/** The image was found under another path (same file name). */
+export async function relinkPaymentQrImage(id: number, imageUri: string) {
+  const db = await database();
+  await db.runAsync("UPDATE payment_qr_codes SET image_uri = ? WHERE id = ? AND payload = ''", [imageUri, id]);
+}
+
 /** No single payment QR in the image: it is kept and shown as before. */
 export async function markPaymentQrImageUnreadable(id: number) {
   const db = await database();

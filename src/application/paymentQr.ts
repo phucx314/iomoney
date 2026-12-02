@@ -10,9 +10,11 @@ import {
   convertPaymentQrImage,
   listPaymentQrImagesInUse,
   listUnreadPaymentQrImages,
-  markPaymentQrImageUnreadable
+  markPaymentQrImageUnreadable,
+  relinkPaymentQrImage
 } from "../data/paymentQrRepository";
 import { ParsedQr, paymentQrDraft, rankPaymentQrs, singlePaymentQr } from "../domain/vietqr";
+import { fileBaseName, unusedFileNames } from "../shared/unusedFiles";
 
 /**
  * Payment QR codes: read from a photo (expo-camera's scanner, on the phone) or live with the
@@ -60,9 +62,25 @@ function dropCachedCopy(uri: string) {
   }
 }
 
+/**
+ * Where an old screenshot is now: its stored uri, or the file of that name in the screenshot
+ * folder (the stored path may be spelled differently or come from another install). Null when gone.
+ */
+function findOldImage(storedUri: string) {
+  try {
+    if (new File(storedUri).exists) return storedUri;
+  } catch {
+    // Not a path this phone understands: looked up by name below.
+  }
+  const name = fileBaseName(storedUri);
+  if (!name) return null;
+  const file = new File(new Directory(Paths.document, OLD_IMAGE_FOLDER), name);
+  return file.exists ? file.uri : null;
+}
+
 /** Reads an old screenshot into its row. False when it has no single readable payment code. */
 export async function readOldPaymentQrImage(id: number, imageUri: string): Promise<boolean> {
-  const code = singlePaymentQr(await readQrImage(imageUri));
+  const code = singlePaymentQr(await readQrImage(findOldImage(imageUri) ?? imageUri));
   const draft = code ? paymentQrDraft(code) : null;
   if (!draft) return false;
   await convertPaymentQrImage(id, { payload: draft.payload, bankId: draft.bankId, accountNumber: draft.accountNumber, accountName: draft.accountName });
@@ -71,16 +89,18 @@ export async function readOldPaymentQrImage(id: number, imageUri: string): Promi
 
 /**
  * Screenshots saved by versions before 2.9: each is read once. A read code replaces its image
- * (then deleted); one that cannot be read keeps its image. Nothing is marked when the phone cannot
- * scan at all, so it is tried again later. Returns how many were read.
+ * (then deleted); one that cannot be read keeps its image. A row is only marked unreadable after its
+ * image was really scanned: a missing file or a phone that cannot scan is tried again later. Returns how many were read.
  */
 export async function convertOldPaymentQrImages(): Promise<number> {
   const rows = await listUnreadPaymentQrImages();
   let converted = 0;
   for (const row of rows) {
     try {
-      if (!new File(row.image_uri).exists) await markPaymentQrImageUnreadable(row.id);
-      else if (await readOldPaymentQrImage(row.id, row.image_uri)) converted += 1;
+      const uri = findOldImage(row.image_uri);
+      if (!uri) continue;
+      if (uri !== row.image_uri) await relinkPaymentQrImage(row.id, uri);
+      if (await readOldPaymentQrImage(row.id, uri)) converted += 1;
       else await markPaymentQrImageUnreadable(row.id);
     } catch (error) {
       if (error instanceof QrScannerUnavailableError) return converted;
@@ -96,10 +116,11 @@ export async function tidyOldPaymentQrImages() {
   try {
     const folder = new Directory(Paths.document, OLD_IMAGE_FOLDER);
     if (!folder.exists) return;
-    const keep = new Set(await listPaymentQrImagesInUse());
-    for (const item of folder.list()) {
-      if (item instanceof File && item.name.startsWith("qr-") && !keep.has(item.uri)) item.delete();
-    }
+    // Throws (and nothing is deleted) when the list cannot be read.
+    const inUse = await listPaymentQrImagesInUse();
+    const files = folder.list().filter((item): item is File => item instanceof File);
+    const unused = new Set(unusedFileNames(files.map((item) => item.name), inUse, "qr-"));
+    for (const item of files) if (unused.has(item.name)) item.delete();
   } catch (error) {
     if (__DEV__) console.warn("[payment-qr] cleanup failed:", error instanceof Error ? error.message : error);
   }
