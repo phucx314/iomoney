@@ -34,7 +34,12 @@
       "package": "com.local.iomoney",
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION"
       ]
     },
     "web": {
@@ -100,6 +105,12 @@
               "updatePeriodMillis": 1800000
             }
           ]
+        }
+      ],
+      [
+        "./modules/gallery-saver/app.plugin",
+        {
+          "savePhotosPermission": "IOMoney saves the QR pictures you choose to your photo library. It never reads your photos."
         }
       ],
       "expo-background-task",

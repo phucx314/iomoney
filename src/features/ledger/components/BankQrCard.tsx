@@ -1,4 +1,4 @@
-import { forwardRef, memo, useMemo } from "react";
+import { forwardRef, memo, useMemo, useRef } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import type { Bank } from "../../../domain/banks";
 import { t } from "../../../i18n";
@@ -18,6 +18,10 @@ type BankQrCardProps = {
   label?: string;
   /** Card width. Under THUMBNAIL_BELOW only the bank and the QR are drawn. */
   size?: number;
+  /** Laid out, with its logo loaded: ready to be captured. */
+  onDrawn?: () => void;
+  /** The logo or the QR could not be drawn: must not be captured. */
+  onDrawFailed?: () => void;
 };
 
 const DEFAULT_SIZE = 320;
@@ -53,8 +57,9 @@ export function useCardColors(bank: Bank | null | undefined) {
  * captured as an image. The code itself always sits black on white, with a white margin.
  */
 export const BankQrCard = memo(
-  forwardRef<View, BankQrCardProps>(function BankQrCard({ bank, payload, accountNumber, accountName, label, size = DEFAULT_SIZE }, ref) {
+  forwardRef<View, BankQrCardProps>(function BankQrCard({ bank, payload, accountNumber, accountName, label, size = DEFAULT_SIZE, onDrawn, onDrawFailed }, ref) {
     const styles = useStyles();
+    const drawn = useRef({ layout: false, logo: false });
     const brand = useCardColors(bank);
 
     const thumbnail = size < THUMBNAIL_BELOW;
@@ -69,11 +74,17 @@ export const BankQrCard = memo(
     // A logo is the bank's name already.
     const named = Boolean(bank && plateLogo(bank.id, tile, plate));
     const number = accountNumber ? groupDigits(accountNumber) : "";
+    const mark = (part: "layout" | "logo") => {
+      if (drawn.current[part]) return;
+      drawn.current[part] = true;
+      if (drawn.current.layout && (drawn.current.logo || !named)) onDrawn?.();
+    };
 
     return (
       <View
         ref={ref}
         collapsable={false}
+        onLayout={onDrawn && (() => mark("layout"))}
         accessible
         accessibilityRole="image"
         accessibilityLabel={[title, subtitle, accountName, accountNumber].filter(Boolean).join(", ")}
@@ -84,7 +95,7 @@ export const BankQrCard = memo(
         </View>
 
         <View style={[styles.header, { minHeight: tile, gap: (thumbnail ? 5 : 12) * k, marginBottom: (thumbnail ? 6 : 16) * k }]}>
-          {bank ? <BankPlate bank={bank} height={tile} width={plate} /> : null}
+          {bank ? <BankPlate bank={bank} height={tile} width={plate} onLogo={onDrawn && ((loaded) => (loaded ? mark("logo") : onDrawFailed?.()))} /> : null}
           <View style={styles.titles}>
             {named ? null : (
               <Text allowFontScaling={false} numberOfLines={1} style={[styles.title, { color: brand.ink, fontSize: (thumbnail ? 9.6 : 20) * k, lineHeight: (thumbnail ? 15 : 29) * k }]}>
@@ -100,7 +111,7 @@ export const BankQrCard = memo(
         </View>
 
         <View style={[styles.panel, { width: panel, height: panel, borderRadius: (thumbnail ? 8 : 20) * k }]}>
-          <QrCode value={payload} size={panel} />
+          <QrCode value={payload} size={panel} onError={onDrawFailed} />
         </View>
 
         {!thumbnail && (accountName || number) ? (

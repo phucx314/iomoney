@@ -5,7 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import type { RefObject } from "react";
 import type { View } from "react-native";
-import { captureRef } from "react-native-view-shot";
+import { captureRef, releaseCapture } from "react-native-view-shot";
 import {
   convertPaymentQrImage,
   listPaymentQrImagesInUse,
@@ -136,9 +136,28 @@ export async function shareQrImage(imageUri: string, title: string) {
 /** Shares the QR card as it is drawn on screen, as a PNG. */
 export async function shareQrCard(card: RefObject<View | null>, title: string) {
   if (!(await Sharing.isAvailableAsync())) return false;
-  const uri = await captureRef(card, { format: "png", quality: 1, result: "tmpfile", fileName: "iomoney-qr" });
-  await Sharing.shareAsync(uri.startsWith("file://") ? uri : `file://${uri}`, { mimeType: "image/png", dialogTitle: title });
+  await Sharing.shareAsync(await captureQrCard(card), { mimeType: "image/png", dialogTitle: title });
   return true;
+}
+
+/** The QR card as a PNG in the cache. */
+export async function captureQrCard(card: RefObject<View | null>) {
+  const uri = await captureRef(card, { format: "png", quality: 1, result: "tmpfile", fileName: "iomoney-qr" });
+  return uri.startsWith("file://") ? uri : `file://${uri}`;
+}
+
+/** Deletes a picture made by captureQrCard. */
+export function dropQrCapture(uri: string) {
+  try {
+    releaseCapture(uri);
+  } catch {
+    // The system clears the cache anyway.
+  }
+}
+
+/** Where an old screenshot is now, even if its stored path is out of date. */
+export function oldQrImageUri(storedUri: string) {
+  return findOldImage(storedUri) ?? storedUri;
 }
 
 export function copyAccountNumber(accountNumber: string) {

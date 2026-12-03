@@ -1374,5 +1374,14 @@ export const vi: Record<string, string> = {
   "Move later": "Chuyển ra sau",
   "Merge {{from}} into {{into}}": "Gộp {{from}} vào {{into}}",
   "Merge {{name}} into whom?": "Gộp {{name}} vào ai?",
-  "Search name or phone": "Tìm tên hoặc số điện thoại"
+  "Search name or phone": "Tìm tên hoặc số điện thoại",
+  "Share": "Chia sẻ",
+  "Save image": "Lưu ảnh",
+  "Save QR image": "Lưu ảnh QR",
+  "Saving image...": "Đang lưu ảnh...",
+  "Saved to gallery": "Đã lưu vào thư viện ảnh",
+  "IOMoney needs your permission to save pictures on this phone. Tap again and allow it.": "IOMoney cần bạn cho phép lưu ảnh vào máy. Hãy bấm lại và đồng ý.",
+  "IOMoney is not allowed to save pictures. Allow it in the phone's Settings, or share the QR instead.": "IOMoney chưa được phép lưu ảnh. Hãy cho phép trong Cài đặt của máy, hoặc chia sẻ mã QR.",
+  "There is no room left on this phone. Free some space, then try again.": "Máy đã hết bộ nhớ. Hãy giải phóng bớt rồi thử lại.",
+  "Could not save the image. Try again, or share the QR instead.": "Không lưu được ảnh. Hãy thử lại, hoặc chia sẻ mã QR."
 };

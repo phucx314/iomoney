@@ -4,6 +4,8 @@ dist/
 build/
 web-build/
 android/
+# Our own native module (its build/ stays ignored above).
+!modules/gallery-saver/android/
 *.log
 coverage/
 

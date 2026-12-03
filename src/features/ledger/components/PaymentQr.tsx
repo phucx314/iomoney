@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Image, Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
 import { findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
@@ -14,6 +15,7 @@ import { BankQrCard } from "./BankQrCard";
 import { paymentQrLabel, paymentQrNote, paymentQrTitle, useCopied } from "./paymentQrInfo";
 import { PaymentQrSheet, SaveQr } from "./PaymentQrSheet";
 import { QrCode } from "./QrCode";
+import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
 
 /** Codes shown before "show more": in a person's list, and when choosing an account to pay. */
 const FIRST_CODES = 3;
@@ -176,8 +178,10 @@ export function PaymentQrViewer({
   const insets = useSafeAreaInsets();
   const { colors, space } = useTheme();
   const { width } = useWindowDimensions();
+  const common = useCommonStyles();
   const card = useRef<View>(null);
   const { copied, copy } = useCopied();
+  const image = useSaveQrImage(code);
   const [message, setMessage] = useState("");
 
   useEffect(() => setMessage(""), [code?.id]);
@@ -224,6 +228,10 @@ export function PaymentQrViewer({
         ) : null}
         {code?.imageUri && !code.payload ? <Image source={{ uri: code.imageUri }} style={styles.viewerImage} resizeMode="contain" /> : null}
         {message ? <Text style={styles.viewerHint}>{message}</Text> : null}
+        {image.problem ? <Text style={styles.viewerHint}>{galleryProblemText(image.problem)}</Text> : null}
+        {image.problem === "blocked" ? (
+          <SecondaryButton icon="settings" text={t("Open Settings")} style={styles.stackButton} onPress={() => void Linking.openSettings().catch(() => undefined)} />
+        ) : null}
         <View style={styles.viewerActions}>
           <Icon name="info" size={14} color={colors.muted} />
           <Text style={styles.viewerHint}>
@@ -245,7 +253,20 @@ export function PaymentQrViewer({
         {code?.accountNumber ? (
           <SecondaryButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} style={styles.stackButton} onPress={() => copy(code.accountNumber)} />
         ) : null}
-        {code ? <PrimaryButton icon="share" text={t("Share or save")} onPress={share} style={styles.stackButton} /> : null}
+        {code && canSaveToGallery ? (
+          <View style={common.buttonRow}>
+            <SecondaryButton icon="share" text={t("Share")} onPress={share} />
+            <PrimaryButton
+              icon={image.state === "saved" ? "check" : "download"}
+              text={image.state === "saving" ? t("Saving image...") : image.state === "saved" ? t("Saved to gallery") : t("Save image")}
+              disabled={image.state !== "idle"}
+              onPress={image.save}
+            />
+          </View>
+        ) : code ? (
+          <PrimaryButton icon="share" text={t("Share or save")} onPress={share} style={styles.stackButton} />
+        ) : null}
+        {image.host}
       </View>
     </Modal>
   );

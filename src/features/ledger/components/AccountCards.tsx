@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { canSaveToGallery } from "../../../application/gallery";
 import { findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
 import { groupAccountNumber, hasPaymentQr } from "../../../domain/vietqr";
@@ -12,6 +13,7 @@ import { BankMark, BankPlate, plateLogo } from "./BankMark";
 import { useCardColors } from "./BankQrCard";
 import { ActionOption } from "./BulkActionsToolbar";
 import { paymentQrLabel, paymentQrNote, paymentQrTitle, useCopied } from "./paymentQrInfo";
+import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
 
 /** Cards per page of the "see all" list. */
 const PAGE = 5;
@@ -281,6 +283,7 @@ export function AccountActionsSheet({
   const styles = useStyles();
   const { colors } = useTheme();
   const { copied, copy } = useCopied();
+  const image = useSaveQrImage(code);
   if (!code) return null;
   const at = codes.findIndex((item) => item.id === code.id);
   const number = groupAccountNumber(code.accountNumber);
@@ -303,6 +306,16 @@ export function AccountActionsSheet({
       </View>
       <View style={styles.options}>
         {hasPaymentQr(code) ? <ActionOption icon="qr" text={t("Show QR")} onPress={leave(onOpen)} /> : null}
+        {hasPaymentQr(code) && canSaveToGallery ? (
+          <ActionOption
+            icon={image.state === "saved" ? "check" : "download"}
+            text={image.state === "saving" ? t("Saving image...") : image.state === "saved" ? t("Saved to gallery") : t("Save QR image")}
+            disabled={image.state !== "idle"}
+            onPress={image.save}
+          />
+        ) : null}
+        {image.problem ? <Text style={common.hint}>{galleryProblemText(image.problem)}</Text> : null}
+        {image.problem === "blocked" ? <ActionOption icon="settings" text={t("Open Settings")} onPress={() => void Linking.openSettings().catch(() => undefined)} /> : null}
         {code.accountNumber ? <ActionOption icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} onPress={() => copy(code.accountNumber)} /> : null}
         {code.payload || code.source === "typed" ? <ActionOption icon="edit" text={code.source === "typed" ? t("Edit account") : t("Edit QR details")} onPress={leave(onEdit)} /> : null}
         {codes.length > 1 ? (
@@ -313,6 +326,7 @@ export function AccountActionsSheet({
         ) : null}
         <ActionOption icon="trash" text={hasPaymentQr(code) ? t("Delete QR code") : t("Delete account")} destructive iconColor={colors.danger} onPress={leave(onDelete)} />
       </View>
+      {image.host}
     </BottomSheetModal>
   );
 }

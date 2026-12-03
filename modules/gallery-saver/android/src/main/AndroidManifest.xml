@@ -1,0 +1,2 @@
+<!-- No permissions here: app.plugin.js sets the only one, for Android 9 and older. -->
+<manifest />

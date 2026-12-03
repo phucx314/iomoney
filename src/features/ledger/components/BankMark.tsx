@@ -22,14 +22,14 @@ export function plateLogo(bankId: string, height: number, width: number) {
 }
 
 /** White plate with the bank's logo, or its monogram on a square (with `mark`, as wide as a logo). Same on every theme. */
-export const BankPlate = memo(function BankPlate({ bank, height, width, mark }: { bank: Bank; height: number; width: number; mark?: boolean }) {
+export const BankPlate = memo(function BankPlate({ bank, height, width, mark, onLogo }: { bank: Bank; height: number; width: number; mark?: boolean; onLogo?: (loaded: boolean) => void }) {
   const styles = useStyles();
   const logo = plateLogo(bank.id, height, width);
   const letters = logo ? "" : monogram(bank.shortName);
   return (
     <View style={[styles.plate, mark && styles.bordered, { width: logo || mark ? width : height, height, borderRadius: height * 0.26 }]}>
       {logo ? (
-        <Image source={logo} style={{ width: width - padX(height) * 2, height: height - padY(height) * 2 }} resizeMode="contain" fadeDuration={0} />
+        <Image source={logo} style={{ width: width - padX(height) * 2, height: height - padY(height) * 2 }} resizeMode="contain" fadeDuration={0} onLoad={onLogo && (() => onLogo(true))} onError={onLogo && (() => onLogo(false))} />
       ) : (
         <Text allowFontScaling={false} style={[styles.letters, { color: brandTextColor(bank.color), fontSize: height * [0.54, 0.41, 0.35][letters.length - 1] }]}>
           {letters}
