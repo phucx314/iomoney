@@ -1,18 +1,26 @@
-import { memo, useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
 import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { currentMonthRange } from "../../../shared/date";
 import { monthLabel } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
-import { t } from "../../../i18n";
+import { i18n, t } from "../../../i18n";
 
 const FLOW_OPTIONS: TransactionFilter["flow"][] = ["all", "expense", "income"];
 const PERIOD_MODE_OPTIONS: PeriodFilter["mode"][] = ["month", "range"];
 const SORT_OPTIONS: TransactionFilter["sort"][] = ["dateDesc", "createdDesc", "updatedDesc", "amountDesc", "amountAsc"];
 /** The "All categories" row's key; not a category name anyone can type. */
 const ALL = "\u0000all";
+
+/** A category row's minimum height. */
+const CATEGORY_ROW = 52;
+/** At least this much of the sheet is above the category list (title, the other filters, the buttons). */
+const ABOVE_CATEGORIES = 400;
+/** The rows below the fold come after the sheet has slid in, this many per render. */
+const MORE_CATEGORIES_AFTER_MS = 350;
+const MORE_CATEGORIES = 12;
 
 type TransactionFilterSheetProps = {
   visible: boolean;
@@ -23,7 +31,8 @@ type TransactionFilterSheetProps = {
   onClose: () => void;
 };
 
-export function TransactionFilterSheet({
+/** Memoized: pass stable handlers, so typing in the Ledger's search box does not redraw it. */
+export const TransactionFilterSheet = memo(function TransactionFilterSheet({
   visible,
   filter,
   monthOptions,
@@ -34,7 +43,11 @@ export function TransactionFilterSheet({
   const styles = useStyles();
   const common = useCommonStyles();
   const [draftFilter, setDraftFilter] = useState<TransactionFilter>(filter);
-  const selectableCategories = sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all"));
+  const selectableCategories = useMemo(
+    () => sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all")),
+    // The language too: the order follows the shown labels.
+    [categoryOptions, i18n.language]
+  );
   const draftRangePeriod = draftFilter.period.mode === "range" ? draftFilter.period : null;
   const setDraftPeriod = (period: PeriodFilter) => setDraftFilter({ ...draftFilter, period });
   const resetFilters = () =>
@@ -135,23 +148,53 @@ export function TransactionFilterSheet({
       />
       <View style={common.field}>
         <Text style={common.fieldLabel}>{t("Categories")}</Text>
-        <View style={styles.panel}>
-          <CategoryOption category={ALL} label={t("All categories")} active={draftFilter.categories.length === 0} onPress={toggleDraftCategory} />
-          {selectableCategories.map((category) => (
-            <CategoryOption
-              key={category}
-              category={category}
-              label={categoryLabel(category)}
-              active={draftFilter.categories.includes(category)}
-              onPress={toggleDraftCategory}
-            />
-          ))}
-          {selectableCategories.length === 0 ? <Text style={styles.empty}>{t("No categories yet.")}</Text> : null}
-        </View>
+        <CategoryChecklist categories={selectableCategories} selected={draftFilter.categories} onToggle={toggleDraftCategory} />
       </View>
     </BottomSheetModal>
   );
-}
+});
+
+/**
+ * Memoized, so the other filters do not redraw it. Only the rows that fit on screen are drawn with
+ * the opening sheet; the rest follow in small steps once it has slid in.
+ */
+const CategoryChecklist = memo(function CategoryChecklist({
+  categories,
+  selected,
+  onToggle
+}: {
+  categories: string[];
+  selected: string[];
+  onToggle: (category: string) => void;
+}) {
+  const styles = useStyles();
+  const { height } = useWindowDimensions();
+  const [drawn, setDrawn] = useState(() => Math.max(6, Math.ceil((height * 0.9 - ABOVE_CATEGORIES) / CATEGORY_ROW)));
+  const [slidIn, setSlidIn] = useState(false);
+
+  useEffect(() => {
+    if (drawn >= categories.length) return;
+    const timer = setTimeout(
+      () =>
+        startTransition(() => {
+          setSlidIn(true);
+          setDrawn((count) => count + MORE_CATEGORIES);
+        }),
+      slidIn ? 16 : MORE_CATEGORIES_AFTER_MS
+    );
+    return () => clearTimeout(timer);
+  }, [categories.length, drawn, slidIn]);
+
+  return (
+    <View style={styles.panel}>
+      <CategoryOption category={ALL} label={t("All categories")} active={selected.length === 0} onPress={onToggle} />
+      {categories.slice(0, drawn).map((category) => (
+        <CategoryOption key={category} category={category} label={categoryLabel(category)} active={selected.includes(category)} onPress={onToggle} />
+      ))}
+      {categories.length === 0 ? <Text style={styles.empty}>{t("No categories yet.")}</Text> : null}
+    </View>
+  );
+});
 
 export function sortLabel(sort: TransactionFilter["sort"]) {
   if (sort === "createdDesc") return t("Created newest");

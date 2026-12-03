@@ -1,4 +1,4 @@
-import { SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SetStateAction, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { refreshWidgets } from "../../widgets";
 import {
   getCashflowTrend,
@@ -74,6 +74,13 @@ export function useLedgerData(notify: (message: string) => void) {
     ledgerLimit.current = LEDGER_PAGE_SIZE;
     setFilterState(next);
   }, []);
+  // What ledger reads use: always the newest filter, whichever render started the read.
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+  // Number of the newest ledger read; an older one that finishes late is dropped.
+  const ledgerRead = useRef(0);
+  // Category icons changed: the next rows replace the old ones even where no field differs.
+  const redrawRows = useRef(false);
   const [summary, setSummary] = useState<MonthlySummary | null>(null);
   const [fullCategorySummary, setFullCategorySummary] = useState<CategorySummary[]>([]);
   const [categoryDetailsSummary, setCategoryDetailsSummary] = useState<CategorySummary[]>([]);
@@ -92,9 +99,34 @@ export function useLedgerData(notify: (message: string) => void) {
   const monthOptions = useMemo(() => uniqueOptions(["all", ...months]), [months]);
   const categoryOptions = useMemo(() => uniqueOptions(["all", ...categories]), [categories]);
 
+  /** Reads the rows and totals of the current filter; null when a newer read has started since. */
+  const readLedger = useCallback(async () => {
+    const read = ++ledgerRead.current;
+    const [rows, totals] = await Promise.all([listTransactions(filterRef.current, ledgerLimit.current), getLedgerFilterSummary(filterRef.current)]);
+    return read === ledgerRead.current ? { rows, totals } : null;
+  }, []);
+
+  const showLedger = useCallback((ledger: { rows: Transaction[]; totals: LedgerFilterSummary }) => {
+    const redraw = redrawRows.current;
+    redrawRows.current = false;
+    // Rows whose fields did not change keep their old object (and a list nothing changed in
+    // keeps its old array): memoized rows and screens then skip the redraw after a save.
+    setTransactions((previous) => (redraw ? ledger.rows : reuseUnchanged(previous, ledger.rows)));
+    setLedgerSummary(ledger.totals);
+  }, []);
+
+  /**
+   * After a filter change: only the Ledger's own two queries (nothing else depends on the filter),
+   * drawn as an interruptible render so the app keeps answering taps meanwhile.
+   */
+  const refreshLedger = useCallback(async () => {
+    const ledger = await readLedger();
+    if (ledger) startTransition(() => showLedger(ledger));
+  }, [readLedger, showLedger]);
+
   const refresh = useCallback(async () => {
     const [
-      txs,
+      ledger,
       latest,
       allMonths,
       allCategories,
@@ -107,7 +139,6 @@ export function useLedgerData(notify: (message: string) => void) {
       categoryDetailCats,
       reportCats,
       trend,
-      filterSummary,
       budgets,
       accounts,
       rules,
@@ -115,7 +146,7 @@ export function useLedgerData(notify: (message: string) => void) {
       reminders,
       overview
     ] = await Promise.all([
-      listTransactions(filter, ledgerLimit.current),
+      readLedger(),
       listTransactionsForPeriod(dashboardPeriod, 8),
       listMonths(),
       listCategories(),
@@ -128,7 +159,6 @@ export function useLedgerData(notify: (message: string) => void) {
       getFullCategorySummaryForPeriod(categoryPeriod),
       getFullCategorySummaryForPeriod({ mode: "month", month: "all" }),
       getCashflowTrend(null),
-      getLedgerFilterSummary(filter),
       listBudgetStatuses(dashboardPeriod.mode === "month" && dashboardPeriod.month !== "all" ? dashboardPeriod.month : undefined),
       listAccountBalances(),
       listRecurringRules(),
@@ -139,9 +169,8 @@ export function useLedgerData(notify: (message: string) => void) {
     const metaKey = JSON.stringify(meta);
     const iconsChanged = metaKey !== lastCategoryMeta.current;
     lastCategoryMeta.current = metaKey;
-    // Rows whose fields did not change keep their old object (and a list nothing changed in
-    // keeps its old array): memoized rows and screens then skip the redraw after a save.
-    setTransactions((previous) => (iconsChanged ? txs : reuseUnchanged(previous, txs)));
+    if (iconsChanged) redrawRows.current = true;
+    if (ledger) showLedger(ledger);
     setRecent((previous) => (iconsChanged ? latest : reuseUnchanged(previous, latest)));
     setMonths(allMonths);
     setCategories(allCategories);
@@ -155,7 +184,6 @@ export function useLedgerData(notify: (message: string) => void) {
     setCategoryDetailsSummary(categoryDetailCats);
     setReportCategorySummary(reportCats);
     setCashflowTrend(trend);
-    setLedgerSummary(filterSummary);
     setBudgetStatuses(budgets);
     setAccountBalances(accounts);
     setRecurringRules(rules);
@@ -164,13 +192,18 @@ export function useLedgerData(notify: (message: string) => void) {
     setReportOverview(overview);
     // Home-screen widgets show this month's numbers: redraw them after every data change.
     refreshWidgets();
-  }, [categoryPeriod, dashboardPeriod, filter]);
+    // `filter` is read through filterRef; it stays here so that effects which run on a new
+    // `refresh` (the daily recurring check) still run when the filter changes.
+  }, [categoryPeriod, dashboardPeriod, filter, readLedger, showLedger]);
 
   /** Reads the next page of the current filter's rows (the list calls it near the end). */
   const loadMoreTransactions = useCallback(async () => {
     ledgerLimit.current += LEDGER_PAGE_SIZE;
+    const read = ledgerRead.current;
     try {
       const rows = await listTransactions(filter, ledgerLimit.current);
+      // A newer read (another filter, a save) has its own rows.
+      if (read !== ledgerRead.current) return;
       setTransactions((previous) => reuseUnchanged(previous, rows));
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Cannot load more transactions"));
@@ -188,9 +221,19 @@ export function useLedgerData(notify: (message: string) => void) {
       });
   }, [notify]);
 
+  // Everything on start and when a period changes; only the Ledger when just its filter changed.
+  const refreshedPeriods = useRef<{ dashboard: PeriodFilter; category: PeriodFilter } | null>(null);
   useEffect(() => {
-    if (ready) refresh().catch((error) => notify(error instanceof Error ? error.message : t("Refresh failed")));
-  }, [notify, ready, refresh]);
+    if (!ready) return;
+    const last = refreshedPeriods.current;
+    const filterOnly = last !== null && last.dashboard === dashboardPeriod && last.category === categoryPeriod;
+    refreshedPeriods.current = { dashboard: dashboardPeriod, category: categoryPeriod };
+    (filterOnly ? refreshLedger() : refresh()).catch((error) => {
+      // Not loaded: the next change tries everything again.
+      refreshedPeriods.current = null;
+      notify(error instanceof Error ? error.message : t("Refresh failed"));
+    });
+  }, [categoryPeriod, dashboardPeriod, notify, ready, refresh, refreshLedger]);
 
   return {
     ready,

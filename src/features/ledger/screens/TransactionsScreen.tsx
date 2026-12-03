@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
 import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { useStableCallback } from "../../../shared/stableHandlers";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
@@ -117,6 +118,15 @@ export function TransactionsScreen({
     setFilter({ query: "", scope: "all", flow: "all", period: { mode: "month", month: "all" }, categories: [], sort: "dateDesc", uncertainOnly: false });
   };
 
+  // Stable, so typing in the search box does not redraw the (memoized) sheet and scope switch.
+  const openFilters = useCallback(() => setFiltersOpen(true), []);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const applyFilters = useStableCallback((nextFilter: TransactionFilter) => {
+    setFilter({ ...nextFilter, query: searchText });
+    setFiltersOpen(false);
+  });
+  const changeScope = useStableCallback((scope: TransactionFilter["scope"]) => setFilter({ ...filter, scope }));
+
   useEffect(() => {
     setSearchText(filter.query);
   }, [filter.query]);
@@ -151,8 +161,8 @@ export function TransactionsScreen({
     <View style={common.content}>
       <View style={styles.panel}>
         <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search note, category, event")} />
-        <LedgerScopeSwitch value={filter.scope} onChange={(scope) => setFilter({ ...filter, scope })} />
-        <FilterButton label={t("Filter")} value={filterSummary} onPress={() => setFiltersOpen(true)} onReset={resetFilters} resetVisible={hasActiveFilters} />
+        <LedgerScopeSwitch value={filter.scope} onChange={changeScope} />
+        <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFilters} resetVisible={hasActiveFilters} />
         <BulkActionsToolbar
           selectedCount={selectedIds.length}
           selectedTransactionCount={selectedIds.filter((id) => id > 0).length}
@@ -169,11 +179,8 @@ export function TransactionsScreen({
         filter={filter}
         monthOptions={monthOptions}
         categoryOptions={categoryOptions}
-        onClose={() => setFiltersOpen(false)}
-        onApply={(nextFilter) => {
-          setFilter({ ...nextFilter, query: searchText });
-          setFiltersOpen(false);
-        }}
+        onClose={closeFilters}
+        onApply={applyFilters}
       />
       <LedgerList
         transactions={transactions}

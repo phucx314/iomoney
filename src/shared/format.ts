@@ -9,9 +9,13 @@ export function formatNumber(value: number) {
   return formatNumberIn(value, currentLanguage());
 }
 
+let englishNumbers: Intl.NumberFormat | null = null;
+
 /** Grouping done by hand (swap , and .) so it does not depend on the phone's Intl data. */
 function formatNumberIn(value: number, language: "en" | "vi") {
-  const english = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value);
+  // Kept: setting up a NumberFormat costs far more than formatting, and every row formats an amount.
+  englishNumbers ??= new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
+  const english = englishNumbers.format(value);
   return language === "vi" ? english.replace(/[,.]/g, (mark) => (mark === "," ? "." : ",")) : english;
 }
 

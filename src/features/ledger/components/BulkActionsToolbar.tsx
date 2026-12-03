@@ -1,9 +1,9 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, categoryLeading, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
-import { t } from "../../../i18n";
+import { i18n, t } from "../../../i18n";
 
 const moveLabel = (category: string) => (category ? categoryLabel(category) : t("Choose category"));
 const moveLeading = (category: string, size: number) => (category ? categoryLeading(category, size) : null);
@@ -84,10 +84,15 @@ export function BulkActionsToolbar({
   const { colors } = useTheme();
   const [actionsOpen, setActionsOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
-  const moveCategories = sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all"));
+  const active = selectedCount > 0;
+  const moveCategories = useMemo(
+    () => (active ? sortCategoriesByLabel(categoryOptions.filter((category) => category !== "all")) : []),
+    // The language too: the order follows the shown labels.
+    [active, categoryOptions, i18n.language]
+  );
   const hasSelectedTransactions = selectedTransactionCount > 0;
 
-  if (selectedCount === 0) return null;
+  if (!active) return null;
 
   return (
     <>

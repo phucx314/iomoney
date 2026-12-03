@@ -180,7 +180,23 @@ export function isDebtAutoCategory(name: string) {
 
 /** Category names in the order a person reads them: by the shown label, in the app's language. */
 export function sortCategoriesByLabel(names: string[]): string[] {
-  return [...names].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), i18n.language === "vi" ? "vi" : "en", { sensitivity: "base" }));
+  const compare = labelCompare(i18n.language === "vi" ? "vi" : "en");
+  return names
+    .map((name) => ({ name, label: categoryLabel(name) }))
+    .sort((a, b) => compare(a.label, b.label))
+    .map((item) => item.name);
+}
+
+const labelCollators = new Map<string, Intl.Collator>();
+
+/**
+ * The same order as `a.localeCompare(b, locale, { sensitivity: "base" })`, with one collator kept
+ * per locale: localeCompare with a locale sets up a new one on every call, hundreds per sort.
+ */
+function labelCompare(locale: string) {
+  let collator = labelCollators.get(locale);
+  if (!collator) labelCollators.set(locale, (collator = new Intl.Collator(locale, { sensitivity: "base" })));
+  return collator.compare;
 }
 
 /** Search helper for lists filtered in memory: matches the stored name or the shown label. */
