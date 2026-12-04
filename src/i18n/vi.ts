@@ -1383,5 +1383,16 @@ export const vi: Record<string, string> = {
   "IOMoney needs your permission to save pictures on this phone. Tap again and allow it.": "IOMoney cần bạn cho phép lưu ảnh vào máy. Hãy bấm lại và đồng ý.",
   "IOMoney is not allowed to save pictures. Allow it in the phone's Settings, or share the QR instead.": "IOMoney chưa được phép lưu ảnh. Hãy cho phép trong Cài đặt của máy, hoặc chia sẻ mã QR.",
   "There is no room left on this phone. Free some space, then try again.": "Máy đã hết bộ nhớ. Hãy giải phóng bớt rồi thử lại.",
-  "Could not save the image. Try again, or share the QR instead.": "Không lưu được ảnh. Hãy thử lại, hoặc chia sẻ mã QR."
+  "Could not save the image. Try again, or share the QR instead.": "Không lưu được ảnh. Hãy thử lại, hoặc chia sẻ mã QR.",
+  "The copied text has no account number or bank in it.": "Nội dung đã sao chép không có số tài khoản hay tên ngân hàng.",
+  "Nothing is copied. Copy the message with the account number first.": "Chưa sao chép gì. Hãy sao chép tin nhắn có số tài khoản trước.",
+  "The copied text could not be read.": "Không đọc được nội dung đã sao chép.",
+  "No QR code or account number found in this picture. Type the account below.": "Không tìm thấy mã QR hay số tài khoản trong ảnh này. Hãy nhập tài khoản bên dưới.",
+  "Read from the picture: check the bank, number and name before saving.": "Đọc từ ảnh: hãy kiểm tra ngân hàng, số tài khoản và tên trước khi lưu.",
+  "Read from the copied text: check the bank, number and name before saving.": "Đọc từ nội dung đã sao chép: hãy kiểm tra ngân hàng, số tài khoản và tên trước khi lưu.",
+  "Paste account details": "Dán thông tin tài khoản",
+  "Other numbers found. Tap one to use it instead.": "Còn các số khác. Bấm vào một số để dùng số đó.",
+  "Several numbers were found. Tap the account number, or type it.": "Tìm thấy nhiều số. Hãy bấm vào số tài khoản, hoặc tự nhập.",
+  "No QR? Photograph the account details": "Không có QR? Chụp thông tin tài khoản",
+  "The photo could not be taken. Try again.": "Không chụp được ảnh. Hãy thử lại."
 };

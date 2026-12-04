@@ -13,13 +13,15 @@ import {
   markPaymentQrImageUnreadable,
   relinkPaymentQrImage
 } from "../data/paymentQrRepository";
+import { AccountTextRead, readAccountText } from "../domain/accountText";
 import { ParsedQr, paymentQrDraft, rankPaymentQrs, singlePaymentQr } from "../domain/vietqr";
 import { fileBaseName, unusedFileNames } from "../shared/unusedFiles";
+import { readAccountInPicture } from "./textReader";
 
 /**
  * Payment QR codes: read from a photo (expo-camera's scanner, on the phone) or live with the
- * camera. Only the text inside the code is kept, never the photo. Codes are shared as a PNG of the
- * card drawn on screen.
+ * camera. A picture without a usable QR has its text read for an account instead (textReader.ts).
+ * Only what was read is kept, never the photo. Codes are shared as a PNG of the card drawn on screen.
  */
 
 /** Where versions before 2.9 kept QR screenshots. */
@@ -40,17 +42,53 @@ async function readQrImage(uri: string): Promise<ParsedQr[]> {
   }
 }
 
-/** Lets the user pick a photo and reads the codes in it. Null when cancelled. */
-export async function pickQrFromPhotos(): Promise<ParsedQr[] | null> {
+/**
+ * What a picture holds: its payment codes, and only when none of them is usable, what its text says
+ * about an account (null when the text could not be read, e.g. a build without the reader).
+ */
+export type PictureRead = { codes: ParsedQr[]; text: AccountTextRead | null };
+
+async function readPicture(uri: string): Promise<PictureRead> {
+  let codes: ParsedQr[] = [];
+  let scanError: unknown = null;
+  try {
+    codes = await readQrImage(uri);
+  } catch (error) {
+    scanError = error;
+  }
+  if (codes.some((code) => code.kind !== "damaged")) return { codes, text: null };
+  const text = await readAccountInPicture(uri);
+  if (scanError && !text) throw scanError;
+  return { codes, text };
+}
+
+/** Lets the user pick a photo and reads it. Null when cancelled. */
+export async function pickQrFromPhotos(): Promise<PictureRead | null> {
   // No cropping: a QR code must stay whole.
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1 });
   const uri = result.canceled ? null : result.assets?.[0]?.uri;
   if (!uri) return null;
   try {
-    return await readQrImage(uri);
+    return await readPicture(uri);
   } finally {
     dropCachedCopy(uri);
   }
+}
+
+/** Reads a photo the camera just took into the cache, then deletes it. */
+export async function readCameraPicture(uri: string): Promise<PictureRead> {
+  try {
+    return await readPicture(uri);
+  } finally {
+    dropCachedCopy(uri);
+  }
+}
+
+/** What the copied text says about an account; null when no text is copied. */
+export async function readCopiedAccount(): Promise<AccountTextRead | null> {
+  const text = await Clipboard.getStringAsync();
+  // A long copied page is cut: an account is near the start of a message anyway.
+  return text.trim() ? readAccountText(text.slice(0, 4000)) : null;
 }
 
 /** The picker leaves a full-size copy in the app's cache. */
@@ -162,4 +200,9 @@ export function oldQrImageUri(storedUri: string) {
 
 export function copyAccountNumber(accountNumber: string) {
   return Clipboard.setStringAsync(accountNumber);
+}
+
+/** Deletes a camera photo that will not be read. */
+export function dropCameraPicture(uri: string) {
+  dropCachedCopy(uri);
 }

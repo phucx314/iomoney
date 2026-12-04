@@ -2,8 +2,10 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Modal, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pickQrFromPhotos, QrScannerUnavailableError } from "../../../application/paymentQr";
+import { dropCameraPicture, pickQrFromPhotos, PictureRead, QrScannerUnavailableError, readCameraPicture, readCopiedAccount } from "../../../application/paymentQr";
+import { canReadText } from "../../../application/textReader";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import { AccountTextRead, foundSomething } from "../../../domain/accountText";
 import { BANKS, findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
 import {
@@ -18,7 +20,18 @@ import {
   withHolderName
 } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
-import { BottomSheetModal, DetailRow, Field, IconButton, PrimaryButton, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
+import {
+  BottomSheetModal,
+  DetailRow,
+  Field,
+  IconButton,
+  PillButton,
+  PrimaryButton,
+  SecondaryButton,
+  SelectButton,
+  SuggestionChips,
+  useCommonStyles
+} from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
@@ -50,7 +63,8 @@ const bankLabel = (id: string) => (id === NOT_CHOSEN ? t("Choose a bank or walle
  * Adds a payment QR: read from a photo or with the camera, check what it says, save. A VietQR
  * names its bank and account exactly, so those are not editable; other codes let the user choose
  * the bank or wallet. Nothing is saved when no code could be read. An account can also be typed:
- * bank and number are shown once more before saving, since a typo would pay someone else.
+ * bank and number are shown once more before saving, since a typo would pay someone else. A picture
+ * without a usable QR, or copied text, fills the typed form with what its text seems to say.
  */
 export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave }: PaymentQrSheetProps) {
   const common = useCommonStyles();
@@ -68,6 +82,9 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
   const [showErrors, setShowErrors] = useState(false);
   // This scan is for an account that was typed before.
   const [canReplace, setCanReplace] = useState(false);
+  // The typed form was filled from a picture's text or copied text, and the other numbers it had.
+  const [readFrom, setReadFrom] = useState<"picture" | "paste" | null>(null);
+  const [otherNumbers, setOtherNumbers] = useState<string[]>([]);
 
   useEffect(() => {
     if (!visible) return;
@@ -78,6 +95,8 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setChecking(false);
     setShowErrors(false);
     setCanReplace(false);
+    setReadFrom(null);
+    setOtherNumbers([]);
     setPrefilledHolder("");
     setChoices([]);
     setProblem("");
@@ -93,11 +112,43 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setDraft(next);
   };
 
+  const emptyTyped = () => withHolderName<PaymentQrDraft>({ payload: "", source: "typed", bankId: null, accountNumber: "", accountName: "", label: "" }, holderName);
+
   const startTyped = () => {
-    const next = withHolderName<PaymentQrDraft>({ payload: "", source: "typed", bankId: null, accountNumber: "", accountName: "", label: "" }, holderName);
+    const next = emptyTyped();
     setProblem("");
     setPrefilledHolder(next.accountName);
+    setReadFrom(null);
+    setOtherNumbers([]);
     setDraft(next);
+  };
+
+  /** Fills the typed form with what was read; what was not found keeps what is there. */
+  const fillFromText = (read: AccountTextRead, from: "picture" | "paste") => {
+    const current = draft?.source === "typed" ? draft : null;
+    const base = current ?? emptyTyped();
+    if (!current) setPrefilledHolder(base.accountName);
+    if (read.bankId) setBankChosen(true);
+    setDraft({
+      ...base,
+      bankId: read.bankId ?? base.bankId,
+      accountNumber: read.accountNumber || base.accountNumber,
+      accountName: read.accountName || base.accountName
+    });
+    setOtherNumbers(read.otherNumbers);
+    setReadFrom(from);
+    setCanReplace(false);
+    setProblem("");
+  };
+
+  const paste = async () => {
+    try {
+      const read = await readCopiedAccount();
+      if (read && foundSomething(read)) fillFromText(read, "paste");
+      else setProblem(read ? t("The copied text has no account number or bank in it.") : t("Nothing is copied. Copy the message with the account number first."));
+    } catch {
+      setProblem(t("The copied text could not be read."));
+    }
   };
 
   const change = (part: Partial<PaymentQrDraft>) => {
@@ -106,8 +157,17 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setProblem("");
   };
 
-  const takeCodes = (codes: ParsedQr[]) => {
+  const takeRead = ({ codes, text }: PictureRead) => {
     const usable = codes.filter((item) => item.kind !== "damaged");
+    if (usable.length === 0 && text) {
+      if (foundSomething(text)) {
+        fillFromText(text, "picture");
+      } else {
+        startTyped();
+        setProblem(t("No QR code or account number found in this picture. Type the account below."));
+      }
+      return;
+    }
     if (usable.length === 0) {
       setProblem(
         codes.length > 0
@@ -124,14 +184,26 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
   const fromPhotos = async () => {
     setBusy(true);
     try {
-      const codes = await pickQrFromPhotos();
-      if (codes) takeCodes(codes);
+      const read = await pickQrFromPhotos();
+      if (read) takeRead(read);
     } catch (error) {
       setProblem(
         error instanceof QrScannerUnavailableError
           ? t("This phone cannot read QR codes from pictures (Google Play services are missing).")
           : t("This picture could not be opened.")
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fromCameraPicture = async (uri: string) => {
+    setScanning(false);
+    setBusy(true);
+    try {
+      takeRead(await readCameraPicture(uri));
+    } catch {
+      setProblem(t("This picture could not be opened."));
     } finally {
       setBusy(false);
     }
@@ -162,6 +234,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
   const account = typed ? cleanAccountNumber(draft.accountNumber) : "";
   const typedPayload = typed ? typedQrPayload(draft.bankId, account) : "";
   const numberError = typed && !isAccountNumber(account) ? t("Enter letters and digits only, 40 at most.") : "";
+  const numberChoices = typed ? otherNumbers.filter((number) => number !== account) : [];
   // The bank and number are checked by eye when they are new or were changed.
   const mustCheck = typed && (!code || code.bankId !== draft.bankId || code.accountNumber !== account);
   const toCheck = () => {
@@ -260,6 +333,16 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
 
       {draft && typed && !checking ? (
         <View style={styles.stack}>
+          {readFrom ? (
+            <Text style={common.hint}>
+              {readFrom === "picture"
+                ? t("Read from the picture: check the bank, number and name before saving.")
+                : t("Read from the copied text: check the bank, number and name before saving.")}
+            </Text>
+          ) : null}
+          <View style={styles.pasteRow}>
+            <PillButton icon="copy" text={t("Paste account details")} onPress={paste} />
+          </View>
           <SelectButton
             title={t("Bank or wallet")}
             options={BANK_OPTIONS}
@@ -278,6 +361,14 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
             onChangeText={(accountNumber) => change({ accountNumber })}
             error={showErrors && numberError ? numberError : undefined}
           />
+          {numberChoices.length > 0 ? (
+            <View>
+              <Text style={common.hint}>
+                {account ? t("Other numbers found. Tap one to use it instead.") : t("Several numbers were found. Tap the account number, or type it.")}
+              </Text>
+              <SuggestionChips items={numberChoices.map(groupAccountNumber)} onPick={(number) => change({ accountNumber: cleanAccountNumber(number) })} />
+            </View>
+          ) : null}
           {detailFields(draft)}
         </View>
       ) : null}
@@ -315,8 +406,9 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         onClose={() => setScanning(false)}
         onCode={(payload) => {
           setScanning(false);
-          takeCodes([parsePaymentQr(payload)]);
+          takeRead({ codes: [parsePaymentQr(payload)], text: null });
         }}
+        onPicture={fromCameraPicture}
       />
     </BottomSheetModal>
   );
@@ -328,16 +420,53 @@ function describe(item: ParsedQr) {
   return item.payload.length > 48 ? `${item.payload.slice(0, 48)}...` : item.payload;
 }
 
-/** Full-screen live scanner. Reports the first QR it sees. */
-function QrScanner({ visible, onClose, onCode }: { visible: boolean; onClose: () => void; onCode: (payload: string) => void }) {
+/**
+ * Full-screen live scanner. Reports the first QR it sees, or a photo taken to read the account
+ * details written on screen or paper when there is no QR.
+ */
+function QrScanner({
+  visible,
+  onClose,
+  onCode,
+  onPicture
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onCode: (payload: string) => void;
+  onPicture: (uri: string) => void;
+}) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const done = useRef(false);
+  const camera = useRef<CameraView>(null);
+  const [taking, setTaking] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
+
+  const takePhoto = async () => {
+    if (done.current || taking) return;
+    setTaking(true);
+    setPhotoFailed(false);
+    try {
+      const photo = await camera.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
+      if (!photo?.uri) throw new Error("no photo");
+      // A QR seen while the photo was taken already won.
+      if (done.current) dropCameraPicture(photo.uri);
+      else {
+        done.current = true;
+        onPicture(photo.uri);
+      }
+    } catch {
+      setPhotoFailed(true);
+    } finally {
+      setTaking(false);
+    }
+  };
 
   useEffect(() => {
     if (!visible) return;
     done.current = false;
+    setPhotoFailed(false);
     if (permission && !permission.granted && permission.canAskAgain) requestPermission().catch(() => undefined);
     // Asked once per opening; the answer arrives through `permission`.
   }, [visible, Boolean(permission)]);
@@ -352,6 +481,7 @@ function QrScanner({ visible, onClose, onCode }: { visible: boolean; onClose: ()
         {visible && permission?.granted ? (
           <View style={styles.cameraFrame}>
             <CameraView
+              ref={camera}
               style={styles.camera}
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
@@ -377,7 +507,13 @@ function QrScanner({ visible, onClose, onCode }: { visible: boolean; onClose: ()
             />
           </View>
         ) : (
-          <Text style={styles.scannerText}>{t("Point the camera at the QR code.")}</Text>
+          <View style={styles.stack}>
+            <Text style={styles.scannerText}>{t("Point the camera at the QR code.")}</Text>
+            {canReadText && permission?.granted ? (
+              <SecondaryButton icon="image" text={t("No QR? Photograph the account details")} onPress={takePhoto} disabled={taking} style={styles.stackButton} />
+            ) : null}
+            {photoFailed ? <Text style={[styles.scannerText, styles.problem]}>{t("The photo could not be taken. Try again.")}</Text> : null}
+          </View>
         )}
       </View>
     </Modal>
@@ -392,6 +528,7 @@ const useStyles = makeStyles((t) => {
     stack: { gap: space.sm },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },
+    pasteRow: { flexDirection: "row", justifyContent: "flex-end" },
     bankRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     bigNumber: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: 1 },
     preview: { alignItems: "center", paddingVertical: space.sm },
