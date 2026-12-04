@@ -6,6 +6,19 @@ plugins {
 group = 'expo.modules.textreader'
 version = '1.0.0'
 
+// Where the Latin text model comes from, chosen when the APK is built (android/gradle.properties or
+// -PiomoneyOcrModel=...):
+// - bundled (default): the model is inside the APK (about 12.6 MB on arm64). Works offline from the
+//   first use, on phones without Google Play too.
+// - play: the model comes from Google Play services, which download it when the app is installed
+//   (the app's manifest asks for it: modules/text-reader/app.plugin.js). Smaller APK; until the
+//   download ends, reading fails with ERR_TEXT_MODEL_LOADING.
+// Both give the same com.google.mlkit.vision.text API, so the Kotlin code is the same.
+def ocrModel = (findProperty('iomoneyOcrModel') ?: 'bundled').toString().trim()
+if (!(ocrModel in ['bundled', 'play'])) {
+  throw new GradleException("iomoneyOcrModel must be 'bundled' or 'play', not '${ocrModel}'")
+}
+
 android {
   namespace "expo.modules.textreader"
   defaultConfig {
@@ -15,7 +28,12 @@ android {
 }
 
 dependencies {
-  // Latin text recognition with its model inside the app: works offline, no download on first use.
-  // Shares ML Kit's common parts with expo-camera's barcode scanner (common 18.11.0, vision-common 17.3.0).
-  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  // Both share ML Kit's common parts with expo-camera's barcode scanner (common 18.11.0,
+  // vision-common 17.3.0). text-recognition 16.0.1 itself pulls in the Play client 19.0.1 plus
+  // the bundled model; 19.0.2 is the newest Play client and still needs only those versions.
+  if (ocrModel == 'play') {
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.2'
+  } else {
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+  }
 }

@@ -1264,6 +1264,8 @@ export const vi: Record<string, string> = {
   "Show QR": "Hiện QR",
   "This QR code is damaged: its check digits do not match. Nothing was saved. Try a clearer picture.": "Mã QR bị lỗi: mã kiểm tra không khớp. Chưa lưu gì cả. Hãy thử ảnh rõ hơn.",
   "No QR code found in this picture. Nothing was saved. Try a clearer or closer one.": "Không tìm thấy mã QR trong ảnh. Chưa lưu gì cả. Hãy thử ảnh rõ hơn hoặc gần hơn.",
+  "No QR code found, and the text reader is still downloading from Google Play. Try again in a few minutes.":
+    "Không tìm thấy mã QR, và bộ đọc chữ vẫn đang tải từ Google Play. Thử lại sau ít phút.",
   "This phone cannot read QR codes from pictures (Google Play services are missing).": "Máy này không đọc được mã QR từ ảnh (thiếu dịch vụ Google Play).",
   "This picture could not be opened.": "Không mở được ảnh này.",
   "Could not save the QR code.": "Không lưu được mã QR.",

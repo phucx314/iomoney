@@ -113,6 +113,7 @@
           "savePhotosPermission": "IOMoney saves the QR pictures you choose to your photo library. It never reads your photos."
         }
       ],
+      "./modules/text-reader/app.plugin",
       "expo-background-task",
       [
         "expo-camera",

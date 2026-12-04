@@ -16,7 +16,7 @@ import {
 import { AccountTextRead, readAccountText } from "../domain/accountText";
 import { ParsedQr, paymentQrDraft, rankPaymentQrs, singlePaymentQr } from "../domain/vietqr";
 import { fileBaseName, unusedFileNames } from "../shared/unusedFiles";
-import { readAccountInPicture } from "./textReader";
+import { readAccountInPicture, TextModelLoadingError } from "./textReader";
 
 /**
  * Payment QR codes: read from a photo (expo-camera's scanner, on the phone) or live with the
@@ -45,8 +45,9 @@ async function readQrImage(uri: string): Promise<ParsedQr[]> {
 /**
  * What a picture holds: its payment codes, and only when none of them is usable, what its text says
  * about an account (null when the text could not be read, e.g. a build without the reader).
+ * textLoading: the text was not read because Google Play is still downloading the text model.
  */
-export type PictureRead = { codes: ParsedQr[]; text: AccountTextRead | null };
+export type PictureRead = { codes: ParsedQr[]; text: AccountTextRead | null; textLoading: boolean };
 
 async function readPicture(uri: string): Promise<PictureRead> {
   let codes: ParsedQr[] = [];
@@ -56,10 +57,17 @@ async function readPicture(uri: string): Promise<PictureRead> {
   } catch (error) {
     scanError = error;
   }
-  if (codes.some((code) => code.kind !== "damaged")) return { codes, text: null };
-  const text = await readAccountInPicture(uri);
+  if (codes.some((code) => code.kind !== "damaged")) return { codes, text: null, textLoading: false };
+  let text: AccountTextRead | null = null;
+  let textLoading = false;
+  try {
+    text = await readAccountInPicture(uri);
+  } catch (error) {
+    if (!(error instanceof TextModelLoadingError)) throw error;
+    textLoading = true;
+  }
   if (scanError && !text) throw scanError;
-  return { codes, text };
+  return { codes, text, textLoading };
 }
 
 /** Lets the user pick a photo and reads it. Null when cancelled. */
