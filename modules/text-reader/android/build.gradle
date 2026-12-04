@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.textreader'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.textreader"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Latin text recognition with its model inside the app: works offline, no download on first use.
+  // Shares ML Kit's common parts with expo-camera's barcode scanner (common 18.11.0, vision-common 17.3.0).
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
