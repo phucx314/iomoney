@@ -27,13 +27,15 @@ const LOGOS: Record<string, { source: ImageSourcePropType; width: number }> = {
   bvbank: { source: require("../../../../assets/bank-logos/bvbank.png"), width: 420 },
   timo: { source: require("../../../../assets/bank-logos/timo.png"), width: 327 },
   cake: { source: require("../../../../assets/bank-logos/cake.png"), width: 392 },
-  momo: { source: require("../../../../assets/bank-logos/momo.png"), width: 93 },
-  zalopay: { source: require("../../../../assets/bank-logos/zalopay.png"), width: 420 }
+  // Redrawn as vectors and exported large (the list's MoMo was 93px wide; it has no ShopeePay).
+  momo: { source: require("../../../../assets/bank-logos/momo.png"), width: 930 },
+  zalopay: { source: require("../../../../assets/bank-logos/zalopay.png"), width: 420 },
+  shopeepay: { source: require("../../../../assets/bank-logos/shopeepay.png"), width: 937 }
 };
 
 /**
- * A bank's logo, or null to draw its monogram: it has none (ShopeePay), or the picture is too small
- * to be drawn `width` wide without blurring (MoMo on a full card).
+ * A bank's logo, or null to draw its monogram: it has none, or the picture is too small to be
+ * drawn `width` wide without blurring.
  */
 export function bankLogo(bankId: string, width = 0): ImageSourcePropType | null {
   const logo = LOGOS[bankId];
