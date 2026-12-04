@@ -23,6 +23,11 @@ export function paymentQrNote(code: PaymentQrCode) {
   return "";
 }
 
+/** "Often used" / "No longer used"; "" for a normal account. */
+export function paymentQrUsageText(code: Pick<PaymentQrCode, "usage">) {
+  return code.usage === "favourite" ? t("Often used") : code.usage === "unused" ? t("No longer used") : "";
+}
+
 /** "Copied" for a moment after a copy. */
 export function useCopied() {
   const [copied, setCopied] = useState(false);

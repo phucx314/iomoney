@@ -4,7 +4,7 @@ import { ContactSnapshot, PersonDetails } from "../../../data/contactsRepository
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { categoryLabel } from "../../../domain/category";
 import { canRemind, nameDisambiguators, netOwedBy, normalizePhone, personLabel } from "../../../domain/people";
-import { Counterparty, DebtSummary, PaymentQrCode } from "../../../domain/types";
+import { Counterparty, DebtSummary, PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
 import { hasPaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import {
@@ -61,6 +61,8 @@ type ContactDetailScreenProps = {
   onSaveQr: (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped?: boolean) => Promise<SaveQrResult>;
   onReadQrAgain: (code: PaymentQrCode) => Promise<boolean>;
   onMoveQr: (code: PaymentQrCode, step: -1 | 1) => void;
+  /** Often used / normal / no longer used. */
+  onQrUsage: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDeleteQr: (code: PaymentQrCode) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
@@ -92,6 +94,7 @@ export function ContactDetailScreen({
   onSaveQr,
   onReadQrAgain,
   onMoveQr,
+  onQrUsage,
   onDeleteQr,
   scrollOffset,
   onScrollOffsetChange
@@ -259,6 +262,7 @@ export function ContactDetailScreen({
           onSave={(draft, code, replaceTyped) => onSaveQr(person, draft, code, replaceTyped)}
           onReadAgain={onReadQrAgain}
           onMove={onMoveQr}
+          onUsage={onQrUsage}
           onDelete={onDeleteQr}
         />
 

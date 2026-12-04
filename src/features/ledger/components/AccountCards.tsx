@@ -3,7 +3,7 @@ import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimen
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { canSaveToGallery } from "../../../application/gallery";
 import { findBank } from "../../../domain/banks";
-import { PaymentQrCode } from "../../../domain/types";
+import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
 import { groupAccountNumber, hasPaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconName, ShowMoreList, useCommonStyles } from "../../../shared/components";
@@ -12,7 +12,7 @@ import { BankArt } from "./bankArt";
 import { BankMark, BankPlate, plateLogo } from "./BankMark";
 import { useCardColors } from "./BankQrCard";
 import { ActionOption } from "./BulkActionsToolbar";
-import { paymentQrLabel, paymentQrNote, paymentQrTitle, useCopied } from "./paymentQrInfo";
+import { paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
 import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
 
 /** Cards per page of the "see all" list. */
@@ -23,6 +23,8 @@ const MAX_DOTS = 8;
 const PLATE = { height: 30, width: 84, small: 62 };
 /** The art is drawn for a 320 x 440 card; this one shows its top. */
 const ART_RATIO = 440 / 320;
+/** How much of a no-longer-used card's art still shows, over the plain surface. */
+const UNUSED_ART = 0.22;
 
 type AccountCardProps = {
   code: PaymentQrCode;
@@ -33,12 +35,19 @@ type AccountCardProps = {
 
 /**
  * One account in its bank's colors. The copy button copies the number; tapping the card opens its
- * QR, or copies too when it has none.
+ * QR, or copies too when it has none. A favourite has a star; an account no longer used is drawn
+ * faded on the plain surface, its text in the theme's own text color so it stays readable.
  */
 function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const bank = findBank(code.bankId);
   const brand = useCardColors(bank);
+  const unused = code.usage === "unused";
+  const usageText = paymentQrUsageText(code);
+  // The card's own background and text: the bank's, or the theme's when no longer used.
+  const surface = unused ? colors.surfaceSoft : brand.start;
+  const inkColor = unused ? colors.text : brand.ink;
   const { copied, copy } = useCopied();
   const title = paymentQrTitle(code);
   // A logo is the bank's name already.
@@ -47,18 +56,20 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
   const extra = [paymentQrLabel(code), paymentQrNote(code)].filter(Boolean).join(" · ");
   const canOpen = hasPaymentQr(code);
   const copyNumber = () => copy(code.accountNumber);
-  const chip = mixColor(brand.ink, brand.start, 0.18);
-  const ink = { color: brand.ink };
+  const chip = mixColor(inkColor, surface, 0.18);
+  const ink = { color: inkColor };
 
   return (
-    <View style={[styles.card, { width, backgroundColor: brand.start }]}>
-      <CardArt bankId={bank?.id} shortName={bank?.shortName} brand={brand} width={width} />
+    <View style={[styles.card, { width, backgroundColor: surface }, unused && styles.cardUnused]}>
+      <View style={[StyleSheet.absoluteFill, unused && { opacity: UNUSED_ART }]} pointerEvents="none">
+        <CardArt bankId={bank?.id} shortName={bank?.shortName} brand={brand} width={width} />
+      </View>
       {/* Beside the buttons, not around them, so a screen reader reaches each one. */}
       <Pressable
-        style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: brand.ink, opacity: 0.12 }]}
+        style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: inkColor, opacity: 0.12 }]}
         disabled={!canOpen && !code.accountNumber}
         accessibilityRole="button"
-        accessibilityLabel={[canOpen ? t("Show QR: {{name}}", { name: title }) : `${t("Copy account number")}, ${title}`, number, code.accountName, extra].filter(Boolean).join(", ")}
+        accessibilityLabel={[canOpen ? t("Show QR: {{name}}", { name: title }) : `${t("Copy account number")}, ${title}`, usageText, number, code.accountName, extra].filter(Boolean).join(", ")}
         onPress={() => (canOpen ? onOpen(code) : copyNumber())}
       />
 
@@ -68,9 +79,14 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
           {plate ? null : <Text style={[styles.title, ink]}>{title}</Text>}
         </View>
         <View style={[styles.tools, { backgroundColor: chip }]} pointerEvents="box-none">
+          {code.usage === "favourite" ? (
+            <View pointerEvents="none">
+              <Icon name="star-filled" size={16} color={inkColor} />
+            </View>
+          ) : null}
           {canOpen ? (
             <View pointerEvents="none">
-              <Icon name="qr" size={16} color={brand.ink} />
+              <Icon name="qr" size={16} color={inkColor} />
             </View>
           ) : null}
           <Pressable
@@ -80,13 +96,18 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
             style={({ pressed }) => pressed && styles.pressed}
             onPress={() => onMore(code)}
           >
-            <Icon name="more-vertical" size={18} color={brand.ink} />
+            <Icon name="more-vertical" size={18} color={inkColor} />
           </Pressable>
         </View>
       </View>
 
       <View style={styles.bottom} pointerEvents="box-none">
         <View style={styles.texts} pointerEvents="none">
+          {unused ? (
+            <View style={[styles.tag, { backgroundColor: chip }]}>
+              <Text style={[styles.tagText, ink]}>{usageText}</Text>
+            </View>
+          ) : null}
           {number ? <Text style={[styles.number, ink]}>{number}</Text> : null}
           {code.accountName ? <Text style={[styles.holder, ink]}>{code.accountName.toLocaleUpperCase("vi")}</Text> : null}
           {extra ? <Text style={[styles.extra, ink]}>{extra}</Text> : null}
@@ -100,11 +121,11 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
               style={({ pressed }) => [styles.copy, { backgroundColor: chip }, pressed && styles.pressed]}
               onPress={copyNumber}
             >
-              <Icon name={copied ? "check" : "copy"} size={18} color={brand.ink} />
+              <Icon name={copied ? "check" : "copy"} size={18} color={inkColor} />
             </Pressable>
             {copied ? (
-              <View style={[styles.copied, { backgroundColor: brand.ink }]} pointerEvents="none">
-                <Text style={[styles.copiedText, { color: brand.start }]} numberOfLines={1}>
+              <View style={[styles.copied, { backgroundColor: inkColor }]} pointerEvents="none">
+                <Text style={[styles.copiedText, { color: surface }]} numberOfLines={1}>
                   {t("Copied")}
                 </Text>
               </View>
@@ -269,6 +290,7 @@ export function AccountActionsSheet({
   onOpen,
   onEdit,
   onMove,
+  onUsage,
   onDelete
 }: {
   codes: PaymentQrCode[];
@@ -277,6 +299,7 @@ export function AccountActionsSheet({
   onOpen: (code: PaymentQrCode) => void;
   onEdit: (code: PaymentQrCode) => void;
   onMove?: (code: PaymentQrCode, step: -1 | 1) => void;
+  onUsage?: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDelete?: (code: PaymentQrCode) => void;
 }) {
   const common = useCommonStyles();
@@ -287,7 +310,9 @@ export function AccountActionsSheet({
   if (!code) return null;
   const at = codes.findIndex((item) => item.id === code.id);
   const number = groupAccountNumber(code.accountNumber);
-  const details = [paymentQrLabel(code), paymentQrNote(code)].filter(Boolean).join(" · ");
+  const details = [paymentQrUsageText(code), paymentQrLabel(code), paymentQrNote(code)].filter(Boolean).join(" · ");
+  // Moving stays inside the account's group: favourites, normal, no longer used.
+  const canMove = (step: -1 | 1) => codes[at + step]?.usage === code.usage;
   const leave = (next?: (code: PaymentQrCode) => void) => () => {
     onClose();
     next?.(code);
@@ -320,8 +345,22 @@ export function AccountActionsSheet({
         {code.payload || code.source === "typed" ? <ActionOption icon="edit" text={code.source === "typed" ? t("Edit account") : t("Edit QR details")} onPress={leave(onEdit)} /> : null}
         {codes.length > 1 ? (
           <>
-            <ActionOption icon="chevron-left" text={t("Move earlier")} disabled={at === 0} onPress={() => onMove?.(code, -1)} />
-            <ActionOption icon="chevron-right" text={t("Move later")} disabled={at === codes.length - 1} onPress={() => onMove?.(code, 1)} />
+            <ActionOption icon="chevron-left" text={t("Move earlier")} disabled={!canMove(-1)} onPress={() => onMove?.(code, -1)} />
+            <ActionOption icon="chevron-right" text={t("Move later")} disabled={!canMove(1)} onPress={() => onMove?.(code, 1)} />
+          </>
+        ) : null}
+        {onUsage ? (
+          <>
+            <ActionOption
+              icon={code.usage === "favourite" ? "star" : "star-filled"}
+              text={code.usage === "favourite" ? t("Remove from often used") : t("Mark as often used")}
+              onPress={leave((item) => onUsage(item, item.usage === "favourite" ? "normal" : "favourite"))}
+            />
+            <ActionOption
+              icon={code.usage === "unused" ? "refresh" : "minus"}
+              text={code.usage === "unused" ? t("Use again") : t("Mark as no longer used")}
+              onPress={leave((item) => onUsage(item, item.usage === "unused" ? "normal" : "unused"))}
+            />
           </>
         ) : null}
         <ActionOption icon="trash" text={hasPaymentQr(code) ? t("Delete QR code") : t("Delete account")} destructive iconColor={colors.danger} onPress={leave(onDelete)} />
@@ -338,6 +377,9 @@ const useStyles = makeStyles((t) => {
   const line = (fontSize: number, ratio: number) => ({ fontSize, lineHeight: Math.round(fontSize * ratio), includeFontPadding: false });
   return {
     card: { minHeight: 132, borderRadius: radius.lg, overflow: "hidden", padding: space.md, justifyContent: "space-between", gap: space.lg },
+    cardUnused: { borderWidth: 1, borderColor: c.border },
+    tag: { alignSelf: "flex-start", borderRadius: radius.round, paddingHorizontal: space.sm, paddingVertical: 2, marginBottom: space.xs },
+    tagText: { ...line(type.size.caption, 1.4), fontFamily: f.bold },
     top: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
     titleBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: PLATE.height },
     title: { flexShrink: 1, ...line(type.size.bodyLarge, 1.4), fontFamily: f.extraBold },

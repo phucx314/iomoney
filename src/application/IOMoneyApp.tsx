@@ -73,6 +73,7 @@ import {
   DebtPaymentHistory,
   DebtSummary,
   PaymentQrCode,
+  PaymentQrUsage,
   OverpaymentChoice,
   PeriodFilter,
   ReportGroup,
@@ -143,6 +144,8 @@ import {
   PaymentQrTypedExistsError,
   replaceTypedPaymentQr,
   restorePaymentQrCode,
+  setPaymentQrUsage,
+  undoPaymentQrUsage,
   undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "../data/paymentQrRepository";
@@ -2069,6 +2072,26 @@ export function IOMoneyApp() {
       await movePaymentQrCode(code.id, step);
       await refreshPaymentQr();
     },
+    setPaymentQrUsageFor: async (code: PaymentQrCode, usage: PaymentQrUsage) => {
+      const before = await setPaymentQrUsage(code.id, usage);
+      await refreshPaymentQr();
+      if (!before) return;
+      setUndoToast({
+        id: Date.now(),
+        message:
+          usage === "favourite"
+            ? t("Marked as often used")
+            : usage === "unused"
+              ? t("Marked as no longer used")
+              : code.usage === "unused"
+                ? t("Account in use again")
+                : t("Removed from often used"),
+        onUndo: async () => {
+          await undoPaymentQrUsage(code.id, before);
+          await refreshPaymentQr();
+        }
+      });
+    },
     deletePaymentQr: (code: PaymentQrCode) =>
       requestConfirmation({
         title: hasPaymentQr(code) ? t("Delete this QR code?") : t("Delete this account?"),
@@ -2427,6 +2450,7 @@ export function IOMoneyApp() {
           onSaveQr={h.savePaymentQr}
           onReadQrAgain={h.readPaymentQrAgain}
           onMoveQr={h.movePaymentQr}
+          onQrUsage={h.setPaymentQrUsageFor}
           onDeleteQr={h.deletePaymentQr}
           scrollOffset={scrollOffsets.current.contact}
           onScrollOffsetChange={(offset) => saveScrollOffset("contact", offset)}

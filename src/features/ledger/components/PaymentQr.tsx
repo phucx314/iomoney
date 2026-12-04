@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
 import { findBank } from "../../../domain/banks";
-import { PaymentQrCode } from "../../../domain/types";
+import { accountToCopy, firstShown } from "../../../domain/paymentQrUsage";
+import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
 import { hasPaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, SectionHeader, ShowMoreList, useCommonStyles } from "../../../shared/components";
@@ -12,7 +13,7 @@ import { makeStyles, useTheme } from "../../../theme";
 import { AccountActionsSheet, AccountCards } from "./AccountCards";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
-import { paymentQrLabel, paymentQrNote, paymentQrTitle, useCopied } from "./paymentQrInfo";
+import { paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
 import { PaymentQrSheet, SaveQr } from "./PaymentQrSheet";
 import { QrCode } from "./QrCode";
 import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
@@ -38,6 +39,8 @@ type PaymentQrListProps = {
   /** Scan an old image again; false when it still cannot be read. */
   onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
   onMove?: (code: PaymentQrCode, step: -1 | 1) => void;
+  /** Mark as often used, normal, or no longer used. */
+  onUsage?: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDelete?: (code: PaymentQrCode) => void;
 };
 
@@ -48,7 +51,7 @@ type PaymentQrListProps = {
  * reordered and deleted; it shows nothing while there are no accounts.
  */
 export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>(function PaymentQrList(
-  { codes, personName, holderName, onSave, onReadAgain, onMove, onDelete },
+  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete },
   ref
 ) {
   const common = useCommonStyles();
@@ -83,6 +86,7 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
           onOpen={openCode}
           onEdit={(code) => setSheet({ code })}
           onMove={onMove}
+          onUsage={onUsage}
           onDelete={onDelete}
         />
         <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} />
@@ -102,7 +106,7 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
         renderItem={(code, _index, last) => {
           const bank = findBank(code.bankId);
           const details = [code.accountNumber, code.accountName].filter(Boolean).join(" · ");
-          const label = paymentQrLabel(code);
+          const label = [paymentQrUsageText(code), paymentQrLabel(code)].filter(Boolean).join(" · ");
           const note = paymentQrNote(code);
           return (
             <View key={code.id} style={[common.rowsCardRow, !last && common.rowDivider]}>
@@ -273,8 +277,9 @@ export function PaymentQrViewer({
 }
 
 /**
- * Pay someone back by transfer: their accounts, each with copy and show QR. With one account the
- * number is copied as soon as it opens.
+ * Pay someone back by transfer: their accounts, each with copy and show QR, favourites first. With
+ * one account in use the number is copied as soon as it opens; accounts no longer used wait behind
+ * "Show more" when others are in use, and are never copied by themselves.
  */
 export function PayAccountSheet({
   target,
@@ -288,16 +293,17 @@ export function PayAccountSheet({
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
+  const { colors } = useTheme();
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [open, setOpen] = useState<PaymentQrCode | null>(null);
 
   useEffect(() => {
     setCopiedId(null);
     setOpen(null);
-    const accounts = target?.codes.filter((code) => code.accountNumber) ?? [];
-    if (title || accounts.length !== 1) return;
-    copyAccountNumber(accounts[0].accountNumber)
-      .then(() => setCopiedId(accounts[0].id))
+    const only = target ? accountToCopy(target.codes) : null;
+    if (title || !only) return;
+    copyAccountNumber(only.accountNumber)
+      .then(() => setCopiedId(only.id))
       .catch(() => undefined);
   }, [target]);
 
@@ -307,16 +313,23 @@ export function PayAccountSheet({
       <View>
         <ShowMoreList
           items={target.codes}
-          first={FIRST_ACCOUNTS}
+          first={firstShown(target.codes, FIRST_ACCOUNTS)}
           moreText={(count) => t("Show {{count}} more accounts", { count })}
+          note={(hidden) => (hidden.every((code) => code.usage === "unused") ? t("Accounts no longer used") : "")}
           renderItem={(code, index, last) => {
             const copied = copiedId === code.id;
+            const usage = paymentQrUsageText(code);
             return (
               <View key={code.id} style={[common.rowsCardRow, index === 0 && styles.accountFirst, !last && common.rowDivider]}>
                 <View style={[styles.bankHead, styles.accountHead]}>
-                  <BankMark bankId={code.bankId} height={26} />
+                  {/* Only the logo fades: the text keeps its contrast. */}
+                  <View style={code.usage === "unused" && styles.faded}>
+                    <BankMark bankId={code.bankId} height={26} />
+                  </View>
                   <Text style={[common.rowTitle, common.flex]}>{paymentQrTitle(code)}</Text>
+                  {code.usage === "favourite" ? <Icon name="star-filled" size={16} color={colors.accent} /> : null}
                 </View>
+                {usage ? <Text style={common.rowMeta}>{usage}</Text> : null}
                 {code.accountNumber ? (
                   <Text style={styles.accountNumber} selectable>
                     {code.accountNumber}
@@ -388,6 +401,7 @@ const useStyles = makeStyles((t) => {
     viewerActions: { flexDirection: "row", alignItems: "center", gap: space.xs, justifyContent: "center" },
     viewerHint: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
     accountFirst: { paddingTop: 0 },
+    faded: { opacity: 0.4 },
     accountHead: { marginBottom: space.xs },
     accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
     accountActions: { marginTop: space.sm }
