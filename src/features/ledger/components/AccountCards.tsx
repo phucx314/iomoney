@@ -12,7 +12,7 @@ import { BankArt } from "./bankArt";
 import { BankMark, BankPlate, plateLogo } from "./BankMark";
 import { useCardColors } from "./BankQrCard";
 import { ActionOption } from "./BulkActionsToolbar";
-import { paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
+import { paymentQrCardNote, paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
 import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
 
 /** Cards per page of the "see all" list. */
@@ -53,7 +53,8 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
   // A logo is the bank's name already.
   const plate = [PLATE.width, PLATE.small].find((size) => bank && plateLogo(bank.id, PLATE.height, size));
   const number = groupAccountNumber(code.accountNumber);
-  const extra = [paymentQrLabel(code), paymentQrNote(code)].filter(Boolean).join(" · ");
+  // How it was typed stays in the options sheet; the face keeps the label and what needs doing.
+  const extra = [paymentQrLabel(code), paymentQrCardNote(code)].filter(Boolean).join(" · ");
   const canOpen = hasPaymentQr(code);
   const copyNumber = () => copy(code.accountNumber);
   const chip = mixColor(inkColor, surface, 0.18);
@@ -69,7 +70,7 @@ function AccountCard({ code, width, onOpen, onMore }: AccountCardProps) {
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: inkColor, opacity: 0.12 }]}
         disabled={!canOpen && !code.accountNumber}
         accessibilityRole="button"
-        accessibilityLabel={[canOpen ? t("Show QR: {{name}}", { name: title }) : `${t("Copy account number")}, ${title}`, usageText, number, code.accountName, extra].filter(Boolean).join(", ")}
+        accessibilityLabel={[canOpen ? t("Show QR: {{name}}", { name: title }) : `${t("Copy account number")}, ${title}`, usageText, number, code.accountName, paymentQrLabel(code), paymentQrNote(code)].filter(Boolean).join(", ")}
         onPress={() => (canOpen ? onOpen(code) : copyNumber())}
       />
 

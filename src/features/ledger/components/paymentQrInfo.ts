@@ -23,6 +23,11 @@ export function paymentQrNote(code: PaymentQrCode) {
   return "";
 }
 
+/** What the face of a card says about how it was saved: only that an old picture must be added again. */
+export function paymentQrCardNote(code: PaymentQrCode) {
+  return code.imageUri && !code.payload && code.unreadable ? t("Picture only: add it again to copy.") : "";
+}
+
 /** "Often used" / "No longer used"; "" for a normal account. */
 export function paymentQrUsageText(code: Pick<PaymentQrCode, "usage">) {
   return code.usage === "favourite" ? t("Often used") : code.usage === "unused" ? t("No longer used") : "";

@@ -1253,6 +1253,7 @@ export const vi: Record<string, string> = {
   "Show QR: {{name}}": "Hiện QR: {{name}}",
   "Saved as a picture: add it again to copy the account.": "Lưu dạng ảnh: thêm lại để chép được số tài khoản.",
   "Saved as a picture.": "Lưu dạng ảnh.",
+  "Picture only: add it again to copy.": "Chỉ có ảnh: thêm lại để chép số.",
   "Edit QR details": "Sửa thông tin QR",
   "Copied": "Đã chép",
   "Copy account": "Sao chép STK",
