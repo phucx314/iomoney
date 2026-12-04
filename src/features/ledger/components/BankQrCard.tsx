@@ -64,16 +64,20 @@ export const BankQrCard = memo(
 
     const thumbnail = size < THUMBNAIL_BELOW;
     const k = size / (thumbnail ? 112 : DEFAULT_SIZE);
+    // One column: the logo, the QR panel and the text all start at `pad`.
     const pad = (thumbnail ? 8 : 20) * k;
-    const tile = (thumbnail ? 20 : 46) * k;
-    const plate = (thumbnail ? 60 : 130) * k;
-    const panel = thumbnail ? size - pad * 2 : 248 * k;
+    const panel = size - pad * 2;
+    const tile = (thumbnail ? 20 : 40) * k;
+    // A square-ish logo (MoMo) gets a narrower plate rather than a monogram.
+    const wide = (thumbnail ? 60 : 124) * k;
+    const plate = (bank && [wide, wide * 0.62].find((width) => plateLogo(bank.id, tile, width))) || wide;
     const title = bank?.shortName ?? (label || t("Payment QR"));
     // Already the title when the bank is unknown or has the same name.
     const subtitle = bank && label !== bank.shortName ? label : undefined;
     // A logo is the bank's name already.
     const named = Boolean(bank && plateLogo(bank.id, tile, plate));
     const number = accountNumber ? groupDigits(accountNumber) : "";
+    const ink = { color: brand.ink };
     const mark = (part: "layout" | "logo") => {
       if (drawn.current[part]) return;
       drawn.current[part] = true;
@@ -88,41 +92,47 @@ export const BankQrCard = memo(
         accessible
         accessibilityRole="image"
         accessibilityLabel={[title, subtitle, accountName, accountNumber].filter(Boolean).join(", ")}
-        style={[styles.card, { width: size, padding: pad, paddingTop: pad * 0.9, borderRadius: (thumbnail ? 12 : 24) * k, backgroundColor: brand.start }]}
+        style={[styles.card, { width: size, padding: pad, borderRadius: (thumbnail ? 12 : 24) * k, backgroundColor: brand.start }]}
       >
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <BankArt id={bank?.id} shortName={bank?.shortName} start={brand.start} end={brand.end} alt={brand.alt} light={brand.light} dark={brand.dark} wideHeader={Boolean(named && subtitle && !thumbnail)} />
+          <BankArt id={bank?.id} shortName={bank?.shortName} start={brand.start} end={brand.end} alt={brand.alt} light={brand.light} dark={brand.dark} wideHeader={Boolean(subtitle && !thumbnail)} />
         </View>
 
         <View style={[styles.header, { minHeight: tile, gap: (thumbnail ? 5 : 12) * k, marginBottom: (thumbnail ? 6 : 16) * k }]}>
           {bank ? <BankPlate bank={bank} height={tile} width={plate} onLogo={onDrawn && ((loaded) => (loaded ? mark("logo") : onDrawFailed?.()))} /> : null}
-          <View style={styles.titles}>
-            {named ? null : (
-              <Text allowFontScaling={false} numberOfLines={1} style={[styles.title, { color: brand.ink, fontSize: (thumbnail ? 9.6 : 20) * k, lineHeight: (thumbnail ? 15 : 29) * k }]}>
-                {title}
-              </Text>
-            )}
-            {!thumbnail && subtitle ? (
-              <Text allowFontScaling={false} numberOfLines={named ? 2 : 1} style={[styles.subtitle, { color: brand.ink, fontSize: 13 * k, lineHeight: 19 * k }]}>
+          {named ? (
+            // The label sits at the right, ending at the panel's right edge.
+            !thumbnail && subtitle ? (
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.label, ink, { fontSize: 13 * k, lineHeight: 18 * k }]}>
                 {subtitle}
               </Text>
-            ) : null}
-          </View>
+            ) : null
+          ) : (
+            <Text allowFontScaling={false} numberOfLines={thumbnail ? 1 : 2} style={[styles.title, ink, { fontSize: (thumbnail ? 9.6 : 20) * k, lineHeight: (thumbnail ? 15 : 28) * k }]}>
+              {title}
+            </Text>
+          )}
         </View>
 
-        <View style={[styles.panel, { width: panel, height: panel, borderRadius: (thumbnail ? 8 : 20) * k }]}>
+        <View style={[styles.panel, { width: panel, height: panel, borderRadius: (thumbnail ? 8 : 16) * k }]}>
           <QrCode value={payload} size={panel} onError={onDrawFailed} />
         </View>
 
-        {!thumbnail && (accountName || number) ? (
-          <View style={[styles.account, { marginTop: 16 * k, gap: 3 * k }]}>
+        {!thumbnail && (accountName || number || (!named && subtitle)) ? (
+          <View style={{ marginTop: 16 * k, gap: 2 * k }}>
+            {/* Beside a monogram the header holds the name, so the label comes here. */}
+            {!named && subtitle ? (
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.subtitle, ink, { fontSize: 13 * k, lineHeight: 19 * k }]}>
+                {subtitle}
+              </Text>
+            ) : null}
             {accountName ? (
-              <Text allowFontScaling={false} numberOfLines={2} style={[styles.accountName, { color: brand.ink, fontSize: 14 * k, lineHeight: 21 * k, letterSpacing: 0.4 * k }]}>
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.accountName, ink, { fontSize: 14 * k, lineHeight: 21 * k, letterSpacing: 0.4 * k }]}>
                 {accountName.toLocaleUpperCase("vi")}
               </Text>
             ) : null}
             {number ? (
-              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.number, { color: brand.ink, fontSize: (number.length > 17 ? 17 : 21) * k, letterSpacing: 0.4 * k }]}>
+              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.number, ink, { fontSize: (number.length > 15 ? 17 : 21) * k, lineHeight: 28 * k, letterSpacing: 0.4 * k }]}>
                 {number}
               </Text>
             ) : null}
@@ -138,13 +148,12 @@ const useStyles = makeStyles((tokens) => {
   return {
     card: { overflow: "hidden" },
     header: { flexDirection: "row", alignItems: "center" },
-    titles: { flex: 1 },
-    title: { fontFamily: f.extraBold, includeFontPadding: false },
+    title: { flex: 1, fontFamily: f.extraBold, includeFontPadding: false },
+    label: { flex: 1, textAlign: "right", fontFamily: f.medium, includeFontPadding: false },
     subtitle: { fontFamily: f.medium, includeFontPadding: false },
-    panel: { alignSelf: "center", backgroundColor: WHITE, overflow: "hidden" },
-    account: { alignItems: "center" },
+    panel: { backgroundColor: WHITE, overflow: "hidden" },
     // Roomy line boxes: stacked Vietnamese tones on capitals get clipped otherwise.
-    accountName: { fontFamily: f.bold, textAlign: "center", includeFontPadding: false },
-    number: { fontFamily: MONO, fontWeight: "700", textAlign: "center", includeFontPadding: false }
+    accountName: { fontFamily: f.bold, includeFontPadding: false },
+    number: { fontFamily: MONO, fontWeight: "700", includeFontPadding: false }
   };
 });
