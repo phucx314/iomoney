@@ -556,7 +556,8 @@ const useStyles = makeStyles((t) => {
     stack: { gap: space.sm },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },
-    pasteRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", columnGap: space.lg },
+    // Under the hint, like a chip group: a pill that wraps keeps a gap below the one above.
+    pasteRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     bankRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     bigNumber: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: 1 },
     preview: { alignItems: "center", paddingVertical: space.sm },

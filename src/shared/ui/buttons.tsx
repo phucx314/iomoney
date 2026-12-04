@@ -61,6 +61,8 @@ const useStyles = makeStyles((t) => {
       minHeight: 32,
       borderRadius: radius.round,
       paddingHorizontal: space.md,
+      // Only shows when large text wraps the label: one line stays 32 high.
+      paddingVertical: space.xs,
       flexDirection: "row",
       alignItems: "center",
       gap: space.xs,
@@ -156,7 +158,7 @@ export function PillButton({ icon, text, onPress, color }: { icon?: IconName; te
   return (
     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.pillButton, pressed && { opacity: 0.75 }]} onPress={onPress} hitSlop={6}>
       {icon ? <Icon name={icon} size={15} color={tint} style={styles.pillIcon} /> : null}
-      <Text style={[styles.pillText, { color: tint }]} numberOfLines={1}>
+      <Text style={[styles.pillText, { color: tint }]} numberOfLines={2}>
         {text}
       </Text>
     </Pressable>

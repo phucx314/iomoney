@@ -19,6 +19,7 @@ export const en: Record<string, string> = {
   "Exported {{count}} records to {{file}}._one": "Exported {{count}} record to {{file}}.",
   "Exported {{count}} native records to {{file}}._one": "Exported {{count}} native record to {{file}}.",
   "{{count}} days overdue_one": "{{count}} day overdue",
+  "Show {{count}} more numbers_one": "Show {{count}} more number",
   "due in {{count}} days_one": "due in {{count}} day",
   "Due in {{count}} days_one": "Due in {{count}} day",
   "Clear {{count}} notifications?_one": "Clear {{count}} notification?",

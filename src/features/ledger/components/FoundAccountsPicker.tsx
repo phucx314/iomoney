@@ -46,7 +46,7 @@ export function FoundAccountsPicker({
           : t("This picture has several accounts or banks. Choose the account to add.")}
       </Text>
       {needsBank ? (
-        <View>
+        <View style={common.field}>
           <Text style={common.fieldLabel}>{t("Bank for a number without one")}</Text>
           <ChipGroup
             options={[...read.banks, NO_BANK]}
