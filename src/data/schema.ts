@@ -200,6 +200,8 @@ export async function initDb() {
   await ensureColumn("payment_qr_codes", "account_name", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "decode_state", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "source", "TEXT NOT NULL DEFAULT 'scan'");
+  // "favourite" / "normal" / "unused" (domain/paymentQrUsage.ts): every existing account is normal.
+  await ensureColumn("payment_qr_codes", "usage", "TEXT NOT NULL DEFAULT 'normal'");
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");

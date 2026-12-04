@@ -1,6 +1,7 @@
 import { findBank } from "../domain/banks";
 import { normalizePhone } from "../domain/people";
-import { Counterparty, CounterpartyType, PaymentQrCode } from "../domain/types";
+import { readPaymentQrUsage } from "../domain/paymentQrUsage";
+import { Counterparty, CounterpartyType, PaymentQrCode, PaymentQrUsage } from "../domain/types";
 import { parsePaymentQr } from "../domain/vietqr";
 import { t } from "../i18n";
 import { database } from "./database";
@@ -17,8 +18,8 @@ import { hasSameCodeInside, makePaymentQrUid, qrFieldsFromFile } from "./payment
  */
 
 export const CONTACTS_BACKUP_FORMAT = "iomoney-contacts";
-/** 2 + accounts typed by hand (`source`), which may have no QR. */
-export const CONTACTS_BACKUP_VERSION = 2;
+/** 2 + accounts typed by hand (`source`), which may have no QR; 3 + an account's `usage` (older files: normal). */
+export const CONTACTS_BACKUP_VERSION = 3;
 
 export type BackupImage = { mime: string; base64: string };
 
@@ -27,6 +28,7 @@ export type ContactsBackupQr = {
   label: string;
   payload: string;
   source: PaymentQrCode["source"];
+  usage: PaymentQrUsage;
   bankId: string | null;
   accountNumber: string;
   accountName: string;
@@ -91,6 +93,7 @@ export function toContactsBackup(
           label: code.label,
           payload: code.payload,
           source: code.source,
+          usage: code.usage,
           bankId: code.bankId,
           accountNumber: code.accountNumber,
           accountName: code.accountName,
@@ -136,6 +139,7 @@ function readQr(value: unknown): ContactsBackupQr | null {
   return {
     uid: text(item.uid) || makePaymentQrUid(),
     ...fields,
+    usage: readPaymentQrUsage(item.usage),
     sortOrder: Number(item.sortOrder) || 0,
     createdAt: text(item.createdAt) || now,
     updatedAt: text(item.updatedAt) || now,
@@ -351,9 +355,9 @@ async function importCodesInside(
     } else {
       const result = await db.runAsync(
         `INSERT INTO payment_qr_codes
-           (uid, counterparty_uid, label, image_uri, payload, source, bank_id, account_number, account_name, sort_order, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [code.uid, personUid, code.label, imageUri, code.payload, code.source, code.bankId, code.accountNumber, code.accountName, order, code.createdAt, now]
+           (uid, counterparty_uid, label, image_uri, payload, source, bank_id, account_number, account_name, usage, sort_order, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [code.uid, personUid, code.label, imageUri, code.payload, code.source, code.bankId, code.accountNumber, code.accountName, code.usage, order, code.createdAt, now]
       );
       createdIds.push(Number(result.lastInsertRowId));
     }

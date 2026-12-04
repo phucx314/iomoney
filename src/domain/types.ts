@@ -208,6 +208,9 @@ export type Debt = {
  * QR is drawn from it. Codes added before 2.9 that could not be read keep their image instead
  * (`payload` empty, `imageUri` set).
  */
+/** "favourite": used often (starred); "unused": kept but no longer used (dimmed, last). */
+export type PaymentQrUsage = "favourite" | "normal" | "unused";
+
 export type PaymentQrCode = {
   id: number;
   uid: string;
@@ -229,6 +232,9 @@ export type PaymentQrCode = {
   imageUri: string;
   /** Old image that was scanned and has no readable QR: the user may add it again. */
   unreadable: boolean;
+  /** Favourites first, accounts no longer used last (domain/paymentQrUsage.ts). */
+  usage: PaymentQrUsage;
+  /** The user's order inside the account's usage group. */
   sortOrder: number;
   createdAt: string;
   updatedAt: string;

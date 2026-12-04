@@ -130,6 +130,8 @@ export {
   movePaymentQrCode,
   replaceTypedPaymentQr,
   restorePaymentQrCode,
+  setPaymentQrUsage,
+  undoPaymentQrUsage,
   undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "./paymentQrRepository";
