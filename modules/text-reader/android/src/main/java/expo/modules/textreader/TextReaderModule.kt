@@ -2,6 +2,7 @@ package expo.modules.textreader
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
 import com.google.mlkit.common.MlKitException
@@ -19,7 +20,8 @@ import java.io.IOException
 /**
  * Reads the text in a picture, on the phone, with ML Kit's Latin model: bundled in the app, or
  * fetched by Google Play services (iomoneyOcrModel in android/build.gradle). The picture is never
- * sent anywhere. Returns each line with its box, in the picture's pixels.
+ * sent anywhere. Returns each line with its box, in the picture's pixels, and its words with theirs
+ * (two buttons far apart can come as one line: their words show the gap).
  */
 class TextReaderModule : Module() {
   private val context: Context
@@ -40,14 +42,7 @@ class TextReaderModule : Module() {
       recognizer.process(image)
         .addOnSuccessListener { result ->
           val lines = result.textBlocks.flatMap { it.lines }.map { line ->
-            val box = line.boundingBox
-            mapOf(
-              "text" to line.text,
-              "x" to (box?.left ?: 0),
-              "y" to (box?.top ?: 0),
-              "width" to (box?.width() ?: 0),
-              "height" to (box?.height() ?: 0)
-            )
+            boxed(line.text, line.boundingBox) + ("words" to line.elements.map { boxed(it.text, it.boundingBox) })
           }
           promise.resolve(lines)
         }
@@ -59,6 +54,14 @@ class TextReaderModule : Module() {
         .addOnCompleteListener { recognizer.close() }
     }
   }
+
+  private fun boxed(text: String, box: Rect?): Map<String, Any> = mapOf(
+    "text" to text,
+    "x" to (box?.left ?: 0),
+    "y" to (box?.top ?: 0),
+    "width" to (box?.width() ?: 0),
+    "height" to (box?.height() ?: 0)
+  )
 
   /** The picture upright, made smaller only when it is very large (a 12 MP photo is kept whole). */
   private fun loadImage(file: File): InputImage {

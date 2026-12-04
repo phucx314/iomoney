@@ -32,8 +32,19 @@ export type AccountTextRead = {
   banks: string[];
 };
 
-/** One line of recognised text and where it is in the picture (any unit, top-left origin). */
-export type TextLine = { text: string; x: number; y: number; width: number; height: number };
+/**
+ * One line of recognised text and where it is in the picture (any unit, top-left origin), with its
+ * words and their boxes when the reader gives them.
+ */
+export type TextLine = { text: string; x: number; y: number; width: number; height: number; words?: TextLine[] };
+
+/**
+ * Between two pieces of text on one row, a gap wider than this many times the text's height is a
+ * column break (a label and its value, two buttons), not a space: no number is read across it.
+ */
+const COLUMN_GAP = 1.2;
+/** How a column break is written in the text: a tab, which a number never spans. */
+const COLUMN = "\t";
 
 const MIN_DIGITS = 9;
 const MAX_DIGITS = 19;
@@ -189,7 +200,13 @@ const OTHER_LABELS = [
   "hoa don",
   "invoice",
   "noi dung",
-  "content"
+  "content",
+  "tong tien",
+  "tong cong",
+  "tong thanh toan",
+  "total",
+  "thanh tien",
+  "so but toan"
 ].map(phrase);
 
 const PHONE_LABELS = ["sdt", "so dien thoai", "dien thoai", "phone", "tel", "so dt", "dt"].map(phrase);
@@ -227,15 +244,31 @@ function endOf(list: string[], label: string[]) {
   return -1;
 }
 
-/** Which kind of label the end of these words is, if any. Labels meaning something else win. */
+/**
+ * Which kind of label comes last in these words (a few words back at most), if any: the one closest
+ * to the number is the one about it ("Số tiền 500.000 STK 0123..." labels an account). When two end
+ * at the same word, labels meaning something else win.
+ */
 function labelBefore(before: string[]): "other" | "source" | "phone" | "account" | null {
   const tail = before.slice(-6);
-  const near = (labels: string[][]) => labels.some((label) => endOf(tail, label) >= 0);
-  if (near(OTHER_LABELS)) return "other";
-  if (near(SOURCE_LABELS)) return "source";
-  if (near(PHONE_LABELS)) return "phone";
-  if (near(NUMBER_LABELS)) return "account";
-  return null;
+  const kinds: ["other" | "source" | "phone" | "account", string[][]][] = [
+    ["other", OTHER_LABELS],
+    ["source", SOURCE_LABELS],
+    ["phone", PHONE_LABELS],
+    ["account", NUMBER_LABELS]
+  ];
+  let found: "other" | "source" | "phone" | "account" | null = null;
+  let closest = -1;
+  for (const [kind, labels] of kinds) {
+    for (const label of labels) {
+      const end = endOf(tail, label);
+      if (end > closest) {
+        found = kind;
+        closest = end;
+      }
+    }
+  }
+  return found;
 }
 
 type Label = ReturnType<typeof labelBefore>;
@@ -243,7 +276,30 @@ type Found = { digits: string; line: number; index: number; end: number; score: 
 
 /** A currency right after the number makes it an amount ("500000000 đ", not "đều"). */
 const CURRENCY_AFTER = /^\s*(?:vnđ|vnd|đồng|dong|đ|d|₫)(?![\p{L}\p{N}])/iu;
-const AMOUNT = /^\d{1,3}(?:\.\d{3})+$/;
+/**
+ * A currency right after the number, unless it starts an amount written as money just after
+ * ("0123456789 VND 1.850.000": the currency between two numbers goes with the amount).
+ */
+function currencyAfter(after: string) {
+  const match = CURRENCY_AFTER.exec(after);
+  return Boolean(match) && !/^\s*[+\-]?\d{1,3}(?:[.,]\d{3})+(?!\d)/.test(after.slice(match![0].length));
+}
+
+/**
+ * Or right before it ("VND 185000000"), unless that currency ends an amount just before
+ * ("500.000 VND 0123456789": the account follows an amount).
+ */
+function currencyBefore(before: string) {
+  const match = /(?:vnđ|vnd|₫)\s*[+\-]?$/iu.exec(before);
+  if (!match) return false;
+  const head = before.slice(0, match.index);
+  return !/[\p{L}\p{N}]$/u.test(head) && !/\d\s*$/.test(head);
+}
+/**
+ * Money as it is written: thousands grouped by dots or commas ("1.850.000", "2,000,000"). Account
+ * numbers are never written that way, so a number in this shape is an amount, however long.
+ */
+const MONEY = /^\d{1,3}(?:[.,]\d{3})+$/;
 
 /** The Luhn check card numbers pass. */
 function luhn(digits: string) {
@@ -270,20 +326,20 @@ function fixDigits(line: string) {
   });
 }
 
-/** Account-like numbers in one line: 9 to 19 digits, spaces, dots or dashes allowed inside. */
+type Piece = { text: string; index: number };
+
+/**
+ * Account-like numbers in one line: 9 to 19 digits, written plain or in groups.
+ * - Groups split by spaces join into one number ("1903 4567 8912 34", "0901 234 567").
+ * - A group written with dots, commas or dashes ("0123-456-789", "1.850.000") is a whole number on
+ *   its own: it never joins the next one across a space, and its separators must all be the same.
+ * - Money-shaped groups ("1.850.000") and numbers with a currency next to them are amounts.
+ * - A column break (tab) is never crossed.
+ */
 function numbersIn(line: string, lineIndex: number): Omit<Found, "score" | "label">[] {
   const found: Omit<Found, "score" | "label">[] = [];
-  const take = (raw: string, index: number, plus: boolean) => {
+  const add = (raw: string, index: number, plus: boolean) => {
     let digits = raw.replace(/\D/g, "");
-    if (digits.length > MAX_DIGITS && /\s/.test(raw)) {
-      // Two numbers side by side: each is looked at on its own.
-      let at = index;
-      for (const part of raw.split(/(\s+)/)) {
-        if (/\S/.test(part)) take(part, at, false);
-        at += part.length;
-      }
-      return;
-    }
     let phone = false;
     if (plus && /^84\d{9}$/.test(digits)) {
       digits = `0${digits.slice(2)}`;
@@ -291,14 +347,52 @@ function numbersIn(line: string, lineIndex: number): Omit<Found, "score" | "labe
     }
     if (digits.length < MIN_DIGITS || digits.length > MAX_DIGITS) return;
     const end = index + raw.length;
-    if (AMOUNT.test(raw.trim()) || CURRENCY_AFTER.test(line.slice(end))) return;
+    if (currencyAfter(line.slice(end)) || currencyBefore(line.slice(0, index))) return;
     phone = phone || /^0[35789]\d{8}$/.test(digits);
-    const grouped4 = /^\d{4}([ .\-]\d{4}){3}$/.test(raw.trim()) || /^\d{4}([ .\-]\d{4}){3}[ .\-]\d{3}$/.test(raw.trim());
+    const grouped4 = /^\d{4}([ .\-]\d{4}){3}$/.test(raw) || /^\d{4}([ .\-]\d{4}){3}[ .\-]\d{3}$/.test(raw);
     const card = (digits.length === 16 && (grouped4 || luhn(digits) || digits.startsWith("9704"))) || (digits.length === 19 && digits.startsWith("9704"));
     found.push({ digits, line: lineIndex, index, end, card, phone });
   };
-  const pattern = /(\+?)(\d(?:[ .\-]?\d)*)/g;
-  for (let match = pattern.exec(line); match; match = pattern.exec(line)) take(match[2], match.index + match[1].length, match[1] === "+");
+  // Plain groups side by side: one number, or each on its own when together they are too long.
+  const addGroups = (group: Piece[], plus: boolean) => {
+    if (group.length === 0) return;
+    const last = group[group.length - 1];
+    const raw = line.slice(group[0].index, last.index + last.text.length);
+    if (group.length > 1 && raw.replace(/\D/g, "").length > MAX_DIGITS) group.forEach((piece, i) => add(piece.text, piece.index, plus && i === 0));
+    else add(raw, group[0].index, plus);
+  };
+  const addWritten = (piece: Piece, plus: boolean) => {
+    const separators = new Set(piece.text.replace(/\d/g, ""));
+    if (separators.size > 1 || MONEY.test(piece.text)) return;
+    if (piece.text.replace(/\D/g, "").length <= MAX_DIGITS) return add(piece.text, piece.index, plus);
+    // Too long for one account: a list ("0123456789,0987654321"), each part on its own.
+    let at = piece.index;
+    for (const part of piece.text.split(/(\D)/)) {
+      if (/^\d+$/.test(part)) add(part, at, false);
+      at += part.length;
+    }
+  };
+  const pattern = /(\+?)(\d(?:[ .,\-]?\d)*)/g;
+  for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
+    const plus = match[1] === "+";
+    const pieces: Piece[] = [];
+    let at = match.index + match[1].length;
+    for (const part of match[2].split(/( )/)) {
+      if (part !== " ") pieces.push({ text: part, index: at });
+      at += part.length;
+    }
+    let group: Piece[] = [];
+    pieces.forEach((piece, i) => {
+      if (/^\d+$/.test(piece.text)) {
+        group.push(piece);
+        return;
+      }
+      addGroups(group, plus && group[0] === pieces[0]);
+      group = [];
+      addWritten(piece, plus && i === 0);
+    });
+    addGroups(group, plus && group[0] === pieces[0]);
+  }
   return found;
 }
 
@@ -311,7 +405,7 @@ const labelOnly = (text: string) => !hasDigits(text) && words(text).length <= 6;
 function cleanName(text: string, capsOnly: boolean): string | null {
   let name = text
     .replace(/^[\s:.\-–—=]+/, "")
-    .split(/\s[-–—|]\s|[|;,/()\d:]/)[0]
+    .split(/\s[-–—|]\s|[|;,/()\d:\t]/)[0]
     .replace(/\s+/g, " ")
     .trim();
   if (!/^[\p{L} ]+$/u.test(name) || name.length < 4 || name.length > 60) return null;
@@ -362,13 +456,16 @@ function labelledNames(lines: string[]) {
 export function readAccountText(text: string): AccountTextRead {
   const lines = text
     .split(/\r?\n/)
-    .map((line) => fixDigits(line.normalize("NFC").replace(/\s+/g, " ").trim()))
+    // Spaces become one space; a column break stays a tab.
+    .map((line) => fixDigits(line.normalize("NFC").replace(/[^\S\t]+/g, " ").replace(/ ?\t[\t ]*/g, COLUMN).trim()))
     .filter(Boolean);
   const lineWords = lines.map(words);
   const banks = lines.flatMap((_, index) => banksInWords(lineWords[index], index));
-  const walletNamed = banks.some((hit) => findBank(hit.bankId)?.kind === "wallet");
-
   const all = lines.flatMap((line, index) => numbersIn(line, index));
+  const where = bankPlaces(lines, lineWords, banks, all);
+  // Only a wallet named like a label counts ("MoMo: 0912...", not "chuyển tiền qua MoMo").
+  const walletNamed = banks.some((hit) => findBank(hit.bankId)?.kind === "wallet" && where.labelLike(hit));
+
   const scored: Found[] = all.map((item) => {
     let score = 0;
     const before = words(lines[item.line].slice(0, item.index));
@@ -379,7 +476,8 @@ export function readAccountText(text: string): AccountTextRead {
     if (label === "source") score -= 4;
     if (label === "phone") score += walletNamed ? 4 : -2;
     if (item.phone && label !== "account") score += walletNamed ? 3 : -1;
-    if (banks.some((hit) => Math.abs(hit.line - item.line) <= 1)) score += 2;
+    // A bank written next to it, as a label: a bank in a sentence nearby says nothing about it.
+    if (banks.some((hit) => where.nextTo(hit, item, 1))) score += 2;
     if (item.digits.length <= 14) score += 1;
     return { ...item, score, label };
   });
@@ -398,7 +496,7 @@ export function readAccountText(text: string): AccountTextRead {
 
   const namedBanks = [...new Set(banks.map((hit) => hit.bankId))];
   const onlyBank = namedBanks.length === 1 ? namedBanks[0] : null;
-  const bankFor = pairBanks(lines, lineWords, banks, scored, onlyBank);
+  const bankFor = pairBanks(lines, banks, scored, where);
   const nameFor = holderNames(lines);
 
   // A phone number is only an account for a wallet, when labelled as one, or with a bank written next to it.
@@ -412,7 +510,7 @@ export function readAccountText(text: string): AccountTextRead {
       bankId: bankFor(item),
       accountNumber: item.digits,
       accountName: nameFor(item),
-      context: lines[item.line].length > MAX_CONTEXT ? `${lines[item.line].slice(0, MAX_CONTEXT - 3)}...` : lines[item.line],
+      context: shown(lines[item.line]),
       likely: !item.card && item.score >= 0 && item.label !== "source" && !phoneOnly(item)
     }))
     // Likely ones first, each group still best first.
@@ -433,26 +531,118 @@ export function readAccountText(text: string): AccountTextRead {
   };
 }
 
+/** Words that go with a bank's name in a label or heading ("Ngân hàng nhận: MB", "Ví MoMo"). */
+const BANK_LABEL_WORDS = [
+  "ngan hang",
+  "ngan hang nhan",
+  "ngan hang thu huong",
+  "ten ngan hang",
+  "nh",
+  "bank",
+  "bank name",
+  "beneficiary bank",
+  "receiving bank",
+  "den",
+  "toi",
+  "vao",
+  "vi",
+  "vi dien tu",
+  "wallet",
+  "chi nhanh",
+  "cn",
+  "pgd",
+  "tmcp",
+  "viet nam",
+  "vn"
+].flatMap(phrase);
+/** Words that may stand between a bank and its number on one line ("MB - STK: 0123..."). */
+const LINK_WORDS = new Set([...BANK_LABEL_WORDS, ...NUMBER_LABELS.flat(), "so", "la"]);
+/** Where a line splits into separate parts: " - ", "·", "|", ":", brackets, a column break... */
+const PARTS = /\s[-–—·|•]\s|[:|·•\t()[\],;/]/;
+/** A heading names the bank with at most this many other words; a sentence has more. */
+const MOST_HEADING_WORDS = 2;
+
 /**
- * The bank written next to each number: on its line (in order when a line has several numbers and
- * banks), else on the line just above or below (two lines at most) that has no number of its own.
- * "Từ tài khoản 2000... - ACB" names the sender's bank, so it only belongs to the number on its line.
- * Without one, the only bank in the whole text; null when that cannot be told.
+ * Which bank names are written like labels, so they can belong to a number. A bank named inside a
+ * sentence ("NGUYEN VAN B chuyen tien qua MoMo") says nothing about the numbers around it.
+ * - On a number's line: next to it, with at most two words or a short label between and no other
+ *   number in between ("VCB 0123...", "0123... - Techcombank", "MB - STK: 0987...").
+ * - On a line near it: as a heading, a part of its line that is the bank's name with at most two
+ *   other words ("Ngân hàng nhận: MB Bank", "VIETCOMBANK - NGUYEN VAN A").
+ * A wallet's account is a phone number, so a wallet is never paired with any other number.
  */
-function pairBanks(lines: string[], lineWords: string[][], banks: BankHit[], numbers: Found[], onlyBank: string | null) {
+function bankPlaces(lines: string[], lineWords: string[][], banks: BankHit[], numbers: Omit<Found, "score" | "label">[]) {
   const numberLines = new Set(numbers.map((item) => item.line));
+  const headings = lines.map((line) => {
+    const ids = new Set<string>();
+    for (const part of line.split(PARTS)) {
+      const partWords = words(part);
+      const hits = banksInWords(partWords, 0);
+      if (hits.length === 0) continue;
+      const other = partWords.filter((word, i) => !hits.some((hit) => i >= hit.start && i < hit.end) && !LINK_WORDS.has(word));
+      if (other.length <= MOST_HEADING_WORDS) hits.forEach((hit) => ids.add(hit.bankId));
+    }
+    return ids;
+  });
+  const span = (item: Omit<Found, "score" | "label">) => ({
+    from: words(lines[item.line].slice(0, item.index)).length,
+    to: words(lines[item.line].slice(0, item.end)).length
+  });
+  const linked = (hit: BankHit, item: Omit<Found, "score" | "label">) => {
+    if (hit.line !== item.line) return false;
+    const { from, to } = span(item);
+    const between = hit.end <= from ? lineWords[hit.line].slice(hit.end, from) : hit.start >= to ? lineWords[hit.line].slice(to, hit.start) : [];
+    if (between.some(hasDigits)) return false;
+    return between.length <= 2 || (between.length <= 4 && between.every((word) => LINK_WORDS.has(word)));
+  };
+  const heading = (hit: BankHit) => headings[hit.line].has(hit.bankId);
   const sender = (hit: BankHit) => {
     const label = labelBefore(lineWords[hit.line].slice(0, hit.start));
     return label === "other" || label === "source";
   };
+  const fits = (hit: BankHit | string, item: Omit<Found, "score" | "label">) => findBank(typeof hit === "string" ? hit : hit.bankId)?.kind !== "wallet" || item.phone;
+  const labelLike = (hit: BankHit) => heading(hit) || numbers.some((item) => linked(hit, item));
+  return {
+    labelLike,
+    /** A heading no further than `distance` lines away, on a line with no number of its own. */
+    headingNear: (hit: BankHit, item: Omit<Found, "score" | "label">, distance: number) => {
+      const away = Math.abs(hit.line - item.line);
+      return away > 0 && away <= distance && !numberLines.has(hit.line) && heading(hit) && !sender(hit) && fits(hit, item);
+    },
+    /** Written next to the number as a label: on its line, or as a heading up to `distance` lines away. */
+    nextTo(hit: BankHit, item: Omit<Found, "score" | "label">, distance: number) {
+      return (linked(hit, item) && fits(hit, item)) || this.headingNear(hit, item, distance);
+    },
+    banksFirst: (() => {
+      // Bank names above their numbers ("VCB\n0123...") or below them: whichever comes first in the text.
+      const bankLines = banks.filter((hit) => !numberLines.has(hit.line) && heading(hit) && !sender(hit)).map((hit) => hit.line);
+      return bankLines.length > 0 && numbers.length > 0 && Math.min(...bankLines) < Math.min(...numbers.map((item) => item.line));
+    })(),
+    /**
+     * Without a bank next to it: the only bank written like a label in the whole text. A bank only
+     * named in a sentence counts when nothing else is named and the number is labelled an account.
+     */
+    fallback(item: Found): string | null {
+      const labelled = [...new Set(banks.filter(labelLike).map((hit) => hit.bankId))];
+      const named = [...new Set(banks.map((hit) => hit.bankId))];
+      const id = labelled.length === 1 ? labelled[0] : labelled.length === 0 && named.length === 1 && item.label === "account" ? named[0] : null;
+      return id && fits(id, item) ? id : null;
+    }
+  };
+}
+
+/**
+ * The bank written next to each number (bankPlaces): on its line (in order when a line has several
+ * numbers and banks), else a heading just above or below (two lines at most). "Từ tài khoản 2000... -
+ * ACB" names the sender's bank, so it only belongs to the number on its line. Without one, the only
+ * bank in the text; null when that cannot be told.
+ */
+function pairBanks(lines: string[], banks: BankHit[], numbers: Found[], where: ReturnType<typeof bankPlaces>) {
   const distinct = (hits: BankHit[]) => [...new Set(hits.map((hit) => hit.bankId))];
-  // Bank names above their numbers ("VCB\n0123...") or below them: whichever comes first in the text.
-  const bankLines = banks.filter((hit) => !numberLines.has(hit.line) && !sender(hit)).map((hit) => hit.line);
-  const banksFirst = bankLines.length > 0 && numbers.length > 0 && Math.min(...bankLines) < Math.min(...numbers.map((item) => item.line));
 
   // `nearOnly`: no falling back on the only bank in the text.
   return (item: Found, nearOnly = false): string | null => {
-    const same = banks.filter((hit) => hit.line === item.line).sort((a, b) => a.start - b.start);
+    const same = banks.filter((hit) => hit.line === item.line && where.nextTo(hit, item, 0)).sort((a, b) => a.start - b.start);
     if (same.length > 0) {
       const ids = distinct(same);
       if (ids.length === 1) return ids[0];
@@ -465,16 +655,22 @@ function pairBanks(lines: string[], lineWords: string[][], banks: BankHit[], num
       return gaps[1] && gaps[1].gap === gaps[0].gap && gaps[1].id !== gaps[0].id ? null : gaps[0].id;
     }
     for (const distance of [1, 2]) {
-      const near = banks.filter((hit) => Math.abs(hit.line - item.line) === distance && !numberLines.has(hit.line) && !sender(hit));
+      const near = banks.filter((hit) => Math.abs(hit.line - item.line) === distance && where.headingNear(hit, item, distance));
       if (near.length === 0) continue;
       const above = distinct(near.filter((hit) => hit.line < item.line));
       const below = distinct(near.filter((hit) => hit.line > item.line));
       if (above.length > 1 || below.length > 1) return null;
-      if (above.length === 1 && below.length === 1) return banksFirst ? above[0] : below[0];
+      if (above.length === 1 && below.length === 1) return where.banksFirst ? above[0] : below[0];
       return above[0] ?? below[0];
     }
-    return nearOnly ? null : onlyBank;
+    return nearOnly ? null : where.fallback(item);
   };
+}
+
+/** A line as shown to the user: column breaks as wide spaces, cut when long. */
+function shown(line: string) {
+  const text = line.replace(/\t/g, "   ");
+  return text.length > MAX_CONTEXT ? `${text.slice(0, MAX_CONTEXT - 3)}...` : text;
 }
 
 /** Who holds each number: a labelled name close by; else a name in capitals right next to it. */
@@ -508,12 +704,37 @@ export function foundSomething(read: AccountTextRead) {
   return Boolean(read.bankId || read.choices.length > 0 || read.banks.length > 0);
 }
 
+/** Wide apart, for text of this height: a column break, not a space (COLUMN_GAP). */
+const farApart = (left: TextLine, right: TextLine) => right.x - (left.x + left.width) > COLUMN_GAP * Math.max(left.height, right.height);
+
+/** A recognised line split where its words are far apart (two buttons read as one line). */
+function lineParts(item: TextLine): TextLine[] {
+  const lineWords = (item.words ?? []).filter((word) => word.text.trim()).sort((a, b) => a.x - b.x);
+  if (lineWords.length < 2) return [item];
+  const parts: TextLine[][] = [[lineWords[0]]];
+  for (const word of lineWords.slice(1)) {
+    const part = parts[parts.length - 1];
+    if (farApart(part[part.length - 1], word)) parts.push([word]);
+    else part.push(word);
+  }
+  if (parts.length === 1) return [item];
+  return parts.map((part) => {
+    const last = part[part.length - 1];
+    return { text: part.map((word) => word.text.trim()).join(" "), x: part[0].x, y: item.y, width: last.x + last.width - part[0].x, height: item.height };
+  });
+}
+
 /**
  * Lines of recognised text put back in reading order: lines at the same height become one line,
  * left to right, so a label and its value side by side ("Số tài khoản    0123456789") stay together.
+ * Pieces far apart on a row are kept apart by a column break (a tab), which no number is read
+ * across: two amount buttons side by side never make one long number.
  */
 export function joinTextLines(items: TextLine[]): string {
-  const sorted = items.filter((item) => item.text.trim()).sort((a, b) => a.y + a.height / 2 - (b.y + b.height / 2));
+  const sorted = items
+    .flatMap(lineParts)
+    .filter((item) => item.text.trim())
+    .sort((a, b) => a.y + a.height / 2 - (b.y + b.height / 2));
   const rows: { center: number; height: number; items: TextLine[] }[] = [];
   for (const item of sorted) {
     const center = item.y + item.height / 2;
@@ -525,5 +746,12 @@ export function joinTextLines(items: TextLine[]): string {
       rows.push({ center, height: item.height, items: [item] });
     }
   }
-  return rows.map((row) => row.items.sort((a, b) => a.x - b.x).map((item) => item.text.trim()).join("  ")).join("\n");
+  return rows
+    .map((row) =>
+      row.items
+        .sort((a, b) => a.x - b.x)
+        .map((item, i, all) => (i === 0 ? "" : farApart(all[i - 1], item) ? COLUMN : " ") + item.text.trim())
+        .join("")
+    )
+    .join("\n");
 }

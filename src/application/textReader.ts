@@ -6,6 +6,7 @@ import { AccountTextRead, joinTextLines, readAccountText, TextLine } from "../do
  * iOS). Everything happens on the phone: the picture and its text are never sent or kept.
  */
 
+/** Lines with their boxes; on Android also each line's words (iOS gives lines only). */
 type TextReader = { readText(uri: string): Promise<TextLine[]> };
 
 /** Null on the web and in builds made before the module existed. */
