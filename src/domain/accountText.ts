@@ -7,15 +7,29 @@ import { findBank } from "./banks";
  * found is only a suggestion for the user to check.
  */
 
-export type AccountTextRead = {
-  /** The bank or wallet named next to the account; null when none or several stand out. */
+/** An account found in the text, with the bank written next to it when that is clear. */
+export type AccountChoice = {
   bankId: string | null;
-  /** The number the context points at; "" when none stands out (see `otherNumbers`). */
   accountNumber: string;
-  /** Other numbers that may be the account, the most likely first; never the chosen one. */
-  otherNumbers: string[];
-  /** Only filled when the text clearly says who holds the account. */
+  /** Only filled when the text clearly says who holds it. */
   accountName: string;
+  /** The line it was found in, as read. */
+  context: string;
+  /** False for numbers that are probably something else: phone and card numbers, the sender's account. */
+  likely: boolean;
+};
+
+export type AccountTextRead = {
+  /** The best guess, filled in straight away when `clear`: one account stands out. */
+  bankId: string | null;
+  accountNumber: string;
+  accountName: string;
+  /** False when the user should pick: several accounts or banks, or none standing out. */
+  clear: boolean;
+  /** Every number that may be an account, likely ones first. */
+  choices: AccountChoice[];
+  /** Every bank named, in reading order: for a number whose bank cannot be told. */
+  banks: string[];
 };
 
 /** One line of recognised text and where it is in the picture (any unit, top-left origin). */
@@ -23,7 +37,9 @@ export type TextLine = { text: string; x: number; y: number; width: number; heig
 
 const MIN_DIGITS = 9;
 const MAX_DIGITS = 19;
-const MAX_CHOICES = 4;
+const MAX_CHOICES = 30;
+const MAX_CONTEXT = 90;
+const MAX_NAME_DISTANCE = 3;
 
 /** Lower case, no diacritics (đ becomes d). Keeps everything else as it is. */
 export function foldText(text: string) {
@@ -225,7 +241,8 @@ function labelBefore(before: string[]): "other" | "source" | "phone" | "account"
 type Label = ReturnType<typeof labelBefore>;
 type Found = { digits: string; line: number; index: number; end: number; score: number; card: boolean; phone: boolean; label: Label };
 
-const CURRENCY_AFTER = /^\s*(?:đ|d\b|vnd|vnđ|₫|dong|đồng)/i;
+/** A currency right after the number makes it an amount ("500000000 đ", not "đều"). */
+const CURRENCY_AFTER = /^\s*(?:vnđ|vnd|đồng|dong|đ|d|₫)(?![\p{L}\p{N}])/iu;
 const AMOUNT = /^\d{1,3}(?:\.\d{3})+$/;
 
 /** The Luhn check card numbers pass. */
@@ -339,8 +356,8 @@ function labelledNames(lines: string[]) {
 }
 
 /**
- * Finds the bank, the account number and the holder in text. Nothing is ever certain: a number is
- * only chosen when the text points at it, a card-looking number never is, and the rest are offered.
+ * Finds the accounts in text. Nothing is ever certain: a number is only chosen when the text points
+ * at it, a card-looking number never is, and when several accounts or banks stand out the user picks.
  */
 export function readAccountText(text: string): AccountTextRead {
   const lines = text
@@ -379,44 +396,100 @@ export function readAccountText(text: string): AccountTextRead {
   const chosen =
     top && !top.card && ((ranked.length === 1 && top.score > -5) || (top.score >= 0 && (!runnerUp || runnerUp.score < top.score))) ? top : null;
 
-  // The bank closest to the chosen number; without one, the only bank named.
-  let bankId: string | null = null;
-  const bankIds = new Set(banks.map((hit) => hit.bankId));
-  if (chosen) {
-    // "Từ tài khoản 2000... - ACB" names the sender's bank, not this one.
-    const near = banks.filter((hit) => Math.abs(hit.line - chosen.line) <= 2 && !["other", "source"].includes(String(labelBefore(lineWords[hit.line].slice(0, hit.start)))));
-    const nearest = Math.min(...near.map((hit) => Math.abs(hit.line - chosen.line)));
-    const closest = new Set(near.filter((hit) => Math.abs(hit.line - chosen.line) === nearest).map((hit) => hit.bankId));
-    if (closest.size === 1) bankId = [...closest][0];
-    else if (near.length === 0 && bankIds.size === 1) bankId = [...bankIds][0];
-  } else if (bankIds.size === 1) {
-    bankId = [...bankIds][0];
-  }
+  const namedBanks = [...new Set(banks.map((hit) => hit.bankId))];
+  const onlyBank = namedBanks.length === 1 ? namedBanks[0] : null;
+  const bankFor = pairBanks(lines, lineWords, banks, scored, onlyBank);
+  const nameFor = holderNames(lines);
 
-  // The holder: labelled, closest to the number; else a name in capitals right next to it.
-  let accountName = "";
-  const labelled = labelledNames(lines);
-  if (labelled.length > 0) {
-    const from = chosen?.line ?? 0;
-    accountName = [...labelled].sort((a, b) => Math.abs(a.line - from) - Math.abs(b.line - from))[0].name;
-  } else if (chosen) {
-    const line = lines[chosen.line];
-    const around = [line.slice(chosen.end), line.slice(0, chosen.index), lines[chosen.line + 1] ?? "", lines[chosen.line - 1] ?? ""];
-    for (const part of around) {
-      const name = cleanName(withoutBanks(part), true);
-      if (name) {
-        accountName = name;
-        break;
-      }
-    }
-  }
-
-  const otherNumbers = ranked
+  // A phone number is only an account for a wallet, when labelled as one, or with a bank written next to it.
+  const phoneOnly = (item: Found) =>
+    !walletNamed && item.label !== "account" && (item.label === "phone" || (item.phone && !bankFor(item, true)));
+  const choices: AccountChoice[] = ranked
     // Card numbers are offered; references, amounts and hotlines are not.
-    .filter((item) => item !== chosen && (item.label !== "other" || item.card))
+    .filter((item) => item.label !== "other" || item.card)
     .slice(0, MAX_CHOICES)
-    .map((item) => item.digits);
-  return { bankId, accountNumber: chosen?.digits ?? "", otherNumbers, accountName };
+    .map((item) => ({
+      bankId: bankFor(item),
+      accountNumber: item.digits,
+      accountName: nameFor(item),
+      context: lines[item.line].length > MAX_CONTEXT ? `${lines[item.line].slice(0, MAX_CONTEXT - 3)}...` : lines[item.line],
+      likely: !item.card && item.score >= 0 && item.label !== "source" && !phoneOnly(item)
+    }))
+    // Likely ones first, each group still best first.
+    .sort((a, b) => Number(b.likely) - Number(a.likely));
+
+  const picked = chosen ? choices.find((choice) => choice.accountNumber === chosen.digits) ?? null : null;
+  // One account stands out, and its bank is known or there is no other bank to choose from.
+  const clear = picked
+    ? choices.every((choice) => choice === picked || !choice.likely) && (picked.bankId !== null || namedBanks.length <= 1)
+    : choices.length === 0;
+  return {
+    bankId: picked ? picked.bankId : onlyBank,
+    accountNumber: picked?.accountNumber ?? "",
+    accountName: picked?.accountName ?? "",
+    clear,
+    choices,
+    banks: namedBanks
+  };
+}
+
+/**
+ * The bank written next to each number: on its line (in order when a line has several numbers and
+ * banks), else on the line just above or below (two lines at most) that has no number of its own.
+ * "Từ tài khoản 2000... - ACB" names the sender's bank, so it only belongs to the number on its line.
+ * Without one, the only bank in the whole text; null when that cannot be told.
+ */
+function pairBanks(lines: string[], lineWords: string[][], banks: BankHit[], numbers: Found[], onlyBank: string | null) {
+  const numberLines = new Set(numbers.map((item) => item.line));
+  const sender = (hit: BankHit) => {
+    const label = labelBefore(lineWords[hit.line].slice(0, hit.start));
+    return label === "other" || label === "source";
+  };
+  const distinct = (hits: BankHit[]) => [...new Set(hits.map((hit) => hit.bankId))];
+  // Bank names above their numbers ("VCB\n0123...") or below them: whichever comes first in the text.
+  const bankLines = banks.filter((hit) => !numberLines.has(hit.line) && !sender(hit)).map((hit) => hit.line);
+  const banksFirst = bankLines.length > 0 && numbers.length > 0 && Math.min(...bankLines) < Math.min(...numbers.map((item) => item.line));
+
+  // `nearOnly`: no falling back on the only bank in the text.
+  return (item: Found, nearOnly = false): string | null => {
+    const same = banks.filter((hit) => hit.line === item.line).sort((a, b) => a.start - b.start);
+    if (same.length > 0) {
+      const ids = distinct(same);
+      if (ids.length === 1) return ids[0];
+      const inLine = numbers.filter((other) => other.line === item.line).sort((a, b) => a.index - b.index);
+      // "VCB 0123... MB 0987...": as many banks as numbers, in order.
+      if (inLine.length === same.length) return same[inLine.findIndex((other) => other.index === item.index)].bankId;
+      const from = words(lines[item.line].slice(0, item.index)).length;
+      const to = words(lines[item.line].slice(0, item.end)).length;
+      const gaps = same.map((hit) => ({ id: hit.bankId, gap: hit.end <= from ? from - hit.end : Math.max(0, hit.start - to) })).sort((a, b) => a.gap - b.gap);
+      return gaps[1] && gaps[1].gap === gaps[0].gap && gaps[1].id !== gaps[0].id ? null : gaps[0].id;
+    }
+    for (const distance of [1, 2]) {
+      const near = banks.filter((hit) => Math.abs(hit.line - item.line) === distance && !numberLines.has(hit.line) && !sender(hit));
+      if (near.length === 0) continue;
+      const above = distinct(near.filter((hit) => hit.line < item.line));
+      const below = distinct(near.filter((hit) => hit.line > item.line));
+      if (above.length > 1 || below.length > 1) return null;
+      if (above.length === 1 && below.length === 1) return banksFirst ? above[0] : below[0];
+      return above[0] ?? below[0];
+    }
+    return nearOnly ? null : onlyBank;
+  };
+}
+
+/** Who holds each number: a labelled name close by; else a name in capitals right next to it. */
+function holderNames(lines: string[]) {
+  const labelled = labelledNames(lines);
+  return (item: Found) => {
+    const near = labelled.filter((name) => Math.abs(name.line - item.line) <= MAX_NAME_DISTANCE).sort((a, b) => Math.abs(a.line - item.line) - Math.abs(b.line - item.line));
+    if (near.length > 0) return near[0].name;
+    const line = lines[item.line];
+    for (const part of [line.slice(item.end), line.slice(0, item.index), lines[item.line + 1] ?? "", lines[item.line - 1] ?? ""]) {
+      const name = cleanName(withoutBanks(part), true);
+      if (name) return name;
+    }
+    return "";
+  };
 }
 
 /** The text with bank names taken out ("VCB NGUYEN VAN A" -> "NGUYEN VAN A"). */
@@ -432,7 +505,7 @@ function withoutBanks(text: string) {
 
 /** True when something in the text could fill the form. */
 export function foundSomething(read: AccountTextRead) {
-  return Boolean(read.bankId || read.accountNumber || read.otherNumbers.length > 0);
+  return Boolean(read.bankId || read.choices.length > 0 || read.banks.length > 0);
 }
 
 /**
