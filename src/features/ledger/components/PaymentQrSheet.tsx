@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dropCameraPicture, pickQrFromPhotos, PictureRead, QrScannerUnavailableError, readCameraPicture, readCopiedAccount } from "../../../application/paymentQr";
 import { canReadText } from "../../../application/textReader";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
-import { AccountTextRead, foundSomething } from "../../../domain/accountText";
+import { AccountChoice, AccountTextRead, foundSomething } from "../../../domain/accountText";
 import { BANKS, findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
 import {
@@ -29,13 +29,13 @@ import {
   PrimaryButton,
   SecondaryButton,
   SelectButton,
-  SuggestionChips,
   useCommonStyles
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
 import { bankLeading, BankMark } from "./BankMark";
+import { FoundAccountsPicker } from "./FoundAccountsPicker";
 import { QrCode } from "./QrCode";
 
 /** "typed": a scan of an account that was typed before; saving again with `replaceTyped` takes its place. */
@@ -82,9 +82,12 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
   const [showErrors, setShowErrors] = useState(false);
   // This scan is for an account that was typed before.
   const [canReplace, setCanReplace] = useState(false);
-  // The typed form was filled from a picture's text or copied text, and the other numbers it had.
+  // The typed form was filled from a picture's text or copied text; what was found in it, to pick
+  // from when nothing clearly stood out (and again later), with the bank for numbers without one.
   const [readFrom, setReadFrom] = useState<"picture" | "paste" | null>(null);
-  const [otherNumbers, setOtherNumbers] = useState<string[]>([]);
+  const [found, setFound] = useState<AccountTextRead | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [pickBank, setPickBank] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -96,7 +99,9 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setShowErrors(false);
     setCanReplace(false);
     setReadFrom(null);
-    setOtherNumbers([]);
+    setFound(null);
+    setPicking(false);
+    setPickBank(null);
     setPrefilledHolder("");
     setChoices([]);
     setProblem("");
@@ -119,26 +124,51 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setProblem("");
     setPrefilledHolder(next.accountName);
     setReadFrom(null);
-    setOtherNumbers([]);
+    setPicking(false);
     setDraft(next);
   };
 
-  /** Fills the typed form with what was read; what was not found keeps what is there. */
-  const fillFromText = (read: AccountTextRead, from: "picture" | "paste") => {
+  /**
+   * Fills the typed form; what was not found keeps what is there. `dropBank`: a bank left from an
+   * earlier pick is not kept for a number without one.
+   */
+  const fillTyped = (bankId: string | null, accountNumber: string, accountName: string, dropBank = false) => {
     const current = draft?.source === "typed" ? draft : null;
     const base = current ?? emptyTyped();
-    if (!current) setPrefilledHolder(base.accountName);
-    if (read.bankId) setBankChosen(true);
-    setDraft({
-      ...base,
-      bankId: read.bankId ?? base.bankId,
-      accountNumber: read.accountNumber || base.accountNumber,
-      accountName: read.accountName || base.accountName
-    });
-    setOtherNumbers(read.otherNumbers);
-    setReadFrom(from);
+    if (!current) {
+      setPrefilledHolder(base.accountName);
+      setBankChosen(false);
+      setChecking(false);
+      setShowErrors(false);
+    }
+    if (bankId) setBankChosen(true);
+    else if (dropBank) setBankChosen(false);
+    setDraft({ ...base, bankId: bankId ?? (dropBank ? null : base.bankId), accountNumber: accountNumber || base.accountNumber, accountName: accountName || base.accountName });
+    setPicking(false);
     setCanReplace(false);
     setProblem("");
+  };
+
+  /** One clear account fills the form; otherwise the user picks from what was found. */
+  const fillFromText = (read: AccountTextRead, from: "picture" | "paste") => {
+    setReadFrom(from);
+    setFound(read);
+    setPickBank(null);
+    if (read.clear) {
+      fillTyped(read.bankId, read.accountNumber, read.accountName);
+      return;
+    }
+    setPicking(true);
+    setCanReplace(false);
+    setProblem("");
+  };
+
+  // From a picture the form only holds an earlier pick; pasted text may go into the user's own form.
+  const pickFound = (choice: AccountChoice) => fillTyped(choice.bankId ?? pickBank, choice.accountNumber, choice.accountName, readFrom === "picture");
+
+  const noneFound = () => {
+    if (draft?.source === "typed") setPicking(false);
+    else startTyped();
   };
 
   const paste = async () => {
@@ -234,7 +264,6 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
   const account = typed ? cleanAccountNumber(draft.accountNumber) : "";
   const typedPayload = typed ? typedQrPayload(draft.bankId, account) : "";
   const numberError = typed && !isAccountNumber(account) ? t("Enter letters and digits only, 40 at most.") : "";
-  const numberChoices = typed ? otherNumbers.filter((number) => number !== account) : [];
   // The bank and number are checked by eye when they are new or were changed.
   const mustCheck = typed && (!code || code.bankId !== draft.bankId || code.accountNumber !== account);
   const toCheck = () => {
@@ -269,7 +298,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       title={title}
       onClose={onClose}
       footer={
-        draft ? (
+        draft && !picking ? (
           <>
             {checking ? (
               <SecondaryButton
@@ -294,7 +323,11 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     >
       {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
 
-      {!draft && choices.length === 0 ? (
+      {picking && found ? (
+        <FoundAccountsPicker read={found} from={readFrom} bankId={pickBank} onBankChange={setPickBank} onPick={pickFound} onNone={noneFound} />
+      ) : null}
+
+      {!draft && !picking && choices.length === 0 ? (
         <View style={styles.stack}>
           <Text style={common.hint}>{t("Only what the QR says is saved, not the picture.")}</Text>
           <SecondaryButton icon="image" text={t("From photos")} onPress={fromPhotos} disabled={busy} style={styles.stackButton} />
@@ -331,7 +364,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         </View>
       ) : null}
 
-      {draft && typed && !checking ? (
+      {draft && typed && !checking && !picking ? (
         <View style={styles.stack}>
           {readFrom ? (
             <Text style={common.hint}>
@@ -341,6 +374,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
             </Text>
           ) : null}
           <View style={styles.pasteRow}>
+            {found && !found.clear ? <PillButton icon="list" text={t("Choose another account found")} onPress={() => setPicking(true)} /> : null}
             <PillButton icon="copy" text={t("Paste account details")} onPress={paste} />
           </View>
           <SelectButton
@@ -361,14 +395,6 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
             onChangeText={(accountNumber) => change({ accountNumber })}
             error={showErrors && numberError ? numberError : undefined}
           />
-          {numberChoices.length > 0 ? (
-            <View>
-              <Text style={common.hint}>
-                {account ? t("Other numbers found. Tap one to use it instead.") : t("Several numbers were found. Tap the account number, or type it.")}
-              </Text>
-              <SuggestionChips items={numberChoices.map(groupAccountNumber)} onPick={(number) => change({ accountNumber: cleanAccountNumber(number) })} />
-            </View>
-          ) : null}
           {detailFields(draft)}
         </View>
       ) : null}
@@ -528,7 +554,7 @@ const useStyles = makeStyles((t) => {
     stack: { gap: space.sm },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },
-    pasteRow: { flexDirection: "row", justifyContent: "flex-end" },
+    pasteRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", columnGap: space.lg },
     bankRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     bigNumber: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: 1 },
     preview: { alignItems: "center", paddingVertical: space.sm },

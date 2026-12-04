@@ -1391,8 +1391,16 @@ export const vi: Record<string, string> = {
   "Read from the picture: check the bank, number and name before saving.": "Đọc từ ảnh: hãy kiểm tra ngân hàng, số tài khoản và tên trước khi lưu.",
   "Read from the copied text: check the bank, number and name before saving.": "Đọc từ nội dung đã sao chép: hãy kiểm tra ngân hàng, số tài khoản và tên trước khi lưu.",
   "Paste account details": "Dán thông tin tài khoản",
-  "Other numbers found. Tap one to use it instead.": "Còn các số khác. Bấm vào một số để dùng số đó.",
-  "Several numbers were found. Tap the account number, or type it.": "Tìm thấy nhiều số. Hãy bấm vào số tài khoản, hoặc tự nhập.",
   "No QR? Photograph the account details": "Không có QR? Chụp thông tin tài khoản",
-  "The photo could not be taken. Try again.": "Không chụp được ảnh. Hãy thử lại."
+  "The photo could not be taken. Try again.": "Không chụp được ảnh. Hãy thử lại.",
+  "The copied text has several accounts or banks. Choose the account to add.": "Nội dung đã sao chép có nhiều tài khoản hoặc ngân hàng. Hãy chọn tài khoản cần thêm.",
+  "This picture has several accounts or banks. Choose the account to add.": "Ảnh này có nhiều tài khoản hoặc ngân hàng. Hãy chọn tài khoản cần thêm.",
+  "Bank for a number without one": "Ngân hàng cho số chưa rõ ngân hàng",
+  "No bank": "Không chọn",
+  "Show {{count}} more numbers": "Xem thêm {{count}} số",
+  "Less likely: phone, card or sender numbers.": "Ít khả năng hơn: số điện thoại, số thẻ hoặc tài khoản người gửi.",
+  "None of these, type it": "Không phải các số này, tự nhập",
+  "Bank not known": "Chưa rõ ngân hàng",
+  "Found in: {{line}}": "Thấy trong: {{line}}",
+  "Choose another account found": "Chọn tài khoản khác tìm thấy"
 };
