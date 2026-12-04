@@ -13,12 +13,22 @@ const reader = requireOptionalNativeModule<TextReader>("TextReader");
 
 export const canReadText = reader !== null;
 
-/** What the picture's text says about an account; null when its text could not be read. */
+/**
+ * Builds that take the text model from Google Play (iomoneyOcrModel=play) cannot read text until
+ * Play has downloaded it, usually minutes after install. The bundled build never throws it.
+ */
+export class TextModelLoadingError extends Error {}
+
+/**
+ * What the picture's text says about an account; null when its text could not be read. Throws
+ * TextModelLoadingError while the model is still downloading.
+ */
 export async function readAccountInPicture(uri: string): Promise<AccountTextRead | null> {
   if (!reader) return null;
   try {
     return readAccountText(joinTextLines(await reader.readText(uri)));
   } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === "ERR_TEXT_MODEL_LOADING") throw new TextModelLoadingError("The text model is still downloading");
     // Only the reason: the text itself may be someone's account details.
     if (__DEV__) console.warn("[text-reader] failed:", error instanceof Error ? error.message : error);
     return null;

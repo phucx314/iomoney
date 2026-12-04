@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import android.net.Uri
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -16,8 +17,9 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Reads the text in a picture, on the phone, with ML Kit's Latin model bundled in the app. The
- * picture is never sent anywhere. Returns each line with its box, in the picture's pixels.
+ * Reads the text in a picture, on the phone, with ML Kit's Latin model: bundled in the app, or
+ * fetched by Google Play services (iomoneyOcrModel in android/build.gradle). The picture is never
+ * sent anywhere. Returns each line with its box, in the picture's pixels.
  */
 class TextReaderModule : Module() {
   private val context: Context
@@ -50,7 +52,9 @@ class TextReaderModule : Module() {
           promise.resolve(lines)
         }
         .addOnFailureListener { error ->
-          promise.reject(CodedException(FAILED, error.message ?: "The text could not be read", error))
+          // Play's model not downloaded yet (the play build, soon after install or offline).
+          val code = if (isModelMissing(error)) MODEL_LOADING else FAILED
+          promise.reject(CodedException(code, error.message ?: "The text could not be read", error))
         }
         .addOnCompleteListener { recognizer.close() }
     }
@@ -74,6 +78,9 @@ class TextReaderModule : Module() {
     return InputImage.fromBitmap(bitmap, rotation)
   }
 
+  private fun isModelMissing(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.take(5).any { it is MlKitException && it.errorCode == MlKitException.UNAVAILABLE }
+
   /** The file behind a file:// uri, only when it is really inside the app's own folders. */
   private fun ownFile(uri: String): File {
     val parsed = Uri.parse(uri)
@@ -89,6 +96,7 @@ class TextReaderModule : Module() {
   companion object {
     private const val UNREADABLE = "ERR_TEXT_PICTURE"
     private const val FAILED = "ERR_TEXT_FAILED"
+    private const val MODEL_LOADING = "ERR_TEXT_MODEL_LOADING"
     /** About 64 MB of pixels at most. */
     private const val MAX_PIXELS = 16_000_000L
   }

@@ -187,7 +187,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
     setProblem("");
   };
 
-  const takeRead = ({ codes, text }: PictureRead) => {
+  const takeRead = ({ codes, text, textLoading }: PictureRead) => {
     const usable = codes.filter((item) => item.kind !== "damaged");
     if (usable.length === 0 && text) {
       if (foundSomething(text)) {
@@ -202,7 +202,9 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       setProblem(
         codes.length > 0
           ? t("This QR code is damaged: its check digits do not match. Nothing was saved. Try a clearer picture.")
-          : t("No QR code found in this picture. Nothing was saved. Try a clearer or closer one.")
+          : textLoading
+            ? t("No QR code found, and the text reader is still downloading from Google Play. Try again in a few minutes.")
+            : t("No QR code found in this picture. Nothing was saved. Try a clearer or closer one.")
       );
       return;
     }
@@ -432,7 +434,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         onClose={() => setScanning(false)}
         onCode={(payload) => {
           setScanning(false);
-          takeRead({ codes: [parsePaymentQr(payload)], text: null });
+          takeRead({ codes: [parsePaymentQr(payload)], text: null, textLoading: false });
         }}
         onPicture={fromCameraPicture}
       />
