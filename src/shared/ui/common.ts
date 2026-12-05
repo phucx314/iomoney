@@ -34,14 +34,14 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       borderRadius: radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
-      paddingVertical: space.xs,
+      // No padding of its own: the rows bring space.lg on all four sides, edge rows included.
       overflow: "hidden",
       ...t.shadow.card
     },
-    // A Card made of divided rows. Rows bring their own space.md above and below, so the dividers
-    // sit evenly; with the card's space.xs, the first and last row keep the card's side inset.
-    rowsCard: { paddingVertical: space.xs, gap: 0 },
-    rowsCardRow: { paddingVertical: space.md },
+    // A Card made of divided rows. The card gives space.lg at the sides and rows bring their own
+    // space.lg above and below, so every row is padded evenly on all four sides, edge rows included.
+    rowsCard: { paddingVertical: 0, gap: 0 },
+    rowsCardRow: { paddingVertical: space.lg },
     /** Other content after the last row. */
     rowsCardFooter: { paddingBottom: space.md, gap: space.md },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },

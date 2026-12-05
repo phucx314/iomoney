@@ -16,7 +16,7 @@ type CleanupScreenProps = {
 };
 
 export const useMaintenanceStyles = makeStyles((t) => ({
-  row: { minHeight: t.sizing.row, paddingHorizontal: t.space.lg, paddingVertical: t.space.md, flexDirection: "row", alignItems: "center", gap: t.space.md },
+  row: { padding: t.space.lg, flexDirection: "row", alignItems: "center", gap: t.space.md },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
   selected: { backgroundColor: t.colors.selection },
   time: { color: t.colors.muted, fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.semiBold }

@@ -813,7 +813,7 @@ const useReviewStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
-    actionRow: { paddingHorizontal: space.lg, paddingBottom: space.md },
+    actionRow: { paddingHorizontal: space.lg, paddingBottom: space.lg },
     actionTop: { marginTop: space.sm },
     disabled: { opacity: 0.45 },
     groupHeader: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.lg },

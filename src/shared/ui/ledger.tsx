@@ -48,11 +48,10 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     stackBadge: { right: 10 },
-    // Same metrics as the Debts rows (DebtsScreen debtRow).
+    // Same metrics as the Debts rows (DebtsScreen debtRow): space.lg on all four sides and no
+    // minimum height, so one-line and two-line rows keep the same padding around their content.
     txRow: {
-      minHeight: t.sizing.row + 12,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
+      padding: space.lg,
       flexDirection: "row",
       alignItems: "center",
       gap: space.md,

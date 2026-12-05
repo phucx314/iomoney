@@ -1110,21 +1110,20 @@ const useStyles = makeStyles((t) => {
     toolbarButton: { backgroundColor: c.surface },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     nestedDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    // space.lg on all four sides, no minimum height: same as the Ledger rows (shared/ui/ledger.tsx txRow).
     debtRow: {
-      minHeight: t.sizing.row + 12,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
+      padding: space.lg,
       flexDirection: "row",
       // Top-aligned: rows grow to two or three lines on narrow phones.
       alignItems: "flex-start",
       gap: space.md
     },
     // Person row: the top line holds avatar, text and chevron; the actions get a line of their own.
-    groupRow: { minHeight: t.sizing.row + 12, paddingHorizontal: space.lg, paddingVertical: space.md },
+    groupRow: { padding: space.lg },
     groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
-    debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
+    debtRowNested: { paddingLeft: space.xl + space.sm },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.

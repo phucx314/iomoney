@@ -322,6 +322,6 @@ const useStyles = makeStyles((t) => ({
   actionStack: { gap: t.space.sm },
   // Buttons flex in rows by default; in this column they size to their content.
   stackButton: { flex: 0, flexBasis: "auto" },
-  empty: { paddingHorizontal: t.space.lg, paddingVertical: t.space.md },
+  empty: { padding: t.space.lg },
   row: { paddingHorizontal: t.space.lg }
 }));
