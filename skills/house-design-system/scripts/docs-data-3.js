@@ -1,0 +1,308 @@
+// Component specs, part 3: Feedback, Overlays and Layout.
+// `demoHeight` gives overlay demos a fixed frame; the docs frame has a transform, so position:fixed
+// children stay inside it.
+const I = (n, s, extra = "") => `<svg class="ds-icon${s ? ` ds-icon--${s}` : ""}${extra}" aria-hidden="true"><use href="#ds-icon-${n}"/></svg>`;
+
+module.exports = [
+  // ============================ FEEDBACK ============================
+  {
+    id: "empty-state",
+    name: "Empty state",
+    group: "Feedback",
+    source: "src/shared/ui/layout.tsx (EmptyState)",
+    summary: "A centered small illustration, a title saying what is missing and one line saying how to fill it, with an optional action.",
+    use: ["A list, search or section with nothing to show."],
+    avoid: ["Errors: say what failed (Callout or toast)."],
+    anatomy: ["Column: centered, padding 20 x 16, gap 4", "Art: 120, from the product's domain (or a simple icon in a soft circle)", "Title: 15 bold `text`, 8 below the art", "Text: 13/18 `muted`, max width 260", "Action (optional): Button or Pill button, 12 below"],
+    variants: [["with art", ""], ["compact", "Icon in a 64 soft circle instead of art (house default)."]],
+    sizes: [["default", "art 120"]],
+    states: { default: "Static.", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Not applicable.", loading: "Show a Spinner instead until data is known; never flash the empty state.", error: "Use a Callout with a retry button instead.", selected: "Not applicable." },
+    props: [["title", "string", "—", ""], ["text", "string", "—", ""], ["art", "ReactNode", "—", ""], ["action", "{ label, icon?, onPress }", "—", ""]],
+    tokens: ["text", "muted", "text.bodyLarge", "space.xl", "space.lg"],
+    a11y: ["Art is decorative; the title is plain text (or a heading inside a section)."],
+    dos: ["Tell the user the next step (\"Add one above, or import a list.\")."],
+    donts: ["Blame the user or use jokes about failure."],
+    html: `<div class="ds-card">
+  <div class="ds-empty">
+    <svg class="ds-empty__art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="var(--ds-accent-soft)"/><rect x="38" y="30" width="44" height="58" rx="8" fill="var(--ds-surface)" stroke="var(--ds-accent)" stroke-width="2.4"/><path d="M48 48h24M48 60h24M48 72h14" stroke="var(--ds-accent)" stroke-width="2.4" stroke-linecap="round"/><circle cx="86" cy="34" r="6" fill="var(--ds-highlight)"/></svg>
+    <div class="ds-empty__title">No tasks yet.</div>
+    <div class="ds-empty__text">Add one above, or import a list you already have.</div>
+    <div class="ds-empty__action"><button class="ds-pill-btn">${I("add")}Add a task</button></div>
+  </div>
+</div>`,
+    rn: `<EmptyState art={<ListArt size={120} />} title="No tasks yet." text="Add one above, or import a list you already have."
+  action={{ label: "Add a task", icon: "add", onPress: addTask }} />`,
+    invented: ["Compact icon variant; the sample art (the app draws theme art)."]
+  },
+  {
+    id: "toast",
+    name: "Toast",
+    group: "Feedback",
+    source: "src/shared/ui/undoToast.tsx (UndoToast)",
+    summary: "A short accent message above the tab bar with an Undo action, gone after about 5 seconds.",
+    use: ["Confirming something that just happened and can be undone (deleted, archived, moved)."],
+    avoid: ["Errors that need a decision: use Dialog.", "Information that must stay: use Callout."],
+    anatomy: ["Bar: left/right 16, above the tab bar, min height 52, radius `lg`, padding 8 x 12, gap 8, `accent`, `shadow.raised`", "Icon: check-circle 18 `onAccent`", "Message: 14 semiBold `onAccent`, up to 2 lines", "Action: undo icon 16 + 14 extra-bold, padding 4 x 8, hit area +8"],
+    variants: [["success / undo", "`accent`."], ["danger", "`danger` background for failures (house default)."]],
+    sizes: [["default", "52 min"]],
+    states: { default: "Fades in over 160ms; hides after 5s.", pressed: "Action opacity 0.7.", focus: "Web: ring on the action.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger variant.", selected: "Not applicable." },
+    props: [["message", "string", "—", ""], ["actionLabel", "string", "'Undo'", ""], ["onAction", "() => void", "—", ""], ["duration", "number (ms)", "5000", ""], ["tone", "'accent' | 'danger'", "'accent'", ""]],
+    tokens: ["accent", "onAccent", "danger", "onSignal", "radius.lg", "shadow.raised", "size.tabBase"],
+    a11y: ["Polite live region (`role=\"status\"`); keep it up while focused or hovered; the action must also be reachable some other way for slow users."],
+    dos: ["Write what happened in past tense (\"Task deleted\")."],
+    donts: ["Stack several toasts; replace the old one."],
+    demoHeight: 140,
+    html: `<div class="ds-toast" role="status" style="bottom:72px">${I("check-circle")}<span class="ds-toast__message">Task deleted</span><button class="ds-toast__action">${I("undo")}Undo</button></div>
+<div class="ds-toast ds-toast--danger" role="status" style="bottom:12px">${I("warning")}<span class="ds-toast__message">Cannot save this task</span><button class="ds-toast__action">Retry</button></div>`,
+    rn: `<Toast message="Task deleted" actionLabel="Undo" onAction={restore} />`,
+    invented: ["Danger variant and Retry action (the app only has the Undo toast)."]
+  },
+  {
+    id: "callout",
+    name: "Callout",
+    group: "Feedback",
+    source: "src/shared/ui/layout.tsx (SignalCard)",
+    summary: "A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page.",
+    use: ["Something the user should notice on this page (a warning, a tip, a status that needs attention)."],
+    avoid: ["Transient confirmations: use Toast.", "Blocking decisions: use Dialog."],
+    anatomy: ["Card: radius `card`, padding 16, gap 12, solid tint of the tone (0.75x tint) with a 1px border (2x tint)", "Icon: 38 circle, a stronger tint, icon 20 in the tone", "Title 15/20 extra-bold `text`; text 13/18 `subtle`, 2 above"],
+    variants: [["info / positive / negative / warning / danger / tertiary / accent", "Tone sets icon, background and border."]],
+    sizes: [["default", ""]],
+    states: { default: "Static.", pressed: "Tappable callouts: opacity 0.85.", focus: "Web: accent ring.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger or negative tone.", selected: "Not applicable." },
+    props: [["tone", "status tone", "'info'", ""], ["icon", "IconName", "—", ""], ["title", "string", "—", ""], ["text", "string", "—", ""], ["onPress", "() => void", "—", ""]],
+    tokens: ["status colors", "tint", "surface", "text", "subtle", "radius.card"],
+    a11y: ["Warnings use `role=\"status\"` or `alert` only when they appear after an action."],
+    dos: ["Lead with the fact, then what to do."],
+    donts: ["Use more than one callout in a row."],
+    html: `<div class="ds-stack">
+  <div class="ds-callout ds-callout--warning"><span class="ds-callout__icon">${I("warning")}</span><div class="ds-callout__body"><div class="ds-callout__title">Backup needs attention</div><div class="ds-callout__text">The last backup is 12 days old. Back up now to keep your lists safe.</div></div></div>
+  <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon">${I("trending-up")}</span><div class="ds-callout__body"><div class="ds-callout__title">Best week so far</div><div class="ds-callout__text">You finished 24 tasks, 6 more than your average.</div></div></div>
+  <div class="ds-callout"><span class="ds-callout__icon">${I("info")}</span><div class="ds-callout__body"><div class="ds-callout__title">Shared lists</div><div class="ds-callout__text">People you invite can add and finish tasks.</div></div></div>
+</div>`,
+    rn: `<Callout tone="warning" icon="warning" title="Backup needs attention" text="The last backup is 12 days old." onPress={openBackup} />`,
+    invented: []
+  },
+  {
+    id: "spinner",
+    name: "Spinner",
+    group: "Feedback",
+    source: "Platform activity indicator in `accent` (application root, sync screen)",
+    summary: "An indeterminate circular indicator for short waits, in the accent color.",
+    use: ["Loading a screen's data, a running action in a header or button."],
+    avoid: ["Known progress: use Progress bar.", "Waits over a few seconds without explanation: add a line of text."],
+    anatomy: ["Ring: 20 (16 small, 32 large), 2.5px stroke, current color with a 25% track, 0.8s rotation"],
+    variants: [["accent", "Default."], ["on color", "Inherits `onAccent` / `onHero` inside buttons and the feature card."]],
+    sizes: [["16", "inside buttons, fields"], ["20", "headers"], ["32", "page loading"]],
+    states: { default: "Rotating.", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Not applicable.", loading: "It is the loading state.", error: "Replace with an error message.", selected: "Not applicable." },
+    props: [["size", "'sm' | 'md' | 'lg'", "'md'", ""], ["color", "string", "colors.accent", ""], ["label", "string", "'Loading'", "Accessible name"]],
+    tokens: ["accent"],
+    a11y: ["`role=\"status\"` with a label; slows down under reduced motion."],
+    dos: ["Center page spinners in the content area."],
+    donts: ["Show a spinner for under ~300ms; it flashes."],
+    html: `<div style="display:flex;gap:24px;align-items:center;color:var(--ds-accent)">
+  <span class="ds-spinner ds-spinner--sm" role="status" aria-label="Loading"></span>
+  <span class="ds-spinner" role="status" aria-label="Loading"></span>
+  <span class="ds-spinner ds-spinner--lg" role="status" aria-label="Loading"></span>
+  <button class="ds-btn ds-btn--primary ds-btn--inline is-loading" aria-busy="true"><span class="ds-spinner ds-spinner--sm"></span><span class="ds-btn__label">Saving</span></button>
+</div>`,
+    rn: `<ActivityIndicator color={theme.colors.accent} />`,
+    invented: ["The CSS spinner's look (the app uses the platform indicator)."]
+  },
+
+  // ============================ OVERLAYS ============================
+  {
+    id: "bottom-sheet",
+    name: "Bottom sheet",
+    group: "Overlays",
+    source: "src/shared/ui/sheets.tsx (BottomSheetModal)",
+    summary: "A panel that slides up from the bottom for short tasks: pick, filter, edit a few fields. Drag the handle down or tap outside to close.",
+    use: ["1-3 fields, a list to pick from, filters, item actions."],
+    avoid: ["Long forms: use Page modal.", "Yes/no decisions: use Dialog."],
+    anatomy: ["Scrim: `overlay` (or the screen blurred and dimmed by `blurBackdrop`)", "Sheet: `surface`, top corners `sheet` 28, max 90% height, `shadow.floating`", "Handle: 44 x 5, `controlStrong`, 10 from the top", "Header: min 58, padding left 20 / right 12, title 20 extra-bold, actions gap 4 + close", "Body: padding 4 / 20 / 20, gap 16, scrolls", "Footer (optional): hairline top divider, padding 12 / 20 / 16 + safe area, buttons gap 12"],
+    variants: [["default", ""], ["with footer", ""]],
+    sizes: [["content height", "up to 90%"]],
+    states: { default: "Slides up (220ms).", pressed: "Not applicable.", focus: "Focus moves into the sheet and is trapped there.", disabled: "Not applicable.", loading: "Body shows a Spinner; footer buttons loading.", error: "Field errors inside; Callout for sheet-level errors.", selected: "Not applicable." },
+    props: [["open", "boolean", "—", ""], ["title", "string", "—", ""], ["onClose", "() => void", "—", ""], ["headerAction", "ReactNode", "—", ""], ["footer", "ReactNode", "—", ""], ["children", "node", "—", ""]],
+    tokens: ["surface", "overlay", "blurBackdrop", "controlStrong", "divider", "radius.sheet", "size.sheetHeader", "shadow.floating"],
+    a11y: ["`role=\"dialog\"` + `aria-modal` + `aria-labelledby` the title; Escape and Back close it; focus returns to the opener."],
+    dos: ["Keep the footer visible above the keyboard."],
+    donts: ["Open a sheet from a sheet; replace its content instead."],
+    demoHeight: 420,
+    html: `<div class="ds-scrim">
+  <div class="ds-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+    <div class="ds-sheet__handle"></div>
+    <div class="ds-sheet__header"><h2 class="ds-sheet__title" id="sheet-t">Move to list</h2><div class="ds-sheet__actions"><button class="ds-icon-btn" aria-label="Close">${I("close")}</button></div></div>
+    <div class="ds-sheet__body">
+      <div class="ds-chip-group"><button class="ds-chip is-selected"><span class="ds-chip__label">Home</span></button><button class="ds-chip"><span class="ds-chip__label">Work</span></button><button class="ds-chip"><span class="ds-chip__label">Errands</span></button></div>
+    </div>
+    <div class="ds-sheet__footer"><button class="ds-btn ds-btn--secondary">Cancel</button><button class="ds-btn ds-btn--primary">${I("check")}<span class="ds-btn__label">Move</span></button></div>
+  </div>
+</div>`,
+    rn: `<BottomSheet open={open} title="Move to list" onClose={close}
+  footer={<><Button variant="secondary" label="Cancel" onPress={close} /><Button icon="check" label="Move" onPress={move} /></>}>
+  <ChoiceChips options={lists} value={list} onChange={setList} />
+</BottomSheet>`,
+    invented: []
+  },
+  {
+    id: "page-modal",
+    name: "Page modal",
+    group: "Overlays",
+    source: "src/shared/ui/sheets.tsx (PageModal)",
+    summary: "A full-screen modal for create/edit forms: big title, close button, scrolling cards, sticky Cancel + Save footer.",
+    use: ["Creating or editing an item with several groups of fields."],
+    avoid: ["One or two fields: use Bottom sheet."],
+    anatomy: ["Page: `background`, slides up", "Header: 64, padding left 20 / right 12, title 24 extra-bold, bordered close Icon button, decoration behind", "Content: padding 8 / 16, gap 16 between cards, bottom padding 120 + safe area", "Footer: fixed, `surface`, hairline top divider, padding 12 / 16 / 16 + safe area, Secondary + Primary"],
+    variants: [["create", "Title \"New …\"."], ["edit", "Title \"Edit …\"; may add a Danger action inside the content."]],
+    sizes: [["full screen", ""]],
+    states: { default: "Open.", pressed: "Not applicable.", focus: "Focus goes to the first field (or the title).", disabled: "Save disabled until valid.", loading: "Save shows loading.", error: "Field errors; scroll to the first one.", selected: "Not applicable." },
+    props: [["open", "boolean", "—", ""], ["title", "string", "—", ""], ["closeLabel", "string", "'Close'", ""], ["onClose", "() => void", "—", ""], ["footer", "ReactNode", "—", ""], ["children", "node", "—", "Cards"]],
+    tokens: ["background", "surface", "divider", "space.modalBottom", "text.display"],
+    a11y: ["`role=\"dialog\"` + `aria-modal`; closing asks to discard unsaved changes."],
+    dos: ["Follow the form rhythm (see Form)."],
+    donts: ["Put Save in the header."],
+    demoHeight: 520,
+    html: `<div class="ds-page-modal" role="dialog" aria-modal="true" aria-labelledby="pm-t">
+  <div class="ds-page-modal__header"><h2 class="ds-page-modal__title" id="pm-t">New task</h2><button class="ds-icon-btn ds-icon-btn--bordered" aria-label="Close editor">${I("close")}</button></div>
+  <div class="ds-page-modal__content">
+    <section class="ds-card">
+      <div class="ds-field"><label class="ds-field__label" for="pm-1">Title</label><input class="ds-input" id="pm-1" placeholder="What needs doing?"></div>
+      <div class="ds-field"><span class="ds-field__label">Due date</span><button class="ds-select"><span class="ds-select__value">Fri, 11 Dec 2026</span>${I("calendar")}</button></div>
+    </section>
+  </div>
+  <div class="ds-page-modal__footer"><button class="ds-btn ds-btn--secondary">${I("close")}<span class="ds-btn__label">Cancel</span></button><button class="ds-btn ds-btn--primary">${I("save")}<span class="ds-btn__label">Save</span></button></div>
+</div>`,
+    rn: `<PageModal open={open} title="New task" closeLabel="Close editor" onClose={close}
+  footer={<><Button variant="secondary" icon="close" label="Cancel" onPress={close} /><Button icon="save" label="Save" onPress={save} /></>}>
+  <Card>…</Card>
+</PageModal>`,
+    invented: []
+  },
+  {
+    id: "dialog",
+    name: "Dialog",
+    group: "Overlays",
+    source: "src/shared/ui/sheets.tsx (ConfirmDialog)",
+    summary: "A centered card asking for one decision, with an icon, a question, the consequence and two buttons.",
+    use: ["Confirming destructive or irreversible actions.", "A decision that must be made before going on."],
+    avoid: ["Information only: use Callout or Toast."],
+    anatomy: ["Scrim: `confirmOverlay` (or blur + `blurBackdrop`), padding 20", "Card: radius `xl` 24, padding 20, gap 12, `shadow.floating`, max width 420", "Icon: 48 circle, tone mixed 14% over surface, icon 22 in the tone (warning for destructive, check otherwise)", "Title 20 extra-bold; message 14/20 `subtle`", "Actions: Secondary (Cancel) + Primary or Danger, gap 12, 8 above"],
+    variants: [["confirm", "Accent tone, Primary button."], ["destructive", "Danger tone, Danger button."]],
+    sizes: [["default", "max 420 wide"]],
+    states: { default: "Open.", pressed: "Buttons as Button.", focus: "Focus on the safe button (Cancel) for destructive dialogs.", disabled: "Not applicable.", loading: "Confirm button loading.", error: "Not applicable.", selected: "Not applicable." },
+    props: [["open", "boolean", "—", ""], ["title", "string", "—", "A question"], ["message", "string", "—", "The consequence"], ["confirmLabel", "string", "—", "Same verb as the title"], ["cancelLabel", "string", "'Cancel'", ""], ["destructive", "boolean", "false", ""], ["icon", "IconName", "—", ""], ["onConfirm / onCancel", "() => void", "—", ""]],
+    tokens: ["confirmOverlay", "surface", "danger", "accent", "subtle", "radius.xl", "shadow.floating"],
+    a11y: ["`role=\"alertdialog\"`, labelled by the title and described by the message."],
+    dos: ["Say whether Undo can bring it back."],
+    donts: ["Use \"OK\" / \"Yes\" as the confirm label."],
+    demoHeight: 360,
+    html: `<div class="ds-scrim ds-scrim--center">
+  <div class="ds-dialog ds-dialog--danger" role="alertdialog" aria-modal="true" aria-labelledby="dl-t" aria-describedby="dl-m">
+    <span class="ds-dialog__icon">${I("warning")}</span>
+    <h2 class="ds-dialog__title" id="dl-t">Delete this list?</h2>
+    <p class="ds-dialog__message" id="dl-m">Its 12 tasks are deleted too. You can undo this for a few seconds.</p>
+    <div class="ds-dialog__actions"><button class="ds-btn ds-btn--secondary">${I("close")}<span class="ds-btn__label">Cancel</span></button><button class="ds-btn ds-btn--danger">${I("trash")}<span class="ds-btn__label">Delete</span></button></div>
+  </div>
+</div>`,
+    rn: `<ConfirmDialog open={open} destructive title="Delete this list?" message="Its 12 tasks are deleted too."
+  confirmLabel="Delete" onConfirm={remove} onCancel={close} />`,
+    invented: []
+  },
+  {
+    id: "frosted-surface",
+    name: "Frosted surface and scrim",
+    group: "Overlays",
+    source: "src/shared/ui/frosted.tsx (FrostedView, FrostedFill, useModalBackdrop)",
+    summary: "Glass for floating chrome (tab bar, header buttons, feature-card chips) and the scrims behind overlays.",
+    use: ["Floating elements over scrolling content or decoration."],
+    avoid: ["Cards, rows and sheets: they stay solid.", "More than one or two live blurs on a screen."],
+    anatomy: ["Frosted: blur behind + `frosted` tint (`heroFrosted` on the feature card)", "Fallback (blur off or unsupported): the solid color the tint shows over `surface`", "Scrim: `overlay` behind sheets, `confirmOverlay` behind dialogs; with blur: the app blurred and dimmed by `blurBackdrop`"],
+    variants: [["frosted", ""], ["scrim", ""], ["scrim blurred", ""]],
+    sizes: [["—", ""]],
+    states: { default: "Blurred.", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Blur off: solid fallback.", loading: "Not applicable.", error: "Not applicable.", selected: "Not applicable." },
+    props: [["tint", "string", "colors.frosted", ""], ["intensity", "number", "40", "Blur strength"], ["live", "boolean", "false", "Real-time blur (keep to 1-2)"]],
+    tokens: ["frosted", "heroFrosted", "floatingBorder", "overlay", "confirmOverlay", "blurBackdrop"],
+    a11y: ["Text on glass must meet contrast against the solid fallback too."],
+    dos: ["Offer a setting to turn blur off on slow devices."],
+    donts: ["Put body text on glass."],
+    html: `<div style="position:relative;height:150px;border-radius:20px;overflow:hidden;background:var(--ds-hero-gradient)">
+  <div style="position:absolute;inset:0;display:grid;place-items:center;gap:8px">
+    <div class="ds-frosted" style="padding:14px 18px;border-radius:999px;border:1px solid var(--ds-floating-border);font-weight:700">Frosted pill</div>
+  </div>
+</div>`,
+    rn: `<FrostedView live tint={theme.colors.frosted} style={styles.tabPill}>…</FrostedView>`,
+    invented: []
+  },
+
+  // ============================ LAYOUT ============================
+  {
+    id: "screen",
+    name: "Screen",
+    group: "Layout",
+    source: "src/shared/ui/layout.tsx (ScrollScreen), src/shared/ui/common.ts (contentPad)",
+    summary: "A scrolling page body: 16 side padding, 12 on top, 112 at the bottom for the floating tab bar, sections with headers.",
+    use: ["Every main and sub-page."],
+    avoid: ["Modals (they have their own padding)."],
+    anatomy: ["Background `background`", "Header (App or Screen header)", "Content: padding 12 / 16 / 112 + safe area", "Blocks 12 apart; sections start with a Section header (24 above, 12 below)", "Optional faint backdrop decoration behind everything"],
+    variants: [["with tab bar", "112 bottom padding."], ["without tab bar", "24 + safe area."]],
+    sizes: [["phone", "Design at 360 wide"], ["web / tablet", "One centered column, max ~560 (`.ds-column`)"]],
+    states: { default: "", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Not applicable.", loading: "Page spinner centered, or skeleton cards.", error: "Callout at the top with a retry action.", selected: "Not applicable." },
+    props: [["header", "ReactNode", "—", ""], ["tabBar", "boolean", "true", "Bottom padding"], ["children", "node", "—", ""], ["onScroll / scrollOffset", "", "—", "Restore position per tab"]],
+    tokens: ["background", "space.lg", "space.md", "space.pageBottom", "space.xxl"],
+    a11y: ["One `main` landmark; headers in order (h1 page, h2 sections)."],
+    dos: ["Keep the scroll position when switching tabs."],
+    donts: ["Let content run under the tab bar without bottom padding."],
+    html: `<div class="ds-screen" style="max-width:360px">
+  <header class="ds-screen-header"><button class="ds-icon-btn ds-icon-btn--bordered" aria-label="Back">${I("chevron-left")}</button><div class="ds-screen-header__titles"><h1 class="ds-screen-header__title">Insights</h1></div></header>
+  <main class="ds-screen__content ds-screen__content--no-tabs">
+    <div class="ds-callout ds-callout--accent"><span class="ds-callout__icon">${I("sparkles")}</span><div class="ds-callout__body"><div class="ds-callout__title">Steady week</div><div class="ds-callout__text">You finished something every day.</div></div></div>
+    <div class="ds-section-header"><h2 class="ds-section-header__title" style="flex:1">This week</h2></div>
+    <div class="ds-stat-row"><div class="ds-stat"><span class="ds-figure ds-stat__value">24</span><span class="ds-stat__label">Done</span></div><div class="ds-stat"><span class="ds-figure ds-stat__value">3</span><span class="ds-stat__label">Late</span></div><div class="ds-stat"><span class="ds-figure ds-stat__value">6h</span><span class="ds-stat__label">Focus</span></div></div>
+  </main>
+</div>`,
+    rn: `<ScrollScreen scrollOffset={offset} onScrollOffsetChange={setOffset}>…</ScrollScreen>`,
+    invented: ["Web max column width (~560)."]
+  },
+  {
+    id: "form",
+    name: "Form",
+    group: "Layout",
+    source: "src/features/**/EditorModal.tsx (add-entry form), src/shared/ui/common.ts (field)",
+    summary: "The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action.",
+    use: ["Any create, edit or settings form."],
+    avoid: ["Free layouts with ad-hoc spacing."],
+    anatomy: ["Cards by topic, 16 apart; each: padding 16, gap 12", "Field: label → 6 → control → (4 → hint)", "Group heading: field label 8 above its first field; fields under it 12 apart", "Two short fields may share a row (equal width, gap 12)", "Checkbox rows and suggestion chips count as fields in the 12 rhythm", "Footer: Cancel (secondary) + action (primary), equal width, gap 12"],
+    variants: [["page modal form", ""], ["sheet form", "1-3 fields, body gap 16."]],
+    sizes: [["—", ""]],
+    states: { default: "", pressed: "Not applicable.", focus: "One field focused at a time; the page scrolls it above the keyboard.", disabled: "Save disabled until valid (or validate on Save).", loading: "Save loading; fields read-only.", error: "Each field shows its error; scroll to the first.", selected: "Not applicable." },
+    props: [["—", "", "", "A layout recipe; compose Card, Field, Select, Checkbox, Button"]],
+    tokens: ["space.lg", "space.md", "space.sm", "space.xs"],
+    a11y: ["Every control has a visible label; errors are linked with `aria-describedby`; required fields say so in text."],
+    dos: ["Put the most important field first (title, quantity, name)."],
+    donts: ["Place a label directly under the control above it."],
+    html: `<div class="ds-form" style="max-width:360px">
+  <section class="ds-card">
+    <div class="ds-field"><label class="ds-field__label" for="fm-1">Title</label><input class="ds-input" id="fm-1" value="Book the dentist"><div class="ds-field__hint">Keep it short; add details below.</div></div>
+    <div class="ds-chip-group"><button class="ds-chip ds-chip--suggestion">${I("sparkles")}<span class="ds-chip__label">Call the clinic</span></button></div>
+    <div class="ds-field-row">
+      <div class="ds-field"><span class="ds-field__label">Due date</span><button class="ds-select"><span class="ds-select__value">11 Dec</span>${I("calendar")}</button></div>
+      <div class="ds-field"><span class="ds-field__label">Time</span><button class="ds-select"><span class="ds-select__value">09:30</span>${I("chevron-down")}</button></div>
+    </div>
+  </section>
+  <section class="ds-card">
+    <div class="ds-form__group"><span class="ds-field__label">Reminders</span>
+      <div class="ds-form__group-fields">
+        <label class="ds-check" style="min-height:0"><input class="ds-check__input" type="checkbox" checked><span class="ds-check__box"></span><span class="ds-check__label">The day before</span></label>
+        <label class="ds-check" style="min-height:0"><input class="ds-check__input" type="checkbox"><span class="ds-check__box"></span><span class="ds-check__label">One hour before</span></label>
+      </div>
+    </div>
+  </section>
+  <div class="ds-btn-row"><button class="ds-btn ds-btn--secondary">Cancel</button><button class="ds-btn ds-btn--primary">Save</button></div>
+</div>`,
+    rn: `<PageModal title="New task" footer={…}>
+  <Card><TextField label="Title" … /><SuggestionChips … /><DateField label="Due date" … /></Card>
+  <Card><CheckboxRow label="The day before" … /></Card>
+</PageModal>`,
+    invented: []
+  }
+];

@@ -85,6 +85,9 @@ Derived values in CSS:
 
 ## Component starters
 
+`components.css` already contains these and every other component (`components/README.md`).
+The excerpt below shows how tokens map to a few of them.
+
 ```css
 .ds-card {
   background: var(--ds-surface);

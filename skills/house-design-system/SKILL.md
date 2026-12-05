@@ -17,16 +17,18 @@ from the product you are building; take the tokens, components, spacing and rule
 
 | File | Read it when |
 |---|---|
-| `tokens.css` | Building for the web: include it; `data-palette` / `data-scheme` on `<html>` are optional |
+| `tokens.css` + `components.css` | Building for the web: include both; every component has `.ds-*` classes. `data-palette` / `data-scheme` on `<html>` are optional |
 | `tokens.json` | Any other stack (React Native, Flutter, SwiftUI, Tailwind config) |
+| `components/README.md` → `components/<name>.md` | Building any component: 41 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
+| `icons/` (`sprite.svg`, `svg/*.svg`, `icons.json`, `README.md`) | You need an icon (136, searchable by tag) or must draw a new one in the same style |
+| `docs/index.html` | Browsing everything with live demos, palette and dark-mode switch (open the file directly) |
 | `references/tokens.md` | You need a value: type scale, spacing, radii, sizes, shadows, icons, color roles |
 | `references/palettes.md` | You need the exact colors of the default palette or a sample palette |
-| `references/components.md` | Building a button, card, feature card, field, chip, segmented control, list row, sheet, dialog, empty state, header or tab bar |
 | `references/layout-patterns.md` | Laying out a screen or form, showing key figures, large text, long translations |
 | `references/theme-and-art.md` | Making a palette for a new brand, or adding decoration and motion |
 | `references/copy-voice.md` | Writing labels, buttons, errors, empty states, hints |
 | `references/web-mapping.md` | Translating tokens and components to CSS (or from React Native) |
-| `scripts/gen-tokens.js` | Refreshing the tokens from the reference implementation |
+| `scripts/` | `gen-tokens.js`, `gen-icons.js` refresh tokens and icons from the reference implementation; `build-docs.js` rebuilds `components/` and `docs/` from `docs-data-*.js` |
 
 ## Core principles
 
@@ -64,26 +66,31 @@ from the product you are building; take the tokens, components, spacing and rule
    own brand color, derive a palette with the recipe in `references/theme-and-art.md`. The
    sample palettes (jungle, desert, beach, cosmos, noir-gold, seasonal ones) are optional
    moods. Support light and dark from the start: dark is its own palette, not an inversion.
-2. **Tokens.** Web: include `tokens.css` and the Bricolage Grotesque font, use `var(--ds-*)`
-   everywhere. Other stacks: load `tokens.json` into your theme object with the same role names.
+2. **Tokens and components.** Web: include the Bricolage Grotesque font, `tokens.css`,
+   `components.css`, and paste `icons/sprite.svg` once in `<body>`; then use the `.ds-*` classes
+   and `var(--ds-*)`. Other stacks: load `tokens.json` into your theme object with the same role
+   names and follow the component pages' RN API.
 3. **Screen layout** on the 360 grid (`references/layout-patterns.md`): 16 side padding, header
    (64 main / 60 sub-page), content, 112 bottom padding when a floating tab bar is present.
-4. **Components** from `references/components.md`: copy their padding, gaps, heights and
-   states exactly instead of eyeballing.
-5. **Forms**: group fields into cards (padding 16, gap 12), label 6 above each control, cards
+4. **Components** from `components/<name>.md`: copy their padding, gaps, heights and
+   states exactly instead of eyeballing. Reuse an existing component before inventing one.
+5. **Icons**: `<svg class="ds-icon"><use href="#ds-icon-name"/></svg>` (sizes `ds-icon--11` to
+   `--28`). Search `icons/icons.json` or the docs; new icons follow `icons/README.md`.
+6. **Forms**: group fields into cards (padding 16, gap 12), label 6 above each control, cards
    16 apart, a sticky footer with Cancel + the primary action.
-6. **Key figures**: `.ds-figure`, tabular, one line; sign and positive/negative color only when
+7. **Key figures**: `.ds-figure`, tabular, one line; sign and positive/negative color only when
    the number has a direction.
-7. **Decoration** (optional): motifs from the product's domain, placed in the header corner,
+8. **Decoration** (optional): motifs from the product's domain, placed in the header corner,
    faint on the backdrop, at the edge of the feature card, as a tiny ornament before section
    titles, and as a small scene in empty states. Colored from palette roles, never interactive.
-8. **Copy** per `references/copy-voice.md`, with made-up sample data (no real names, phone
+9. **Copy** per `references/copy-voice.md`, with made-up sample data (no real names, phone
    numbers or account numbers).
 
 ### Minimal example (web)
 
 ```html
-<html>  <!-- default palette, follows OS light/dark -->
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="components.css">
+<!-- default palette, follows OS light/dark; icons/sprite.svg pasted once in <body> -->
 <main style="padding: 12px var(--ds-space-lg) 112px; display:flex; flex-direction:column; gap: var(--ds-space-md)">
   <section class="ds-card">
     <div class="ds-field">
@@ -98,13 +105,13 @@ from the product you are building; take the tokens, components, spacing and rule
   <span class="ds-figure">12 / 18 done</span>
   <div style="display:flex; gap: var(--ds-space-md)">
     <button class="ds-btn ds-btn--secondary">Cancel</button>
-    <button class="ds-btn ds-btn--primary">Save</button>
+    <button class="ds-btn ds-btn--primary"><svg class="ds-icon"><use href="#ds-icon-save"/></svg>
+      <span class="ds-btn__label">Save</span></button>
   </div>
 </main>
 ```
 
-(`.ds-card`, `.ds-field`, `.ds-input`, `.ds-btn`, `.ds-figure` are defined in
-`references/web-mapping.md`.)
+(All classes come from `components.css`; see `components/README.md`.)
 
 ## Key values at a glance
 

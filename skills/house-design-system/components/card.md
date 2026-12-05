@@ -1,0 +1,100 @@
+# Card
+
+**Group:** Display · [All components](README.md)
+
+The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content.
+
+## When to use
+
+- Any group of content or fields.
+- Lists (list card) and settings groups (rows card).
+
+## When not to use
+
+- The screen's headline figure: use Feature card.
+- Nesting cards inside cards.
+
+## Anatomy
+
+- Surface: `surface`, radius `card`, hairline `border`, `shadow.card`
+- Padding 16; gap 12 between children
+- Optional title 20 extra-bold
+
+## Variants
+
+| Variant | Description |
+|---|---|
+| default | Padding 16, gap 12. |
+| list | Padding 4 top and bottom, none on the sides, clipped: rows bring their own padding. |
+| rows | Children separated by 1px `divider`, each with 12 above and below. |
+| soft | `surfaceSoft`, no shadow: secondary panels inside forms. |
+
+## Sizes
+
+| Size | Spec |
+|---|---|
+| default | Full width of the column |
+
+## States
+
+| State | Look and behaviour |
+|---|---|
+| default | Static surface. |
+| pressed | Tappable cards: opacity 0.85. |
+| focus | Web: accent ring. |
+| disabled | Opacity 0.45. |
+| loading | Keep the card, show a Spinner or Progress bar inside. |
+| error | Use a Callout inside the card. |
+| selected | 1px `accent` border ring. |
+
+## API
+
+Neutral props for any implementation (React Native names shown; map them to your stack).
+
+| Prop | Type | Default | Notes |
+|---|---|---|---|
+| `variant` | `'default' \| 'list' \| 'rows' \| 'soft'` | 'default' |  |
+| `title` | `string` | — |  |
+| `onPress` | `() => void` | — | Makes the whole card a button |
+| `children` | `node` | — |  |
+
+## Tokens
+
+`surface`, `border`, `shadow.card`, `radius.card`, `space.lg`, `space.md`, `divider`, `surfaceSoft`
+
+## Accessibility
+
+- Tappable cards are one button with a clear name; avoid buttons inside a tappable card.
+
+## Do and don't
+
+- **Do:** Stack cards with 12 between them (16 in forms).
+- **Don't:** Use transparent or gradient cards over decoration.
+
+## Web
+
+Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, inlined or same-origin).
+
+```html
+<div class="ds-stack">
+  <section class="ds-card"><h3 class="ds-card__title">Card title</h3><p style="margin:0;color:var(--ds-subtle)">A card holds related content with 16 padding and 12 between children.</p></section>
+  <section class="ds-card ds-card--rows">
+    <div class="ds-detail"><span class="ds-detail__label">List</span><span class="ds-detail__value">Home</span></div>
+    <div class="ds-detail"><span class="ds-detail__label">Due</span><span class="ds-detail__value">Fri, 11 Dec</span></div>
+  </section>
+</div>
+```
+
+## React Native
+
+```tsx
+<Card title="Details"><DetailRow label="List" value="Home" /><DetailRow label="Due" value="Fri, 11 Dec" last /></Card>
+```
+
+## Not from the reference app
+
+House defaults added here; the reference implementation has no such value:
+
+- Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
+
+Reference: IOMoney src/shared/ui/common.ts (card, listCard, rowsCard), src/shared/ui/layout.tsx (Card, ListCard).

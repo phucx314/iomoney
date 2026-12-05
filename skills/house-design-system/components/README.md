@@ -1,0 +1,122 @@
+# Components
+
+41 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
+
+Web: include `tokens.css`, `components.css` and the icon sprite. A browsable version with live demos is `docs/index.html`.
+
+## Actions
+
+Things the user taps to act.
+
+| Component | What it is |
+|---|---|
+| [Button](button.md) | A pill-shaped button: icon and label centered as one group. The main way to act on a screen, a form or a dialog. |
+| [Icon button](icon-button.md) | A 42px round button holding one icon. For compact, well-known actions in headers, sheets and toolbars. |
+| [Pill button](pill-button.md) | A small rounded action, usually beside a section title ("+ Add", "All"). |
+| [FAB (main action)](fab.md) | The 64px round accent button at the end of the tab bar. Creates the app's main object or opens the Action menu. |
+| [Action menu](action-menu.md) | A compact frosted panel that grows out of the FAB's corner, one row per kind of thing to create. |
+
+## Inputs
+
+Controls that take or change a value.
+
+| Component | What it is |
+|---|---|
+| [Text field](text-field.md) | A label, a 48px soft input box and an optional hint or error. Single or multi-line. |
+| [Number field](number-field.md) | A 56px field for a key figure (quantity, duration, score), with an optional leading toggle (sign or unit) and a trailing tool button (e.g. open a Keypad). |
+| [Select](select.md) | A field-shaped button showing the current choice; tapping it opens a centered dropdown sheet of options. |
+| [Date field](date-field.md) | A Select-shaped button that shows a date and opens the platform date picker. |
+| [Search field](search-field.md) | A fully round 46px search bar on `surface` with a soft shadow, at the top of a list. |
+| [Checkbox](checkbox.md) | A 24px rounded square with a label row (min height 52), and a round selection mark for multi-select lists. |
+| [Switch](switch.md) | An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform. |
+| [Segmented control](segmented-control.md) | 2-4 equal segments in a round track; exactly one is active. |
+| [Chip](chip.md) | Small round buttons in a wrapping group: choice chips pick one or many options; suggestion chips fill a field with a known value. |
+| [Filter button](filter-button.md) | A 54px card-like button that shows a filter's name and current value, with an optional square Reset button beside it. |
+| [Keypad](keypad.md) | A calculator-style number pad in a sheet: a display (expression and result) over a 4-column grid of keys. |
+
+## Display
+
+Surfaces and pieces that show content.
+
+| Component | What it is |
+|---|---|
+| [Card](card.md) | The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content. |
+| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen, with a filter chip, two sub-figures and a footnote. |
+| [Tile](tile.md) | Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per row, on `surfaceSoft`). |
+| [List row](list-row.md) | The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron. |
+| [Icon tile](icon-tile.md) | A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge. |
+| [Avatar](avatar.md) | A round image, initial or icon that stands for a person or account. |
+| [Badge](badge.md) | Small markers on another element: a count badge (unread) and a state badge on an icon tile. |
+| [Pill and tag](tag.md) | Read-only labels: a status pill (colored text on its soft tint) and a quieter row tag (icon + text on `surfaceSoft`). |
+| [Progress bar](progress-bar.md) | An 8px rounded track filled to a ratio, in a tone color. |
+| [Figure](figure.md) | A key number: 800 weight, tabular lining numerals, tight tracking, one line. Shrinks to fit a fixed width, then switches to a compact form. |
+| [Show more](show-more.md) | The first rows of a list, then "Show N more" / "Show less" text buttons at the bottom of the card. |
+
+## Navigation
+
+Headers and moving between places.
+
+| Component | What it is |
+|---|---|
+| [App header](app-header.md) | The header of main tabs only: avatar, a two-line greeting and bordered icon buttons, over optional decoration. |
+| [Screen header](screen-header.md) | The header of every sub-page: bordered back button, one-line title and subtitle, optional right slot. |
+| [Section header](section-header.md) | A title between groups of content on a scroll page, with an optional ornament and Pill button. |
+| [Tab bar](tab-bar.md) | A floating frosted pill of up to four tabs at the bottom, with the FAB beside it. Content scrolls underneath. |
+
+## Feedback
+
+Telling the user what happened or is happening.
+
+| Component | What it is |
+|---|---|
+| [Empty state](empty-state.md) | A centered small illustration, a title saying what is missing and one line saying how to fill it, with an optional action. |
+| [Toast](toast.md) | A short accent message above the tab bar with an Undo action, gone after about 5 seconds. |
+| [Callout](callout.md) | A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page. |
+| [Spinner](spinner.md) | An indeterminate circular indicator for short waits, in the accent color. |
+
+## Overlays
+
+Layers above the page.
+
+| Component | What it is |
+|---|---|
+| [Bottom sheet](bottom-sheet.md) | A panel that slides up from the bottom for short tasks: pick, filter, edit a few fields. Drag the handle down or tap outside to close. |
+| [Page modal](page-modal.md) | A full-screen modal for create/edit forms: big title, close button, scrolling cards, sticky Cancel + Save footer. |
+| [Dialog](dialog.md) | A centered card asking for one decision, with an icon, a question, the consequence and two buttons. |
+| [Frosted surface and scrim](frosted-surface.md) | Glass for floating chrome (tab bar, header buttons, feature-card chips) and the scrims behind overlays. |
+
+## Layout
+
+Page and form structure.
+
+| Component | What it is |
+|---|---|
+| [Screen](screen.md) | A scrolling page body: 16 side padding, 12 on top, 112 at the bottom for the floating tab bar, sections with headers. |
+| [Form](form.md) | The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action. |
+
+## House defaults (not from the reference app)
+
+Each page lists these under "Not from the reference app". In short:
+
+- **Button:** Loading state and its spinner (the app only disables the button while busy). Keyboard focus ring (the app is touch-only).
+- **Icon button:** Plain and small variants (the app draws 28px helper buttons inline, not as this component). Selected (toggle) look.
+- **FAB (main action):** The 45° rotation as a CSS transition (the app animates the plus into an X its own way).
+- **Action menu:** Menu/menuitem roles and keyboard behaviour (the app is touch-only).
+- **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
+- **Select:** Loading state; placeholder style for an empty choice.
+- **Date field:** Time and datetime modes (the app only picks dates).
+- **Search field:** Loading spinner in place of the icon.
+- **Checkbox:** Error look; keyboard focus ring.
+- **Switch:** The web switch size (44 x 26 track, 20 thumb) and thumb shadow; the app uses the platform switch.
+- **Chip:** Multi-select mode (the app's choice chips pick one).
+- **Keypad:** Exact key layout above (the app's order may differ).
+- **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
+- **Feature card:** Focus and loading looks.
+- **Tile:** Loading and selected looks.
+- **Avatar:** The 96 profile size.
+- **Progress bar:** Indeterminate variant.
+- **Figure:** Loading placeholder.
+- **Empty state:** Compact icon variant; the sample art (the app draws theme art).
+- **Toast:** Danger variant and Retry action (the app only has the Undo toast).
+- **Spinner:** The CSS spinner's look (the app uses the platform indicator).
+- **Screen:** Web max column width (~560).
