@@ -27,7 +27,7 @@ App header 64
 Feature card (min 210)
   24  Section header (ornament 20 + title 18/24 + pill button)
   12
-List card (rows of min 76, 1px dividers)
+List card (rows padded 16 on every side, 1px dividers)
   ...
   112 bottom padding, tab bar floating over it
 ```

@@ -31,7 +31,7 @@ module.exports = [
     use: ["Any group of content or fields.", "Lists (list card) and settings groups (rows card)."],
     avoid: ["The screen's headline figure: use Feature card.", "Nesting cards inside cards."],
     anatomy: ["Surface: `surface`, radius `card`, hairline `border`, `shadow.card`", "Padding 16; gap 12 between children", "Optional title 20 extra-bold"],
-    variants: [["default", "Padding 16, gap 12."], ["list", "Padding 4 top and bottom, none on the sides, clipped: rows bring their own padding."], ["rows", "Children separated by 1px `divider`, each with 12 above and below."], ["soft", "`surfaceSoft`, no shadow: secondary panels inside forms."]],
+    variants: [["default", "Padding 16, gap 12."], ["list", "No padding, clipped: rows bring their own 16 on every side."], ["rows", "Children separated by 1px `divider`, each with 16 above and below (the card gives 16 at the sides), so every side is 16."], ["soft", "`surfaceSoft`, no shadow: secondary panels inside forms."]],
     sizes: [["default", "Full width of the column"]],
     states: { default: "Static surface.", pressed: "Tappable cards: opacity 0.85.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Keep the card, show a Spinner or Progress bar inside.", error: "Use a Callout inside the card.", selected: "1px `accent` border ring." },
     props: [["variant", "'default' | 'list' | 'rows' | 'soft'", "'default'", ""], ["title", "string", "—", ""], ["onPress", "() => void", "—", "Makes the whole card a button"], ["children", "node", "—", ""]],
@@ -122,15 +122,15 @@ module.exports = [
     summary: "The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron.",
     use: ["Lists of items inside a list card.", "Settings and navigation (nav row).", "Label/value details (detail row)."],
     avoid: ["Rows outside a card (they lose their dividers and surface)."],
-    anatomy: ["Row: min height 76, padding 12 x 16, gap 12, `surface`", "Leading: Icon tile 42 (optional badge), Avatar, or Selection mark", "Title: 14/19 bold, up to 2 lines", "Meta: 12/16 medium `muted`, parts joined by a 3px `placeholder` dot, 3 above", "Tags (optional): Row tags, 4 above", "Trailing: figure 14 (never wraps), Pill, or chevron 18; small marker below (gap 3)", "Divider: 1px `divider` between rows"],
-    variants: [["item row", "Min 76, as above."], ["nav row", "Padding 12 vertical, icon tile radius `md` with icon 20, subtitle 2 above, chevron."], ["detail row", "Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider."]],
-    sizes: [["item", "76 min"], ["nav", "content + 24"], ["detail", "46 min"]],
+    anatomy: ["Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height", "Leading: Icon tile 42 (optional badge), Avatar, or Selection mark", "Title: 14/19 bold, up to 2 lines", "Meta: 12/16 medium `muted`, parts joined by a 3px `placeholder` dot, 3 above", "Tags (optional): Row tags, 4 above", "Trailing: figure 14 (never wraps), Pill, or chevron 18; small marker below (gap 3)", "Divider: 1px `divider` between rows"],
+    variants: [["item row", "As above."], ["nav row", "Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron."], ["detail row", "Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider."]],
+    sizes: [["item / nav", "content + 32 (74 with a 42 tile)"], ["detail", "46 min"]],
     states: { default: "`surface`.", pressed: "`surfaceSoft` background.", focus: "Web: accent ring inside the card.", disabled: "Opacity 0.45.", loading: "Not applicable (load the list, not rows).", error: "Not applicable (use a tag or status pill).", selected: "`selection` background; selection mark leads the row in selection mode." },
     props: [["title", "string", "—", ""], ["meta", "string[]", "—", "Joined with a dot"], ["leading", "ReactNode", "—", "IconTile, Avatar or SelectionMark"], ["trailing", "ReactNode", "—", "Figure, Pill or chevron"], ["tags", "{ icon, label, color }[]", "—", ""], ["selected", "boolean", "false", ""], ["last", "boolean", "false", "No divider"], ["onPress / onLongPress", "() => void", "—", ""]],
     tokens: ["surface", "surfaceSoft", "selection", "divider", "text", "muted", "placeholder", "size.row", "space.md", "space.lg"],
     a11y: ["The row is one button; its name is the title plus meta and trailing value.", "Long-press actions must also be reachable another way (a menu)."],
-    dos: ["Let the title wrap and keep the trailing figure whole."],
-    donts: ["Put two trailing figures in one row."],
+    dos: ["Let the title wrap and keep the trailing figure whole.", "Keep the same 16 on top, bottom and both sides, whatever the content height."],
+    donts: ["Put two trailing figures in one row.", "Add a min-height that makes the top and bottom larger than the sides."],
     html: ROWS + `
 <div class="ds-card ds-card--list">
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-info)">${I("bell")}</span>
@@ -143,7 +143,7 @@ module.exports = [
   <ListRow leading={<IconTile icon="sprout" color={labelColor("Home")} badge="check" badgeTone="positive" />}
     title="Water the plants" meta={["Home", "Done 08:10"]} trailing={<Pill tone="positive" label="Done" />} onPress={open} />
 </Card>`,
-    invented: []
+    invented: ["Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides)."]
   },
   {
     id: "icon-tile",

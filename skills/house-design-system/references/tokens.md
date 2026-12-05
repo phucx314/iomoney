@@ -55,9 +55,9 @@ center; on the web this is the default.
 | xs | 4 | Icon-to-text in pills, list-card vertical padding, hint margin |
 | label | 6 | **Field label to its control**; small 6 gaps (chip icon gap, tab bar inner padding) |
 | sm | 8 | Button icon gap, chip wrap gap, stacked buttons, section header gap |
-| md | 12 | **Gap between fields in a form card**, row vertical padding, row icon gap, button row gap |
+| md | 12 | **Gap between fields in a form card**, gaps inside list rows, button row gap |
 | inset | 14 | Input, select and chip side padding, tile padding, menu row side padding |
-| lg | 16 | Screen side padding, card padding, gap between cards in a form page |
+| lg | 16 | Screen side padding, card padding, list row padding on all four sides, gap between cards in a form page |
 | xl | 20 | Sheet side padding, feature-card padding, dialog padding |
 | xxl | 24 | Space above a section header |
 | xxxl | 32 | Large separations |
@@ -89,7 +89,7 @@ default keeps the base scale.)
 | control | 48 | Button and text-field min height; a large figure input is control + 8 = 56 |
 | iconButton | 42 | Round icon button, back button |
 | search | 46 | Search bar height |
-| row | 64 | List row base; item rows use row + 12 = 76 min height |
+| row | 64 | Reference only: list rows have no min-height; they are content + 32 (74 with a 42 tile) |
 | tabBase | 64 | Floating tab bar height and the round main-action button |
 | appHeader | 64 | Main-tab header (avatar, greeting, actions) |
 | secondaryHeader | 60 | Sub-page header with back button; page-modal header is 64 |

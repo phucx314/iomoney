@@ -25,8 +25,8 @@ The basic surface: solid `surface`, radius 20, hairline border, faint tinted sha
 | Variant | Description |
 |---|---|
 | default | Padding 16, gap 12. |
-| list | Padding 4 top and bottom, none on the sides, clipped: rows bring their own padding. |
-| rows | Children separated by 1px `divider`, each with 12 above and below. |
+| list | No padding, clipped: rows bring their own 16 on every side. |
+| rows | Children separated by 1px `divider`, each with 16 above and below (the card gives 16 at the sides), so every side is 16. |
 | soft | `surfaceSoft`, no shadow: secondary panels inside forms. |
 
 ## Sizes

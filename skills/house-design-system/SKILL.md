@@ -45,7 +45,7 @@ from the product you are building; take the tokens, components, spacing and rule
    form, 24 above a section header.
 4. **Soft and rounded, not bubbly.** Cards radius 20 with a hairline border and a faint shadow
    tinted by the palette; inputs radius 16; buttons, chips, search and tab bar fully round.
-   Controls 48 high; list rows at least 76.
+   Controls 48 high; list rows padded 16 on all four sides.
 5. **Key figures are treated with care.** Counts, totals, scores, prices, times: tabular
    800-weight figures, one line, never broken; when space runs out, shrink to a floor, then
    switch to a compact form (1.5K, 2.4M). When a figure has a direction, show a sign and use
@@ -125,7 +125,7 @@ from the product you are building; take the tokens, components, spacing and rule
 | Type scale | micro 10, caption 11, label 12, body 14, bodyLarge 15, title 17, heading 20, display 26, hero 32 |
 | Space | xxs 2, xs 4, label 6, sm 8, md 12, inset 14, lg 16, xl 20, xxl 24, xxxl 32; page bottom 112 |
 | Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
-| Sizes | control 48, icon button 42, search 46, row 64 (item row 76), tab bar 64, headers 64 / 60, sheet header 58 |
+| Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58 |
 | Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |
 | Slate light | bg `#F8FAFC`, surface `#FFFFFF`, text `#0F172A`, accent `#0F766E` |
 | Slate dark | bg `#0B1120`, surface `#111827`, text `#F8FAFC`, accent `#2DD4BF` |

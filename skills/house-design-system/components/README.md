@@ -113,6 +113,7 @@ Each page lists these under "Not from the reference app". In short:
 - **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
 - **Feature card:** Focus and loading looks.
 - **Tile:** Loading and selected looks.
+- **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 - **Avatar:** The 96 profile size.
 - **Progress bar:** Indeterminate variant.
 - **Figure:** Loading placeholder.

@@ -351,9 +351,10 @@
   border-radius: var(--ds-radius-card); padding: var(--ds-space-lg);
   display: flex; flex-direction: column; gap: var(--ds-space-md); box-shadow: var(--ds-shadow-card);
 }
-.ds-card--list { padding: var(--ds-space-xs) 0; gap: 0; overflow: hidden; }
-.ds-card--rows { padding-top: var(--ds-space-xs); padding-bottom: var(--ds-space-xs); gap: 0; }
-.ds-card--rows > * { padding-top: var(--ds-space-md); padding-bottom: var(--ds-space-md); }
+.ds-card--list { padding: 0; gap: 0; overflow: hidden; }
+/* Rows inside a card keep the card's 16 on every side: 16 above and below each row, the card's 16 at the sides. */
+.ds-card--rows { padding-top: 0; padding-bottom: 0; gap: 0; }
+.ds-card--rows > * { padding-top: var(--ds-space-lg); padding-bottom: var(--ds-space-lg); }
 .ds-card--rows > * + * { border-top: 1px solid var(--ds-divider); }
 .ds-card--soft { background: var(--ds-surface-soft); box-shadow: none; }
 .ds-card__title { margin: 0; font: 800 var(--ds-text-heading)/26px var(--ds-font-display); letter-spacing: var(--ds-tracking-tight); }
@@ -485,7 +486,9 @@ button.ds-tile, a.ds-tile { cursor: pointer; text-decoration: none; }
 
 /* ---------- List rows ---------- */
 .ds-row {
-  min-height: calc(var(--ds-size-row) + 12px); padding: var(--ds-space-md) var(--ds-space-lg);
+  /* Equal padding on all four sides; height = content + 32 (74 with a 42 icon tile). No min-height:
+     a min-height taller than the content would make the top and bottom bigger than the sides. */
+  padding: var(--ds-space-lg);
   display: flex; align-items: center; gap: var(--ds-space-md); width: 100%;
   background: var(--ds-surface); color: var(--ds-text); text-align: left; border: 0; font: inherit;
 }
@@ -502,7 +505,7 @@ button.ds-tile, a.ds-tile { cursor: pointer; text-decoration: none; }
 .ds-row__trail { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
 .ds-row__trail .ds-figure { font-size: var(--ds-text-body); }
 .ds-row > .ds-icon:last-child { width: 18px; height: 18px; color: var(--ds-muted); }
-.ds-row--nav { min-height: 0; padding-top: var(--ds-space-md); padding-bottom: var(--ds-space-md); }
+.ds-row--nav { padding: var(--ds-space-lg); }
 .ds-row--nav .ds-icon-tile { border-radius: var(--ds-radius-md); }
 .ds-row--nav .ds-icon-tile .ds-icon { width: 20px; height: 20px; }
 .ds-row--nav .ds-row__meta { margin-top: 2px; }

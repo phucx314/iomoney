@@ -16,7 +16,7 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 
 ## Anatomy
 
-- Row: min height 76, padding 12 x 16, gap 12, `surface`
+- Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height
 - Leading: Icon tile 42 (optional badge), Avatar, or Selection mark
 - Title: 14/19 bold, up to 2 lines
 - Meta: 12/16 medium `muted`, parts joined by a 3px `placeholder` dot, 3 above
@@ -28,16 +28,15 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 
 | Variant | Description |
 |---|---|
-| item row | Min 76, as above. |
-| nav row | Padding 12 vertical, icon tile radius `md` with icon 20, subtitle 2 above, chevron. |
+| item row | As above. |
+| nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. |
 | detail row | Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. |
 
 ## Sizes
 
 | Size | Spec |
 |---|---|
-| item | 76 min |
-| nav | content + 24 |
+| item / nav | content + 32 (74 with a 42 tile) |
 | detail | 46 min |
 
 ## States
@@ -79,7 +78,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Let the title wrap and keep the trailing figure whole.
+- **Do:** Keep the same 16 on top, bottom and both sides, whatever the content height.
 - **Don't:** Put two trailing figures in one row.
+- **Don't:** Add a min-height that makes the top and bottom larger than the sides.
 
 ## Web
 
@@ -120,5 +121,11 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     title="Water the plants" meta={["Home", "Done 08:10"]} trailing={<Pill tone="positive" label="Done" />} onPress={open} />
 </Card>
 ```
+
+## Not from the reference app
+
+House defaults added here; the reference implementation has no such value:
+
+- Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 
 Reference: IOMoney src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts.

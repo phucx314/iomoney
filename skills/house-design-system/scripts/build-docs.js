@@ -122,9 +122,9 @@ const SPACE_USE = {
   xs: "Icon to text in pills and tags; hint under a field; list-card top/bottom padding",
   label: "Field label to its control; small 6 gaps (chip icon gap, tab bar inner padding)",
   sm: "Button icon gap; chip wrap gap; stacked buttons; section header gap; group heading to its first field",
-  md: "Between fields in a card; card children; row vertical padding and row gaps; button row gap",
+  md: "Between fields in a card; card children; gaps inside list rows; button row gap",
   inset: "Side padding of inputs, selects and chips; tile padding; menu rows",
-  lg: "Screen side margin; card padding; between cards in a form; tab bar side padding",
+  lg: "Screen side margin; card padding; list row padding (all four sides); between cards in a form; tab bar side padding",
   xl: "Sheet and dialog padding; feature-card padding",
   xxl: "Space above a section header",
   xxxl: "Large separations, empty pages",
@@ -161,7 +161,7 @@ ${table(["Token", "px", "CSS variable", "Used for"], rows)}
     <div class="ds-btn-row" style="gap:0"><button class="ds-btn ds-btn--secondary">Cancel</button>${xgap("md", "12")}<button class="ds-btn ds-btn--primary">Save</button></div>
     ${gap("lg", "16", "margin")}
   </div></figure>
-  <figure class="rh-fig"><figcaption>List row: padding 12 × 16, gaps 12</figcaption>
+  <figure class="rh-fig"><figcaption>List row: padding 16 on every side, gaps 12</figcaption>
   <div class="rh-screen rh-screen--plain">
     <div class="ds-card ds-card--list">
       <div class="ds-row rh-row" style="gap:0">
@@ -171,7 +171,7 @@ ${table(["Token", "px", "CSS variable", "Used for"], rows)}
       </div>
       <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-3)">${I("book")}</span><span class="ds-row__body"><span class="ds-row__title">Read two chapters</span><span class="ds-row__meta"><span>Home</span></span></span><span class="ds-pill ds-pill--positive">Done</span></div>
     </div>
-    <div class="rh-notes"><span><i class="rh-dot rh-dot--pad"></i><b>12</b> top and bottom, <b>16</b> sides (row padding)</span><span><i class="rh-dot rh-gap"></i><b>12</b> between tile, text and trailing</span><span><b>3</b> title → meta, min height <b>76</b></span></div>
+    <div class="rh-notes"><span><i class="rh-dot rh-dot--pad"></i><b>16</b> on top, bottom and both sides (row padding)</span><span><i class="rh-dot rh-gap"></i><b>12</b> between tile, text and trailing</span><span><b>3</b> title → meta; height = content + 32</span></div>
   </div></figure>
 </div>`;
 }
@@ -373,7 +373,7 @@ i.rh-pad { background: color-mix(in srgb, var(--ds-info) 24%, transparent); }
 .rh-sp--x .rh-tag { right: 50%; transform: translate(50%, -50%); }
 .rh-card { position: relative; box-shadow: var(--ds-shadow-card), inset 0 0 0 var(--ds-space-lg) color-mix(in srgb, var(--ds-info) 24%, transparent); }
 .rh-tag--pad { top: 1px; right: 16px; transform: none; background: var(--ds-info); color: var(--ds-on-signal); }
-.rh-row { box-shadow: inset 0 var(--ds-space-md) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset 0 calc(-1 * var(--ds-space-md)) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset var(--ds-space-lg) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset calc(-1 * var(--ds-space-lg)) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent); }
+.rh-row { box-shadow: inset 0 var(--ds-space-lg) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset 0 calc(-1 * var(--ds-space-lg)) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset var(--ds-space-lg) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset calc(-1 * var(--ds-space-lg)) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent); }
 .rh-dot { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
 .rh-dot--pad { background: color-mix(in srgb, var(--ds-info) 24%, transparent); }
 .docs-space__cell { display: inline-flex; align-items: center; gap: 10px; }
