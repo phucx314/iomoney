@@ -98,6 +98,10 @@ const useStyles = makeStyles((t) => {
     profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, fontFamily: f.extraBold },
     themeList: { gap: space.sm, paddingBottom: space.md },
     appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Defaults for new entries: the group's heading sits close to its fields, and the fields keep
+    // the add forms' space.md (their Card gap) between one control and the next field's label.
+    defaultsGroup: { gap: space.sm },
+    defaultsFields: { gap: space.md },
     rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, fontFamily: f.extraBold },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
@@ -356,46 +360,50 @@ export function SettingsScreen({
 
       <SectionHeader title={t("Defaults for new entries")} />
       <Card style={common.rowsCard}>
-        <View style={[common.rowsCardRow, common.rowDivider]}>
+        <View style={[common.rowsCardRow, common.rowDivider, styles.defaultsGroup]}>
           <Text style={styles.rowLabel}>{t("New transaction")}</Text>
-          <SelectButton
-            title={t("Category")}
-            options={categoryChoices}
-            value={shownCategory}
-            onChange={(transactionCategory) => changeDefaults({ transactionCategory })}
-            label={categoryChoiceLabel}
-            leading={categoryChoiceLeading}
-          />
-          <SelectButton
-            title={t("Account")}
-            options={transactionAccounts}
-            value={shownTransactionAccount}
-            onChange={(transactionAccount) => changeDefaults({ transactionAccount })}
-          />
+          <View style={styles.defaultsFields}>
+            <SelectButton
+              title={t("Category")}
+              options={categoryChoices}
+              value={shownCategory}
+              onChange={(transactionCategory) => changeDefaults({ transactionCategory })}
+              label={categoryChoiceLabel}
+              leading={categoryChoiceLeading}
+            />
+            <SelectButton
+              title={t("Account")}
+              options={transactionAccounts}
+              value={shownTransactionAccount}
+              onChange={(transactionAccount) => changeDefaults({ transactionAccount })}
+            />
+          </View>
         </View>
-        <View style={common.rowsCardRow}>
+        <View style={[common.rowsCardRow, styles.defaultsGroup]}>
           <Text style={styles.rowLabel}>{t("New debt")}</Text>
-          <SegmentedControl
-            title={t("Which way")}
-            options={DEBT_DIRECTIONS}
-            value={entryDefaults.debtDirection}
-            onChange={(debtDirection) => changeDefaults({ debtDirection })}
-            label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
-          />
-          <SegmentedControl
-            title={t("Did money change hands now?")}
-            options={DEBT_KINDS}
-            value={entryDefaults.debtKind}
-            onChange={(debtKind) => changeDefaults({ debtKind })}
-            label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
-          />
-          <SelectButton
-            title={t("Account")}
-            options={debtAccounts}
-            value={accountNames.includes(entryDefaults.debtAccount) ? entryDefaults.debtAccount : ""}
-            onChange={(debtAccount) => changeDefaults({ debtAccount })}
-            label={(account) => account || t("Automatic ({{account}})", { account: firstAccount })}
-          />
+          <View style={styles.defaultsFields}>
+            <SegmentedControl
+              title={t("Which way")}
+              options={DEBT_DIRECTIONS}
+              value={entryDefaults.debtDirection}
+              onChange={(debtDirection) => changeDefaults({ debtDirection })}
+              label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
+            />
+            <SegmentedControl
+              title={t("Did money change hands now?")}
+              options={DEBT_KINDS}
+              value={entryDefaults.debtKind}
+              onChange={(debtKind) => changeDefaults({ debtKind })}
+              label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+            />
+            <SelectButton
+              title={t("Account")}
+              options={debtAccounts}
+              value={accountNames.includes(entryDefaults.debtAccount) ? entryDefaults.debtAccount : ""}
+              onChange={(debtAccount) => changeDefaults({ debtAccount })}
+              label={(account) => account || t("Automatic ({{account}})", { account: firstAccount })}
+            />
+          </View>
           <Text style={common.hint}>{t("A person's + button fills in only the person. Duplicate debt still copies everything.")}</Text>
         </View>
       </Card>
