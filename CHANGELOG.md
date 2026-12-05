@@ -8,11 +8,15 @@ Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit
   - Có gì mới: xem thay đổi sau mỗi lần cập nhật, và bất cứ lúc nào trong Cài đặt.
 - The Import from phone button fits on one line.
   - Nút Nhập từ điện thoại gọn trên một dòng.
+- The Debts tab keeps its name; Contacts sits inside it.
+  - Tab Nợ giữ tên cũ, Danh bạ nằm ngay bên trong.
+- Profile: name first, avatars in swipeable pages.
+  - Hồ sơ: tên ở trên, avatar chia trang để vuốt.
 
 ## 2.15.0 · 2026-12-06
 
-- New People tab: switch between Debts and Contacts at the top.
-  - Tab Người mới: chuyển giữa Nợ và Danh bạ ngay trên cùng.
+- New Contacts view inside the Debts tab: switch between Debts and Contacts at the top.
+  - Danh bạ nằm ngay trong tab Nợ: chuyển giữa Nợ và Danh bạ ở trên cùng.
 - Settings reorganized: tools first, maintenance last; entry defaults open in a sheet.
   - Cài đặt được sắp xếp lại: công cụ lên đầu, bảo trì xuống cuối; mặc định khi thêm mới mở trong một sheet.
 - Row icons line up with the title.

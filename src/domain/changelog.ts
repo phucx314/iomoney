@@ -16,14 +16,19 @@ export const CHANGELOG: ChangelogEntry[] = [
         en: "What's new: see what changed after each update, and anytime in Settings.",
         vi: "Có gì mới: xem thay đổi sau mỗi lần cập nhật, và bất cứ lúc nào trong Cài đặt."
       },
-      { en: "The Import from phone button fits on one line.", vi: "Nút Nhập từ điện thoại gọn trên một dòng." }
+      { en: "The Import from phone button fits on one line.", vi: "Nút Nhập từ điện thoại gọn trên một dòng." },
+      { en: "The Debts tab keeps its name; Contacts sits inside it.", vi: "Tab Nợ giữ tên cũ, Danh bạ nằm ngay bên trong." },
+      { en: "Profile: name first, avatars in swipeable pages.", vi: "Hồ sơ: tên ở trên, avatar chia trang để vuốt." }
     ]
   },
   {
     version: "2.15.0",
     date: "2026-12-06",
     items: [
-      { en: "New People tab: switch between Debts and Contacts at the top.", vi: "Tab Người mới: chuyển giữa Nợ và Danh bạ ngay trên cùng." },
+      {
+        en: "New Contacts view inside the Debts tab: switch between Debts and Contacts at the top.",
+        vi: "Danh bạ nằm ngay trong tab Nợ: chuyển giữa Nợ và Danh bạ ở trên cùng."
+      },
       {
         en: "Settings reorganized: tools first, maintenance last; entry defaults open in a sheet.",
         vi: "Cài đặt được sắp xếp lại: công cụ lên đầu, bảo trì xuống cuối; mặc định khi thêm mới mở trong một sheet."
