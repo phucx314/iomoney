@@ -55,6 +55,9 @@ export const EMPTY_FILTER: TransactionFilter = {
 /** How many ledger rows are read at a time; more load as the list scrolls. */
 export const LEDGER_PAGE_SIZE = 500;
 
+/** The Ledger's rows and totals for one filter, with the number of the read that got them. */
+type LedgerRead = { read: number; rows: Transaction[]; totals: LedgerFilterSummary };
+
 export function useLedgerData(notify: (message: string) => void) {
   const [ready, setReady] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -99,14 +102,21 @@ export function useLedgerData(notify: (message: string) => void) {
   const monthOptions = useMemo(() => uniqueOptions(["all", ...months]), [months]);
   const categoryOptions = useMemo(() => uniqueOptions(["all", ...categories]), [categories]);
 
-  /** Reads the rows and totals of the current filter; null when a newer read has started since. */
-  const readLedger = useCallback(async () => {
+  /** Reads the rows and totals of the current filter, numbered so that showLedger can tell its age. */
+  const readLedger = useCallback(async (): Promise<LedgerRead> => {
     const read = ++ledgerRead.current;
     const [rows, totals] = await Promise.all([listTransactions(filterRef.current, ledgerLimit.current), getLedgerFilterSummary(filterRef.current)]);
-    return read === ledgerRead.current ? { rows, totals } : null;
+    return { read, rows, totals };
   }, []);
 
-  const showLedger = useCallback((ledger: { rows: Transaction[]; totals: LedgerFilterSummary }) => {
+  /**
+   * Shows a read unless a newer one has started since. Checked here, when it is about to be
+   * shown, and not when the read finished: a full refresh still waits for its other queries
+   * after its rows are in, and a filter change in that time (a Home card opening the Ledger
+   * filtered) must not get the old rows back when the refresh ends.
+   */
+  const showLedger = useCallback((ledger: LedgerRead) => {
+    if (ledger.read !== ledgerRead.current) return;
     const redraw = redrawRows.current;
     redrawRows.current = false;
     // Rows whose fields did not change keep their old object (and a list nothing changed in
@@ -121,7 +131,7 @@ export function useLedgerData(notify: (message: string) => void) {
    */
   const refreshLedger = useCallback(async () => {
     const ledger = await readLedger();
-    if (ledger) startTransition(() => showLedger(ledger));
+    startTransition(() => showLedger(ledger));
   }, [readLedger, showLedger]);
 
   const refresh = useCallback(async () => {
@@ -170,7 +180,7 @@ export function useLedgerData(notify: (message: string) => void) {
     const iconsChanged = metaKey !== lastCategoryMeta.current;
     lastCategoryMeta.current = metaKey;
     if (iconsChanged) redrawRows.current = true;
-    if (ledger) showLedger(ledger);
+    showLedger(ledger);
     setRecent((previous) => (iconsChanged ? latest : reuseUnchanged(previous, latest)));
     setMonths(allMonths);
     setCategories(allCategories);

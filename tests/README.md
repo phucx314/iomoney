@@ -21,6 +21,9 @@ packages. A whole run takes about 10 seconds.
 - The data tests run the real repositories against an in-memory SQLite database, with Expo's
   SQLite and file system faked (`support/harness.js`). Each test file runs in its own process with
   its own scratch folder (`OUT`, under the system temp folder, removed at the end).
+- Hooks run for real with `support/render.js`: React Native's own renderer (already in
+  `node_modules/react-native`) with a fake native side, so state, effects and transitions behave as
+  on the phone (`ledger-reads.test.js` uses it with the real `useLedgerData`).
 - Nothing in `tests/` is imported by the app, so Metro never bundles it.
 
 ## Data
