@@ -18,6 +18,7 @@ import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { useCommonStyles } from "./common";
+import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
 
@@ -96,7 +97,8 @@ const useStyles = makeStyles((t) => {
       gap: 2
     },
     statValue: { color: c.text, fontSize: type.size.heading, fontFamily: f.numeric, fontVariant: ["lining-nums" as const], letterSpacing: type.letterSpacing.tight },
-    statLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    // Fixed line box: a label FitText shrinks keeps the same height, so the values line up across tiles.
+    statLabel: { color: c.muted, fontSize: type.size.caption, lineHeight: Math.round(type.size.caption * 1.35), includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     statRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     checkboxRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },
     checkboxLabel: { color: c.text, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.bold },
@@ -310,14 +312,14 @@ export function NavRow({
 
 export function StatTile({ label, value, color }: { label: string; value: string; color?: string }) {
   const styles = useStyles();
+  const { typography: type } = useTheme();
   return (
     <View style={styles.statTile}>
       <Text style={[styles.statValue, color ? { color } : null]} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={styles.statLabel} numberOfLines={1}>
-        {label}
-      </Text>
+      {/* Three tiles in an inset card leave ~70dp: a long label ("CATEGORIES") shrinks a little instead of ending in "…". */}
+      <FitText text={label} size={type.size.caption} minSize={9} letterSpacing={type.letterSpacing.wide} style={styles.statLabel} />
     </View>
   );
 }

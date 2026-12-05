@@ -24,12 +24,15 @@ export function FitText({
   fallback,
   size,
   minSize,
+  letterSpacing = 0,
   style
 }: {
   text: string;
   fallback?: string;
   size: number;
   minSize: number;
+  /** The style's letter spacing: it adds a fixed width per glyph whatever the font size. */
+  letterSpacing?: number;
   style?: StyleProp<TextStyle>;
 }) {
   const [width, setWidth] = useState(0);
@@ -37,7 +40,7 @@ export function FitText({
   let fontSize = size;
   if (width > 0) {
     // Keep a little slack: the per-glyph estimate is close, not exact.
-    const usable = width * 0.93;
+    const usable = width * 0.93 - letterSpacing * [...text].length;
     const fitted = Math.floor((usable / estimateEm(text)) * 10) / 10;
     if (fitted >= size) fontSize = size;
     else if (fitted >= minSize || !fallback) fontSize = Math.max(minSize, fitted);
