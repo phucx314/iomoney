@@ -121,7 +121,8 @@ export function TabBar({
         <FrostedFill intensity={50} live />
         <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label={t("Home")} />
         <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label={t("Ledger")} />
-        <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label={t("Debts")} />
+        {/* People: Debts and Contacts (switched inside the tab). */}
+        <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label={t("People")} />
         <TabButton tab="smartNotes" current={tab} setTab={setTab} icon="sprout" label={t("Notes")} />
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={addOpen ? t("Close add menu") : t("Open add menu")} style={styles.addButton} onPress={onAdd}>

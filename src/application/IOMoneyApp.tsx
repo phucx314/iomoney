@@ -112,6 +112,8 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
+import { PeopleTab } from "../features/ledger/screens/PeopleTab";
+import { contactPageBackTab, PeopleView, peopleRoute } from "../domain/peopleTab";
 import { ContactDetailScreen } from "../features/ledger/screens/ContactDetailScreen";
 import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
 import {
@@ -248,7 +250,9 @@ export function IOMoneyApp() {
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
   // The person whose contact page is open, and where its back button returns to.
   const [personSheetId, setPersonSheetId] = useState<number | null>(null);
-  const [contactBackTab, setContactBackTab] = useState<Tab>("contacts");
+  const [contactBackTab, setContactBackTab] = useState<Tab>("debts");
+  // The People tab's view (Debts or Contacts), kept while the user is on other tabs.
+  const [peopleView, setPeopleView] = useState<PeopleView>("debts");
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
@@ -311,9 +315,10 @@ export function IOMoneyApp() {
     undo: 0,
     review: 0,
     backup: 0,
-    contacts: 0,
     contact: 0
   });
+  // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
+  const contactsScroll = useRef(0);
   // Kept with the scroll offset: people shown in Contacts ("show more").
   const contactsShown = useRef(PEOPLE_BATCH);
   const themeController = useThemeController();
@@ -1223,11 +1228,18 @@ export function IOMoneyApp() {
     setDebtPaymentBaseline(nextDraft);
   };
 
+  /** Opens the People tab on Debts or Contacts. Debt sheets live in the Debts view, so flows that open one use "debts". */
+  const showPeople = (view: PeopleView) => {
+    const route = peopleRoute(view);
+    setPeopleView(route.view);
+    setTab(route.tab);
+  };
+
   const openLedgerEntry = (transaction: Transaction) => {
     if (transaction.debtId) {
       const debt = debts.find((item) => item.id === transaction.debtId);
       if (debt) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPayment(debt);
         setUndoToast(null);
         notify(t("Edit this in Debts; the opening row follows the debt."));
@@ -1237,7 +1249,7 @@ export function IOMoneyApp() {
     if (transaction.debtPaymentId) {
       const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
       if (payment) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPaymentEdit(payment);
         return;
       }
@@ -1251,7 +1263,7 @@ export function IOMoneyApp() {
       const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
       setSelectedTransaction(null);
       if (payment) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPaymentEdit(payment);
       } else notify(t("This row is a debt payment. Edit it from Debts."));
       return;
@@ -1260,7 +1272,7 @@ export function IOMoneyApp() {
       const debt = debts.find((item) => item.id === transaction.debtId);
       setSelectedTransaction(null);
       if (debt) {
-        setTab("debts");
+        showPeople("debts");
         openDebtEdit(debt);
       } else notify(t("This row opened a debt. Edit it from Debts."));
       return;
@@ -1421,7 +1433,7 @@ export function IOMoneyApp() {
         return true;
       }
       if (tab === "contact") {
-        setTab(contactBackTab);
+        setTab(contactPageBackTab(contactBackTab));
         return true;
       }
       if (transferDraft) {
@@ -1436,7 +1448,7 @@ export function IOMoneyApp() {
         setSelectedTransaction(null);
         return true;
       }
-      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup" || tab === "contacts") {
+      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup") {
         setTab("settings");
         return true;
       }
@@ -1789,7 +1801,7 @@ export function IOMoneyApp() {
           notify(t("Notification target is no longer available"));
           return;
         }
-        setTab("debts");
+        showPeople("debts");
         openDebtPayment(debt);
       }
     } catch (error) {
@@ -1812,7 +1824,7 @@ export function IOMoneyApp() {
 
   const openDebtsWithDirection = (direction: "all" | DebtDirection = "all") => {
     setDebtDirectionFilter(direction);
-    setTab("debts");
+    showPeople("debts");
   };
 
   const requestPurgeCleanupItems = (items: CleanupItem[]) => {
@@ -2016,7 +2028,7 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           try {
             await removePerson(person.id);
-            setTab(contactBackTab === "contact" ? "contacts" : contactBackTab);
+            setTab(contactPageBackTab(contactBackTab));
             await refresh();
             const undo = (await listUndoItems())[0];
             setUndoToast({
@@ -2042,10 +2054,10 @@ export function IOMoneyApp() {
       notify(stillThere ? t("Updated from your phone contacts.") : t("This contact is no longer in your address book. Saved details are kept."));
     },
     openDebtFromContact: (debt: DebtSummary) => {
-      setTab("debts");
+      showPeople("debts");
       openDebtPayment(debt);
     },
-    closeContactPage: () => setTab(contactBackTab === "contact" ? "contacts" : contactBackTab),
+    closeContactPage: () => setTab(contactPageBackTab(contactBackTab)),
     mergePerson,
     /** Adds a code or typed account (a scan can take the place of a typed one), or edits a saved one. */
     savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped = false): Promise<SaveQrResult> => {
@@ -2338,6 +2350,29 @@ export function IOMoneyApp() {
       ) : null}
 
       {tab === "debts" ? (
+        <PeopleTab view={peopleView} onViewChange={setPeopleView}>
+        {peopleView === "contacts" ? (
+          <ContactsScreen
+            onOpenPerson={h.openPerson}
+            onAddPerson={h.addPerson}
+            people={counterparties}
+            debts={debts}
+            busy={busy}
+            onLoadContacts={async () => ((await ensureContactsAccess()) ? listAllContacts() : null)}
+            onImport={importContacts}
+            onRefreshAll={refreshAllContacts}
+            onClearContactData={requestClearContactData}
+            notify={notify}
+            initialShown={contactsShown.current}
+            onShownChange={(count) => {
+              contactsShown.current = count;
+            }}
+            scrollOffset={contactsScroll.current}
+            onScrollOffsetChange={(offset) => {
+              contactsScroll.current = offset;
+            }}
+          />
+        ) : (
         <MemoDebtsScreen
           key={`debts-${language}`}
           debts={debts}
@@ -2364,6 +2399,8 @@ export function IOMoneyApp() {
           scrollOffset={scrollOffsets.current.debts}
           onScrollOffsetChange={h.saveDebtsScroll}
         />
+        )}
+        </PeopleTab>
       ) : null}
 
       {tab === "settings" ? (
@@ -2388,7 +2425,6 @@ export function IOMoneyApp() {
           accountNames={accountNames}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
-          onOpenSmartNotes={() => setTab("smartNotes")}
           onOpenSync={() => setTab("sync")}
           onOpenCleanup={() => {
             refreshMaintenance();
@@ -2401,7 +2437,6 @@ export function IOMoneyApp() {
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
           onOpenBackup={() => setTab("backup")}
-          onOpenContacts={() => setTab("contacts")}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -2469,27 +2504,6 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "contacts" ? (
-        <ContactsScreen
-          onOpenPerson={h.openPerson}
-          onAddPerson={h.addPerson}
-          people={counterparties}
-          debts={debts}
-          busy={busy}
-          onBack={() => setTab("settings")}
-          onLoadContacts={async () => ((await ensureContactsAccess()) ? listAllContacts() : null)}
-          onImport={importContacts}
-          onRefreshAll={refreshAllContacts}
-          onClearContactData={requestClearContactData}
-          notify={notify}
-          initialShown={contactsShown.current}
-          onShownChange={(count) => {
-            contactsShown.current = count;
-          }}
-          scrollOffset={scrollOffsets.current.contacts}
-          onScrollOffsetChange={(offset) => saveScrollOffset("contacts", offset)}
-        />
-      ) : null}
 
       {tab === "notifications" ? (
         <NotificationScreen

@@ -517,6 +517,7 @@ export type PeriodFilter =
 export type Tab =
   | "dashboard"
   | "transactions"
+  /** The People tab: Debts and Contacts (see domain/peopleTab). */
   | "debts"
   | "sync"
   | "settings"
@@ -530,6 +531,5 @@ export type Tab =
   | "undo"
   | "review"
   | "backup"
-  | "contacts"
   /** One person's page in the contact book. */
   | "contact";

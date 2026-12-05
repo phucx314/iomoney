@@ -79,14 +79,12 @@ type SettingsScreenProps = {
   accountNames: string[];
   onOpenPlanning: () => void;
   onOpenReports: () => void;
-  onOpenSmartNotes: () => void;
   onOpenSync: () => void;
   onOpenCleanup: () => void;
   onOpenUndo: () => void;
   reviewCount: number;
   onOpenReview: () => void;
   onOpenBackup: () => void;
-  onOpenContacts: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -171,14 +169,12 @@ export function SettingsScreen({
   accountNames,
   onOpenPlanning,
   onOpenReports,
-  onOpenSmartNotes,
   onOpenSync,
   onOpenCleanup,
   onOpenUndo,
   reviewCount,
   onOpenReview,
   onOpenBackup,
-  onOpenContacts,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
@@ -228,13 +224,11 @@ export function SettingsScreen({
         </View>
       </Card>
 
-      {/* Most used first: features reached from here, as tiles. Each tile stands alone, so one can move elsewhere (e.g. to the tab bar) by deleting its line. */}
+      {/* Most used first: features reached only from here, as tiles (Contacts and Notes are in the tab bar). */}
       <SectionHeader title={t("Tools")} />
       <View style={styles.toolGrid}>
         <ToolTile icon="calendar" title={t("Planning")} subtitle={t("Budgets, accounts, reminders")} onPress={onOpenPlanning} />
         <ToolTile icon="chart-bar" title={t("Reports")} subtitle={t("Cashflow and categories")} onPress={onOpenReports} tint={colors.sync} />
-        <ToolTile icon="people" title={t("Contacts")} subtitle={t("People and their accounts")} onPress={onOpenContacts} tint={colors.debtReceivable} />
-        <ToolTile icon="sprout" title={t("Smart Notes")} subtitle={t("Jot it down, get an entry")} onPress={onOpenSmartNotes} tint={colors.highlight} />
       </View>
 
       <SectionHeader title={t("General")} />

@@ -25,7 +25,6 @@ import {
   NavRow,
   PageModal,
   PrimaryButton,
-  ScreenHeader,
   ScrollScreen,
   SearchBox,
   SecondaryButton,
@@ -49,7 +48,6 @@ type ContactsScreenProps = {
   people: Counterparty[];
   debts: DebtSummary[];
   busy: boolean;
-  onBack: () => void;
   /** Reads the whole address book (asks for access first). Null when not allowed. */
   onLoadContacts: () => Promise<ContactSnapshot[] | null>;
   onImport: (choices: ImportChoice[]) => Promise<void>;
@@ -67,12 +65,14 @@ type ContactsScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
-/** Settings > Contacts: the contact book (people, search, add, import) and the reminder message. */
+/**
+ * People tab > Contacts: the contact book (people, search, add, import) and the reminder message.
+ * No header of its own: the People tab shows the app header and the Debts | Contacts switch above it.
+ */
 export function ContactsScreen({
   people,
   debts,
   busy,
-  onBack,
   onLoadContacts,
   onImport,
   onRefreshAll,
@@ -167,7 +167,6 @@ export function ContactsScreen({
 
   return (
     <View style={common.content}>
-      <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
         <SearchBox
           value={query}
@@ -205,7 +204,7 @@ export function ContactsScreen({
           </Card>
         ) : null}
 
-        <SectionHeader title={t("People")} subtitle={t("{{count}} people", { count: book.length })} />
+        <SectionHeader title={t("Everyone")} subtitle={t("{{count}} people", { count: book.length })} />
         <Card style={common.rowsCard}>
           {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
           <ShowMoreList
@@ -516,9 +515,11 @@ const ImportRow = memo(function ImportRow({
 
 const useStyles = makeStyles((t) => ({
   bookActions: { marginTop: t.space.sm },
-  personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md },
+  // Avatar at the top, level with the name; the amount sits on the name's first line.
+  personRow: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
   privacy: { marginTop: 0, paddingBottom: t.space.md },
-  personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
+  // 16 + 2 centres the first line on the name's 19dp line box.
+  personNet: { maxWidth: 130, marginTop: 2, textAlign: "right", fontSize: t.typography.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
   template: {
     minHeight: 140,
     textAlignVertical: "top",
@@ -546,5 +547,5 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.space.md
   },
   row: { gap: t.space.xs },
-  rowMain: { flexDirection: "row", alignItems: "center", gap: t.space.md }
+  rowMain: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md }
 }));
