@@ -61,6 +61,7 @@ import {
   upsertTransaction
 } from "../data/db";
 import { AppIcon, categoryLabel, normalizeAppIcon } from "../domain/category";
+import { APP_ENTRY_DEFAULTS, ENTRY_DEFAULTS_SETTING, EntryDefaults, newEntryAccount, newTransactionCategory, parseEntryDefaults, TRANSACTION_ACCOUNT_FALLBACK } from "../domain/entryDefaults";
 import {
   AppNotification,
   AccountBalance,
@@ -216,6 +217,7 @@ export function IOMoneyApp() {
   const [displayName, setDisplayName] = useState("");
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
+  const [entryDefaults, setEntryDefaults] = useState<EntryDefaults>(APP_ENTRY_DEFAULTS);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
   const [avatarDraft, setAvatarDraft] = useState("");
@@ -399,10 +401,11 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
+        setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
       .catch((error) => {
@@ -607,6 +610,15 @@ export function IOMoneyApp() {
     }
   };
 
+  const updateEntryDefaults = async (next: EntryDefaults) => {
+    setEntryDefaults(next);
+    try {
+      await setSetting(ENTRY_DEFAULTS_SETTING, JSON.stringify(next));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Change failed"));
+    }
+  };
+
   const updateThemeId = async (id: string) => {
     try {
       await themeController.setThemeId(id);
@@ -781,11 +793,12 @@ export function IOMoneyApp() {
   const openTransactionCreate = () => {
     setAddChooserOpen(false);
     setPendingSmartDraftId(null);
-    // A new row starts as an expense: preset the category of the latest plain expense the user added.
-    const lastExpense = [...recent]
-      .filter((tx) => tx.amount < 0 && tx.reportGroup === "expense" && !tx.transferId && !tx.debtId && !tx.debtPaymentId && tx.category.trim())
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    openCreate(lastExpense ? { category: lastExpense.category } : {});
+    // A new row starts as an expense, with the category and account chosen in Settings.
+    const category = newTransactionCategory(entryDefaults, categories, recent);
+    openCreate({
+      ...(category ? { category } : {}),
+      account: newEntryAccount(entryDefaults.transactionAccount, accountNames, TRANSACTION_ACCOUNT_FALLBACK)
+    });
   };
 
   // The widgets' + button opens iomoney://add: start a new transaction.
@@ -1027,12 +1040,12 @@ export function IOMoneyApp() {
       counterpartyId: null,
       newCounterpartyName: "",
       newCounterpartyType: "person",
-      direction: "i_owe_them",
-      // "Note it now, pay later" is the common case.
-      kind: "deferred",
+      // Which way, money moved or not, and the account: as chosen in Settings.
+      direction: entryDefaults.debtDirection,
+      kind: entryDefaults.debtKind,
       amount: 0,
       category: "",
-      account: accountBalances[0]?.name ?? "Cash",
+      account: newEntryAccount(entryDefaults.debtAccount, accountNames, accountNames[0] ?? "Cash"),
       date: today,
       dueDate: "",
       note: "",
@@ -1040,19 +1053,10 @@ export function IOMoneyApp() {
     });
   };
 
-  /** "+" on a person: who, which way, kind and category come from their latest debt. */
+  /** "+" on a person: only who is filled in; the rest are the defaults chosen in Settings. */
   const openDebtCreateForPerson = (counterpartyId: number) => {
-    const latest = [...debts].filter((debt) => debt.counterpartyId === counterpartyId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    openDebtCreate(
-      {
-        counterpartyId,
-        newCounterpartyType: latest?.counterpartyType ?? "person",
-        ...(latest
-          ? { direction: latest.direction, kind: latest.kind, category: latest.category ?? "", account: latest.account ?? accountBalances[0]?.name ?? "Cash" }
-          : {})
-      },
-      true
-    );
+    const person = counterparties.find((item) => item.id === counterpartyId);
+    openDebtCreate({ counterpartyId, newCounterpartyType: person?.type ?? "person" }, true);
   };
 
   const duplicateDebt = (debt: DebtSummary) => {
@@ -2374,6 +2378,10 @@ export function IOMoneyApp() {
           onLanguageChange={updateLanguage}
           showDebtCashflow={showDebtCashflow}
           onShowDebtCashflowChange={updateShowDebtCashflow}
+          entryDefaults={entryDefaults}
+          onEntryDefaultsChange={updateEntryDefaults}
+          categoryNames={pickableCategories}
+          accountNames={accountNames}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
           onOpenSmartNotes={() => setTab("smartNotes")}

@@ -150,29 +150,18 @@ export function DebtEditorModal({
   const theyOwe = draft.direction === "they_owe_me";
   /**
    * The category follows "Which way" and "Did money change hands now?" (debtAutoCategory) until
-   * the user picks one in this form; a category that is not one of the automatic ones (e.g. "Eating
-   * out" from this person's last debt, or an existing debt's) is never replaced.
+   * the user picks one in this form; a category that is not one of the automatic ones (e.g. a
+   * duplicated or existing debt's "Eating out") is never replaced.
    */
   const withAutoCategory = (next: DebtDraft): DebtDraft =>
     !categoryPicked && (!next.category.trim() || isDebtAutoCategory(next.category)) ? { ...next, category: debtAutoCategory(next.direction, next.kind) } : next;
 
-  /** Choosing a person fills the rest from the last debt with them (new debts only). */
+  /**
+   * Choosing a person changes only who: which way, money moved and the account stay as they are
+   * (the defaults chosen in Settings for a new debt), never copied from an earlier debt.
+   */
   const choosePerson = (person: Counterparty) => {
-    const latest = [...debts].filter((debt) => debt.counterpartyId === person.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    onChange(withAutoCategory({
-      ...draft,
-      counterpartyId: person.id,
-      newCounterpartyName: "",
-      newCounterpartyType: person.type,
-      ...(latest && !editing
-        ? {
-            direction: locked ? draft.direction : latest.direction,
-            kind: locked ? draft.kind : latest.kind,
-            category: latest.category ?? draft.category,
-            account: latest.account ?? draft.account
-          }
-        : {})
-    }));
+    onChange({ ...draft, counterpartyId: person.id, newCounterpartyName: "", newCounterpartyType: person.type });
   };
   const typePerson = (name: string) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: name, newCounterpartyType: "person" });
   const setAmount = (value: string) => {

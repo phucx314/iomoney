@@ -1,10 +1,29 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleProp, Switch, Text, View, ViewStyle } from "react-native";
-import { Card, Icon, IconName, NavRow, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
+import {
+  Card,
+  categoryLeading,
+  CategoryIcon,
+  Icon,
+  IconName,
+  NavRow,
+  ScreenHeader,
+  ScrollScreen,
+  SecondaryButton,
+  SectionHeader,
+  SegmentedControl,
+  SelectButton,
+  StatRow,
+  StatTile,
+  useCommonStyles
+} from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
+import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
+import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
+import type { DebtDirection, DebtKind } from "../../../domain/types";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
 function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style: StyleProp<ViewStyle> }) {
@@ -28,6 +47,14 @@ const MODE_OPTIONS: { mode: ThemeModePreference; label: string; icon: IconName }
   { mode: "dark", label: tk("Dark"), icon: "moon" }
 ];
 
+const DEBT_DIRECTIONS: DebtDirection[] = ["i_owe_them", "they_owe_me"];
+const DEBT_KINDS: DebtKind[] = ["deferred", "cash"];
+
+/** Category choices: "Use the last one" first, then every category (Food & Beverage always there). */
+const categoryChoiceLabel = (value: string) => (value === LAST_USED_CATEGORY ? t("Use the last one") : categoryLabel(value));
+const categoryChoiceLeading = (value: string, size: number) =>
+  value === LAST_USED_CATEGORY ? <CategoryIcon category="" icon="repeat" size={size} /> : categoryLeading(value, size);
+
 type SettingsScreenProps = {
   onBack: () => void;
   displayName: string;
@@ -44,6 +71,11 @@ type SettingsScreenProps = {
   /** Debt money in / out blocks on Home and Reports. Who owes whom is always shown. */
   showDebtCashflow: boolean;
   onShowDebtCashflowChange: (show: boolean) => void;
+  /** What a new transaction or debt starts with. */
+  entryDefaults: EntryDefaults;
+  onEntryDefaultsChange: (next: EntryDefaults) => void;
+  categoryNames: string[];
+  accountNames: string[];
   onOpenPlanning: () => void;
   onOpenReports: () => void;
   onOpenSmartNotes: () => void;
@@ -123,6 +155,10 @@ export function SettingsScreen({
   onLanguageChange,
   showDebtCashflow,
   onShowDebtCashflowChange,
+  entryDefaults,
+  onEntryDefaultsChange,
+  categoryNames,
+  accountNames,
   onOpenPlanning,
   onOpenReports,
   onOpenSmartNotes,
@@ -145,6 +181,22 @@ export function SettingsScreen({
   const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
+  const chosenCategory = entryDefaults.transactionCategory;
+  const categoryChoices = useMemo(() => {
+    // A built-in category always exists, even before any row uses it.
+    const names = [FALLBACK_CATEGORY, ...(isBuiltInCategory(chosenCategory) ? [chosenCategory] : []), ...categoryNames];
+    return [LAST_USED_CATEGORY, ...sortCategoriesByLabel(Array.from(new Set(names)))];
+    // Labels follow the language.
+  }, [categoryNames, chosenCategory, language]);
+  // What a new row really gets: a chosen category or account that is gone shows its fallback.
+  const shownCategory = categoryChoices.includes(chosenCategory) ? chosenCategory : FALLBACK_CATEGORY;
+  const transactionAccounts = Array.from(new Set([TRANSACTION_ACCOUNT_FALLBACK, ...accountNames]));
+  const shownTransactionAccount = transactionAccounts.includes(entryDefaults.transactionAccount) ? entryDefaults.transactionAccount : TRANSACTION_ACCOUNT_FALLBACK;
+  // "" = automatic: the first account, as before this setting existed.
+  const debtAccounts = ["", ...accountNames];
+  const firstAccount = accountNames[0] ?? TRANSACTION_ACCOUNT_FALLBACK;
+  const theyOwe = entryDefaults.debtDirection === "they_owe_me";
+  const changeDefaults = (patch: Partial<EntryDefaults>) => onEntryDefaultsChange({ ...entryDefaults, ...patch });
 
   return (
     <View style={common.content}>
@@ -299,6 +351,52 @@ export function SettingsScreen({
               );
             })}
           </View>
+        </View>
+      </Card>
+
+      <SectionHeader title={t("Defaults for new entries")} />
+      <Card style={common.rowsCard}>
+        <View style={[common.rowsCardRow, common.rowDivider]}>
+          <Text style={styles.rowLabel}>{t("New transaction")}</Text>
+          <SelectButton
+            title={t("Category")}
+            options={categoryChoices}
+            value={shownCategory}
+            onChange={(transactionCategory) => changeDefaults({ transactionCategory })}
+            label={categoryChoiceLabel}
+            leading={categoryChoiceLeading}
+          />
+          <SelectButton
+            title={t("Account")}
+            options={transactionAccounts}
+            value={shownTransactionAccount}
+            onChange={(transactionAccount) => changeDefaults({ transactionAccount })}
+          />
+        </View>
+        <View style={common.rowsCardRow}>
+          <Text style={styles.rowLabel}>{t("New debt")}</Text>
+          <SegmentedControl
+            title={t("Which way")}
+            options={DEBT_DIRECTIONS}
+            value={entryDefaults.debtDirection}
+            onChange={(debtDirection) => changeDefaults({ debtDirection })}
+            label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
+          />
+          <SegmentedControl
+            title={t("Did money change hands now?")}
+            options={DEBT_KINDS}
+            value={entryDefaults.debtKind}
+            onChange={(debtKind) => changeDefaults({ debtKind })}
+            label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+          />
+          <SelectButton
+            title={t("Account")}
+            options={debtAccounts}
+            value={accountNames.includes(entryDefaults.debtAccount) ? entryDefaults.debtAccount : ""}
+            onChange={(debtAccount) => changeDefaults({ debtAccount })}
+            label={(account) => account || t("Automatic ({{account}})", { account: firstAccount })}
+          />
+          <Text style={common.hint}>{t("A person's + button fills in only the person. Duplicate debt still copies everything.")}</Text>
         </View>
       </Card>
 

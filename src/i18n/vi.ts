@@ -1415,5 +1415,9 @@ export const vi: Record<string, string> = {
   "None of these, type it": "Không phải các số này, tự nhập",
   "Bank not known": "Chưa rõ ngân hàng",
   "Found in: {{line}}": "Thấy trong: {{line}}",
-  "Choose another account found": "Chọn tài khoản khác tìm thấy"
+  "Choose another account found": "Chọn tài khoản khác tìm thấy",
+  "Defaults for new entries": "Mặc định khi thêm mới",
+  "Use the last one": "Dùng lần gần nhất",
+  "Automatic ({{account}})": "Tự động ({{account}})",
+  "A person's + button fills in only the person. Duplicate debt still copies everything.": "Nút + của một người chỉ điền sẵn người đó. Nhân bản khoản nợ vẫn chép toàn bộ."
 };

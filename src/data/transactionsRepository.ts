@@ -471,7 +471,7 @@ export function makeBlankTransaction(date: string): TransactionInput {
     externalId: null,
     note: "",
     amount: -0,
-    // No preset: the editor shows "Choose category" (the app passes the last-used one when there is one).
+    // No preset: the editor shows "Choose category" (the app passes the default chosen in Settings).
     category: "",
     reportGroup: "expense",
     debtId: null,
