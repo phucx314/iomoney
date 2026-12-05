@@ -331,11 +331,12 @@ function XmasScene({ variant }: { variant: EmptyArtVariant }) {
   if (variant === "ledger") {
     return (
       <G>
-        <G transform="translate(60 108)">
-          <Pot color={art.pot} shade={art.potShade} width={30} />
-        </G>
+        {/* Tree first: the pot's rim (top at y 82.4) covers the trunk's lower end, so it stands in the pot. */}
         <G transform="translate(60 88) scale(0.78)">
           <XmasTree leaf={art.leafLight} shade={art.leaf} star={art.flowerAlt} berry={art.flower} trunk={art.stem} />
+        </G>
+        <G transform="translate(60 108)">
+          <Pot color={art.pot} shade={art.potShade} width={30} />
         </G>
       </G>
     );
