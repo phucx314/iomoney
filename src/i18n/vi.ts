@@ -1237,8 +1237,7 @@ export const vi: Record<string, string> = {
   "Delete contact": "Xóa danh bạ",
   "A person with debts cannot be deleted: merge them into another person, or delete their debts first.": "Không xóa được người đang có khoản nợ: hãy gộp vào người khác, hoặc xóa các khoản nợ của họ trước.",
   "Search name, phone or email": "Tìm tên, số điện thoại hoặc email",
-  "Add contact": "Thêm danh bạ",
-  "Import from phone": "Nhập từ điện thoại",
+  "Add contact": "Thêm người",
   "Save contact": "Lưu danh bạ",
   // The tab bar's People tab (Debts and Contacts); the contact book's list is "Everyone".
   People: "Người",

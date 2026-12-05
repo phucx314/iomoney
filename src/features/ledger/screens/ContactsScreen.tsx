@@ -181,7 +181,8 @@ export function ContactsScreen({
             <SecondaryButton icon="add" text={t("Add contact")} onPress={() => setAdding((open) => !open)} />
           </View>
           <View style={common.flex}>
-            <SecondaryButton icon="people" text={t("Import from phone")} onPress={() => (busy ? undefined : loadImport())} disabled={busy} />
+            {/* Short label, the phone icon says where from: "Import from phone" took two lines on 360dp. */}
+            <SecondaryButton icon="phone" text={t("Import")} onPress={() => (busy ? undefined : loadImport())} disabled={busy} />
           </View>
         </View>
         {adding ? (
