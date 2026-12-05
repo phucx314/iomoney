@@ -775,7 +775,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
   const metaParts = hasBothDirections
-    ? [t("Owed {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
+    ? [t("They owe {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
     : [
         t("{{count}} debts", { count: group.debts.length }),
         t("{{count}} active", { count: group.activeCount }),
