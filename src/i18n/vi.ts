@@ -1239,8 +1239,6 @@ export const vi: Record<string, string> = {
   "Search name, phone or email": "Tìm tên, số điện thoại hoặc email",
   "Add contact": "Thêm người",
   "Save contact": "Lưu danh bạ",
-  // The tab bar's People tab (Debts and Contacts); the contact book's list is "Everyone".
-  People: "Người",
   Everyone: "Mọi người",
   "{{count}} people": "{{count}} người",
   "No one matches this search.": "Không có ai khớp với từ khóa này.",
