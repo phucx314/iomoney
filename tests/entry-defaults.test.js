@@ -11,7 +11,16 @@ const db = require(path.join(BUILD, "data/db.js"));
 const d = require(path.join(BUILD, "domain/entryDefaults.js"));
 
 const SRC = path.join(__dirname, "..", "src");
-const source = (file) => fs.readFileSync(path.join(SRC, file), "utf8");
+// Lines end in "\n" whatever the checkout uses (a Windows checkout may have "\r\n").
+const source = (file) => fs.readFileSync(path.join(SRC, file), "utf8").replace(/\r\n/g, "\n");
+/** A function of the component, from `start` to its closing "  };" line (both must be found). */
+function functionText(text, start) {
+  const from = text.indexOf(start);
+  assert.ok(from >= 0, `not found: ${start}`);
+  const end = text.slice(from).search(/\n {2}\};\n/);
+  assert.ok(end > 0, `no end for: ${start}`);
+  return text.slice(from, from + end);
+}
 
 let seq = 0;
 /** A recent row, as useLedgerData gives them (only the fields the defaults look at). */
@@ -93,11 +102,7 @@ test("account: the chosen one while it exists, otherwise the app's own choice", 
 
 test("the app uses the Settings defaults; a person's + button fills in only the person", () => {
   const app = source("application/IOMoneyApp.tsx");
-  const body = (name) => {
-    const start = app.indexOf(`const ${name} = `);
-    assert.ok(start >= 0, name);
-    return app.slice(start, app.indexOf("\n  };\n", start));
-  };
+  const body = (name) => functionText(app, `const ${name} = `);
   assert.match(body("openTransactionCreate"), /newTransactionCategory\(entryDefaults/);
   const create = body("openDebtCreate");
   assert.match(create, /direction: entryDefaults\.debtDirection/);
@@ -106,7 +111,7 @@ test("the app uses the Settings defaults; a person's + button fills in only the 
   assert.doesNotMatch(forPerson, /debts|latest|direction|kind|category|account/, "nothing copied from an earlier debt");
   // Picking a person in the form does not copy an earlier debt either.
   const modal = source("features/ledger/screens/DebtEditorModal.tsx");
-  const choose = modal.slice(modal.indexOf("const choosePerson = "), modal.indexOf("\n  };\n", modal.indexOf("const choosePerson = ")));
+  const choose = functionText(modal, "const choosePerson = ");
   assert.doesNotMatch(choose, /latest|direction|kind|category|account/);
   // Duplicate stays a full copy.
   assert.match(body("duplicateDebt"), /direction: debt\.direction/);
