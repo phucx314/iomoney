@@ -43,7 +43,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     rowsCard: { paddingVertical: 0, gap: 0 },
     rowsCardRow: { paddingVertical: space.lg },
     /** Other content after the last row. */
-    rowsCardFooter: { paddingBottom: space.md, gap: space.md },
+    rowsCardFooter: { paddingBottom: space.lg, gap: space.md },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     spaced: { marginTop: space.md },
     spacedLarge: { marginTop: space.xl },

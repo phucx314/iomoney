@@ -2,6 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
 import { Pressable, StyleProp, Switch, Text, View, ViewStyle } from "react-native";
 import {
+  BottomSheetModal,
   Card,
   categoryLeading,
   CategoryIcon,
@@ -19,7 +20,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
-import { makeStyles, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
+import { makeStyles, softTint, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
@@ -98,10 +99,15 @@ const useStyles = makeStyles((t) => {
     profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, fontFamily: f.extraBold },
     themeList: { gap: space.sm, paddingBottom: space.md },
     appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-    // Defaults for new entries: the group's heading sits close to its fields, and the fields keep
-    // the add forms' space.md (their Card gap) between one control and the next field's label.
+    // A labelled group (entry defaults, effects): the group's heading sits close to its fields, and the
+    // fields keep the add forms' space.md (their Card gap) between one control and the next field's label.
     defaultsGroup: { gap: space.sm },
     defaultsFields: { gap: space.md },
+    // Tools: two Card tiles per row, as the Home metric grid (MetricGrid gap).
+    toolGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+    toolTile: { flexGrow: 1, flexBasis: "40%", gap: space.md },
+    // Same chip as NavRow's icon.
+    toolIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, fontFamily: f.extraBold },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
@@ -184,6 +190,7 @@ export function SettingsScreen({
   const animationsRunning = useAmbienceRunning();
   const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
+  const [defaultsOpen, setDefaultsOpen] = useState(false);
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
   const chosenCategory = entryDefaults.transactionCategory;
   const categoryChoices = useMemo(() => {
@@ -201,6 +208,10 @@ export function SettingsScreen({
   const firstAccount = accountNames[0] ?? TRANSACTION_ACCOUNT_FALLBACK;
   const theyOwe = entryDefaults.debtDirection === "they_owe_me";
   const changeDefaults = (patch: Partial<EntryDefaults>) => onEntryDefaultsChange({ ...entryDefaults, ...patch });
+  const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
+  // One line on the row, so the current defaults show without opening the sheet.
+  const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
+  const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
 
   return (
     <View style={common.content}>
@@ -215,6 +226,48 @@ export function SettingsScreen({
           </View>
           <SecondaryButton icon="edit" text={t("Edit")} onPress={onEditProfile} compact />
         </View>
+      </Card>
+
+      {/* Most used first: features reached from here, as tiles. Each tile stands alone, so one can move elsewhere (e.g. to the tab bar) by deleting its line. */}
+      <SectionHeader title={t("Tools")} />
+      <View style={styles.toolGrid}>
+        <ToolTile icon="calendar" title={t("Planning")} subtitle={t("Budgets, accounts, reminders")} onPress={onOpenPlanning} />
+        <ToolTile icon="chart-bar" title={t("Reports")} subtitle={t("Cashflow and categories")} onPress={onOpenReports} tint={colors.sync} />
+        <ToolTile icon="people" title={t("Contacts")} subtitle={t("People and their accounts")} onPress={onOpenContacts} tint={colors.debtReceivable} />
+        <ToolTile icon="sprout" title={t("Smart Notes")} subtitle={t("Jot it down, get an entry")} onPress={onOpenSmartNotes} tint={colors.highlight} />
+      </View>
+
+      <SectionHeader title={t("General")} />
+      <Card style={common.rowsCard}>
+        <View style={[common.rowsCardRow, common.rowDivider]}>
+          <Text style={styles.rowLabel}>{t("Language")}</Text>
+          <View style={styles.modeRow}>
+            {LANGUAGES.map((option) => {
+              const active = option.id === language;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.modeTile, active && styles.modeTileActive]}
+                  onPress={() => onLanguageChange(option.id)}
+                >
+                  <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
+          <View style={common.flex}>
+            <Text style={common.rowTitle}>{t("Show debt cashflow")}</Text>
+            <Text style={common.rowMeta}>
+              {showDebtCashflow ? t("Debt money in and out on Home and Reports") : t("Off: Home and Reports only show who owes whom")}
+            </Text>
+          </View>
+          <Switch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} {...switchColors} />
+        </View>
+        <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>
 
       <SectionHeader title={t("Appearance")} />
@@ -286,81 +339,74 @@ export function SettingsScreen({
             })}
           </View>
         </View>
-        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
-          <View style={common.flex}>
-            <Text style={styles.rowValue}>{t("Frosted blur")}</Text>
-            <Text style={common.rowMeta}>{blurEnabled ? t("Glass effect on bars, chips and dialogs") : t("Off: solid surfaces, lighter on slow phones")}</Text>
-          </View>
-          <Switch
-            value={blurEnabled}
-            onValueChange={(enabled) => {
-              setBlurEnabled(enabled).catch(() => undefined);
-            }}
-            trackColor={{ false: colors.controlStrong, true: colors.accent }}
-            thumbColor={colors.surfaceRaised}
-            ios_backgroundColor={colors.controlStrong}
-          />
-        </View>
-        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
-          <View style={common.flex}>
-            <Text style={styles.rowValue}>{t("Theme animations")}</Text>
-            <Text style={common.rowMeta}>
-              {!animationsEnabled
-                ? t("Off: the theme art stays still")
-                : animationsRunning
-                  ? t("Snow, petals, sand or bubbles drift through the Home card")
-                  : t("Paused while your phone's reduce motion setting is on")}
-            </Text>
-          </View>
-          <Switch
-            value={animationsEnabled}
-            onValueChange={(enabled) => {
-              setAnimationsEnabled(enabled).catch(() => undefined);
-            }}
-            trackColor={{ false: colors.controlStrong, true: colors.accent }}
-            thumbColor={colors.surfaceRaised}
-            ios_backgroundColor={colors.controlStrong}
-          />
-        </View>
-        <View style={[common.rowsCardRow, styles.appearanceRow, common.rowDivider]}>
-          <View style={common.flex}>
-            <Text style={styles.rowValue}>{t("Show debt cashflow")}</Text>
-            <Text style={common.rowMeta}>
-              {showDebtCashflow ? t("Debt money in and out on Home and Reports") : t("Off: Home and Reports only show who owes whom")}
-            </Text>
-          </View>
-          <Switch
-            value={showDebtCashflow}
-            onValueChange={onShowDebtCashflowChange}
-            trackColor={{ false: colors.controlStrong, true: colors.accent }}
-            thumbColor={colors.surfaceRaised}
-            ios_backgroundColor={colors.controlStrong}
-          />
-        </View>
-        <View style={common.rowsCardRow}>
-          <Text style={styles.rowLabel}>{t("Language")}</Text>
-          <View style={styles.modeRow}>
-            {LANGUAGES.map((option) => {
-              const active = option.id === language;
-              return (
-                <Pressable
-                  key={option.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  style={[styles.modeTile, active && styles.modeTileActive]}
-                  onPress={() => onLanguageChange(option.id)}
-                >
-                  <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{option.label}</Text>
-                </Pressable>
-              );
-            })}
+        {/* Effects: one labelled group of switches, laid out like the entry defaults' groups. */}
+        <View style={[common.rowsCardRow, styles.defaultsGroup]}>
+          <Text style={styles.rowLabel}>{t("Effects")}</Text>
+          <View style={styles.defaultsFields}>
+            <View style={styles.appearanceRow}>
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{t("Frosted blur")}</Text>
+                <Text style={common.rowMeta}>{blurEnabled ? t("Glass effect on bars, chips and dialogs") : t("Off: solid surfaces, lighter on slow phones")}</Text>
+              </View>
+              <Switch
+                value={blurEnabled}
+                onValueChange={(enabled) => {
+                  setBlurEnabled(enabled).catch(() => undefined);
+                }}
+                {...switchColors}
+              />
+            </View>
+            <View style={styles.appearanceRow}>
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{t("Theme animations")}</Text>
+                <Text style={common.rowMeta}>
+                  {!animationsEnabled
+                    ? t("Off: the theme art stays still")
+                    : animationsRunning
+                      ? t("Snow, petals, sand or bubbles drift through the Home card")
+                      : t("Paused while your phone's reduce motion setting is on")}
+                </Text>
+              </View>
+              <Switch
+                value={animationsEnabled}
+                onValueChange={(enabled) => {
+                  setAnimationsEnabled(enabled).catch(() => undefined);
+                }}
+                {...switchColors}
+              />
+            </View>
           </View>
         </View>
       </Card>
 
-      <SectionHeader title={t("Defaults for new entries")} />
+      <SectionHeader title={t("Data and backup")} />
       <Card style={common.rowsCard}>
-        <View style={[common.rowsCardRow, common.rowDivider, styles.defaultsGroup]}>
+        <NavRow icon="save" title={t("Backup")} subtitle={t("Daily CSV backup to a folder you choose, and restore")} onPress={onOpenBackup} tint={colors.sync} />
+        <NavRow icon="swap" title={t("CSV sync")} subtitle={t("Import, export, backup, clear local data")} onPress={onOpenSync} last />
+        <StatRow style={common.rowsCardFooter}>
+          <StatTile label={t("Records")} value={String(total)} />
+          <StatTile label={t("Categories")} value={String(categories)} />
+          <StatTile label={t("Months")} value={String(months)} />
+        </StatRow>
+      </Card>
+
+      <SectionHeader title={t("Maintenance")} subtitle={t("Rarely needed: undo, clean up, fix old data")} />
+      <Card style={common.rowsCard}>
+        <NavRow icon="undo" title={t("Undo history")} subtitle={t("Restore up to 10 recent create, edit, or delete actions")} onPress={onOpenUndo} tint={colors.debtPayable} />
+        <NavRow icon="trash-forever" title={t("Deleted items")} subtitle={t("Preview and permanently purge soft-deleted records")} onPress={onOpenCleanup} tint={colors.danger} />
+        <NavRow
+          icon="warning"
+          title={t("Review old data")}
+          subtitle={reviewCount > 0 ? t("{{count}} items need your decision", { count: reviewCount }) : t("Transfers, duplicates and currencies from older versions")}
+          onPress={onOpenReview}
+          tint={colors.warning}
+          last
+        />
+      </Card>
+      </ScrollScreen>
+
+      <BottomSheetModal visible={defaultsOpen} title={t("Defaults for new entries")} onClose={() => setDefaultsOpen(false)}>
+        <View style={styles.defaultsGroup}>
           <Text style={styles.rowLabel}>{t("New transaction")}</Text>
           <View style={styles.defaultsFields}>
             <SelectButton
@@ -379,7 +425,7 @@ export function SettingsScreen({
             />
           </View>
         </View>
-        <View style={[common.rowsCardRow, styles.defaultsGroup]}>
+        <View style={styles.defaultsGroup}>
           <Text style={styles.rowLabel}>{t("New debt")}</Text>
           <View style={styles.defaultsFields}>
             <SegmentedControl
@@ -387,7 +433,7 @@ export function SettingsScreen({
               options={DEBT_DIRECTIONS}
               value={entryDefaults.debtDirection}
               onChange={(debtDirection) => changeDefaults({ debtDirection })}
-              label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
+              label={directionLabel}
             />
             <SegmentedControl
               title={t("Did money change hands now?")}
@@ -406,36 +452,30 @@ export function SettingsScreen({
           </View>
           <Text style={common.hint}>{t("A person's + button fills in only the person. Duplicate debt still copies everything.")}</Text>
         </View>
-      </Card>
-
-      <SectionHeader title={t("Money tools")} />
-      <Card style={common.rowsCard}>
-        <NavRow icon="calendar" title={t("Planning")} subtitle={t("Budgets, accounts, recurring rules, reminders, backups")} onPress={onOpenPlanning} />
-        <NavRow icon="chart-bar" title={t("Reports")} subtitle={t("Cashflow, categories, best and weakest months")} onPress={onOpenReports} tint={colors.sync} />
-        <NavRow icon="sprout" title={t("Smart Notes")} subtitle={t("Natural language capture, parsed drafts, duplicate checks")} onPress={onOpenSmartNotes} tint={colors.highlight} last />
-      </Card>
-
-      <SectionHeader title={t("Local data")} />
-      <Card style={common.rowsCard}>
-        <NavRow icon="people" title={t("Contacts")} subtitle={t("Import people, reminder message, contact data")} onPress={onOpenContacts} tint={colors.debtReceivable} />
-        <NavRow icon="save" title={t("Backup")} subtitle={t("Daily CSV backup to a folder you choose, and restore")} onPress={onOpenBackup} tint={colors.sync} />
-        <NavRow icon="swap" title={t("CSV sync")} subtitle={t("Import, export, backup, clear local data")} onPress={onOpenSync} />
-        <NavRow
-          icon="warning"
-          title={t("Review old data")}
-          subtitle={reviewCount > 0 ? t("{{count}} items need your decision", { count: reviewCount }) : t("Transfers, duplicates and currencies from older versions")}
-          onPress={onOpenReview}
-          tint={colors.warning}
-        />
-        <NavRow icon="undo" title={t("Undo history")} subtitle={t("Restore up to 10 recent create, edit, or delete actions")} onPress={onOpenUndo} tint={colors.debtPayable} />
-        <NavRow icon="trash-forever" title={t("Deleted items")} subtitle={t("Preview and permanently purge soft-deleted records")} onPress={onOpenCleanup} tint={colors.danger} last />
-        <StatRow style={common.rowsCardFooter}>
-          <StatTile label={t("Records")} value={String(total)} />
-          <StatTile label={t("Categories")} value={String(categories)} />
-          <StatTile label={t("Months")} value={String(months)} />
-        </StatRow>
-      </Card>
-      </ScrollScreen>
+      </BottomSheetModal>
     </View>
+  );
+}
+
+/** A feature reached from Settings: a Card-styled tile, two per row, with the NavRow's tinted icon. */
+function ToolTile({ icon, title, subtitle, onPress, tint }: { icon: IconName; title: string; subtitle: string; onPress: () => void; tint?: string }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const color = tint ?? theme.colors.accent;
+  return (
+    <Pressable accessibilityRole="button" style={({ pressed }) => [common.card, styles.toolTile, pressed && { opacity: 0.7 }]} onPress={onPress}>
+      <View style={[styles.toolIcon, { backgroundColor: softTint(theme, color) }]}>
+        <Icon name={icon} size={20} color={color} />
+      </View>
+      <View>
+        <Text style={common.rowTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={common.rowMeta} numberOfLines={2}>
+          {subtitle}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
