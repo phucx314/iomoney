@@ -1,0 +1,156 @@
+---
+name: house-design-system
+description: The user's house design system - one shared visual language for every app and website they build (mobile or web, any product domain). Covers color roles and palettes in light and dark, type, spacing, radii, shadows, component anatomy and states, layout, key-figure display, decoration principles, voice, and ready-to-copy tokens.css / tokens.json. Use whenever building or restyling UI, screens, components, themes, a landing page or a prototype for any of the user's new or existing projects, so they all share the same style, or when the user mentions "house style", "our design system" or "keep the style consistent".
+---
+
+# House design system
+
+A calm, friendly, modern visual language: an off-white (or deep dark) canvas, solid cards with
+soft tinted shadows, pill-shaped buttons, one rounded grotesque typeface, heavy tabular figures
+for the numbers that matter, a single accent color, and optional quiet illustration in corners.
+It suits any product: a task manager, a recipe app, a booking site, a dashboard.
+
+The skill describes a **style**, not an app. Bring the domain (content, icons, motifs, copy)
+from the product you are building; take the tokens, components, spacing and rules from here.
+
+## Files
+
+| File | Read it when |
+|---|---|
+| `tokens.css` | Building for the web: include it; `data-palette` / `data-scheme` on `<html>` are optional |
+| `tokens.json` | Any other stack (React Native, Flutter, SwiftUI, Tailwind config) |
+| `references/tokens.md` | You need a value: type scale, spacing, radii, sizes, shadows, icons, color roles |
+| `references/palettes.md` | You need the exact colors of the default palette or a sample palette |
+| `references/components.md` | Building a button, card, feature card, field, chip, segmented control, list row, sheet, dialog, empty state, header or tab bar |
+| `references/layout-patterns.md` | Laying out a screen or form, showing key figures, large text, long translations |
+| `references/theme-and-art.md` | Making a palette for a new brand, or adding decoration and motion |
+| `references/copy-voice.md` | Writing labels, buttons, errors, empty states, hints |
+| `references/web-mapping.md` | Translating tokens and components to CSS (or from React Native) |
+| `scripts/gen-tokens.js` | Refreshing the tokens from the reference implementation |
+
+## Core principles
+
+1. **Semantic tokens only.** Components read roles (`surface`, `accent`, `positive`,
+   `space.md`, `radius.card`), never raw hex or numbers. A palette is a new set of values for
+   the same roles, in light and dark. Changing palette never moves anything.
+2. **One typeface; weight does the work.** Bricolage Grotesque 400-800. Titles and key figures
+   use 800 with tight tracking; labels and buttons 700; body 400-500. One size scale:
+   10, 11, 12, 14, 15, 17, 20, 26, 32.
+3. **A 4-based spacing scale with fixed rhythms**: 16 screen padding and card padding, 12
+   between things inside a card, 6 from a field label to its control, 16 between cards in a
+   form, 24 above a section header.
+4. **Soft and rounded, not bubbly.** Cards radius 20 with a hairline border and a faint shadow
+   tinted by the palette; inputs radius 16; buttons, chips, search and tab bar fully round.
+   Controls 48 high; list rows at least 76.
+5. **Key figures are treated with care.** Counts, totals, scores, prices, times: tabular
+   800-weight figures, one line, never broken; when space runs out, shrink to a floor, then
+   switch to a compact form (1.5K, 2.4M). When a figure has a direction, show a sign and use
+   `positive` / `negative`.
+6. **Solid surfaces over decoration.** Illustration lives in corners, headers, the feature card
+   and empty states, behind solid or frosted surfaces; it never carries meaning and never sits
+   under text. Its motifs come from the product's own domain.
+7. **One accent per palette** for primary actions, focus and active states; a second, clearly
+   different highlight hue only for attention marks; status colors (positive, negative,
+   warning, info, danger, tertiary) each with a soft tint.
+8. **Built for a 360px phone, any language, large text.** Everything fits at 360 in the
+   longest supported language with the system font enlarged; boxes grow (min-height), labels
+   wrap to two lines, only key figures shrink.
+9. **Plain, calm copy.** Sentence case, verbs on buttons, errors that say what failed, empty
+   states that say what to do next.
+
+## How to apply
+
+1. **Palette.** Start with the default (Slate: neutral slate and teal). For a product with its
+   own brand color, derive a palette with the recipe in `references/theme-and-art.md`. The
+   sample palettes (jungle, desert, beach, cosmos, noir-gold, seasonal ones) are optional
+   moods. Support light and dark from the start: dark is its own palette, not an inversion.
+2. **Tokens.** Web: include `tokens.css` and the Bricolage Grotesque font, use `var(--ds-*)`
+   everywhere. Other stacks: load `tokens.json` into your theme object with the same role names.
+3. **Screen layout** on the 360 grid (`references/layout-patterns.md`): 16 side padding, header
+   (64 main / 60 sub-page), content, 112 bottom padding when a floating tab bar is present.
+4. **Components** from `references/components.md`: copy their padding, gaps, heights and
+   states exactly instead of eyeballing.
+5. **Forms**: group fields into cards (padding 16, gap 12), label 6 above each control, cards
+   16 apart, a sticky footer with Cancel + the primary action.
+6. **Key figures**: `.ds-figure`, tabular, one line; sign and positive/negative color only when
+   the number has a direction.
+7. **Decoration** (optional): motifs from the product's domain, placed in the header corner,
+   faint on the backdrop, at the edge of the feature card, as a tiny ornament before section
+   titles, and as a small scene in empty states. Colored from palette roles, never interactive.
+8. **Copy** per `references/copy-voice.md`, with made-up sample data (no real names, phone
+   numbers or account numbers).
+
+### Minimal example (web)
+
+```html
+<html>  <!-- default palette, follows OS light/dark -->
+<main style="padding: 12px var(--ds-space-lg) 112px; display:flex; flex-direction:column; gap: var(--ds-space-md)">
+  <section class="ds-card">
+    <div class="ds-field">
+      <label class="ds-field__label" for="title">Title</label>
+      <input class="ds-input" id="title" placeholder="What needs doing?">
+    </div>
+    <div class="ds-field">
+      <label class="ds-field__label" for="list">List</label>
+      <input class="ds-input" id="list" value="Home">
+    </div>
+  </section>
+  <span class="ds-figure">12 / 18 done</span>
+  <div style="display:flex; gap: var(--ds-space-md)">
+    <button class="ds-btn ds-btn--secondary">Cancel</button>
+    <button class="ds-btn ds-btn--primary">Save</button>
+  </div>
+</main>
+```
+
+(`.ds-card`, `.ds-field`, `.ds-input`, `.ds-btn`, `.ds-figure` are defined in
+`references/web-mapping.md`.)
+
+## Key values at a glance
+
+| | |
+|---|---|
+| Font | Bricolage Grotesque 400-800 (noir-gold palette: Playfair Display 700 for display) |
+| Type scale | micro 10, caption 11, label 12, body 14, bodyLarge 15, title 17, heading 20, display 26, hero 32 |
+| Space | 2, 4, 8, 12, 16, 20, 24, 32; page bottom 112 |
+| Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
+| Sizes | control 48, icon button 42, search 46, row 64 (item row 76), tab bar 64, headers 64 / 60, sheet header 58 |
+| Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |
+| Slate light | bg `#F8FAFC`, surface `#FFFFFF`, text `#0F172A`, accent `#0F766E` |
+| Slate dark | bg `#0B1120`, surface `#111827`, text `#F8FAFC`, accent `#2DD4BF` |
+| Icons | Line icons on a 24 grid, round caps and joins, stroke 1.8; 18 in buttons, 20 in icon buttons, 21 in tabs |
+
+## Do and don't
+
+- Do use `surfaceSoft` for input backgrounds and `surface` for cards; the canvas is
+  `background`.
+- Do tint icon tiles with a solid mix of the color over the surface (12%, 20% in dark), not
+  transparency.
+- Do keep a trailing figure on one line in rows; let the title wrap.
+- Don't use pure black shadows in light mode (dark mode uses black), or more than one accent.
+  The only gradient is the feature card; ordinary surfaces are flat.
+- Don't uppercase anything but short 11px caption labels.
+- Don't put a field label right under the control above it (keep the 12 gap), and don't give
+  fixed heights to anything holding text.
+- Don't invent new sizes: if a value is missing, take the nearest token.
+- Don't copy another product's content, icons or motifs into a new one; only the style travels.
+
+## Pre-done checklist
+
+- [ ] Every color, size, radius and gap comes from a token (no stray hex or px).
+- [ ] Light **and** dark checked; text readable on every surface, the feature card and tints.
+- [ ] Checked at **360px** wide: nothing clipped, no horizontal scroll, 16 side padding.
+- [ ] Forms: label 6 above control, 12 between fields, 16 between cards, Cancel + primary footer.
+- [ ] Key figures tabular and on one line; sign and color only where there is a direction.
+- [ ] Buttons pill-shaped, 48 min height; one primary action per area.
+- [ ] Longest language and enlarged system text both fit; labels wrap rather than shrink.
+- [ ] Decoration is domain-appropriate, behind solid surfaces, clear of text; motion stops
+      with reduced motion.
+- [ ] Copy is sentence case, plain and calm; sample data is made up.
+- [ ] Shared pieces look the same everywhere (same card, row, field and button specs).
+
+## Source
+
+Values are taken from the reference implementation, the IOMoney app (`src/theme/base.ts`,
+`src/theme/themes/*`, `src/shared/ui/*`). `scripts/gen-tokens.js` regenerates the tokens from
+it and renames its domain-specific roles to the generic ones used here.

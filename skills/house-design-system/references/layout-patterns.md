@@ -1,0 +1,130 @@
+# Layout and patterns
+
+## The 360 grid
+
+Design for a **360px-wide** phone first (the narrowest common Android width); everything must fit
+there without horizontal scroll or clipped figures. Wider phones get the same column.
+
+```
+|16|           328 content            |16|
+```
+
+- Screen side padding `lg` 16; content column 328 at 360.
+- Scroll pages: 12 on top under the header, `pageBottom` 112 (+ safe area) at the bottom when a
+  floating tab bar is present.
+- Cards stack with 12 between them (20 for a looser group); form pages use 16.
+- Section header: 24 above, 12 below (8 above the first).
+- Two-up tiles: half width each, gap 12 (8 inside the feature card). Three-up stat tiles:
+  `flexBasis 30%`, gap 8, wrapping when they do not fit.
+- Web and tablets: keep app-like screens as one centered column (about 480-560 wide) instead of
+  stretching cards; content sites can use a wider grid built from the same spacing scale.
+
+Vertical rhythm of a typical main screen at 360:
+
+```
+App header 64
+  12
+Feature card (min 210)
+  24  Section header (ornament 20 + title 18/24 + pill button)
+  12
+List card (rows of min 76, 1px dividers)
+  ...
+  112 bottom padding, tab bar floating over it
+```
+
+## Forms
+
+Every form follows the same rhythm.
+
+- Page: full-page modal (or a sheet for 1-3 fields), content padding 8 top / 16 sides,
+  **16 between cards**.
+- Fields are grouped into cards by topic. Each card: padding 16, **gap 12 between children**.
+- Inside a field the **label sits 6 above its control** (`xs + 2`).
+- So from the bottom of one control to the next field's label: **12**. Never put a label
+  directly under the control above it, and never more than one card gap.
+- A group heading over several fields sits 8 above its first field; the fields under it keep
+  12 between them.
+- Hints sit 4 under the control, 12/17 `muted`; an error replaces the hint.
+- A checkbox row (min height 52) counts as one field in the 12 rhythm.
+- Suggestion chips go right under the field they fill, inside the same rhythm.
+- Two short fields may share a row (equal width, gap 12).
+- Sticky footer: Cancel (secondary) + the primary action, equal width, gap 12.
+
+```
+Card ┌───────────────────────────────┐
+ 16  │ Title                          │  label 12 bold subtle
+     │   6                            │
+     │ [ What needs doing?        ]   │  48 high
+     │   4                            │
+     │ Keep it short; details below.  │  hint 12/17 muted
+     │   12                           │
+     │ List                           │
+     │   6                            │
+     │ [ Home                  (v) ]  │
+     │   12                           │
+     │ Due date                       │
+     │   6                            │
+     │ [ 06/12/2026          (cal) ]  │
+ 16  └───────────────────────────────┘
+       16
+Card ┌ ...
+```
+
+## Key figures
+
+Any number the user scans or compares: counts, totals, scores, prices, durations, percentages,
+ratings.
+
+- **Style**: figures role (800, or the palette's display face), tight tracking,
+  `font-variant-numeric: tabular-nums lining-nums`, so columns line up and digits do not jump.
+- **One line, never broken.** In a row the figure keeps its full width and the title next to
+  it wraps instead.
+- **Shrink, then compact.** Where width is fixed (tiles, the feature card), shrink the font down
+  to a floor (32 -> 12 on the feature card, 18 -> 14 in tiles, 15 -> 12 in chips) and below the
+  floor switch to a compact form: `1.5K`, `2.4M`, `3h 20m`.
+- **Direction gets a sign and a color, both.** When a figure is a change or a difference, write
+  the sign (`+12`, `-3`) and color it `positive` / `negative` (`onHeroPositive` /
+  `onHeroNegative` on the feature card); zero or no direction stays `text` / `neutral`. Never
+  color without the sign, never parentheses for negatives.
+- Plain figures without a direction (a count, a total, a time) are `text`, not green.
+- Name the unit once in the label ("Time spent / hours") and drop it from the figures, or keep
+  it short after the number ("45 min").
+- Group digits and write decimals the way the user's language does (`1,250.5` in English,
+  `1.250,5` in Vietnamese or German). Use the platform's number formatting with the active
+  language, not a hard-coded format.
+- Uncertain figures: `≈ 40`; unknown: `?`.
+- A badge on the row's icon tile can repeat the direction (`+` or `-` on the status color).
+
+## Large text
+
+- Users enlarge the system font; layouts must grow, not clip.
+- Use **min-height**, never fixed height, for buttons, chips, rows and fields. Fixed sizes only
+  for icon-only things (icon buttons, avatars, badges).
+- Labels wrap to a second line instead of shrinking: buttons and segments allow 2 lines; pill
+  buttons get vertical padding that only shows once they wrap.
+- Titles in rows and section headers allow 2 lines; header titles 1 line with an ellipsis.
+- Chips: max width 100%, the label ends in "…" inside the padding, the icon never shrinks.
+- Only key figures shrink to fit (with a floor and a compact fallback).
+- Fixed artwork that is not text (cards drawn like physical objects, QR codes) may opt out of
+  font scaling.
+
+## Long strings and translation
+
+- Design every label for the **longest supported language**. Test at 360 with that language
+  and with enlarged system text. Vietnamese, German, Finnish or French are good stress tests:
+  often 20-40% longer than English, and Vietnamese stacks diacritics (ễ, ặ, ở).
+- Line heights must leave room for diacritics above and below; do not crop text boxes tightly.
+- Two side-by-side buttons with long labels wrap to 2 lines; the icon drops out so the label
+  stays centered.
+- Do not uppercase body copy. UPPERCASE only for short 11px caption labels; uppercase text must
+  keep its accents.
+- Plurals differ by language (some have none, some several forms): write strings with a count
+  placeholder (`{{count}} items`) and per-language plural forms; never glue translated words
+  together.
+- Initials for avatars: pick the letter the language's naming order calls for (for Vietnamese
+  names, the first letter of the last word) and keep accented letters whole.
+- Dates follow the user's language and region (`06/12/2026` day-first, `Dec 6, 2026`); use the
+  platform's date formatting.
+
+Reference: IOMoney `src/shared/ui/layout.tsx`, `src/shared/ui/sheets.tsx`,
+`src/shared/ui/fitText.tsx`, and its add-entry form `EditorModal.tsx` (the form rhythm).
