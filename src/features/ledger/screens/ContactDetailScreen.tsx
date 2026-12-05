@@ -519,7 +519,9 @@ const useStyles = makeStyles((t) => {
     netTexts: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
     net: { ...line(type.size.title, 1.4), fontFamily: f.extraBold },
     netMeta: { color: c.subtle, ...line(type.size.label), fontFamily: f.medium, marginTop: 2 },
-    row: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Leading dot or avatar at the top, level with the title (amount on the title line); the
+    // call / text buttons stay centred on the row (rowButtons).
+    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     pressed: { opacity: 0.6 },
     dot: { width: 38, height: 38, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     late: { color: c.dangerText },
@@ -530,7 +532,7 @@ const useStyles = makeStyles((t) => {
     tag: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.round, marginTop: 2, backgroundColor: c.accentSoft },
     tagText: { color: c.subtle, ...line(type.size.caption), fontFamily: f.bold },
     // The icons line up with the amounts above.
-    rowButtons: { flexDirection: "row", marginRight: -10 },
+    rowButtons: { flexDirection: "row", marginRight: -10, alignSelf: "center" },
     rowButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
     manageRow: { minHeight: 48 },
     manageText: { color: c.text, ...line(type.size.body), fontFamily: f.semiBold },

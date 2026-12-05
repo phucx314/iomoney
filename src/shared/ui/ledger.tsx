@@ -50,10 +50,12 @@ const useStyles = makeStyles((t) => {
     stackBadge: { right: 10 },
     // Same metrics as the Debts rows (DebtsScreen debtRow): space.lg on all four sides and no
     // minimum height, so one-line and two-line rows keep the same padding around their content.
+    // Top-aligned like every row with a leading icon: the icon's top meets the title's, and the
+    // amount sits on the title's line, however many lines the note and tags take.
     txRow: {
       padding: space.lg,
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: space.md,
       backgroundColor: c.surface
     },
@@ -72,6 +74,10 @@ const useStyles = makeStyles((t) => {
     },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
     amountCol: { alignItems: "flex-end", gap: 3, flexShrink: 0 },
+    // The title's line box, so the amount's baseline matches the note's first line.
+    amountLine: { lineHeight: Math.round(type.size.body * 1.35) },
+    // The selection mark, centred on the 42dp category icon beside it.
+    markBox: { height: 42, justifyContent: "center" },
     tagRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: space.xs },
     tag: {
       flexDirection: "row",
@@ -263,7 +269,11 @@ export function TransactionListItem({
       onLongPress={onLongPress}
       disabled={disabled}
     >
-      {selectionMode ? <SelectionMark selected={Boolean(selected)} /> : null}
+      {selectionMode ? (
+        <View style={styles.markBox}>
+          <SelectionMark selected={Boolean(selected)} />
+        </View>
+      ) : null}
       <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
       <View style={common.flex}>
         <Text style={styles.txTitle} numberOfLines={2}>
@@ -281,7 +291,7 @@ export function TransactionListItem({
         <TransactionTags tx={tx} />
       </View>
       <View style={styles.amountCol}>
-        <Text style={amountStyle(amountTone)}>{formatVndMaybe(tx.amount, tx.amountUncertain, formatSignedVnd)}</Text>
+        <Text style={[amountStyle(amountTone), styles.amountLine]}>{formatVndMaybe(tx.amount, tx.amountUncertain, formatSignedVnd)}</Text>
         {tx.important ? <Icon name="star-filled" size={14} color={theme.colors.warning} /> : null}
       </View>
     </Pressable>

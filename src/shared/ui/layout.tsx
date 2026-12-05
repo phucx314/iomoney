@@ -77,7 +77,10 @@ const useStyles = makeStyles((t) => {
     pillIcon: { flexShrink: 0 },
     progressTrack: { height: 8, borderRadius: radius.round, backgroundColor: c.control, overflow: "hidden", marginTop: space.sm },
     progressFill: { height: "100%", borderRadius: radius.round },
-    navRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Leading icon at the top, level with the title, however long the subtitle; the trailing
+    // chevron (or switch) stays centred on the whole row.
+    navRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    navTrailing: { alignSelf: "center" },
     navIcon: {
       width: 42,
       height: 42,
@@ -305,7 +308,7 @@ export function NavRow({
         <Text style={common.rowTitle}>{title}</Text>
         {subtitle ? <Text style={common.rowMeta}>{subtitle}</Text> : null}
       </View>
-      {trailing ?? (onPress ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null)}
+      {trailing || onPress ? <View style={styles.navTrailing}>{trailing ?? <Icon name="chevron-right" size={18} color={colors.muted} />}</View> : null}
     </Pressable>
   );
 }

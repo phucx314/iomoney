@@ -54,7 +54,7 @@ export function UndoScreen({ items, busy, onBack, onRefresh, onUndo, scrollOffse
                   </Text>
                 </View>
                 {/* Round button: the labelled one left the action name only a few letters on 360dp phones. */}
-                <IconButton icon="undo" bordered label={`${t("Undo")}: ${item.label}`} color={colors.accent} onPress={busy ? () => undefined : () => onUndo(item)} />
+                <IconButton icon="undo" bordered label={`${t("Undo")}: ${item.label}`} color={colors.accent} onPress={busy ? () => undefined : () => onUndo(item)} style={rowStyles.trailingCenter} />
               </View>
             );
           })}

@@ -50,9 +50,10 @@ type PlanningScreenProps = {
 const useStyles = makeStyles((t) => {
   const { space, radius } = t;
   return {
-    row: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Leading icon at the top, level with the title (amount on the title line); action buttons stay centred.
+    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     rowIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-    actions: { flexDirection: "row", gap: space.xs },
+    actions: { flexDirection: "row", gap: space.xs, alignSelf: "center" },
     smallButton: { width: 34, height: 34 },
     // Planned rows are not money yet: dimmed so they never read as real entries.
     plannedAmount: { opacity: 0.6 },

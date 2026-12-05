@@ -107,7 +107,9 @@ export function MergePersonSheet({
                   </Text>
                 ) : null}
               </View>
-              <SelectionMark selected={person.id === targetId} />
+              <View style={styles.markCenter}>
+                <SelectionMark selected={person.id === targetId} />
+              </View>
             </Pressable>
           )}
         />
@@ -120,7 +122,9 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, typography: type } = t;
   return {
     question: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: type.fontFamily.bold },
-    row: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Avatar at the top, level with the name; the selection mark stays centred (markCenter).
+    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    markCenter: { alignSelf: "center" },
     pressed: { opacity: 0.6 }
   };
 });

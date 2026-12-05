@@ -16,7 +16,9 @@ type CleanupScreenProps = {
 };
 
 export const useMaintenanceStyles = makeStyles((t) => ({
-  row: { padding: t.space.lg, flexDirection: "row", alignItems: "center", gap: t.space.md },
+  // Leading mark or icon at the top, level with the title; a trailing button is centred on its own (trailingCenter).
+  row: { padding: t.space.lg, flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
+  trailingCenter: { alignSelf: "center" },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: t.colors.divider },
   selected: { backgroundColor: t.colors.selection },
   time: { color: t.colors.muted, fontSize: t.typography.size.label, fontFamily: t.typography.fontFamily.semiBold }
