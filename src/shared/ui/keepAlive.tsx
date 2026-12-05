@@ -21,6 +21,16 @@ type KeptScreenProps = {
  * in one render when it shows again.
  *
  * Render it where the page would sit in the screen's column: shown, it fills the rest (flex 1).
+ *
+ * The page sits in one inner view that always exists (`collapsable={false}`: Fabric never
+ * flattens it away). Without it, layout-only views of the page are flattened, so the page's
+ * buttons and cards are direct children of the clipping view. A page that changed while parked
+ * (a Home card setting the Ledger's filter) shows the change in the same commit that un-parks
+ * it, and Android mounts in this order: insert new views, then props, then layout. New views
+ * were inserted while clipping was still on, with no size yet, so they counted as clipped;
+ * turning clipping off then only put back views that had a size, and the new ones stayed
+ * detached: an empty gap where the Filter button should be. With the inner view, new views are
+ * inserted inside it (a plain view), and only the inner view, laid out long before, is clipped.
  */
 export const KeptScreen = memo(
   function KeptScreen({ active, children }: KeptScreenProps) {
@@ -50,7 +60,9 @@ export const KeptScreen = memo(
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
       >
-        {children}
+        <View collapsable={false} style={styles.page}>
+          {children}
+        </View>
       </View>
     );
   },
@@ -60,5 +72,6 @@ export const KeptScreen = memo(
 
 const styles = StyleSheet.create({
   active: { flex: 1 },
+  page: { flex: 1 },
   parked: { ...StyleSheet.absoluteFillObject, top: PARKED_OFFSET, bottom: -PARKED_OFFSET }
 });

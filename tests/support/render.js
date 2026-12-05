@@ -67,11 +67,17 @@ const React = fromRoot("react");
 const Fabric = fromRoot("react-native/Libraries/Renderer/implementations/ReactFabric-dev.js");
 
 let nextRoot = 1;
-/** Mounts `element` in a new root; returns a function that unmounts it. */
+/**
+ * Mounts `element` in a new root; returns a function that unmounts it. Its `tree()` gives the
+ * native views as last committed ({ type, props, children }), and `update(element)` renders again.
+ */
 function render(element) {
   const tag = nextRoot++;
   Fabric.render(element, tag, null, true);
-  return () => Fabric.stopSurface(tag);
+  const stop = () => Fabric.stopSurface(tag);
+  stop.tree = () => roots.get(tag) ?? [];
+  stop.update = (next) => Fabric.render(next, tag, null, true);
+  return stop;
 }
 
 /** Waits until `check()` is true (renders, effects and database reads run meanwhile). */
