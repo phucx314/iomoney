@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { listNoteSuggestions } from "../../../data/db";
+import { listNoteSuggestions, loadCategoryIndex } from "../../../data/db";
+import { CategorySuggester, suggestedCategory } from "../../../application/categorySuggester";
 import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon, categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
@@ -66,6 +67,26 @@ export function EditorModal({
   const [amountText, setAmountText] = useState("");
   // Editing a row marked "not sure": typing a new amount means it is known now, so the mark goes (once).
   const [clearUncertainOnType, setClearUncertainOnType] = useState(false);
+  // Category from the note (new rows only): never once the user picks one in this form.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
+  const metadataRef = useRef(categoryMetadata);
+  metadataRef.current = categoryMetadata;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const suggester = useRef<CategorySuggester | null>(null);
+  if (!suggester.current) {
+    suggester.current = new CategorySuggester({
+      getDraft: () => draftRef.current,
+      guess: (note, sign) => suggestedCategory(note, sign, categoriesRef.current),
+      apply: (base, category) => {
+        const metadata = metadataRef.current.find((item) => item.name.toLowerCase() === category.toLowerCase());
+        onChangeRef.current({ ...base, category, reportGroup: normalizeReportGroup(base.amount, category, metadata?.defaultReportGroup ?? base.reportGroup) });
+      }
+    });
+  }
 
   useEffect(() => {
     if (!draft) {
@@ -90,7 +111,20 @@ export function EditorModal({
   useEffect(() => {
     if (visible && draft) setAmountText(formatMoneyInput(Math.abs(draft.amount)));
     setClearUncertainOnType(Boolean(visible && editing && draft?.amountUncertain));
+    if (visible) suggester.current?.open(draft, editing);
+    // Built now (only when rows changed), so the first guess while typing does not wait for it.
+    if (visible && !editing) loadCategoryIndex().catch(() => undefined);
   }, [visible]);
+
+  // Typing a note: once the user pauses, the category follows it.
+  useEffect(() => {
+    const note = draft?.note ?? "";
+    if (!visible || !draft || !suggester.current?.wants(note)) return;
+    const timeout = setTimeout(() => {
+      suggester.current?.suggest(note).catch(() => undefined);
+    }, 400);
+    return () => clearTimeout(timeout);
+  }, [draft?.note]);
 
   if (!draft) return null;
   const amountIsExpense = draft.amount < 0 || draft.reportGroup === "expense";
@@ -119,6 +153,7 @@ export function EditorModal({
     updateAmount(amountText || String(Math.abs(draft.amount)), nextIsExpense);
   };
   const updateCategory = (category: string) => {
+    suggester.current?.markPicked();
     onChange({ ...draft, category, reportGroup: debtLinked ? draft.reportGroup : categoryDefaultGroup(category, draft.amount, draft.reportGroup) });
   };
   const updateReportGroup = (reportGroup: ReportGroup) => {
@@ -140,6 +175,7 @@ export function EditorModal({
     const defaultReportGroup =
       debtLinked ? draft.reportGroup : draft.amount < 0 ? "expense" : normalizeReportGroup(draft.amount, name, iconGroup ?? draft.reportGroup);
     await onCreateCategory(name, newCategoryIcon, defaultReportGroup);
+    suggester.current?.markPicked();
     onChange({ ...draft, category: name, reportGroup: defaultReportGroup });
     closeCategorySheet();
   };
@@ -187,7 +223,16 @@ export function EditorModal({
           }}
         />
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("What was it for?")} />
-        <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
+        <SuggestionChips
+          items={noteSuggestions}
+          onPick={(note) => {
+            onChange({ ...draft, note });
+            // An earlier note: its category right away (the typing pause is not needed).
+            draftRef.current = { ...draft, note };
+            if (suggester.current?.wants(note)) suggester.current.suggest(note).catch(() => undefined);
+          }}
+          icon="leaf"
+        />
         <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} />
       </Card>
 

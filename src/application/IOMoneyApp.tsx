@@ -24,6 +24,7 @@ import {
   deleteDebtPayments,
   deleteTransactions,
   getSetting,
+  loadCategoryIndex,
   getTransactionById,
   hardDeleteSmartNote,
   importNativeCounterparties,
@@ -641,7 +642,10 @@ export function IOMoneyApp() {
       const result = await parseSmartNote(smartNoteText, smartParserSettings, {
         categories,
         accounts: accountBalances.map((account) => account.name),
-        defaultAccount: smartParserSettings.defaultAccount
+        defaultAccount: smartParserSettings.defaultAccount,
+        // Without its history the parser still works (keywords, then the default).
+        history: await loadCategoryIndex().catch(() => undefined),
+        defaultCategory: newTransactionCategory(entryDefaults, categories, recent)
       });
       const saved = editingSmartNoteId
         ? null

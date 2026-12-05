@@ -1,12 +1,19 @@
 import { inferReportGroup, isReportGroup, normalizeReportGroup } from "../domain/reportGroup";
 import { ReportGroup, SmartParseResult, SmartParserSettings } from "../domain/types";
 import { todayCsvDate } from "../data/db";
+import { CategoryIndex, guessCategoryFromHistory } from "../domain/categoryGuess";
 
 type SmartParseContext = {
   categories: string[];
   accounts: string[];
   defaultAccount?: string;
+  /** The user's own history (data/categoryHistory): asked before the keyword rules. */
+  history?: CategoryIndex;
+  /** Category for an expense nothing else explains (Settings > Defaults for new entries). */
+  defaultCategory?: string;
 };
+
+const signOf = (amount: number): -1 | 0 | 1 => (amount < 0 ? -1 : amount > 0 ? 1 : 0);
 
 export const DEFAULT_SMART_PARSER_SETTINGS: SmartParserSettings = {
   provider: "local",
@@ -36,7 +43,9 @@ export async function parseSmartNote(text: string, settings: SmartParserSettings
 function parseWithLocalRules(text: string, context: SmartParseContext): SmartParseResult {
   const normalized = normalizeText(text);
   const amount = extractSignedAmount(normalized);
-  const category = inferCategory(normalized, context.categories, amount);
+  // The user's history first, then words in the note, then the default.
+  const fromHistory = context.history ? guessCategoryFromHistory(context.history, text, signOf(amount)) : null;
+  const category = fromHistory?.category ?? inferCategory(normalized, context.categories, amount, context.defaultCategory);
   const reportGroup = inferSmartReportGroup(normalized, amount, category);
   const account = inferAccount(normalized, context.accounts, context.defaultAccount);
   const date = inferDate(normalized);
@@ -135,7 +144,12 @@ function normalizeOnlineTransaction(row: unknown, text: string, context: SmartPa
   const fallbackNote = String(parsed.event || "").trim();
   const note = String(parsed.note || fallbackNote || text).trim();
   const textAmount = inferAmountForParsedItem(text, note);
-  const category = normalizeKnownValue(String(parsed.category || inferCategory(normalizeText(text), context.categories, parsedAmount)), context.categories);
+  // A note the user has filed before, word for word, keeps their category over the model's guess.
+  const fromHistory = context.history ? guessCategoryFromHistory(context.history, note, signOf(parsedAmount)) : null;
+  const category =
+    fromHistory?.match === "exact"
+      ? fromHistory.category
+      : normalizeKnownValue(String(parsed.category || inferCategory(normalizeText(text), context.categories, parsedAmount, context.defaultCategory)), context.categories);
   // Smart notes make plain income / expense rows; debts and transfers have their own forms.
   const parsedGroup = String(parsed.reportGroup);
   const reportGroup =
@@ -201,12 +215,25 @@ function extractAmount(normalized: string) {
   return Number(rawMatch[0].replace(/[.,]/g, ""));
 }
 
-function inferCategory(normalized: string, categories: string[], amount: number) {
+function inferCategory(normalized: string, categories: string[], amount: number, defaultCategory?: string) {
+  return (
+    keywordCategory(normalized, categories) ??
+    (amount >= 0 ? categories.find((category) => /salary|income|allowance/i.test(category)) ?? "Salary & Allowance" : defaultCategory?.trim() || "Other Expense")
+  );
+}
+
+/**
+ * A category from the words of a note: a category name in it, then the keyword rules; null when
+ * nothing matches. `sign` (-1 expense, 1 income, 0 not known) skips rules for the other kind.
+ */
+export function keywordCategory(note: string, categories: string[], sign: -1 | 0 | 1 = 0): string | null {
+  const normalized = normalizeText(note);
   const exact = categories.find((category) => normalized.includes(category.toLowerCase()));
   if (exact) return exact;
   // Specific rules first, broad ones last. `prefer`: older, broader categories the user may
   // already file these under (e.g. "Utilities"); if they have one, it keeps being used.
-  const rules: Array<{ keys: string[]; category: string; prefer?: string[] }> = [
+  // `income`: money in (true), or either way (null); money out otherwise.
+  const rules: Array<{ keys: string[]; category: string; prefer?: string[]; income?: boolean | null }> = [
     // Food & drink
     { keys: ["di cho", "sieu thi", "grocer", " rau ", " thit ", "trai cay", "hoa qua", "winmart", "bach hoa"], category: "Groceries", prefer: ["Food & Beverage"] },
     { keys: ["cafe", "ca phe", "coffee", "tra sua", "highlands", "starbucks", "nuoc ep", "sinh to", "bubble tea"], category: "Coffee & drinks", prefer: ["Food & Beverage"] },
@@ -251,14 +278,14 @@ function inferCategory(normalized: string, categories: string[], amount: number)
     { keys: ["nop thue", "thue tncn", "tax"], category: "Taxes" },
     { keys: ["netflix", "youtube premium", "icloud", "subscription", "goi thang"], category: "Subscriptions", prefer: ["Entertainment"] },
     // Income
-    { keys: ["thuong", "bonus"], category: "Bonus", prefer: ["Salary & Allowance"] },
-    { keys: ["ban do", "thanh ly", "ban lai", "selling"], category: "Selling items" },
-    { keys: [" lai ", "tiet kiem", "interest"], category: "Interest & savings" },
-    { keys: ["freelance", "lam them", "viec phu", "side"], category: "Side income" },
-    { keys: ["luong", "salary", "phu cap", "allowance"], category: "Salary & Allowance" },
-    { keys: ["hoan", "refund", "deposit", "coc"], category: "Refund" },
-    { keys: ["duoc tang", "mung tuoi", "li xi", "gift received"], category: "Gift received", prefer: ["Gifts/Support"] },
-    { keys: [" qua ", " tang ", "gift", "support"], category: "Gifts", prefer: ["Gifts/Support"] },
+    { keys: ["thuong", "bonus"], category: "Bonus", prefer: ["Salary & Allowance"], income: true },
+    { keys: ["ban do", "thanh ly", "ban lai", "selling"], category: "Selling items", income: true },
+    { keys: [" lai ", "tiet kiem", "interest"], category: "Interest & savings", income: true },
+    { keys: ["freelance", "lam them", "viec phu", "side"], category: "Side income", income: true },
+    { keys: ["luong", "salary", "phu cap", "allowance"], category: "Salary & Allowance", income: true },
+    { keys: ["hoan", "refund", "deposit", "coc"], category: "Refund", income: true },
+    { keys: ["duoc tang", "mung tuoi", "li xi", "gift received"], category: "Gift received", prefer: ["Gifts/Support"], income: true },
+    { keys: [" qua ", " tang ", "gift", "support"], category: "Gifts", prefer: ["Gifts/Support"], income: null },
     // Broad fallbacks (older categories)
     { keys: [" an ", " tra ", "banh", "food", "meal"], category: "Eating out", prefer: ["Food & Beverage"] },
     { keys: [" xe ", "transport"], category: "Transportation" },
@@ -269,16 +296,15 @@ function inferCategory(normalized: string, categories: string[], amount: number)
     { keys: ["game", "entertainment"], category: "Entertainment" }
   ];
   const has = (name: string) => categories.find((category) => category.toLowerCase() === name.toLowerCase());
-  const text = ` ${normalized} `;
-  const matched = rules.find((rule) => rule.keys.some((key) => text.includes(key)));
-  if (matched) {
-    for (const older of matched.prefer ?? []) {
-      const found = has(older);
-      if (found) return found;
-    }
-    return has(matched.category) ?? matched.category;
+  const padded = ` ${normalized} `;
+  const fitsSign = (rule: (typeof rules)[number]) => !sign || rule.income === null || (sign > 0) === Boolean(rule.income);
+  const matched = rules.find((rule) => fitsSign(rule) && rule.keys.some((key) => padded.includes(key)));
+  if (!matched) return null;
+  for (const older of matched.prefer ?? []) {
+    const found = has(older);
+    if (found) return found;
   }
-  return amount >= 0 ? categories.find((category) => /salary|income|allowance/i.test(category)) ?? "Salary & Allowance" : "Other Expense";
+  return has(matched.category) ?? matched.category;
 }
 
 function inferSmartReportGroup(normalized: string, amount: number, category: string) {

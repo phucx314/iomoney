@@ -26,6 +26,7 @@ export {
   updateDebt
 } from "./debtRepository";
 export { getSetting, setSetting } from "./settingsRepository";
+export { guessCategory, loadCategoryIndex } from "./categoryHistory";
 export {
   allTransactionsForExport,
   allTransactionsForNativeExport,
