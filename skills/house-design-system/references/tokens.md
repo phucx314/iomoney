@@ -53,10 +53,10 @@ center; on the web this is the default.
 |---|---|---|
 | xxs | 2 | Hairline gaps (stat value to label) |
 | xs | 4 | Icon-to-text in pills, list-card vertical padding, hint margin |
-| xs + 2 | 6 | **Field label to its control**, chip icon gap |
+| label | 6 | **Field label to its control**; small 6 gaps (chip icon gap, tab bar inner padding) |
 | sm | 8 | Button icon gap, chip wrap gap, stacked buttons, section header gap |
 | md | 12 | **Gap between fields in a form card**, row vertical padding, row icon gap, button row gap |
-| md + 2 | 14 | Input horizontal padding, chip horizontal padding, tile padding |
+| inset | 14 | Input, select and chip side padding, tile padding, menu row side padding |
 | lg | 16 | Screen side padding, card padding, gap between cards in a form page |
 | xl | 20 | Sheet side padding, feature-card padding, dialog padding |
 | xxl | 24 | Space above a section header |

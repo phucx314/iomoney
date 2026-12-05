@@ -13,12 +13,29 @@ A palette is **data**, never a different layout:
 Spacing, sizing, component anatomy and copy rules are shared by every palette. Switching
 palette must never move anything on screen.
 
-Default: **Slate** (neutral slate and teal). Sample palettes, all optional moods: Jungle,
-Desert, Beach, Cosmos, Noir & Gold, and two seasonal ones (Christmas, Lunar New Year).
+Default: **Slate** (neutral slate and teal), hand-tuned. **Every new app makes its own palette
+from its brand color** with `scripts/make-palette.js` (below). The reference app's own palettes
+(Jungle, Desert, Beach, Cosmos, Noir & Gold, Christmas, Lunar New Year) are only examples of how
+far a palette can go; never pick one for a new app.
 
 ## Making a palette from one brand color
 
-The ranges below are measured from the eight existing palettes; stay inside them.
+Run the script; it implements this recipe and checks contrast:
+
+```
+node scripts/make-palette.js #7C3AED --name myapp --out .
+```
+
+It writes `palette-myapp.css` (light and dark `[data-palette="myapp"]` blocks: include it after
+`tokens.css` and put `data-palette="myapp"` on `<html>`) and `palette-myapp.json` (all roles,
+label palette, notes, every contrast check), prints the checks, and exits with 1 if one fails.
+The docs page (`docs/index.html`) runs the same code (`scripts/palette-core.js`) live: pick a
+brand color there to preview the whole system and copy the CSS.
+
+What the script does, so you can follow or adjust it by hand: it keeps the brand color as the
+accent when text on it reads (≥ 4.5:1), otherwise darkens it; a red brand moves the action color
+to gold and becomes the highlight; label colors skip hues too close to the accent. The ranges
+below are measured from the reference app's eight palettes; stay inside them.
 "Mix X% of A over B" means the solid color A laid over B at X% (CSS `color-mix(in srgb, A X%, B)`).
 
 ### Light scheme

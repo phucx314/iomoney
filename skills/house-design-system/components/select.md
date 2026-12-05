@@ -15,8 +15,8 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 
 ## Anatomy
 
-- Label above (6)
-- Button: field box, padding 0 x 14, optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`
+- Label above (`space.label`, 6)
+- Button: field box, padding 0 x `space.inset` (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`
 - Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`
 - Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider
 - Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20

@@ -17,8 +17,8 @@ Small round buttons in a wrapping group: choice chips pick one or many options; 
 ## Anatomy
 
 - Group: wrap, gap 8
-- Choice chip: min height 36, round, padding 0 x 14, 1px `border`, `surface`, 13 bold `subtle`, one line with ellipsis
-- Suggestion chip: min height 34, padding 0 x 12, `accentSoft`, 13 bold `accent`, optional icon 14 (gap 6)
+- Choice chip: min height 36, round, padding 0 x `space.inset` (14), 1px `border`, `surface`, 13 bold `subtle`, one line with ellipsis
+- Suggestion chip: min height 34, padding 0 x 12, `accentSoft`, 13 bold `accent`, optional icon 14 (gap `space.label`, 6)
 
 ## Variants
 
@@ -60,7 +60,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 ## Tokens
 
-`border`, `surface`, `subtle`, `segmentActive`, `onSegmentActive`, `accentSoft`, `accent`, `radius.round`
+`border`, `surface`, `subtle`, `segmentActive`, `onSegmentActive`, `accentSoft`, `accent`, `radius.round`, `space.inset`, `space.label`, `space.sm`
 
 ## Accessibility
 

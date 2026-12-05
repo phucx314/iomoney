@@ -2,7 +2,7 @@
 
 **Group:** Layout · [All components](README.md)
 
-The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action.
+The fixed rhythm for every form: fields grouped in cards, label `space.label` (6) above control, `space.md` (12) between fields, 16 between cards, sticky Cancel + action.
 
 ## When to use
 
@@ -15,7 +15,7 @@ The fixed rhythm for every form: fields grouped in cards, label 6 above control,
 ## Anatomy
 
 - Cards by topic, 16 apart; each: padding 16, gap 12
-- Field: label → 6 → control → (4 → hint)
+- Field: label → `space.label` 6 → control → (`space.xs` 4 → hint)
 - Group heading: field label 8 above its first field; fields under it 12 apart
 - Two short fields may share a row (equal width, gap 12)
 - Checkbox rows and suggestion chips count as fields in the 12 rhythm

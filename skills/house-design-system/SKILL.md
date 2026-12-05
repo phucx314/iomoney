@@ -17,15 +17,16 @@ from the product you are building; take the tokens, components, spacing and rule
 
 | File | Read it when |
 |---|---|
-| `tokens.css` + `components.css` | Building for the web: include both; every component has `.ds-*` classes. `data-palette` / `data-scheme` on `<html>` are optional |
+| `scripts/make-palette.js <#hex> --name app` | **Starting any new app**: makes the full light/dark palette from the app's brand color, checks contrast, writes CSS + JSON |
+| `tokens.css` + `components.css` | Building for the web: include both (+ your palette CSS); every component has `.ds-*` classes. `data-palette` / `data-scheme` on `<html>` |
 | `tokens.json` | Any other stack (React Native, Flutter, SwiftUI, Tailwind config) |
 | `components/README.md` → `components/<name>.md` | Building any component: 41 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
 | `icons/` (`sprite.svg`, `svg/*.svg`, `icons.json`, `README.md`) | You need an icon (136, searchable by tag) or must draw a new one in the same style |
-| `docs/index.html` | Browsing everything with live demos, palette and dark-mode switch (open the file directly) |
+| `docs/index.html` | Browsing everything with live demos; pick any brand color and dark mode to preview, copy the palette CSS (open the file directly) |
 | `references/tokens.md` | You need a value: type scale, spacing, radii, sizes, shadows, icons, color roles |
-| `references/palettes.md` | You need the exact colors of the default palette or a sample palette |
+| `references/palettes.md` | Exact colors of the default (Slate) and of the reference app's example palettes |
 | `references/layout-patterns.md` | Laying out a screen or form, showing key figures, large text, long translations |
-| `references/theme-and-art.md` | Making a palette for a new brand, or adding decoration and motion |
+| `references/theme-and-art.md` | The palette recipe behind the script, decoration and motion |
 | `references/copy-voice.md` | Writing labels, buttons, errors, empty states, hints |
 | `references/web-mapping.md` | Translating tokens and components to CSS (or from React Native) |
 | `scripts/` | `gen-tokens.js`, `gen-icons.js` refresh tokens and icons from the reference implementation; `build-docs.js` rebuilds `components/` and `docs/` from `docs-data-*.js` |
@@ -38,8 +39,9 @@ from the product you are building; take the tokens, components, spacing and rule
 2. **One typeface; weight does the work.** Bricolage Grotesque 400-800. Titles and key figures
    use 800 with tight tracking; labels and buttons 700; body 400-500. One size scale:
    10, 11, 12, 14, 15, 17, 20, 26, 32.
-3. **A 4-based spacing scale with fixed rhythms**: 16 screen padding and card padding, 12
-   between things inside a card, 6 from a field label to its control, 16 between cards in a
+3. **A 4-based spacing scale with fixed rhythms** (two named in-between steps: `space.label` 6,
+   `space.inset` 14): 16 screen padding and card padding, 12 between things inside a card,
+   `space.label` from a field label to its control, 16 between cards in a
    form, 24 above a section header.
 4. **Soft and rounded, not bubbly.** Cards radius 20 with a hairline border and a faint shadow
    tinted by the palette; inputs radius 16; buttons, chips, search and tab bar fully round.
@@ -62,10 +64,12 @@ from the product you are building; take the tokens, components, spacing and rule
 
 ## How to apply
 
-1. **Palette.** Start with the default (Slate: neutral slate and teal). For a product with its
-   own brand color, derive a palette with the recipe in `references/theme-and-art.md`. The
-   sample palettes (jungle, desert, beach, cosmos, noir-gold, seasonal ones) are optional
-   moods. Support light and dark from the start: dark is its own palette, not an inversion.
+1. **Palette from the brand color.** For a new app, run
+   `node scripts/make-palette.js <brand hex> --name <app>`: it generates every role in light and
+   dark and checks contrast (a red brand gets a gold action color, by rule). Include the CSS and
+   set `data-palette="<app>"`. No brand color yet: use the default Slate. Do **not** pick one of
+   the reference app's example palettes (jungle, desert, beach…); they only show what a palette
+   may look like. Dark is always its own palette, not an inversion.
 2. **Tokens and components.** Web: include the Bricolage Grotesque font, `tokens.css`,
    `components.css`, and paste `icons/sprite.svg` once in `<body>`; then use the `.ds-*` classes
    and `var(--ds-*)`. Other stacks: load `tokens.json` into your theme object with the same role
@@ -119,7 +123,7 @@ from the product you are building; take the tokens, components, spacing and rule
 |---|---|
 | Font | Bricolage Grotesque 400-800 (noir-gold palette: Playfair Display 700 for display) |
 | Type scale | micro 10, caption 11, label 12, body 14, bodyLarge 15, title 17, heading 20, display 26, hero 32 |
-| Space | 2, 4, 8, 12, 16, 20, 24, 32; page bottom 112 |
+| Space | xxs 2, xs 4, label 6, sm 8, md 12, inset 14, lg 16, xl 20, xxl 24, xxxl 32; page bottom 112 |
 | Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
 | Sizes | control 48, icon button 42, search 46, row 64 (item row 76), tab bar 64, headers 64 / 60, sheet header 58 |
 | Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |

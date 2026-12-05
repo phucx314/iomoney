@@ -39,7 +39,7 @@ Every form follows the same rhythm.
 - Page: full-page modal (or a sheet for 1-3 fields), content padding 8 top / 16 sides,
   **16 between cards**.
 - Fields are grouped into cards by topic. Each card: padding 16, **gap 12 between children**.
-- Inside a field the **label sits 6 above its control** (`xs + 2`).
+- Inside a field the **label sits 6 above its control** (`space.label`).
 - So from the bottom of one control to the next field's label: **12**. Never put a label
   directly under the control above it, and never more than one card gap.
 - A group heading over several fields sits 8 above its first field; the fields under it keep

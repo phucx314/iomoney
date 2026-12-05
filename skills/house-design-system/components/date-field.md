@@ -14,7 +14,7 @@ A Select-shaped button that shows a date and opens the platform date picker.
 
 ## Anatomy
 
-- Label above (6)
+- Label above (`space.label`, 6)
 - Button: field box, value 15 semiBold in the user's date format, calendar icon 18 `muted`
 
 ## Variants

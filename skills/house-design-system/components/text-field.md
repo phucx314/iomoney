@@ -15,9 +15,9 @@ A label, a 48px soft input box and an optional hint or error. Single or multi-li
 
 ## Anatomy
 
-- Label: 12/16 bold `subtle`, 6 above the box
+- Label: 12/16 bold `subtle`, `space.label` (6) above the box
 - Box: min height 48, radius `lg`, 1px `border`, `surfaceSoft`
-- Text: 15 medium, padding 0 x 14; placeholder `placeholder`
+- Text: 15 medium, padding 0 x `space.inset` (14); placeholder `placeholder`
 - Hint: 12/17 `muted`, 4 below; error replaces it in `dangerText`
 
 ## Variants
@@ -63,7 +63,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 ## Tokens
 
-`surfaceSoft`, `border`, `text`, `subtle`, `muted`, `placeholder`, `accent`, `danger`, `dangerText`, `radius.lg`, `size.control`, `space.xs`, `focus ring`
+`surfaceSoft`, `border`, `text`, `subtle`, `muted`, `placeholder`, `accent`, `danger`, `dangerText`, `radius.lg`, `size.control`, `space.label`, `space.inset`, `space.xs`, `focus ring`
 
 ## Accessibility
 

@@ -92,7 +92,7 @@ Page and form structure.
 | Component | What it is |
 |---|---|
 | [Screen](screen.md) | A scrolling page body: 16 side padding, 12 on top, 112 at the bottom for the floating tab bar, sections with headers. |
-| [Form](form.md) | The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action. |
+| [Form](form.md) | The fixed rhythm for every form: fields grouped in cards, label `space.label` (6) above control, `space.md` (12) between fields, 16 between cards, sticky Cancel + action. |
 
 ## House defaults (not from the reference app)
 

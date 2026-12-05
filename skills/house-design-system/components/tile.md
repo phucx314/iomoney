@@ -14,7 +14,7 @@ Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per
 
 ## Anatomy
 
-- Tile: min height 104, `flexBasis 45%`, gap 12, radius `card`, 1px `border`, `surface`, padding 14, `shadow.card`
+- Tile: min height 104, `flexBasis 45%`, gap 12, radius `card`, 1px `border`, `surface`, padding `space.inset` (14), `shadow.card`
 - Tile header: 34 round tinted icon (18) + label 12 bold `muted` (2 lines)
 - Tile figure: 18, tone color, one line (shrinks to 14, then compact)
 - Stat tile: min height 72, `flexBasis 30%`, gap 8, radius `lg`, `surfaceSoft`, padding 12; figure 20 over UPPERCASE caption

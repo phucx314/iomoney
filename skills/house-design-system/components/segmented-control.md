@@ -15,7 +15,7 @@
 
 ## Anatomy
 
-- Title (optional): field label, 6 above
+- Title (optional): field label, `space.label` (6) above
 - Track: `segmentTrack`, round, padding 4, gap 4
 - Segment: equal width, min height 38, round, padding 4 x 8, 13 bold `subtle`, up to 2 lines
 - Active segment: `segmentActive`, `onSegmentActive` text, `shadow.card`
@@ -58,7 +58,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 ## Tokens
 
-`segmentTrack`, `segmentActive`, `onSegmentActive`, `subtle`, `shadow.card`, `radius.round`
+`segmentTrack`, `segmentActive`, `onSegmentActive`, `subtle`, `shadow.card`, `radius.round`, `space.label`
 
 ## Accessibility
 

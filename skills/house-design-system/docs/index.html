@@ -79,11 +79,50 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 .docs-icon:hover { border-color: var(--ds-accent); color: var(--ds-accent); }
 .docs-icon.is-copied { background: var(--ds-accent-soft); }
 .docs-icons .ds-icon { width: var(--docs-icon-size, 24px); height: var(--docs-icon-size, 24px); }
-.docs-overview { display: grid; grid-template-columns: 1fr 1.3fr; gap: 16px; align-items: start; }
+.docs-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
+.docs-overview > * { min-width: 0; }
 .docs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .docs-cardlink { text-decoration: none; color: var(--ds-text); gap: 4px; }
 .docs-cardlink span { color: var(--ds-muted); font-size: 13px; line-height: 18px; }
 .docs-cardlink:hover { border-color: var(--ds-accent); }
+.docs-brand-input { display: flex; gap: 8px; }
+.docs-brand-input input[type="color"] { width: 48px; height: 48px; padding: 0; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: none; cursor: pointer; flex-shrink: 0; }
+.docs-brand-input input[type="color"]::-webkit-color-swatch-wrapper { padding: 4px; }
+.docs-brand-input input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 10px; }
+.docs-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.docs-presets .ds-chip { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.docs-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--sw, #0F766E); flex-shrink: 0; }
+.docs-check-link { text-decoration: none; }
+.docs-two--top { align-items: start; }
+.docs-chk { display: inline-grid; place-items: center; width: 30px; height: 22px; border-radius: 6px; margin-right: 8px; font-weight: 800; font-size: 12px; border: 1px solid var(--ds-border); vertical-align: middle; }
+#checks { max-height: 420px; overflow: auto; }
+.docs-examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.docs-space__bar { display: inline-block; height: 14px; border-radius: 4px; background: var(--ds-accent); }
+.rh-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font: 600 13px var(--ds-font-sans); color: var(--ds-subtle); }
+.rh-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rh-legend i { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
+.rh-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.rh-fig { margin: 0; }
+.rh-fig figcaption { font: 700 11px/14px var(--ds-font-sans); text-transform: uppercase; letter-spacing: .6px; color: var(--ds-muted); margin-bottom: 8px; }
+.rh-screen { position: relative; width: 360px; box-sizing: border-box; padding: 0 var(--ds-space-lg); background: var(--ds-background); border: 1px solid var(--ds-border); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; }
+.rh-screen--plain { padding-top: 16px; padding-bottom: 16px; gap: 12px; }
+.rh-margin, i.rh-margin { background: color-mix(in srgb, var(--ds-tertiary) 22%, transparent); }
+.rh-gap, i.rh-gap { background: color-mix(in srgb, var(--ds-warning) 34%, transparent); }
+i.rh-pad { background: color-mix(in srgb, var(--ds-info) 24%, transparent); }
+.rh-side { position: absolute; top: 0; bottom: 0; width: var(--ds-space-lg); background: color-mix(in srgb, var(--ds-tertiary) 22%, transparent); display: flex; align-items: center; justify-content: center; }
+.rh-side--l { left: 0; } .rh-side--r { right: 0; }
+.rh-side .rh-tag { position: static; transform: none; }
+.rh-sp { position: relative; flex-shrink: 0; }
+.rh-sp--x { align-self: stretch; height: auto !important; }
+.rh-tag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 2; padding: 1px 6px; border-radius: 999px; background: var(--ds-text); color: var(--ds-surface); font: 700 10px/13px var(--ds-font-sans); white-space: nowrap; pointer-events: none; }
+.rh-sp--x .rh-tag { right: 50%; transform: translate(50%, -50%); }
+.rh-card { position: relative; box-shadow: var(--ds-shadow-card), inset 0 0 0 var(--ds-space-lg) color-mix(in srgb, var(--ds-info) 24%, transparent); }
+.rh-tag--pad { top: 1px; right: 16px; transform: none; background: var(--ds-info); color: var(--ds-on-signal); }
+.rh-row { box-shadow: inset 0 var(--ds-space-md) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset 0 calc(-1 * var(--ds-space-md)) 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset var(--ds-space-lg) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent), inset calc(-1 * var(--ds-space-lg)) 0 0 0 color-mix(in srgb, var(--ds-info) 24%, transparent); }
+.rh-dot { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.rh-dot--pad { background: color-mix(in srgb, var(--ds-info) 24%, transparent); }
+.docs-space__cell { display: inline-flex; align-items: center; gap: 10px; }
+.rh-notes { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ds-subtle); }
 @media (max-width: 860px) {
   body { grid-template-columns: 1fr; }
   .docs-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--ds-divider); }
@@ -236,8 +275,10 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 <aside class="docs-side">
   <div class="docs-brand"><i></i>House design system</div>
   <div class="docs-controls">
-    <div class="ds-field"><label class="ds-field__label" for="palette">Palette</label>
-      <div style="position:relative"><select class="ds-select" id="palette"><option value="slate">Slate</option><option value="jungle">Jungle</option><option value="desert">Desert</option><option value="christmas">Christmas</option><option value="lunar-new-year">Lunar New Year</option><option value="beach">Beach</option><option value="noir-gold">Noir &amp; Gold</option><option value="cosmos">Cosmos</option></select><svg class="ds-icon ds-icon--18" style="position:absolute;right:14px;top:15px;pointer-events:none;color:var(--ds-muted)"><use href="#ds-icon-chevron-down"/></svg></div></div>
+    <div class="ds-field"><label class="ds-field__label" for="brand-hex">Brand color</label>
+      <div class="docs-brand-input"><input type="color" id="brand-color" value="#0F766E" aria-label="Pick brand color"><input class="ds-input" id="brand-hex" value="Slate" spellcheck="false" autocomplete="off"></div>
+      <div class="docs-presets"><button class="ds-chip" data-brand=""><i class="docs-dot"></i><span class="ds-chip__label">Slate</span></button><button class="ds-chip" data-brand="#2563EB" style="--sw:#2563EB"><i class="docs-dot"></i><span class="ds-chip__label">Blue</span></button><button class="ds-chip" data-brand="#7C3AED" style="--sw:#7C3AED"><i class="docs-dot"></i><span class="ds-chip__label">Violet</span></button><button class="ds-chip" data-brand="#EA580C" style="--sw:#EA580C"><i class="docs-dot"></i><span class="ds-chip__label">Orange</span></button><button class="ds-chip" data-brand="#E11D48" style="--sw:#E11D48"><i class="docs-dot"></i><span class="ds-chip__label">Rose</span></button></div>
+      <a class="docs-check-link" href="#f-brand" id="check-summary"></a></div>
     <div class="ds-segmented"><span class="ds-field__label">Scheme</span><div class="ds-segmented__track" role="radiogroup" aria-label="Scheme" id="scheme">
       <button class="ds-segmented__item" role="radio" aria-checked="true" data-scheme="light">Light</button>
       <button class="ds-segmented__item" role="radio" aria-checked="false" data-scheme="dark">Dark</button>
@@ -246,7 +287,10 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <nav class="docs-nav" aria-label="Docs">
 <a href="#overview">Overview</a>
 <div class="docs-nav__group">Foundations</div>
-<a href="#foundations">Colors, type, spacing</a>
+<a href="#f-brand">Brand color</a>
+<a href="#foundations">Colors and type</a>
+<a href="#f-space">Spacing and rhythm</a>
+<a href="#f-examples">Reference-app examples</a>
 <a href="#icons">Icons</a>
 <div class="docs-nav__group">Actions</div><a href="#c-button">Button</a><a href="#c-icon-button">Icon button</a><a href="#c-pill-button">Pill button</a><a href="#c-fab">FAB (main action)</a><a href="#c-action-menu">Action menu</a>
 <div class="docs-nav__group">Inputs</div><a href="#c-text-field">Text field</a><a href="#c-number-field">Number field</a><a href="#c-select">Select</a><a href="#c-date-field">Date field</a><a href="#c-search-field">Search field</a><a href="#c-checkbox">Checkbox</a><a href="#c-switch">Switch</a><a href="#c-segmented-control">Segmented control</a><a href="#c-chip">Chip</a><a href="#c-filter-button">Filter button</a><a href="#c-keypad">Keypad</a>
@@ -262,7 +306,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 <div class="docs-eyebrow">House design system</div><h1>One visual language for every app</h1>
 <p class="docs-lead">Calm, friendly and modern: an off-white or deep dark canvas, solid cards with soft tinted shadows, pill buttons, one rounded grotesque typeface and tabular figures for the numbers that matter. Bring the content from your product; take the style from here.</p>
 <div class="docs-overview">
-  <div class="ds-feature"><div class="ds-feature__label">Components</div><div class="ds-figure ds-feature__value">41</div><div class="ds-feature__stats"><div class="ds-feature__stat"><div class="ds-feature__stat-head"><span class="ds-feature__stat-label">Icons</span></div><div class="ds-figure ds-feature__stat-value">136</div></div><div class="ds-feature__stat"><div class="ds-feature__stat-head"><span class="ds-feature__stat-label">Palettes</span></div><div class="ds-figure ds-feature__stat-value">8</div></div></div><div class="ds-feature__foot">Light and dark for every palette</div></div>
+  <div class="ds-feature"><div class="ds-feature__label">Components</div><div class="ds-figure ds-feature__value">41</div><div class="ds-feature__stats"><div class="ds-feature__stat"><div class="ds-feature__stat-head"><span class="ds-feature__stat-label">Icons</span></div><div class="ds-figure ds-feature__stat-value">136</div></div><div class="ds-feature__stat"><div class="ds-feature__stat-head"><span class="ds-feature__stat-label">Color roles</span></div><div class="ds-figure ds-feature__stat-value">64</div></div></div><div class="ds-feature__foot">Any brand color, light and dark</div></div>
   <div class="ds-card"><h3 class="ds-card__title">Use it on the web</h3>
 <pre class="docs-pre"><code>&lt;link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet"&gt;
 &lt;link rel="stylesheet" href="tokens.css"&gt;
@@ -272,14 +316,24 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   &lt;svg class="ds-icon"&gt;&lt;use href="#ds-icon-check"/&gt;&lt;/svg&gt;
   &lt;span class="ds-btn__label"&gt;Save&lt;/span&gt;
 &lt;/button&gt;</code></pre>
-<div class="docs-source">Palettes: <code>&lt;html data-palette="jungle"&gt;</code>; force a scheme with <code>data-scheme="dark"</code>.</div></div>
+<div class="docs-source">Brand color: <code>node scripts/make-palette.js #hex --name app</code>, then <code>&lt;html data-palette="app"&gt;</code>; force a scheme with <code>data-scheme="dark"</code>.</div></div>
 </div>
 <h2>Components</h2>
-<h3>Actions</h3><p class="docs-muted">Things the user taps to act.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-button"><b>Button</b><span>A pill-shaped button: icon and label centered as one group. The main way to act on a screen, a form or a dialog.</span></a><a class="ds-card docs-cardlink" href="#c-icon-button"><b>Icon button</b><span>A 42px round button holding one icon. For compact, well-known actions in headers, sheets and toolbars.</span></a><a class="ds-card docs-cardlink" href="#c-pill-button"><b>Pill button</b><span>A small rounded action, usually beside a section title ("+ Add", "All").</span></a><a class="ds-card docs-cardlink" href="#c-fab"><b>FAB (main action)</b><span>The 64px round accent button at the end of the tab bar. Creates the app's main object or opens the Action menu.</span></a><a class="ds-card docs-cardlink" href="#c-action-menu"><b>Action menu</b><span>A compact frosted panel that grows out of the FAB's corner, one row per kind of thing to create.</span></a></div><h3>Inputs</h3><p class="docs-muted">Controls that take or change a value.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-text-field"><b>Text field</b><span>A label, a 48px soft input box and an optional hint or error. Single or multi-line.</span></a><a class="ds-card docs-cardlink" href="#c-number-field"><b>Number field</b><span>A 56px field for a key figure (quantity, duration, score), with an optional leading toggle (sign or unit) and a trailing tool button (e.g. open a Keypad).</span></a><a class="ds-card docs-cardlink" href="#c-select"><b>Select</b><span>A field-shaped button showing the current choice; tapping it opens a centered dropdown sheet of options.</span></a><a class="ds-card docs-cardlink" href="#c-date-field"><b>Date field</b><span>A Select-shaped button that shows a date and opens the platform date picker.</span></a><a class="ds-card docs-cardlink" href="#c-search-field"><b>Search field</b><span>A fully round 46px search bar on <code>surface</code> with a soft shadow, at the top of a list.</span></a><a class="ds-card docs-cardlink" href="#c-checkbox"><b>Checkbox</b><span>A 24px rounded square with a label row (min height 52), and a round selection mark for multi-select lists.</span></a><a class="ds-card docs-cardlink" href="#c-switch"><b>Switch</b><span>An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform.</span></a><a class="ds-card docs-cardlink" href="#c-segmented-control"><b>Segmented control</b><span>2-4 equal segments in a round track; exactly one is active.</span></a><a class="ds-card docs-cardlink" href="#c-chip"><b>Chip</b><span>Small round buttons in a wrapping group: choice chips pick one or many options; suggestion chips fill a field with a known value.</span></a><a class="ds-card docs-cardlink" href="#c-filter-button"><b>Filter button</b><span>A 54px card-like button that shows a filter's name and current value, with an optional square Reset button beside it.</span></a><a class="ds-card docs-cardlink" href="#c-keypad"><b>Keypad</b><span>A calculator-style number pad in a sheet: a display (expression and result) over a 4-column grid of keys.</span></a></div><h3>Display</h3><p class="docs-muted">Surfaces and pieces that show content.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-card"><b>Card</b><span>The basic surface: solid <code>surface</code>, radius 20, hairline border, faint tinted shadow. Groups related content.</span></a><a class="ds-card docs-cardlink" href="#c-feature-card"><b>Feature card</b><span>The one gradient surface: the headline figure of a main screen, with a filter chip, two sub-figures and a footnote.</span></a><a class="ds-card docs-cardlink" href="#c-tile"><b>Tile</b><span>Small figure blocks: Tiles (two per row, on <code>surface</code>) and Stat tiles (three per row, on <code>surfaceSoft</code>).</span></a><a class="ds-card docs-cardlink" href="#c-list-row"><b>List row</b><span>The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron.</span></a><a class="ds-card docs-cardlink" href="#c-icon-tile"><b>Icon tile</b><span>A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge.</span></a><a class="ds-card docs-cardlink" href="#c-avatar"><b>Avatar</b><span>A round image, initial or icon that stands for a person or account.</span></a><a class="ds-card docs-cardlink" href="#c-badge"><b>Badge</b><span>Small markers on another element: a count badge (unread) and a state badge on an icon tile.</span></a><a class="ds-card docs-cardlink" href="#c-tag"><b>Pill and tag</b><span>Read-only labels: a status pill (colored text on its soft tint) and a quieter row tag (icon + text on <code>surfaceSoft</code>).</span></a><a class="ds-card docs-cardlink" href="#c-progress-bar"><b>Progress bar</b><span>An 8px rounded track filled to a ratio, in a tone color.</span></a><a class="ds-card docs-cardlink" href="#c-figure"><b>Figure</b><span>A key number: 800 weight, tabular lining numerals, tight tracking, one line. Shrinks to fit a fixed width, then switches to a compact form.</span></a><a class="ds-card docs-cardlink" href="#c-show-more"><b>Show more</b><span>The first rows of a list, then "Show N more" / "Show less" text buttons at the bottom of the card.</span></a></div><h3>Navigation</h3><p class="docs-muted">Headers and moving between places.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-app-header"><b>App header</b><span>The header of main tabs only: avatar, a two-line greeting and bordered icon buttons, over optional decoration.</span></a><a class="ds-card docs-cardlink" href="#c-screen-header"><b>Screen header</b><span>The header of every sub-page: bordered back button, one-line title and subtitle, optional right slot.</span></a><a class="ds-card docs-cardlink" href="#c-section-header"><b>Section header</b><span>A title between groups of content on a scroll page, with an optional ornament and Pill button.</span></a><a class="ds-card docs-cardlink" href="#c-tab-bar"><b>Tab bar</b><span>A floating frosted pill of up to four tabs at the bottom, with the FAB beside it. Content scrolls underneath.</span></a></div><h3>Feedback</h3><p class="docs-muted">Telling the user what happened or is happening.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-empty-state"><b>Empty state</b><span>A centered small illustration, a title saying what is missing and one line saying how to fill it, with an optional action.</span></a><a class="ds-card docs-cardlink" href="#c-toast"><b>Toast</b><span>A short accent message above the tab bar with an Undo action, gone after about 5 seconds.</span></a><a class="ds-card docs-cardlink" href="#c-callout"><b>Callout</b><span>A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page.</span></a><a class="ds-card docs-cardlink" href="#c-spinner"><b>Spinner</b><span>An indeterminate circular indicator for short waits, in the accent color.</span></a></div><h3>Overlays</h3><p class="docs-muted">Layers above the page.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-bottom-sheet"><b>Bottom sheet</b><span>A panel that slides up from the bottom for short tasks: pick, filter, edit a few fields. Drag the handle down or tap outside to close.</span></a><a class="ds-card docs-cardlink" href="#c-page-modal"><b>Page modal</b><span>A full-screen modal for create/edit forms: big title, close button, scrolling cards, sticky Cancel + Save footer.</span></a><a class="ds-card docs-cardlink" href="#c-dialog"><b>Dialog</b><span>A centered card asking for one decision, with an icon, a question, the consequence and two buttons.</span></a><a class="ds-card docs-cardlink" href="#c-frosted-surface"><b>Frosted surface and scrim</b><span>Glass for floating chrome (tab bar, header buttons, feature-card chips) and the scrims behind overlays.</span></a></div><h3>Layout</h3><p class="docs-muted">Page and form structure.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-screen"><b>Screen</b><span>A scrolling page body: 16 side padding, 12 on top, 112 at the bottom for the floating tab bar, sections with headers.</span></a><a class="ds-card docs-cardlink" href="#c-form"><b>Form</b><span>The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action.</span></a></div>
+<h3>Actions</h3><p class="docs-muted">Things the user taps to act.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-button"><b>Button</b><span>A pill-shaped button: icon and label centered as one group. The main way to act on a screen, a form or a dialog.</span></a><a class="ds-card docs-cardlink" href="#c-icon-button"><b>Icon button</b><span>A 42px round button holding one icon. For compact, well-known actions in headers, sheets and toolbars.</span></a><a class="ds-card docs-cardlink" href="#c-pill-button"><b>Pill button</b><span>A small rounded action, usually beside a section title ("+ Add", "All").</span></a><a class="ds-card docs-cardlink" href="#c-fab"><b>FAB (main action)</b><span>The 64px round accent button at the end of the tab bar. Creates the app's main object or opens the Action menu.</span></a><a class="ds-card docs-cardlink" href="#c-action-menu"><b>Action menu</b><span>A compact frosted panel that grows out of the FAB's corner, one row per kind of thing to create.</span></a></div><h3>Inputs</h3><p class="docs-muted">Controls that take or change a value.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-text-field"><b>Text field</b><span>A label, a 48px soft input box and an optional hint or error. Single or multi-line.</span></a><a class="ds-card docs-cardlink" href="#c-number-field"><b>Number field</b><span>A 56px field for a key figure (quantity, duration, score), with an optional leading toggle (sign or unit) and a trailing tool button (e.g. open a Keypad).</span></a><a class="ds-card docs-cardlink" href="#c-select"><b>Select</b><span>A field-shaped button showing the current choice; tapping it opens a centered dropdown sheet of options.</span></a><a class="ds-card docs-cardlink" href="#c-date-field"><b>Date field</b><span>A Select-shaped button that shows a date and opens the platform date picker.</span></a><a class="ds-card docs-cardlink" href="#c-search-field"><b>Search field</b><span>A fully round 46px search bar on <code>surface</code> with a soft shadow, at the top of a list.</span></a><a class="ds-card docs-cardlink" href="#c-checkbox"><b>Checkbox</b><span>A 24px rounded square with a label row (min height 52), and a round selection mark for multi-select lists.</span></a><a class="ds-card docs-cardlink" href="#c-switch"><b>Switch</b><span>An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform.</span></a><a class="ds-card docs-cardlink" href="#c-segmented-control"><b>Segmented control</b><span>2-4 equal segments in a round track; exactly one is active.</span></a><a class="ds-card docs-cardlink" href="#c-chip"><b>Chip</b><span>Small round buttons in a wrapping group: choice chips pick one or many options; suggestion chips fill a field with a known value.</span></a><a class="ds-card docs-cardlink" href="#c-filter-button"><b>Filter button</b><span>A 54px card-like button that shows a filter's name and current value, with an optional square Reset button beside it.</span></a><a class="ds-card docs-cardlink" href="#c-keypad"><b>Keypad</b><span>A calculator-style number pad in a sheet: a display (expression and result) over a 4-column grid of keys.</span></a></div><h3>Display</h3><p class="docs-muted">Surfaces and pieces that show content.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-card"><b>Card</b><span>The basic surface: solid <code>surface</code>, radius 20, hairline border, faint tinted shadow. Groups related content.</span></a><a class="ds-card docs-cardlink" href="#c-feature-card"><b>Feature card</b><span>The one gradient surface: the headline figure of a main screen, with a filter chip, two sub-figures and a footnote.</span></a><a class="ds-card docs-cardlink" href="#c-tile"><b>Tile</b><span>Small figure blocks: Tiles (two per row, on <code>surface</code>) and Stat tiles (three per row, on <code>surfaceSoft</code>).</span></a><a class="ds-card docs-cardlink" href="#c-list-row"><b>List row</b><span>The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron.</span></a><a class="ds-card docs-cardlink" href="#c-icon-tile"><b>Icon tile</b><span>A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge.</span></a><a class="ds-card docs-cardlink" href="#c-avatar"><b>Avatar</b><span>A round image, initial or icon that stands for a person or account.</span></a><a class="ds-card docs-cardlink" href="#c-badge"><b>Badge</b><span>Small markers on another element: a count badge (unread) and a state badge on an icon tile.</span></a><a class="ds-card docs-cardlink" href="#c-tag"><b>Pill and tag</b><span>Read-only labels: a status pill (colored text on its soft tint) and a quieter row tag (icon + text on <code>surfaceSoft</code>).</span></a><a class="ds-card docs-cardlink" href="#c-progress-bar"><b>Progress bar</b><span>An 8px rounded track filled to a ratio, in a tone color.</span></a><a class="ds-card docs-cardlink" href="#c-figure"><b>Figure</b><span>A key number: 800 weight, tabular lining numerals, tight tracking, one line. Shrinks to fit a fixed width, then switches to a compact form.</span></a><a class="ds-card docs-cardlink" href="#c-show-more"><b>Show more</b><span>The first rows of a list, then "Show N more" / "Show less" text buttons at the bottom of the card.</span></a></div><h3>Navigation</h3><p class="docs-muted">Headers and moving between places.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-app-header"><b>App header</b><span>The header of main tabs only: avatar, a two-line greeting and bordered icon buttons, over optional decoration.</span></a><a class="ds-card docs-cardlink" href="#c-screen-header"><b>Screen header</b><span>The header of every sub-page: bordered back button, one-line title and subtitle, optional right slot.</span></a><a class="ds-card docs-cardlink" href="#c-section-header"><b>Section header</b><span>A title between groups of content on a scroll page, with an optional ornament and Pill button.</span></a><a class="ds-card docs-cardlink" href="#c-tab-bar"><b>Tab bar</b><span>A floating frosted pill of up to four tabs at the bottom, with the FAB beside it. Content scrolls underneath.</span></a></div><h3>Feedback</h3><p class="docs-muted">Telling the user what happened or is happening.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-empty-state"><b>Empty state</b><span>A centered small illustration, a title saying what is missing and one line saying how to fill it, with an optional action.</span></a><a class="ds-card docs-cardlink" href="#c-toast"><b>Toast</b><span>A short accent message above the tab bar with an Undo action, gone after about 5 seconds.</span></a><a class="ds-card docs-cardlink" href="#c-callout"><b>Callout</b><span>A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page.</span></a><a class="ds-card docs-cardlink" href="#c-spinner"><b>Spinner</b><span>An indeterminate circular indicator for short waits, in the accent color.</span></a></div><h3>Overlays</h3><p class="docs-muted">Layers above the page.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-bottom-sheet"><b>Bottom sheet</b><span>A panel that slides up from the bottom for short tasks: pick, filter, edit a few fields. Drag the handle down or tap outside to close.</span></a><a class="ds-card docs-cardlink" href="#c-page-modal"><b>Page modal</b><span>A full-screen modal for create/edit forms: big title, close button, scrolling cards, sticky Cancel + Save footer.</span></a><a class="ds-card docs-cardlink" href="#c-dialog"><b>Dialog</b><span>A centered card asking for one decision, with an icon, a question, the consequence and two buttons.</span></a><a class="ds-card docs-cardlink" href="#c-frosted-surface"><b>Frosted surface and scrim</b><span>Glass for floating chrome (tab bar, header buttons, feature-card chips) and the scrims behind overlays.</span></a></div><h3>Layout</h3><p class="docs-muted">Page and form structure.</p><div class="docs-cards"><a class="ds-card docs-cardlink" href="#c-screen"><b>Screen</b><span>A scrolling page body: 16 side padding, 12 on top, 112 at the bottom for the floating tab bar, sections with headers.</span></a><a class="ds-card docs-cardlink" href="#c-form"><b>Form</b><span>The fixed rhythm for every form: fields grouped in cards, label <code>space.label</code> (6) above control, <code>space.md</code> (12) between fields, 16 between cards, sticky Cancel + action.</span></a></div>
 </section>
 <section class="docs-page" data-page="foundations" data-title="Foundations">
 <div class="docs-eyebrow">Foundations</div><h1>Foundations</h1>
-<p class="docs-lead">Colors follow the palette and scheme chosen in the sidebar. Values are read live from <code>tokens.css</code>.</p>
+<p class="docs-lead">Colors follow the brand color and scheme chosen in the sidebar: the whole palette is computed from that one color with the same recipe as <code>scripts/make-palette.js</code>. Values are read live from the page.</p>
+<h2 id="f-brand">Brand palette</h2>
+<div class="docs-two docs-two--top">
+  <div class="ds-card"><h3 class="ds-card__title">For a new app</h3>
+    <p style="margin:0;color:var(--ds-subtle)">Run the script with the app's brand color, include the CSS after <code>tokens.css</code> and set <code>data-palette</code> on <code>&lt;html&gt;</code>. Do not pick one of the reference app's palettes.</p>
+    <pre class="docs-pre"><code>node scripts/make-palette.js #7C3AED --name myapp --out .</code></pre>
+    <div class="ds-btn-row"><button class="ds-btn ds-btn--primary" id="copy-css"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-copy"/></svg><span class="ds-btn__label">Copy CSS for this color</span></button></div>
+    <div class="docs-source" id="brand-notes"></div>
+  </div>
+  <div class="ds-card"><h3 class="ds-card__title">Contrast checks <span id="check-pill"></span></h3><div id="checks"></div></div>
+</div>
 <h2 id="f-colors">Color roles</h2>
 <h3>Canvas and surfaces</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-background)"></div><div class="docs-swatch__name">background</div><div class="docs-swatch__value" data-var="--ds-background"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-surface)"></div><div class="docs-swatch__name">surface</div><div class="docs-swatch__value" data-var="--ds-surface"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-surface-raised)"></div><div class="docs-swatch__name">surfaceRaised</div><div class="docs-swatch__value" data-var="--ds-surface-raised"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-surface-soft)"></div><div class="docs-swatch__name">surfaceSoft</div><div class="docs-swatch__value" data-var="--ds-surface-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-surface-sunken)"></div><div class="docs-swatch__name">surfaceSunken</div><div class="docs-swatch__value" data-var="--ds-surface-sunken"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-control)"></div><div class="docs-swatch__name">control</div><div class="docs-swatch__value" data-var="--ds-control"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-control-strong)"></div><div class="docs-swatch__name">controlStrong</div><div class="docs-swatch__value" data-var="--ds-control-strong"></div></div></div><h3>Lines</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-border)"></div><div class="docs-swatch__name">border</div><div class="docs-swatch__value" data-var="--ds-border"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-border-strong)"></div><div class="docs-swatch__name">borderStrong</div><div class="docs-swatch__value" data-var="--ds-border-strong"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-divider)"></div><div class="docs-swatch__name">divider</div><div class="docs-swatch__value" data-var="--ds-divider"></div></div></div><h3>Text</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-text)"></div><div class="docs-swatch__name">text</div><div class="docs-swatch__value" data-var="--ds-text"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-subtle)"></div><div class="docs-swatch__name">subtle</div><div class="docs-swatch__value" data-var="--ds-subtle"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-muted)"></div><div class="docs-swatch__name">muted</div><div class="docs-swatch__value" data-var="--ds-muted"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-placeholder)"></div><div class="docs-swatch__name">placeholder</div><div class="docs-swatch__value" data-var="--ds-placeholder"></div></div></div><h3>Accent and highlight</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-accent)"></div><div class="docs-swatch__name">accent</div><div class="docs-swatch__value" data-var="--ds-accent"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-accent-strong)"></div><div class="docs-swatch__name">accentStrong</div><div class="docs-swatch__value" data-var="--ds-accent-strong"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-accent-soft)"></div><div class="docs-swatch__name">accentSoft</div><div class="docs-swatch__value" data-var="--ds-accent-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-accent)"></div><div class="docs-swatch__name">onAccent</div><div class="docs-swatch__value" data-var="--ds-on-accent"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-highlight)"></div><div class="docs-swatch__name">highlight</div><div class="docs-swatch__value" data-var="--ds-highlight"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-highlight-soft)"></div><div class="docs-swatch__name">highlightSoft</div><div class="docs-swatch__value" data-var="--ds-highlight-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-highlight)"></div><div class="docs-swatch__name">onHighlight</div><div class="docs-swatch__value" data-var="--ds-on-highlight"></div></div></div><h3>Status</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-positive)"></div><div class="docs-swatch__name">positive</div><div class="docs-swatch__value" data-var="--ds-positive"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-positive-soft)"></div><div class="docs-swatch__name">positiveSoft</div><div class="docs-swatch__value" data-var="--ds-positive-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-negative)"></div><div class="docs-swatch__name">negative</div><div class="docs-swatch__value" data-var="--ds-negative"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-negative-soft)"></div><div class="docs-swatch__name">negativeSoft</div><div class="docs-swatch__value" data-var="--ds-negative-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-neutral)"></div><div class="docs-swatch__name">neutral</div><div class="docs-swatch__value" data-var="--ds-neutral"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-neutral-soft)"></div><div class="docs-swatch__name">neutralSoft</div><div class="docs-swatch__value" data-var="--ds-neutral-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-warning)"></div><div class="docs-swatch__name">warning</div><div class="docs-swatch__value" data-var="--ds-warning"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-warning-soft)"></div><div class="docs-swatch__name">warningSoft</div><div class="docs-swatch__value" data-var="--ds-warning-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-info)"></div><div class="docs-swatch__name">info</div><div class="docs-swatch__value" data-var="--ds-info"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-info-soft)"></div><div class="docs-swatch__name">infoSoft</div><div class="docs-swatch__value" data-var="--ds-info-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tertiary)"></div><div class="docs-swatch__name">tertiary</div><div class="docs-swatch__value" data-var="--ds-tertiary"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tertiary-soft)"></div><div class="docs-swatch__name">tertiarySoft</div><div class="docs-swatch__value" data-var="--ds-tertiary-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-danger)"></div><div class="docs-swatch__name">danger</div><div class="docs-swatch__value" data-var="--ds-danger"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-danger-soft)"></div><div class="docs-swatch__name">dangerSoft</div><div class="docs-swatch__value" data-var="--ds-danger-soft"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-danger-text)"></div><div class="docs-swatch__name">dangerText</div><div class="docs-swatch__value" data-var="--ds-danger-text"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-signal)"></div><div class="docs-swatch__name">onSignal</div><div class="docs-swatch__value" data-var="--ds-on-signal"></div></div></div><h3>Selection</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-selection)"></div><div class="docs-swatch__name">selection</div><div class="docs-swatch__value" data-var="--ds-selection"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-segment-track)"></div><div class="docs-swatch__name">segmentTrack</div><div class="docs-swatch__value" data-var="--ds-segment-track"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-segment-active)"></div><div class="docs-swatch__name">segmentActive</div><div class="docs-swatch__value" data-var="--ds-segment-active"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-segment-active)"></div><div class="docs-swatch__name">onSegmentActive</div><div class="docs-swatch__value" data-var="--ds-on-segment-active"></div></div></div><h3>Feature card</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-hero-start)"></div><div class="docs-swatch__name">heroStart</div><div class="docs-swatch__value" data-var="--ds-hero-start"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-hero-end)"></div><div class="docs-swatch__name">heroEnd</div><div class="docs-swatch__value" data-var="--ds-hero-end"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-hero)"></div><div class="docs-swatch__name">onHero</div><div class="docs-swatch__value" data-var="--ds-on-hero"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-hero-muted)"></div><div class="docs-swatch__name">onHeroMuted</div><div class="docs-swatch__value" data-var="--ds-on-hero-muted"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-hero-chip)"></div><div class="docs-swatch__name">heroChip</div><div class="docs-swatch__value" data-var="--ds-hero-chip"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-hero-positive)"></div><div class="docs-swatch__name">onHeroPositive</div><div class="docs-swatch__value" data-var="--ds-on-hero-positive"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-on-hero-negative)"></div><div class="docs-swatch__name">onHeroNegative</div><div class="docs-swatch__value" data-var="--ds-on-hero-negative"></div></div></div><h3>Tab bar</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tab-bar)"></div><div class="docs-swatch__name">tabBar</div><div class="docs-swatch__value" data-var="--ds-tab-bar"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tab-bar-border)"></div><div class="docs-swatch__name">tabBarBorder</div><div class="docs-swatch__value" data-var="--ds-tab-bar-border"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tab-active)"></div><div class="docs-swatch__name">tabActive</div><div class="docs-swatch__value" data-var="--ds-tab-active"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tab-active-background)"></div><div class="docs-swatch__name">tabActiveBackground</div><div class="docs-swatch__value" data-var="--ds-tab-active-background"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-tab-inactive)"></div><div class="docs-swatch__name">tabInactive</div><div class="docs-swatch__value" data-var="--ds-tab-inactive"></div></div></div><h3>Overlays and glass</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-overlay)"></div><div class="docs-swatch__name">overlay</div><div class="docs-swatch__value" data-var="--ds-overlay"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-confirm-overlay)"></div><div class="docs-swatch__name">confirmOverlay</div><div class="docs-swatch__value" data-var="--ds-confirm-overlay"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-blur-backdrop)"></div><div class="docs-swatch__name">blurBackdrop</div><div class="docs-swatch__value" data-var="--ds-blur-backdrop"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-frosted)"></div><div class="docs-swatch__name">frosted</div><div class="docs-swatch__value" data-var="--ds-frosted"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-hero-frosted)"></div><div class="docs-swatch__name">heroFrosted</div><div class="docs-swatch__value" data-var="--ds-hero-frosted"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-floating-surface)"></div><div class="docs-swatch__name">floatingSurface</div><div class="docs-swatch__value" data-var="--ds-floating-surface"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-floating-border)"></div><div class="docs-swatch__name">floatingBorder</div><div class="docs-swatch__value" data-var="--ds-floating-border"></div></div></div><h3>Misc</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-fade-start)"></div><div class="docs-swatch__name">fadeStart</div><div class="docs-swatch__value" data-var="--ds-fade-start"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-fade-end)"></div><div class="docs-swatch__name">fadeEnd</div><div class="docs-swatch__value" data-var="--ds-fade-end"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-badge-ring)"></div><div class="docs-swatch__name">badgeRing</div><div class="docs-swatch__value" data-var="--ds-badge-ring"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-shadow)"></div><div class="docs-swatch__name">shadow</div><div class="docs-swatch__value" data-var="--ds-shadow"></div></div></div>
 <h3>Label palette</h3><div class="docs-swatches"><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-1)"></div><div class="docs-swatch__name">label-1</div><div class="docs-swatch__value" data-var="--ds-label-1"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-2)"></div><div class="docs-swatch__name">label-2</div><div class="docs-swatch__value" data-var="--ds-label-2"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-3)"></div><div class="docs-swatch__name">label-3</div><div class="docs-swatch__value" data-var="--ds-label-3"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-4)"></div><div class="docs-swatch__name">label-4</div><div class="docs-swatch__value" data-var="--ds-label-4"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-5)"></div><div class="docs-swatch__name">label-5</div><div class="docs-swatch__value" data-var="--ds-label-5"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-6)"></div><div class="docs-swatch__name">label-6</div><div class="docs-swatch__value" data-var="--ds-label-6"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-7)"></div><div class="docs-swatch__name">label-7</div><div class="docs-swatch__value" data-var="--ds-label-7"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-8)"></div><div class="docs-swatch__name">label-8</div><div class="docs-swatch__value" data-var="--ds-label-8"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-9)"></div><div class="docs-swatch__name">label-9</div><div class="docs-swatch__value" data-var="--ds-label-9"></div></div><div class="docs-swatch"><div class="docs-swatch__color" style="background:var(--ds-label-10)"></div><div class="docs-swatch__name">label-10</div><div class="docs-swatch__value" data-var="--ds-label-10"></div></div></div>
@@ -287,13 +341,51 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 <div class="ds-card"><div class="docs-type"><span class="docs-type__meta">hero · 32px</span><span style="font-size:32px;font-weight:800;font-family:var(--ds-font-display);letter-spacing:var(--ds-tracking-tight)"><span class="ds-figure">12,480</span></span></div><div class="docs-type"><span class="docs-type__meta">display · 26px</span><span style="font-size:26px;font-weight:800;font-family:var(--ds-font-display);letter-spacing:var(--ds-tracking-tight)">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">heading · 20px</span><span style="font-size:20px;font-weight:800;font-family:var(--ds-font-display);letter-spacing:var(--ds-tracking-tight)">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">title · 17px</span><span style="font-size:17px;font-weight:800;font-family:var(--ds-font-display);letter-spacing:var(--ds-tracking-tight)">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">bodyLarge · 15px</span><span style="font-size:15px;font-weight:500;">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">body · 14px</span><span style="font-size:14px;font-weight:500;">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">label · 12px</span><span style="font-size:12px;font-weight:500;">The quick brown fox jumps</span></div><div class="docs-type"><span class="docs-type__meta">caption · 11px</span><span style="font-size:11px;font-weight:700;"><span style="text-transform:uppercase;letter-spacing:var(--ds-tracking-wide)">Caption label</span></span></div><div class="docs-type"><span class="docs-type__meta">micro · 10px</span><span style="font-size:10px;font-weight:500;">The quick brown fox jumps</span></div></div>
 <div class="docs-weights"><span style="font-weight:400">Aa 400</span><span style="font-weight:500">Aa 500</span><span style="font-weight:600">Aa 600</span><span style="font-weight:700">Aa 700</span><span style="font-weight:800">Aa 800</span></div>
 <h2 id="f-space">Spacing</h2>
-<div class="ds-card"><div class="docs-space"><span class="docs-type__meta">xxs · 2</span><span class="docs-space__bar" style="width:2px"></span></div><div class="docs-space"><span class="docs-type__meta">xs · 4</span><span class="docs-space__bar" style="width:4px"></span></div><div class="docs-space"><span class="docs-type__meta">sm · 8</span><span class="docs-space__bar" style="width:8px"></span></div><div class="docs-space"><span class="docs-type__meta">md · 12</span><span class="docs-space__bar" style="width:12px"></span></div><div class="docs-space"><span class="docs-type__meta">lg · 16</span><span class="docs-space__bar" style="width:16px"></span></div><div class="docs-space"><span class="docs-type__meta">xl · 20</span><span class="docs-space__bar" style="width:20px"></span></div><div class="docs-space"><span class="docs-type__meta">xxl · 24</span><span class="docs-space__bar" style="width:24px"></span></div><div class="docs-space"><span class="docs-type__meta">xxxl · 32</span><span class="docs-space__bar" style="width:32px"></span></div><div class="docs-space"><span class="docs-type__meta">pageBottom · 112</span><span class="docs-space__bar" style="width:112px"></span></div><div class="docs-space"><span class="docs-type__meta">modalBottom · 120</span><span class="docs-space__bar" style="width:120px"></span></div></div>
+<p class="docs-muted">A 4-based scale plus two named in-between steps (<code>label</code> 6 and <code>inset</code> 14). Components use these tokens only; never <code>calc()</code> or raw numbers.</p>
+<table class="docs-table"><thead><tr><th>Token</th><th>px</th><th>CSS variable</th><th>Used for</th></tr></thead><tbody><tr><td><code>space.xxs</code></td><td><span class="docs-space__cell"><b>2</b><span class="docs-space__bar" style="width:2px"></span></span></td><td><code>--ds-space-xxs</code></td><td>Hairline gaps: stat value to its label, tile chip gap</td></tr><tr><td><code>space.xs</code></td><td><span class="docs-space__cell"><b>4</b><span class="docs-space__bar" style="width:4px"></span></span></td><td><code>--ds-space-xs</code></td><td>Icon to text in pills and tags; hint under a field; list-card top/bottom padding</td></tr><tr><td><code>space.label</code></td><td><span class="docs-space__cell"><b>6</b><span class="docs-space__bar" style="width:6px"></span></span></td><td><code>--ds-space-label</code></td><td>Field label to its control; small 6 gaps (chip icon gap, tab bar inner padding)</td></tr><tr><td><code>space.sm</code></td><td><span class="docs-space__cell"><b>8</b><span class="docs-space__bar" style="width:8px"></span></span></td><td><code>--ds-space-sm</code></td><td>Button icon gap; chip wrap gap; stacked buttons; section header gap; group heading to its first field</td></tr><tr><td><code>space.md</code></td><td><span class="docs-space__cell"><b>12</b><span class="docs-space__bar" style="width:12px"></span></span></td><td><code>--ds-space-md</code></td><td>Between fields in a card; card children; row vertical padding and row gaps; button row gap</td></tr><tr><td><code>space.inset</code></td><td><span class="docs-space__cell"><b>14</b><span class="docs-space__bar" style="width:14px"></span></span></td><td><code>--ds-space-inset</code></td><td>Side padding of inputs, selects and chips; tile padding; menu rows</td></tr><tr><td><code>space.lg</code></td><td><span class="docs-space__cell"><b>16</b><span class="docs-space__bar" style="width:16px"></span></span></td><td><code>--ds-space-lg</code></td><td>Screen side margin; card padding; between cards in a form; tab bar side padding</td></tr><tr><td><code>space.xl</code></td><td><span class="docs-space__cell"><b>20</b><span class="docs-space__bar" style="width:20px"></span></span></td><td><code>--ds-space-xl</code></td><td>Sheet and dialog padding; feature-card padding</td></tr><tr><td><code>space.xxl</code></td><td><span class="docs-space__cell"><b>24</b><span class="docs-space__bar" style="width:24px"></span></span></td><td><code>--ds-space-xxl</code></td><td>Space above a section header</td></tr><tr><td><code>space.xxxl</code></td><td><span class="docs-space__cell"><b>32</b><span class="docs-space__bar" style="width:32px"></span></span></td><td><code>--ds-space-xxxl</code></td><td>Large separations, empty pages</td></tr><tr><td><code>space.pageBottom</code></td><td><span class="docs-space__cell"><b>112</b><span class="docs-space__bar" style="width:112px"></span></span></td><td><code>--ds-space-page-bottom</code></td><td>Bottom padding of scroll pages under a floating tab bar</td></tr><tr><td><code>space.modalBottom</code></td><td><span class="docs-space__cell"><b>120</b><span class="docs-space__bar" style="width:120px"></span></span></td><td><code>--ds-space-modal-bottom</code></td><td>Bottom padding of full-page modals with a sticky footer</td></tr></tbody></table>
+<h3 id="f-rhythm">Rhythm</h3>
+<p class="docs-muted">Live, built from <code>components.css</code> with the real tokens. Colored bands are the spaces themselves.</p>
+<div class="rh-legend"><span><i class="rh-margin"></i>margin between blocks</span><span><i class="rh-gap"></i>gap inside a block</span><span><i class="rh-pad"></i>padding</span></div>
+<div class="rh-wrap">
+  <figure class="rh-fig"><figcaption>Screen 360, form</figcaption>
+  <div class="rh-screen">
+    <span class="rh-side rh-side--l"><span class="rh-tag">16</span></span><span class="rh-side rh-side--r"><span class="rh-tag">16</span></span>
+    <div class="rh-sp rh-margin" style="height:var(--ds-space-xxl)"><span class="rh-tag">24 above section header</span></div>
+    <div class="ds-section-header" style="margin:0"><div class="ds-section-header__titles"><h2 class="ds-section-header__title">New task</h2></div></div>
+    <div class="rh-sp rh-margin" style="height:var(--ds-space-md)"><span class="rh-tag">12</span></div>
+    <section class="ds-card rh-card" style="gap:0"><span class="rh-tag rh-tag--pad">16 card padding</span>
+      <div class="ds-field" style="gap:0"><label class="ds-field__label">Title</label><div class="rh-sp rh-gap" style="height:var(--ds-space-label)"><span class="rh-tag">6 label → control</span></div><input class="ds-input" placeholder="What needs doing?"></div>
+      <div class="rh-sp rh-gap" style="height:var(--ds-space-md)"><span class="rh-tag">12 field → field</span></div>
+      <div class="ds-field" style="gap:0"><span class="ds-field__label">Due date</span><div class="rh-sp rh-gap" style="height:var(--ds-space-label)"><span class="rh-tag">6</span></div><button class="ds-select"><span class="ds-select__value">Fri, 11 Dec</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-calendar"/></svg></button></div>
+    </section>
+    <div class="rh-sp rh-margin" style="height:var(--ds-space-lg)"><span class="rh-tag">16 card → card</span></div>
+    <section class="ds-card rh-card"><label class="ds-check" style="min-height:0"><input class="ds-check__input" type="checkbox" checked><span class="ds-check__box"></span><span class="ds-check__label">Remind me the day before</span></label></section>
+    <div class="rh-sp rh-margin" style="height:var(--ds-space-lg)"><span class="rh-tag">16</span></div>
+    <div class="ds-btn-row" style="gap:0"><button class="ds-btn ds-btn--secondary">Cancel</button><div class="rh-sp rh-gap rh-sp--x" style="width:var(--ds-space-md)"><span class="rh-tag">12</span></div><button class="ds-btn ds-btn--primary">Save</button></div>
+    <div class="rh-sp rh-margin" style="height:var(--ds-space-lg)"><span class="rh-tag">16</span></div>
+  </div></figure>
+  <figure class="rh-fig"><figcaption>List row: padding 12 × 16, gaps 12</figcaption>
+  <div class="rh-screen rh-screen--plain">
+    <div class="ds-card ds-card--list">
+      <div class="ds-row rh-row" style="gap:0">
+        <span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-1)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-note"/></svg></span><div class="rh-sp rh-gap rh-sp--x" style="width:var(--ds-space-md)"></div>
+        <span class="ds-row__body"><span class="ds-row__title">Draft the weekly plan</span><span class="ds-row__meta"><span>Work</span><i class="ds-row__dot"></i><span>Due 14:00</span></span></span><div class="rh-sp rh-gap rh-sp--x" style="width:var(--ds-space-md)"></div>
+        <span class="ds-row__trail"><span class="ds-figure">45 min</span></span>
+      </div>
+      <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-3)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-row__body"><span class="ds-row__title">Read two chapters</span><span class="ds-row__meta"><span>Home</span></span></span><span class="ds-pill ds-pill--positive">Done</span></div>
+    </div>
+    <div class="rh-notes"><span><i class="rh-dot rh-dot--pad"></i><b>12</b> top and bottom, <b>16</b> sides (row padding)</span><span><i class="rh-dot rh-gap"></i><b>12</b> between tile, text and trailing</span><span><b>3</b> title → meta, min height <b>76</b></span></div>
+  </div></figure>
+</div>
 <h2 id="f-radius">Radius</h2>
 <div class="docs-radii"><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-hairline)"></div><div class="docs-swatch__name">hairline</div><div class="docs-swatch__value" data-var="--ds-radius-hairline"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-xs)"></div><div class="docs-swatch__name">xs</div><div class="docs-swatch__value" data-var="--ds-radius-xs"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-sm)"></div><div class="docs-swatch__name">sm</div><div class="docs-swatch__value" data-var="--ds-radius-sm"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-md)"></div><div class="docs-swatch__name">md</div><div class="docs-swatch__value" data-var="--ds-radius-md"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-lg)"></div><div class="docs-swatch__name">lg</div><div class="docs-swatch__value" data-var="--ds-radius-lg"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-card)"></div><div class="docs-swatch__name">card</div><div class="docs-swatch__value" data-var="--ds-radius-card"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-xl)"></div><div class="docs-swatch__name">xl</div><div class="docs-swatch__value" data-var="--ds-radius-xl"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-sheet)"></div><div class="docs-swatch__name">sheet</div><div class="docs-swatch__value" data-var="--ds-radius-sheet"></div></div><div class="docs-radius"><div class="docs-radius__box" style="border-radius:var(--ds-radius-round)"></div><div class="docs-swatch__name">round</div><div class="docs-swatch__value" data-var="--ds-radius-round"></div></div></div>
 <h2 id="f-shadow">Shadows</h2>
 <div class="docs-radii"><div class="docs-radius"><div class="docs-radius__box" style="background:var(--ds-surface);box-shadow:var(--ds-shadow-card);border-radius:var(--ds-radius-card)"></div><div class="docs-swatch__name">card</div></div><div class="docs-radius"><div class="docs-radius__box" style="background:var(--ds-surface);box-shadow:var(--ds-shadow-raised);border-radius:var(--ds-radius-card)"></div><div class="docs-swatch__name">raised</div></div><div class="docs-radius"><div class="docs-radius__box" style="background:var(--ds-surface);box-shadow:var(--ds-shadow-floating);border-radius:var(--ds-radius-card)"></div><div class="docs-swatch__name">floating</div></div></div>
 <h2 id="f-size">Sizes</h2>
 <table class="docs-table"><thead><tr><th>Token</th><th>px</th></tr></thead><tbody><tr><td><code>iconButton</code></td><td>42</td></tr><tr><td><code>control</code></td><td>48</td></tr><tr><td><code>search</code></td><td>46</td></tr><tr><td><code>tabBase</code></td><td>64</td></tr><tr><td><code>row</code></td><td>64</td></tr><tr><td><code>appHeader</code></td><td>64</td></tr><tr><td><code>secondaryHeader</code></td><td>60</td></tr><tr><td><code>sheetHeader</code></td><td>58</td></tr></tbody></table>
+<h2 id="f-examples">Examples from the reference app</h2>
+<p class="docs-muted">Hand-made palettes from IOMoney, kept as examples of how far a palette can go (decorative moods, seasonal themes, a serif display face). They are not defaults and not choices for a new app: make your own from your brand color.</p>
+<div class="docs-examples"><button class="ds-chip" data-example="jungle"><span class="ds-chip__label">Jungle</span></button><button class="ds-chip" data-example="desert"><span class="ds-chip__label">Desert</span></button><button class="ds-chip" data-example="christmas"><span class="ds-chip__label">Christmas</span></button><button class="ds-chip" data-example="lunar-new-year"><span class="ds-chip__label">Lunar New Year</span></button><button class="ds-chip" data-example="beach"><span class="ds-chip__label">Beach</span></button><button class="ds-chip" data-example="noir-gold"><span class="ds-chip__label">Noir &amp; Gold</span></button><button class="ds-chip" data-example="cosmos"><span class="ds-chip__label">Cosmos</span></button><button class="ds-chip ds-chip--suggestion" data-example=""><span class="ds-chip__label">Back to brand color</span></button></div>
 </section>
 <section class="docs-page" data-page="icons" data-title="Icons">
 <div class="docs-eyebrow">Foundations</div><h1>Icons</h1>
@@ -514,12 +606,12 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>Free text: titles, names, notes.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>Choosing from a list: use Select.</li><li>Numbers that matter: use Number field.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Label: 12/16 bold <code>subtle</code>, 6 above the box</li><li>Box: min height 48, radius <code>lg</code>, 1px <code>border</code>, <code>surfaceSoft</code></li><li>Text: 15 medium, padding 0 x 14; placeholder <code>placeholder</code></li><li>Hint: 12/17 <code>muted</code>, 4 below; error replaces it in <code>dangerText</code></li></ul>
+<h3>Anatomy</h3><ul><li>Label: 12/16 bold <code>subtle</code>, <code>space.label</code> (6) above the box</li><li>Box: min height 48, radius <code>lg</code>, 1px <code>border</code>, <code>surfaceSoft</code></li><li>Text: 15 medium, padding 0 x <code>space.inset</code> (14); placeholder <code>placeholder</code></li><li>Hint: 12/17 <code>muted</code>, 4 below; error replaces it in <code>dangerText</code></li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>single line</b></td><td>Default.</td></tr><tr><td><b>multiline</b></td><td>Min height 112, top padding 12, text starts at the top.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>default</b></td><td>48 min height (grows with large text)</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td><code>surfaceSoft</code> box, <code>border</code> line.</td></tr><tr><td><b>pressed</b></td><td>Not applicable.</td></tr><tr><td><b>focus</b></td><td>Border <code>accent</code>, background mixed 6% accent (12% dark), 3px ring outside at 24% (42% dark), label turns <code>accent</code>.</td></tr><tr><td><b>disabled</b></td><td>Opacity 0.45.</td></tr><tr><td><b>loading</b></td><td>Not applicable.</td></tr><tr><td><b>error</b></td><td>Same as focus in <code>danger</code>; label and message in <code>dangerText</code>. Error wins over focus.</td></tr><tr><td><b>selected</b></td><td>Not applicable.</td></tr></tbody></table>
 <h3>API</h3><table class="docs-table"><thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Notes</th></tr></thead><tbody><tr><td><code>label</code></td><td><code>string</code></td><td>—</td><td>Always visible above the box</td></tr><tr><td><code>value</code></td><td><code>string</code></td><td>—</td><td></td></tr><tr><td><code>onChange</code></td><td><code>(text: string) =&gt; void</code></td><td>—</td><td></td></tr><tr><td><code>placeholder</code></td><td><code>string</code></td><td>—</td><td>An example, never the label</td></tr><tr><td><code>hint</code></td><td><code>string</code></td><td>—</td><td></td></tr><tr><td><code>error</code></td><td><code>string</code></td><td>—</td><td>Replaces the hint</td></tr><tr><td><code>multiline</code></td><td><code>boolean</code></td><td>false</td><td></td></tr><tr><td><code>keyboard</code></td><td><code>'default' | 'numeric' | 'email' | 'phone'</code></td><td>'default'</td><td></td></tr><tr><td><code>secure</code></td><td><code>boolean</code></td><td>false</td><td>Password entry</td></tr></tbody></table>
-<h3>Tokens</h3><div class="docs-tokens"><code>surfaceSoft</code> <code>border</code> <code>text</code> <code>subtle</code> <code>muted</code> <code>placeholder</code> <code>accent</code> <code>danger</code> <code>dangerText</code> <code>radius.lg</code> <code>size.control</code> <code>space.xs</code> <code>focus ring</code></div>
+<h3>Tokens</h3><div class="docs-tokens"><code>surfaceSoft</code> <code>border</code> <code>text</code> <code>subtle</code> <code>muted</code> <code>placeholder</code> <code>accent</code> <code>danger</code> <code>dangerText</code> <code>radius.lg</code> <code>size.control</code> <code>space.label</code> <code>space.inset</code> <code>space.xs</code> <code>focus ring</code></div>
 <h3>Accessibility</h3><ul><li><code>&lt;label for&gt;</code> tied to the input; hint and error via <code>aria-describedby</code>; set <code>aria-invalid</code> on error.</li><li>Height 48 meets the touch target.</li></ul>
 <div class="docs-two">
   <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Do</div><div class="ds-callout__text">Keep 12 between one field's box (or hint) and the next label.</div><div class="ds-callout__text">Use placeholders as examples ("What needs doing?").</div></div></div>
@@ -614,7 +706,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>One choice from 5+ options, or options with long labels or icons.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>2-4 short options: use Segmented control.</li><li>Several choices at once: use Chips.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Label above (6)</li><li>Button: field box, padding 0 x 14, optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 <code>muted</code></li><li>Dropdown: scrim <code>overlay</code>, card radius <code>xl</code>, max 72% height, <code>shadow.floating</code></li><li>Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider</li><li>Option: min height 50, padding 0 x 16, label 15 medium; selected = <code>selection</code> background, <code>accent</code> bold label, check 20</li></ul>
+<h3>Anatomy</h3><ul><li>Label above (<code>space.label</code>, 6)</li><li>Button: field box, padding 0 x <code>space.inset</code> (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 <code>muted</code></li><li>Dropdown: scrim <code>overlay</code>, card radius <code>xl</code>, max 72% height, <code>shadow.floating</code></li><li>Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider</li><li>Option: min height 50, padding 0 x 16, label 15 medium; selected = <code>selection</code> background, <code>accent</code> bold label, check 20</li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>plain</b></td><td>Value only.</td></tr><tr><td><b>with leading</b></td><td>Icon tile or avatar in front of the value.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>default</b></td><td>48 button, 50 options</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td>Field box with value.</td></tr><tr><td><b>pressed</b></td><td>Box darkens slightly (4% text mix).</td></tr><tr><td><b>focus</b></td><td>As Text field while the dropdown is open.</td></tr><tr><td><b>disabled</b></td><td>Opacity 0.45.</td></tr><tr><td><b>loading</b></td><td>Chevron replaced by a 16 spinner while options load.</td></tr><tr><td><b>error</b></td><td>As Text field.</td></tr><tr><td><b>selected</b></td><td>Option row: <code>selection</code> background, <code>accent</code> bold, check icon.</td></tr></tbody></table>
@@ -663,7 +755,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>Picking one date (due date, start date).</li></ul></div>
   <div><h3>When not to use</h3><ul><li>Ranges with presets: use a Filter button that opens a sheet.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Label above (6)</li><li>Button: field box, value 15 semiBold in the user's date format, calendar icon 18 <code>muted</code></li></ul>
+<h3>Anatomy</h3><ul><li>Label above (<code>space.label</code>, 6)</li><li>Button: field box, value 15 semiBold in the user's date format, calendar icon 18 <code>muted</code></li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>date</b></td><td>Default.</td></tr><tr><td><b>time / datetime</b></td><td>Same box, clock or calendar icon.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>default</b></td><td>48</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td>Field box with the date.</td></tr><tr><td><b>pressed</b></td><td>As Select.</td></tr><tr><td><b>focus</b></td><td>As Text field while the picker is open.</td></tr><tr><td><b>disabled</b></td><td>Opacity 0.45.</td></tr><tr><td><b>loading</b></td><td>Not applicable.</td></tr><tr><td><b>error</b></td><td>As Text field (e.g. end before start).</td></tr><tr><td><b>selected</b></td><td>Not applicable.</td></tr></tbody></table>
@@ -823,12 +915,12 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>Switching between a few views or modes (Day / Week / Month).</li><li>A required single choice with short labels.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>More than 4 options or long labels: use Select or Chips.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Title (optional): field label, 6 above</li><li>Track: <code>segmentTrack</code>, round, padding 4, gap 4</li><li>Segment: equal width, min height 38, round, padding 4 x 8, 13 bold <code>subtle</code>, up to 2 lines</li><li>Active segment: <code>segmentActive</code>, <code>onSegmentActive</code> text, <code>shadow.card</code></li></ul>
+<h3>Anatomy</h3><ul><li>Title (optional): field label, <code>space.label</code> (6) above</li><li>Track: <code>segmentTrack</code>, round, padding 4, gap 4</li><li>Segment: equal width, min height 38, round, padding 4 x 8, 13 bold <code>subtle</code>, up to 2 lines</li><li>Active segment: <code>segmentActive</code>, <code>onSegmentActive</code> text, <code>shadow.card</code></li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>default</b></td><td></td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>default</b></td><td>38 segments</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td>Inactive segments transparent.</td></tr><tr><td><b>pressed</b></td><td>Opacity 0.82.</td></tr><tr><td><b>focus</b></td><td>Web: accent ring on the segment.</td></tr><tr><td><b>disabled</b></td><td>Opacity 0.45 (whole control or one segment).</td></tr><tr><td><b>loading</b></td><td>Not applicable.</td></tr><tr><td><b>error</b></td><td>Not applicable.</td></tr><tr><td><b>selected</b></td><td><code>segmentActive</code> fill and shadow.</td></tr></tbody></table>
 <h3>API</h3><table class="docs-table"><thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Notes</th></tr></thead><tbody><tr><td><code>title</code></td><td><code>string</code></td><td>—</td><td></td></tr><tr><td><code>options</code></td><td><code>T[]</code></td><td>—</td><td></td></tr><tr><td><code>value</code></td><td><code>T</code></td><td>—</td><td></td></tr><tr><td><code>onChange</code></td><td><code>(value: T) =&gt; void</code></td><td>—</td><td></td></tr><tr><td><code>getLabel</code></td><td><code>(value: T) =&gt; string</code></td><td>String</td><td></td></tr></tbody></table>
-<h3>Tokens</h3><div class="docs-tokens"><code>segmentTrack</code> <code>segmentActive</code> <code>onSegmentActive</code> <code>subtle</code> <code>shadow.card</code> <code>radius.round</code></div>
+<h3>Tokens</h3><div class="docs-tokens"><code>segmentTrack</code> <code>segmentActive</code> <code>onSegmentActive</code> <code>subtle</code> <code>shadow.card</code> <code>radius.round</code> <code>space.label</code></div>
 <h3>Accessibility</h3><ul><li>Role <code>radiogroup</code> with <code>radio</code> segments (<code>aria-checked</code>), or <code>tablist</code>/<code>tab</code> when it switches views; arrow keys move between segments.</li></ul>
 <div class="docs-two">
   <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Do</div><div class="ds-callout__text">Keep labels to one or two words.</div></div></div>
@@ -866,12 +958,12 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>Many short options (tags, filters).</li><li>Recent or suggested values under a field.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>2-4 exclusive options: use Segmented control.</li><li>Read-only status: use Pill (tag).</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Group: wrap, gap 8</li><li>Choice chip: min height 36, round, padding 0 x 14, 1px <code>border</code>, <code>surface</code>, 13 bold <code>subtle</code>, one line with ellipsis</li><li>Suggestion chip: min height 34, padding 0 x 12, <code>accentSoft</code>, 13 bold <code>accent</code>, optional icon 14 (gap 6)</li></ul>
+<h3>Anatomy</h3><ul><li>Group: wrap, gap 8</li><li>Choice chip: min height 36, round, padding 0 x <code>space.inset</code> (14), 1px <code>border</code>, <code>surface</code>, 13 bold <code>subtle</code>, one line with ellipsis</li><li>Suggestion chip: min height 34, padding 0 x 12, <code>accentSoft</code>, 13 bold <code>accent</code>, optional icon 14 (gap <code>space.label</code>, 6)</li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>choice</b></td><td>Outlined; active = <code>segmentActive</code> fill and border, <code>onSegmentActive</code> text.</td></tr><tr><td><b>suggestion</b></td><td>Soft accent; tapping fills the related field.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>default</b></td><td>36 (choice), 34 (suggestion); max width 100%</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td>As the variant.</td></tr><tr><td><b>pressed</b></td><td>Opacity 0.75.</td></tr><tr><td><b>focus</b></td><td>Web: accent ring.</td></tr><tr><td><b>disabled</b></td><td>Opacity 0.45.</td></tr><tr><td><b>loading</b></td><td>Not applicable.</td></tr><tr><td><b>error</b></td><td>Not applicable.</td></tr><tr><td><b>selected</b></td><td>Choice chip filled with <code>segmentActive</code>.</td></tr></tbody></table>
 <h3>API</h3><table class="docs-table"><thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Notes</th></tr></thead><tbody><tr><td><code>options</code></td><td><code>T[]</code></td><td>—</td><td></td></tr><tr><td><code>value</code></td><td><code>T | T[]</code></td><td>—</td><td>One or many</td></tr><tr><td><code>onChange</code></td><td><code>(value) =&gt; void</code></td><td>—</td><td></td></tr><tr><td><code>multiple</code></td><td><code>boolean</code></td><td>false</td><td></td></tr><tr><td><code>icon</code></td><td><code>IconName</code></td><td>—</td><td>Suggestion chips</td></tr><tr><td><code>onPick</code></td><td><code>(value) =&gt; void</code></td><td>—</td><td>Suggestion chips</td></tr></tbody></table>
-<h3>Tokens</h3><div class="docs-tokens"><code>border</code> <code>surface</code> <code>subtle</code> <code>segmentActive</code> <code>onSegmentActive</code> <code>accentSoft</code> <code>accent</code> <code>radius.round</code></div>
+<h3>Tokens</h3><div class="docs-tokens"><code>border</code> <code>surface</code> <code>subtle</code> <code>segmentActive</code> <code>onSegmentActive</code> <code>accentSoft</code> <code>accent</code> <code>radius.round</code> <code>space.inset</code> <code>space.label</code> <code>space.sm</code></div>
 <h3>Accessibility</h3><ul><li>Choice chips: <code>aria-pressed</code> (many) or radio semantics (one). Group gets a label.</li></ul>
 <div class="docs-two">
   <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Do</div><div class="ds-callout__text">Truncate long labels inside the chip; the icon never shrinks.</div></div></div>
@@ -1079,7 +1171,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>A few key figures side by side under the feature card or inside a card.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>Long text or lists inside a tile.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Tile: min height 104, <code>flexBasis 45%</code>, gap 12, radius <code>card</code>, 1px <code>border</code>, <code>surface</code>, padding 14, <code>shadow.card</code></li><li>Tile header: 34 round tinted icon (18) + label 12 bold <code>muted</code> (2 lines)</li><li>Tile figure: 18, tone color, one line (shrinks to 14, then compact)</li><li>Stat tile: min height 72, <code>flexBasis 30%</code>, gap 8, radius <code>lg</code>, <code>surfaceSoft</code>, padding 12; figure 20 over UPPERCASE caption</li></ul>
+<h3>Anatomy</h3><ul><li>Tile: min height 104, <code>flexBasis 45%</code>, gap 12, radius <code>card</code>, 1px <code>border</code>, <code>surface</code>, padding <code>space.inset</code> (14), <code>shadow.card</code></li><li>Tile header: 34 round tinted icon (18) + label 12 bold <code>muted</code> (2 lines)</li><li>Tile figure: 18, tone color, one line (shrinks to 14, then compact)</li><li>Stat tile: min height 72, <code>flexBasis 30%</code>, gap 8, radius <code>lg</code>, <code>surfaceSoft</code>, padding 12; figure 20 over UPPERCASE caption</li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>tile</b></td><td>With icon and tone.</td></tr><tr><td><b>stat tile</b></td><td>Compact, inside cards.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>tile</b></td><td>2 per row</td></tr><tr><td><b>stat</b></td><td>3 per row, wraps</td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td>Static.</td></tr><tr><td><b>pressed</b></td><td>Tappable tiles: opacity 0.85.</td></tr><tr><td><b>focus</b></td><td>Web: accent ring.</td></tr><tr><td><b>disabled</b></td><td>Not applicable.</td></tr><tr><td><b>loading</b></td><td>Figure shows "—" until loaded (house default).</td></tr><tr><td><b>error</b></td><td>Not applicable.</td></tr><tr><td><b>selected</b></td><td>1px <code>accent</code> border (house default).</td></tr></tbody></table>
@@ -1983,7 +2075,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 <section class="docs-page" data-page="c-form" data-title="Form">
 <div class="docs-eyebrow">Layout</div>
 <h1>Form</h1>
-<p class="docs-lead">The fixed rhythm for every form: fields grouped in cards, label 6 above control, 12 between fields, 16 between cards, sticky Cancel + action.</p>
+<p class="docs-lead">The fixed rhythm for every form: fields grouped in cards, label <code>space.label</code> (6) above control, <code>space.md</code> (12) between fields, 16 between cards, sticky Cancel + action.</p>
 <div class="docs-demo"><div class="docs-demo__inner"><div class="ds-form" style="max-width:360px">
   <section class="ds-card">
     <div class="ds-field"><label class="ds-field__label" for="fm-1">Title</label><input class="ds-input" id="fm-1" value="Book the dentist"><div class="ds-field__hint">Keep it short; add details below.</div></div>
@@ -2008,7 +2100,7 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   <div><h3>When to use</h3><ul><li>Any create, edit or settings form.</li></ul></div>
   <div><h3>When not to use</h3><ul><li>Free layouts with ad-hoc spacing.</li></ul></div>
 </div>
-<h3>Anatomy</h3><ul><li>Cards by topic, 16 apart; each: padding 16, gap 12</li><li>Field: label → 6 → control → (4 → hint)</li><li>Group heading: field label 8 above its first field; fields under it 12 apart</li><li>Two short fields may share a row (equal width, gap 12)</li><li>Checkbox rows and suggestion chips count as fields in the 12 rhythm</li><li>Footer: Cancel (secondary) + action (primary), equal width, gap 12</li></ul>
+<h3>Anatomy</h3><ul><li>Cards by topic, 16 apart; each: padding 16, gap 12</li><li>Field: label → <code>space.label</code> 6 → control → (<code>space.xs</code> 4 → hint)</li><li>Group heading: field label 8 above its first field; fields under it 12 apart</li><li>Two short fields may share a row (equal width, gap 12)</li><li>Checkbox rows and suggestion chips count as fields in the 12 rhythm</li><li>Footer: Cancel (secondary) + action (primary), equal width, gap 12</li></ul>
 <h3>Variants</h3><table class="docs-table"><thead><tr><th>Variant</th><th>Description</th></tr></thead><tbody><tr><td><b>page modal form</b></td><td></td></tr><tr><td><b>sheet form</b></td><td>1-3 fields, body gap 16.</td></tr></tbody></table>
 <h3>Sizes</h3><table class="docs-table"><thead><tr><th>Size</th><th>Spec</th></tr></thead><tbody><tr><td><b>—</b></td><td></td></tr></tbody></table>
 <h3>States</h3><table class="docs-table"><thead><tr><th>State</th><th>Look and behaviour</th></tr></thead><tbody><tr><td><b>default</b></td><td></td></tr><tr><td><b>pressed</b></td><td>Not applicable.</td></tr><tr><td><b>focus</b></td><td>One field focused at a time; the page scrolls it above the keyboard.</td></tr><tr><td><b>disabled</b></td><td>Save disabled until valid (or validate on Save).</td></tr><tr><td><b>loading</b></td><td>Save loading; fields read-only.</td></tr><tr><td><b>error</b></td><td>Each field shows its error; scroll to the first.</td></tr><tr><td><b>selected</b></td><td>Not applicable.</td></tr></tbody></table>
@@ -2048,6 +2140,334 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 </section>
 </main>
 <script>
+/*
+ * Palette recipe of the house design system: one brand color -> every color role, light and dark,
+ * plus contrast checks. Implements references/theme-and-art.md ("Making a palette from one brand
+ * color"); the mixing amounts below are the typical values of that recipe, measured from the
+ * reference implementation's eight hand-made palettes.
+ *
+ * Works in Node (require) and in the browser (window.HousePalette). docs/index.html inlines this
+ * file, so the docs and scripts/make-palette.js always produce the same palette.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.HousePalette = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  // ---------- color math ----------
+  function parse(hex) {
+    let h = String(hex).trim().replace(/^#/, "");
+    if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) throw new Error("Not a #RRGGBB color: " + hex);
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const toHex = (rgb) => "#" + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("").toUpperCase();
+  function toHsl(hex) {
+    const [r, g, b] = parse(hex).map((v) => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const l = (mx + mn) / 2;
+    let h = 0, s = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s * 100, l * 100];
+  }
+  function hsl(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return toHex([f(0) * 255, f(8) * 255, f(4) * 255]);
+  }
+  /** Solid color that looks like `top` laid over `base` at `amount` (0..1). */
+  function mix(top, base, amount) {
+    const a = parse(top), b = parse(base);
+    return toHex(b.map((v, i) => v + (a[i] - v) * amount));
+  }
+  function rgba(hex, alpha) {
+    const [r, g, b] = parse(hex);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  function luminance(hex) {
+    const c = parse(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrast(a, b) {
+    const x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  /** Moves lightness (step -1 darker / +1 lighter) until `fg` on `bg` reaches `min`. */
+  function tune(h, s, l, bg, min, step, fgFixed) {
+    let c = hsl(h, s, l);
+    for (let i = 0; i < 80; i += 1) {
+      const ratio = fgFixed ? contrast(fgFixed, c) : contrast(c, bg);
+      if (ratio >= min) return c;
+      l += step;
+      if (l <= 3 || l >= 97) break;
+      c = hsl(h, s, l);
+    }
+    return c;
+  }
+
+  const isRed = (h, s) => s >= 35 && (h >= 340 || h <= 12);
+  const isWarm = (h) => h <= 70 || h >= 330;
+
+  // ---------- the recipe ----------
+  function make(brand, opts) {
+    opts = opts || {};
+    const [bh, bs, bl] = toHsl(brand);
+    const notes = [];
+    let H = bh, S = clamp(bs, 30, 90);
+    let brandAsHighlight = null;
+    if (bs < 12) {
+      S = Math.max(bs, 8);
+      notes.push("Brand color is almost grey: a neutral palette; status colors keep their own hues.");
+    }
+    if (isRed(bh, bs)) {
+      // A red action color would compete with negative / danger: move the action to gold and keep
+      // the brand red as the highlight (attention marks), as the Lunar New Year palette does.
+      brandAsHighlight = brand;
+      H = 38; S = 88;
+      notes.push("Brand color is red: the action color moves to gold so it never competes with red negatives; the brand red becomes the highlight.");
+    }
+
+    // ---- light ----
+    const L = {};
+    const onAccent = hsl(H, 60, 98);
+    // Keep the brand color itself when text on it already reads; otherwise darken it until it does.
+    L.accent = !brandAsHighlight && contrast(onAccent, brand) >= 4.5 ? toHex(parse(brand)) : tune(H, S, brandAsHighlight ? 45 : bl, null, 4.5, -1, onAccent);
+    const accL = toHsl(L.accent)[2];
+    L.accentStrong = hsl(H, S, accL - 8);
+    L.onAccent = onAccent;
+    L.surfaceRaised = "#FFFFFF";
+    L.surface = mix(L.accent, "#FFFFFF", 0.012);
+    L.background = mix(L.accent, "#FFFFFF", 0.05);
+    L.accentSoft = mix(L.accent, L.surface, 0.15);
+    L.surfaceSoft = mix(L.accent, L.surface, 0.08);
+    L.text = tune(H, Math.min(S, 45), 13, L.surface, 12, -1);
+    L.surfaceSunken = mix(L.text, L.surfaceSoft, 0.035);
+    L.control = mix(L.text, L.surfaceSoft, 0.05);
+    L.controlStrong = mix(L.text, L.surface, 0.18);
+    L.border = mix(L.text, L.surface, 0.14);
+    L.borderStrong = mix(L.text, L.surface, 0.25);
+    L.divider = mix(L.text, L.surface, 0.08);
+    L.subtle = mix(L.text, L.surface, 0.84);
+    L.muted = mix(L.text, L.surface, 0.65);
+    for (let a = 0.66; contrast(L.muted, L.surface) < 4.5 && a <= 0.9; a += 0.02) L.muted = mix(L.text, L.surface, a);
+    L.placeholder = mix(L.text, L.surface, 0.41);
+    const hiHue = brandAsHighlight ? toHsl(brandAsHighlight)[0] : isWarm(H) ? 205 : 14;
+    L.highlight = brandAsHighlight ? tune(hiHue, 80, toHsl(brandAsHighlight)[2], null, 4.5, -1, "#FFFFFF") : tune(hiHue, 85, 50, null, 3.5, -1, "#FFFFFF");
+    L.highlightSoft = mix(L.highlight, L.surface, 0.14);
+    L.onHighlight = "#FFFFFF";
+    const status = { positive: [152, 72, 34], negative: [350, 72, 46], warning: [33, 92, 38], info: [196, 85, 36], tertiary: [272, 48, 50] };
+    for (const [k, [h, s, l]] of Object.entries(status)) {
+      L[k] = tune(h, s, l, L.surface, 4.6, -1);
+      L[k + "Soft"] = mix(L[k], L.surface, 0.13);
+    }
+    L.neutral = L.subtle;
+    L.neutralSoft = L.control;
+    L.danger = L.negative;
+    L.dangerSoft = L.negativeSoft;
+    L.dangerText = hsl(toHsl(L.negative)[0], toHsl(L.negative)[1], toHsl(L.negative)[2] - 12);
+    L.onSignal = "#FFFFFF";
+    L.selection = L.accentSoft;
+    L.segmentTrack = L.control;
+    L.segmentActive = L.accent;
+    L.onSegmentActive = L.onAccent;
+    L.onHero = hsl(H, 60, 97);
+    L.heroStart = tune(H, S, accL - 3, null, 4.5, -1, L.onHero);
+    L.heroEnd = tune(H + 6, S, accL + 7, null, 4.5, -1, L.onHero);
+    L.onHeroMuted = rgba(L.onHero, 0.74);
+    L.heroChip = rgba(L.onHero, 0.14);
+    L.onHeroPositive = "#9EF5B8";
+    L.onHeroNegative = "#FFB3B3";
+    L.tabBar = rgba(L.surface, 0.97);
+    L.tabBarBorder = mix(L.text, L.surface, 0.12);
+    L.tabActive = L.accent;
+    L.tabActiveBackground = L.accentSoft;
+    L.tabInactive = mix(L.text, L.surface, 0.58);
+    const darkTint = hsl(H, 40, 10);
+    L.overlay = rgba(darkTint, 0.38);
+    L.confirmOverlay = rgba(darkTint, 0.46);
+    L.floatingSurface = rgba(L.surface, 0.97);
+    L.floatingBorder = rgba(mix(L.text, L.surface, 0.3), 0.5);
+    L.fadeStart = rgba(L.surface, 0);
+    L.fadeEnd = L.surface;
+    L.badgeRing = L.surface;
+    L.shadow = hsl(H, 40, 14);
+    L.frosted = rgba(L.surface, 0.55);
+    L.heroFrosted = rgba(L.onHero, 0.16);
+    L.blurBackdrop = rgba(darkTint, 0.22);
+
+    // ---- dark ----
+    const D = {};
+    const DS = clamp(S, 45, 72);
+    D.background = hsl(H, Math.min(S, 45), 6);
+    D.surface = hsl(H, Math.min(S, 35), 10);
+    D.surfaceRaised = hsl(H, Math.min(S, 35), 12.5);
+    const onAccentD = hsl(H, 70, 8);
+    D.accent = tune(H, DS, 58, null, 6.5, +1, onAccentD);
+    const accD = toHsl(D.accent)[2];
+    D.accentStrong = hsl(H, DS, Math.min(accD + 10, 90));
+    D.onAccent = onAccentD;
+    D.accentSoft = mix(D.accent, D.surface, 0.15);
+    D.surfaceSoft = mix(D.accent, D.surface, 0.07);
+    D.text = hsl(H, 30, 94);
+    D.surfaceSunken = hsl(H, Math.min(S, 35), 8);
+    D.control = mix(D.accent, D.surface, 0.11);
+    D.controlStrong = mix(D.text, D.surface, 0.22);
+    D.border = mix(D.text, D.surface, 0.1);
+    D.borderStrong = mix(D.text, D.surface, 0.19);
+    D.divider = mix(D.text, D.surface, 0.06);
+    D.subtle = mix(D.text, D.surface, 0.84);
+    D.muted = mix(D.text, D.surface, 0.63);
+    for (let a = 0.64; contrast(D.muted, D.surface) < 6 && a <= 0.9; a += 0.02) D.muted = mix(D.text, D.surface, a);
+    D.placeholder = mix(D.text, D.surface, 0.4);
+    D.highlight = tune(toHsl(L.highlight)[0], 90, 64, D.surface, 6, +1);
+    D.highlightSoft = mix(D.highlight, D.surface, 0.16);
+    D.onHighlight = hsl(toHsl(L.highlight)[0], 60, 10);
+    const statusD = { positive: [150, 55, 60], negative: [350, 100, 74], warning: [43, 85, 62], info: [186, 60, 58], tertiary: [270, 70, 80] };
+    for (const [k, [h, s, l]] of Object.entries(statusD)) {
+      D[k] = tune(h, s, l, D.surface, 7, +1);
+      D[k + "Soft"] = mix(D[k], D.surface, 0.15);
+    }
+    D.neutral = D.subtle;
+    D.neutralSoft = D.control;
+    D.danger = D.negative;
+    D.dangerSoft = D.negativeSoft;
+    D.dangerText = hsl(toHsl(D.negative)[0], 100, 86);
+    D.onSignal = "#FFFFFF";
+    D.selection = D.accentSoft;
+    D.segmentTrack = D.surfaceSoft;
+    D.segmentActive = D.accent;
+    D.onSegmentActive = D.onAccent;
+    D.onHero = hsl(H, 60, 96);
+    D.heroStart = tune(H, DS * 0.7, 16, null, 7, -1, D.onHero);
+    D.heroEnd = tune(H + 6, DS * 0.7, 25, null, 6, -1, D.onHero);
+    D.onHeroMuted = rgba(D.onHero, 0.7);
+    D.heroChip = rgba(D.onHero, 0.1);
+    D.onHeroPositive = D.positive;
+    D.onHeroNegative = "#FF8F8F";
+    D.tabBar = rgba(D.surface, 0.97);
+    D.tabBarBorder = mix(D.text, D.surface, 0.14);
+    D.tabActive = D.accent;
+    D.tabActiveBackground = D.accentSoft;
+    D.tabInactive = mix(D.text, D.surface, 0.5);
+    const darkBase = hsl(H, 50, 3);
+    D.overlay = rgba(darkBase, 0.66);
+    D.confirmOverlay = rgba(darkBase, 0.72);
+    D.floatingSurface = rgba(D.surfaceRaised, 0.97);
+    D.floatingBorder = rgba(mix(D.text, D.surface, 0.3), 0.5);
+    D.fadeStart = rgba(D.surface, 0);
+    D.fadeEnd = D.surface;
+    D.badgeRing = D.surface;
+    D.shadow = "#000000";
+    D.frosted = rgba(D.surface, 0.55);
+    D.heroFrosted = rgba(D.onHero, 0.1);
+    D.blurBackdrop = rgba(darkBase, 0.4);
+
+    // ---- label palette: accent first, then fixed hues spread around the wheel ----
+    // Fixed hues around the wheel; the ones too close to the accent hue are skipped so labels stay distinct.
+    const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+    const labelHues = [[350, 70], [33, 90], [272, 48], [196, 85], [hiHue, 80], [95, 50], [320, 48], [212, 62], [44, 70], [165, 60], [240, 55], [10, 75]]
+      .filter(([h]) => hueGap(h, H) >= 25)
+      .slice(0, 9);
+    const labelLight = [L.accent, ...labelHues.map(([h, s]) => tune(h, s, 44, L.surface, 4.5, -1))];
+    const labelDark = [D.accent, ...labelHues.map(([h, s]) => tune(h, s, 66, D.surface, 6, +1))];
+
+    const palette = {
+      brand: toHex(parse(brand)),
+      light: { colors: order(L), labelPalette: labelLight, decor: { backdropOpacity: 0.7, heroOpacity: 0.22 } },
+      dark: { colors: order(D), labelPalette: labelDark, decor: { backdropOpacity: 0.8, heroOpacity: 0.24 } },
+      notes
+    };
+    palette.checks = check(palette);
+    return palette;
+  }
+
+  const ROLE_ORDER = "background surface surfaceRaised surfaceSoft surfaceSunken control controlStrong border borderStrong divider text muted subtle placeholder accent accentStrong accentSoft onAccent highlight highlightSoft onHighlight positive positiveSoft negative negativeSoft neutral neutralSoft warning warningSoft tertiary tertiarySoft danger dangerSoft dangerText info infoSoft onSignal selection segmentTrack segmentActive onSegmentActive heroStart heroEnd onHero onHeroMuted heroChip onHeroPositive onHeroNegative tabBar tabBarBorder tabActive tabActiveBackground tabInactive overlay confirmOverlay floatingSurface floatingBorder fadeStart fadeEnd badgeRing shadow frosted heroFrosted blurBackdrop".split(" ");
+  function order(c) {
+    const out = {};
+    for (const k of ROLE_ORDER) out[k] = c[k];
+    return out;
+  }
+
+  /** The thresholds from theme-and-art.md ("Checks"). */
+  function check(p) {
+    const rows = [];
+    const add = (scheme, name, fg, bg, min) => {
+      const ratio = contrast(fg, bg);
+      rows.push({ scheme, name, fg, bg, ratio: Math.round(ratio * 100) / 100, min, pass: ratio >= min });
+    };
+    for (const scheme of ["light", "dark"]) {
+      const c = p[scheme].colors;
+      add(scheme, "text on surface", c.text, c.surface, 12);
+      add(scheme, "text on background", c.text, c.background, 12);
+      add(scheme, "muted on surface", c.muted, c.surface, 4.5);
+      add(scheme, "onAccent on accent", c.onAccent, c.accent, 4.5);
+      add(scheme, "accent on surface", c.accent, c.surface, 3);
+      add(scheme, "accent on accentSoft", c.accent, c.accentSoft, 3.5);
+      for (const k of ["positive", "negative", "warning", "info", "tertiary"]) {
+        add(scheme, `${k} on surface`, c[k], c.surface, 4.5);
+        add(scheme, `${k} on ${k}Soft`, c[k], c[k + "Soft"], 3.5);
+      }
+      add(scheme, "dangerText on dangerSoft", c.dangerText, c.dangerSoft, 4.5);
+      add(scheme, "onHero on heroStart", c.onHero, c.heroStart, 4.5);
+      add(scheme, "onHero on heroEnd", c.onHero, c.heroEnd, 4.5);
+      add(scheme, "onHighlight on highlight", c.onHighlight, c.highlight, 3);
+      add(scheme, "tabActive on tabActiveBackground", c.tabActive, c.tabActiveBackground, 3.5);
+    }
+    return rows;
+  }
+
+  // ---------- output ----------
+  const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  const SHADOWS = { card: [4, 16, 0.07], raised: [8, 24, 0.1], floating: [14, 36, 0.16] };
+  /** CSS custom properties for one scheme, without selector. */
+  function vars(p, scheme) {
+    const s = p[scheme];
+    const dark = scheme === "dark";
+    const out = {};
+    for (const [k, v] of Object.entries(s.colors)) out[`--ds-${kebab(k)}`] = v;
+    s.labelPalette.forEach((v, i) => { out[`--ds-label-${i + 1}`] = v; });
+    out["--ds-decor-backdrop-opacity"] = String(s.decor.backdropOpacity);
+    out["--ds-decor-hero-opacity"] = String(s.decor.heroOpacity);
+    for (const [k, [y, blur, o]] of Object.entries(SHADOWS)) out[`--ds-shadow-${k}`] = `0 ${y}px ${blur}px ${rgba(s.colors.shadow, +(dark ? Math.min(1, o * 1.6) : o).toFixed(3))}`;
+    out["--ds-hero-gradient"] = `linear-gradient(to bottom right, ${s.colors.heroStart}, ${s.colors.heroEnd})`;
+    out["--ds-tint"] = dark ? "20%" : "12%";
+    out["--ds-focus-ring-alpha"] = dark ? "42%" : "24%";
+    out["--ds-focus-fill"] = dark ? "12%" : "6%";
+    out["color-scheme"] = scheme;
+    return out;
+  }
+  function block(selector, v, indent) {
+    const pad = indent || "";
+    return `${pad}${selector} {\n${Object.entries(v).map(([k, x]) => `${pad}  ${k}: ${x};`).join("\n")}\n${pad}}`;
+  }
+  /** A CSS block for tokens.css: [data-palette="name"], light by default, dark by OS or data-scheme. */
+  function toCss(p, name) {
+    const sel = `[data-palette="${name}"]`;
+    return [
+      `/* ${name}: generated by make-palette from brand ${p.brand}. */`,
+      block(`${sel}, ${sel}[data-scheme="light"]`, vars(p, "light")),
+      `@media (prefers-color-scheme: dark) {\n${block(`${sel}:not([data-scheme="light"])`, vars(p, "dark"), "  ")}\n}`,
+      block(`${sel}[data-scheme="dark"]`, vars(p, "dark"))
+    ].join("\n") + "\n";
+  }
+  function toJson(p, name) {
+    return { id: name, brand: p.brand, generatedBy: "scripts/make-palette.js", light: p.light, dark: p.dark, notes: p.notes, checks: p.checks };
+  }
+
+  return { make, check, contrast, mix, toCss, toJson, vars, toHsl, hsl };
+});
+
+</script>
+<script>
 (() => {
   const root = document.documentElement;
   const pages = [...document.querySelectorAll(".docs-page")];
@@ -2068,18 +2488,73 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
   }
   window.addEventListener("hashchange", show);
   const params = new URLSearchParams(location.search);
-  const palette = document.getElementById("palette");
-  function setPalette(id) { if (id && id !== "slate") root.dataset.palette = id; else delete root.dataset.palette; palette.value = id || "slate"; requestAnimationFrame(readValues); }
-  palette.addEventListener("change", () => setPalette(palette.value));
+  // ---- brand color: the whole palette is computed in the page (same recipe as make-palette.js) ----
+  const P = window.HousePalette;
+  const hexIn = document.getElementById("brand-hex"), colorIn = document.getElementById("brand-color");
+  let brand = "", generated = null, applied = [];
+  const darkMq = matchMedia("(prefers-color-scheme: dark)");
+  const effectiveScheme = () => root.dataset.scheme || (darkMq.matches ? "dark" : "light");
+  function clearVars() { applied.forEach((k) => root.style.removeProperty(k)); applied = []; }
+  function applyBrand() {
+    clearVars();
+    if (brand) {
+      generated = P.make(brand);
+      const v = P.vars(generated, effectiveScheme());
+      for (const [k, x] of Object.entries(v)) if (k.startsWith("--")) { root.style.setProperty(k, x); applied.push(k); }
+    } else generated = null;
+    renderChecks();
+    requestAnimationFrame(readValues);
+  }
+  function setBrand(hex) {
+    delete root.dataset.palette;
+    brand = /^#?[0-9a-f]{6}$/i.test(hex || "") ? (hex[0] === "#" ? hex : "#" + hex).toUpperCase() : "";
+    hexIn.value = brand || "Slate";
+    colorIn.value = brand || "#0F766E";
+    document.querySelectorAll("[data-brand]").forEach((b) => b.classList.toggle("is-selected", (b.dataset.brand || "") === brand));
+    applyBrand();
+  }
+  function renderChecks() {
+    const box = document.getElementById("checks"), pill = document.getElementById("check-pill"), sum = document.getElementById("check-summary"), notes = document.getElementById("brand-notes");
+    if (!generated) {
+      box.innerHTML = '<p class="docs-muted">Slate is the hand-tuned default palette. Pick or type a brand color to generate and check a palette.</p>';
+      pill.innerHTML = ""; sum.innerHTML = '<span class="ds-pill ds-pill--neutral">Default palette (Slate)</span>'; notes.textContent = ""; return;
+    }
+    const fails = generated.checks.filter((r) => !r.pass);
+    const tone = fails.length ? "negative" : "positive";
+    const label = (generated.checks.length - fails.length) + "/" + generated.checks.length + " contrast checks pass";
+    pill.innerHTML = '<span class="ds-pill ds-pill--' + tone + '">' + label + "</span>";
+    sum.innerHTML = '<span class="ds-pill ds-pill--' + tone + '">' + label + "</span>";
+    notes.textContent = generated.notes.join(" ");
+    box.innerHTML = '<table class="docs-table"><thead><tr><th>Scheme</th><th>Pair</th><th>Ratio</th><th>Min</th></tr></thead><tbody>' + generated.checks.map((r) =>
+      "<tr><td>" + r.scheme + '</td><td><span class="docs-chk" style="background:' + r.bg + ";color:" + r.fg + '">Aa</span>' + r.name + '</td><td><b style="color:var(--ds-' + (r.pass ? "positive" : "negative") + ')">' + r.ratio + "</b></td><td>" + r.min + "</td></tr>").join("") + "</tbody></table>";
+  }
+  hexIn.addEventListener("change", () => setBrand(hexIn.value.trim()));
+  colorIn.addEventListener("input", () => setBrand(colorIn.value));
+  document.querySelectorAll("[data-brand]").forEach((b) => b.addEventListener("click", () => setBrand(b.dataset.brand)));
+  document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.example;
+    if (!id) { setBrand(""); return; }
+    brand = ""; clearVars(); generated = null; root.dataset.palette = id; hexIn.value = b.textContent + " (example)";
+    document.querySelectorAll("[data-brand]").forEach((x) => x.classList.remove("is-selected"));
+    renderChecks(); document.getElementById("check-summary").innerHTML = '<span class="ds-pill ds-pill--warning">Reference-app example</span>';
+    requestAnimationFrame(readValues);
+  }));
+  document.getElementById("copy-css").addEventListener("click", (e) => {
+    const name = "brand";
+    const css = generated ? P.toCss(generated, name) : "/* Slate is the default in tokens.css; nothing to add. */";
+    if (navigator.clipboard) navigator.clipboard.writeText(css).catch(() => {});
+    const btn = e.currentTarget.querySelector(".ds-btn__label"); btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy CSS for this color"; }, 1200);
+  });
   const scheme = document.getElementById("scheme");
   function setScheme(s) {
     if (s) root.dataset.scheme = s; else delete root.dataset.scheme;
     scheme.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.scheme === (s || ""))));
-    requestAnimationFrame(readValues);
+    applyBrand();
   }
   scheme.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setScheme(b.dataset.scheme); });
-  setPalette(params.get("palette") || "slate");
+  darkMq.addEventListener("change", () => { if (!root.dataset.scheme) applyBrand(); });
   setScheme(params.has("scheme") ? params.get("scheme") : "light");
+  setBrand(params.get("brand") ? "#" + params.get("brand").replace("#", "") : "");
   document.querySelectorAll(".docs-code").forEach((box) => box.addEventListener("click", (e) => {
     const t = e.target.closest(".docs-code__tab"); if (!t) return;
     box.querySelectorAll(".docs-code__tab").forEach((x) => x.classList.toggle("is-on", x === t));

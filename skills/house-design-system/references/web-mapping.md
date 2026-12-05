@@ -11,9 +11,11 @@ in `../tokens.css`.
 <!-- noir-gold palette only: &family=Playfair+Display:wght@700 -->
 <link rel="stylesheet" href="tokens.css">
 
-<html>                                         <!-- default palette (slate), follows OS light/dark -->
-<html data-palette="jungle">                   <!-- a sample palette -->
-<html data-palette="beach" data-scheme="dark"> <!-- forced dark -->
+<link rel="stylesheet" href="palette-myapp.css">  <!-- from scripts/make-palette.js -->
+
+<html data-palette="myapp">                     <!-- your brand palette, follows OS light/dark -->
+<html data-palette="myapp" data-scheme="dark">  <!-- forced dark -->
+<html>                                          <!-- no brand yet: default Slate -->
 ```
 
 ```css
@@ -26,9 +28,9 @@ body {
 }
 ```
 
-Palette ids: `slate` (default, no attribute needed), `jungle`, `desert`, `christmas`,
-`lunar-new-year`, `beach`, `noir-gold`, `cosmos`. A palette you derive for a new brand goes in
-the same shape: one `[data-palette="brand"]` block per scheme.
+Your palette comes from `node scripts/make-palette.js <#hex> --name myapp`. `tokens.css` also
+carries the reference app's example palettes (`jungle`, `desert`, `christmas`, `lunar-new-year`,
+`beach`, `noir-gold`, `cosmos`) for comparison only; do not use them for a new app.
 
 ## Variable names
 
@@ -52,7 +54,7 @@ Derived values in CSS:
 
 | Rule | CSS |
 |---|---|
-| `space.xs + 2` | `calc(var(--ds-space-xs) + 2px)` |
+| `space.label` (6), `space.inset` (14) | `var(--ds-space-label)`, `var(--ds-space-inset)`: named in-between steps, never `calc()` |
 | Solid soft tint of a color | `color-mix(in srgb, var(--ds-positive) var(--ds-tint), var(--ds-surface))` |
 | Focus ring | `color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent)` |
 | Focused field fill | `color-mix(in srgb, var(--ds-accent) var(--ds-focus-fill), var(--ds-surface-soft))` |
@@ -109,13 +111,13 @@ The excerpt below shows how tokens map to a few of them.
 .ds-btn--danger    { background: var(--ds-danger); color: var(--ds-on-signal); }
 .ds-btn--ghost     { background: var(--ds-accent-soft); color: var(--ds-accent); }
 
-.ds-field { display: flex; flex-direction: column; gap: calc(var(--ds-space-xs) + 2px); }
+.ds-field { display: flex; flex-direction: column; gap: var(--ds-space-label); }
 .ds-field__label { font: 700 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-subtle); }
 .ds-input {
   min-height: var(--ds-size-control); box-sizing: border-box;
   border-radius: var(--ds-radius-lg); border: 1px solid var(--ds-border);
   background: var(--ds-surface-soft); color: var(--ds-text);
-  padding: 0 calc(var(--ds-space-md) + 2px);
+  padding: 0 var(--ds-space-inset);
   font: 500 var(--ds-text-body-large) var(--ds-font-sans);
 }
 .ds-input::placeholder { color: var(--ds-placeholder); }
