@@ -318,7 +318,7 @@ module.exports = [
     summary: "A 24px rounded square with a label row (min height 52), and a round selection mark for multi-select lists.",
     use: ["Independent on/off options in a form.", "Selecting several rows in a list (selection mark)."],
     avoid: ["Settings that apply immediately: use Switch.", "One choice from a few: use Segmented control."],
-    anatomy: ["Row: min height 52, gap 12", "Box: 24, radius 7, 2px `borderStrong`, `surface`", "Check: 16, stroke 2.6, `onAccent`", "Label 14 bold, optional hint 12/17 `muted`", "Selection mark: 22 circle, 2px `borderStrong`; selected = `accent` with a 13 check"],
+    anatomy: ["Row: min height 52, gap 12", "Box: 24, radius 7, 2px `borderStrong`, `surface`", "Check: 16, stroke 2.6, `onAccent`", "Label 14 bold, optional hint 12/17 `muted`", "Selection mark: 22 circle, 2px `borderStrong`; selected = `accent` with a 13 check; leading a list row it is top-aligned with the title"],
     variants: [["checkbox row", "Box + label + hint."], ["selection mark", "Round, leading a list row in selection mode."]],
     sizes: [["default", "24 box / 22 mark, 52 row"]],
     states: { default: "Empty box.", pressed: "Box opacity 0.82.", focus: "Web: accent ring around the box.", disabled: "Opacity 0.45.", loading: "Not applicable.", error: "Box border `danger` (e.g. a required agreement).", selected: "`accent` fill and border, check in `onAccent`." },
@@ -345,7 +345,7 @@ module.exports = [
     summary: "An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform.",
     use: ["Settings rows (Dark mode, Notifications)."],
     avoid: ["Form options saved with a Save button: use Checkbox."],
-    anatomy: ["Track: 44 x 26 round; off `controlStrong`, on `accent`", "Thumb: 20 circle `surfaceRaised` with a small shadow", "Placed at the end of a nav-style row; the row text explains the effect"],
+    anatomy: ["Track: 44 x 26 round; off `controlStrong`, on `accent`", "Thumb: 20 circle `surfaceRaised` with a small shadow", "Placed at the end of a nav-style row, centered vertically; the row text explains the effect"],
     variants: [["default", ""]],
     sizes: [["default", "44 x 26 on the web; native platforms keep their own switch size"]],
     states: { default: "Off: `controlStrong` track.", pressed: "Track opacity 0.82.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable (apply instantly; revert with a toast on failure).", error: "Not applicable.", selected: "On: `accent` track, thumb moved right." },
@@ -356,11 +356,11 @@ module.exports = [
     donts: ["Put a switch in a form that also has Save."],
     html: `<div class="ds-card ds-card--rows">
   <label class="ds-row ds-row--nav" style="padding-left:0;padding-right:0;background:transparent">
-    <span class="ds-row__body"><span class="ds-row__title">Frosted blur</span><span class="ds-row__meta"><span>Glass effect on bars and dialogs</span></span></span>
+    <span class="ds-row__body"><span class="ds-row__title">Frosted blur</span><span class="ds-row__subtitle">Glass effect on bars and dialogs</span></span>
     <span class="ds-switch"><input class="ds-switch__input" type="checkbox" role="switch" checked><span class="ds-switch__track"></span></span>
   </label>
   <label class="ds-row ds-row--nav" style="padding-left:0;padding-right:0;background:transparent">
-    <span class="ds-row__body"><span class="ds-row__title">Animations</span><span class="ds-row__meta"><span>Off: everything stays still</span></span></span>
+    <span class="ds-row__body"><span class="ds-row__title">Animations</span><span class="ds-row__subtitle">Off: everything stays still</span></span>
     <span class="ds-switch"><input class="ds-switch__input" type="checkbox" role="switch"><span class="ds-switch__track"></span></span>
   </label>
 </div>`,

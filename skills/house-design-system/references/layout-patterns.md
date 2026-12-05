@@ -103,6 +103,8 @@ ratings.
 - Labels wrap to a second line instead of shrinking: buttons and segments allow 2 lines; pill
   buttons get vertical padding that only shows once they wrap.
 - Titles in rows and section headers allow 2 lines; header titles 1 line with an ellipsis.
+- List rows top-align their leading icon or avatar with the title, so a wrapped title or
+  subtitle never pulls it away; only an end chevron or switch is centered vertically.
 - Chips: max width 100%, the label ends in "…" inside the padding, the icon never shrinks.
 - Only key figures shrink to fit (with a floor and a compact fallback).
 - Fixed artwork that is not text (cards drawn like physical objects, QR codes) may opt out of

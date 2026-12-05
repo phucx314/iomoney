@@ -18,6 +18,11 @@ const ROWS = `<div class="ds-card ds-card--list">
     <span class="ds-row__body"><span class="ds-row__title">Buy groceries</span><span class="ds-row__meta"><span>Errands</span><i class="ds-row__dot"></i><span>Yesterday</span></span></span>
     <span class="ds-row__trail"><span class="ds-pill ds-pill--negative">Overdue</span></span>
   </div>
+  <div class="ds-row ds-row--action" role="button" tabindex="0">
+    <span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-5)">${I("suitcase")}</span>
+    <span class="ds-row__body"><span class="ds-row__title">Plan the weekend trip</span><span class="ds-row__subtitle">Book the train, pack the tent and check the weather for Saturday morning</span></span>
+    <span class="ds-row__trail"><span class="ds-pill ds-pill--tertiary">Shared</span></span>
+  </div>
 </div>`;
 
 module.exports = [
@@ -122,21 +127,21 @@ module.exports = [
     summary: "The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron.",
     use: ["Lists of items inside a list card.", "Settings and navigation (nav row).", "Label/value details (detail row)."],
     avoid: ["Rows outside a card (they lose their dividers and surface)."],
-    anatomy: ["Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height", "Leading: Icon tile 42 (optional badge), Avatar, or Selection mark", "Title: 14/19 bold, up to 2 lines", "Meta: 12/16 medium `muted`, parts joined by a 3px `placeholder` dot, 3 above", "Tags (optional): Row tags, 4 above", "Trailing: figure 14 (never wraps), Pill, or chevron 18; small marker below (gap 3)", "Divider: 1px `divider` between rows"],
+    anatomy: ["Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height", "Leading: Icon tile 42 (optional badge), Avatar, or Selection mark, **top-aligned**: its top edge is level with the title's top edge, however many lines the title or subtitle take", "Title: 14/19 bold, up to 2 lines", "Meta: 12/16 medium `muted`, one line, parts joined by a 3px `placeholder` dot, 3 above; or a Subtitle (12/16 `muted`, 2 above) that may wrap to several lines", "Tags (optional): Row tags, 4 above", "Trailing: figure 14 (never wraps) or Pill, both on the title's first line; chevron 18 (or a switch) centered vertically; small marker below the figure (gap 3)", "Divider: 1px `divider` between rows"],
     variants: [["item row", "As above."], ["nav row", "Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron."], ["detail row", "Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider."]],
     sizes: [["item / nav", "content + 32 (74 with a 42 tile)"], ["detail", "46 min"]],
     states: { default: "`surface`.", pressed: "`surfaceSoft` background.", focus: "Web: accent ring inside the card.", disabled: "Opacity 0.45.", loading: "Not applicable (load the list, not rows).", error: "Not applicable (use a tag or status pill).", selected: "`selection` background; selection mark leads the row in selection mode." },
-    props: [["title", "string", "—", ""], ["meta", "string[]", "—", "Joined with a dot"], ["leading", "ReactNode", "—", "IconTile, Avatar or SelectionMark"], ["trailing", "ReactNode", "—", "Figure, Pill or chevron"], ["tags", "{ icon, label, color }[]", "—", ""], ["selected", "boolean", "false", ""], ["last", "boolean", "false", "No divider"], ["onPress / onLongPress", "() => void", "—", ""]],
+    props: [["title", "string", "—", ""], ["meta", "string[]", "—", "Joined with a dot, one line"], ["subtitle", "string", "—", "Free text under the title; may wrap"], ["leading", "ReactNode", "—", "IconTile, Avatar or SelectionMark"], ["trailing", "ReactNode", "—", "Figure, Pill or chevron"], ["tags", "{ icon, label, color }[]", "—", ""], ["selected", "boolean", "false", ""], ["last", "boolean", "false", "No divider"], ["onPress / onLongPress", "() => void", "—", ""]],
     tokens: ["surface", "surfaceSoft", "selection", "divider", "text", "muted", "placeholder", "size.row", "space.md", "space.lg"],
     a11y: ["The row is one button; its name is the title plus meta and trailing value.", "Long-press actions must also be reachable another way (a menu)."],
-    dos: ["Let the title wrap and keep the trailing figure whole.", "Keep the same 16 on top, bottom and both sides, whatever the content height."],
-    donts: ["Put two trailing figures in one row.", "Add a min-height that makes the top and bottom larger than the sides."],
+    dos: ["Let the title wrap and keep the trailing figure whole.", "Keep the same 16 on top, bottom and both sides, whatever the content height.", "Top-align the leading icon with the title; center only the chevron (or switch) at the end."],
+    donts: ["Put two trailing figures in one row.", "Add a min-height that makes the top and bottom larger than the sides.", "Center the leading icon vertically: with a two-line subtitle it drifts away from the title."],
     html: ROWS + `
 <div class="ds-card ds-card--list">
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-info)">${I("bell")}</span>
-    <span class="ds-row__body"><span class="ds-row__title">Notifications</span><span class="ds-row__meta"><span>Reminders and updates</span></span></span>${I("chevron-right")}</div>
+    <span class="ds-row__body"><span class="ds-row__title">Notifications</span><span class="ds-row__subtitle">Reminders, shared-list updates and a weekly summary every Sunday evening</span></span>${I("chevron-right")}</div>
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-tertiary)">${I("palette")}</span>
-    <span class="ds-row__body"><span class="ds-row__title">Appearance</span><span class="ds-row__meta"><span>Palette, dark mode</span></span></span>${I("chevron-right")}</div>
+    <span class="ds-row__body"><span class="ds-row__title">Appearance</span><span class="ds-row__subtitle">Brand color, dark mode</span></span>${I("chevron-right")}</div>
 </div>`,
     statesDemo: [["Default", `<div class="ds-card ds-card--list" style="width:100%"><div class="ds-row"><span class="ds-icon-tile">${I("note")}</span><span class="ds-row__body"><span class="ds-row__title">Row</span></span></div></div>`], ["Pressed", `<div class="ds-card ds-card--list" style="width:100%"><div class="ds-row is-pressed"><span class="ds-icon-tile">${I("note")}</span><span class="ds-row__body"><span class="ds-row__title">Row</span></span></div></div>`], ["Selected", `<div class="ds-card ds-card--list" style="width:100%"><div class="ds-row is-selected"><span class="ds-radio__mark is-selected"></span><span class="ds-icon-tile">${I("note")}</span><span class="ds-row__body"><span class="ds-row__title">Row</span></span></div></div>`], ["Disabled", `<div class="ds-card ds-card--list" style="width:100%"><div class="ds-row is-disabled"><span class="ds-icon-tile">${I("note")}</span><span class="ds-row__body"><span class="ds-row__title">Row</span></span></div></div>`]],
     rn: `<Card variant="list">
@@ -153,7 +158,7 @@ module.exports = [
     summary: "A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge.",
     use: ["Leading visual of list rows, select values and menus.", "A label's color identity (from the label palette)."],
     avoid: ["Decoration with no meaning."],
-    anatomy: ["Tile: 40 (42 in rows and forms), radius `md + 2` 14", "Background: color mixed 12% over `surface` (20% dark), solid", "Glyph: ~52% of the tile (min 18), the color itself", "Badge (optional): 18 circle, 2px `badgeRing`, bottom-right at -4, glyph 11 stroke 2.6 in `onSignal` on a status color"],
+    anatomy: ["Tile: 40 (42 in rows and forms), radius `md + 2` 14", "Background: color mixed 12% over `surface` (20% dark), solid", "Glyph: ~52% of the tile (min 18), the color itself", "Badge (optional): 18 circle, 2px `badgeRing`, bottom-right at -4, glyph 11 stroke 2.6 in `onSignal` on a status color", "In a row: top-aligned with the title, never centered on the row"],
     variants: [["square", "Default."], ["round", "Avatars, menu icons, tile icons."], ["small (28)", "Inside select values."]],
     sizes: [["28", "Select leading"], ["40 / 42", "Rows"], ["34 / 36 / 38", "Round icons in tiles, menus, callouts"]],
     states: { default: "Tinted.", pressed: "Not applicable (the row handles it).", focus: "Not applicable.", disabled: "Inherits row opacity.", loading: "Not applicable.", error: "Badge in `negative` or `danger`.", selected: "Not applicable." },
@@ -180,7 +185,7 @@ module.exports = [
     summary: "A round image, initial or icon that stands for a person or account.",
     use: ["The user in the app header (46).", "People in list rows (40-42)."],
     avoid: ["Things that are not people or accounts: use Icon tile."],
-    anatomy: ["Circle: 46 (header), 40-42 (rows), 96 (profile)", "Photo cover, or the initial (extra-bold, ~42% of the size) in the person's color on its soft tint, or a person icon", "Picker ring: 4 padding + 2px `accent` border around the selected avatar"],
+    anatomy: ["Circle: 46 (header), 40-42 (rows), 96 (profile)", "Photo cover, or the initial (extra-bold, ~42% of the size) in the person's color on its soft tint, or a person icon", "Picker ring: 4 padding + 2px `accent` border around the selected avatar", "In a row: top-aligned with the title, like an icon tile"],
     variants: [["photo", ""], ["initial", "First letter of the right name part (for Vietnamese names, the last word)."], ["icon", "Person or organization glyph."]],
     sizes: [["40", "rows"], ["46", "header"], ["96", "profile / picker preview"]],
     states: { default: "As the variant.", pressed: "Header avatar button: opacity 0.7.", focus: "Web: accent ring.", disabled: "Not applicable.", loading: "Soft tint without content.", error: "Fallback to initial or icon when the image fails.", selected: "Picker: accent ring." },

@@ -16,7 +16,7 @@ An on/off toggle for settings that take effect at once. Colors come from the sys
 
 - Track: 44 x 26 round; off `controlStrong`, on `accent`
 - Thumb: 20 circle `surfaceRaised` with a small shadow
-- Placed at the end of a nav-style row; the row text explains the effect
+- Placed at the end of a nav-style row, centered vertically; the row text explains the effect
 
 ## Variants
 
@@ -73,11 +73,11 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 ```html
 <div class="ds-card ds-card--rows">
   <label class="ds-row ds-row--nav" style="padding-left:0;padding-right:0;background:transparent">
-    <span class="ds-row__body"><span class="ds-row__title">Frosted blur</span><span class="ds-row__meta"><span>Glass effect on bars and dialogs</span></span></span>
+    <span class="ds-row__body"><span class="ds-row__title">Frosted blur</span><span class="ds-row__subtitle">Glass effect on bars and dialogs</span></span>
     <span class="ds-switch"><input class="ds-switch__input" type="checkbox" role="switch" checked><span class="ds-switch__track"></span></span>
   </label>
   <label class="ds-row ds-row--nav" style="padding-left:0;padding-right:0;background:transparent">
-    <span class="ds-row__body"><span class="ds-row__title">Animations</span><span class="ds-row__meta"><span>Off: everything stays still</span></span></span>
+    <span class="ds-row__body"><span class="ds-row__title">Animations</span><span class="ds-row__subtitle">Off: everything stays still</span></span>
     <span class="ds-switch"><input class="ds-switch__input" type="checkbox" role="switch"><span class="ds-switch__track"></span></span>
   </label>
 </div>

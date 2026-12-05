@@ -18,6 +18,7 @@ A round image, initial or icon that stands for a person or account.
 - Circle: 46 (header), 40-42 (rows), 96 (profile)
 - Photo cover, or the initial (extra-bold, ~42% of the size) in the person's color on its soft tint, or a person icon
 - Picker ring: 4 padding + 2px `accent` border around the selected avatar
+- In a row: top-aligned with the title, like an icon tile
 
 ## Variants
 

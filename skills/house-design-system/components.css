@@ -488,8 +488,11 @@ button.ds-tile, a.ds-tile { cursor: pointer; text-decoration: none; }
 .ds-row {
   /* Equal padding on all four sides; height = content + 32 (74 with a 42 icon tile). No min-height:
      a min-height taller than the content would make the top and bottom bigger than the sides. */
+  /* Top-aligned: the leading tile / avatar starts level with the title's top edge, however many lines
+     the title or subtitle take. Chevrons and switches center; trailing figures and pills sit on the
+     title's first line. */
   padding: var(--ds-space-lg);
-  display: flex; align-items: center; gap: var(--ds-space-md); width: 100%;
+  display: flex; align-items: flex-start; gap: var(--ds-space-md); width: 100%;
   background: var(--ds-surface); color: var(--ds-text); text-align: left; border: 0; font: inherit;
 }
 .ds-row + .ds-row { border-top: 1px solid var(--ds-divider); }
@@ -502,9 +505,13 @@ button.ds-tile, a.ds-tile { cursor: pointer; text-decoration: none; }
 .ds-row__meta { display: flex; align-items: center; gap: var(--ds-space-xs); margin-top: 3px; min-width: 0; font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-muted); }
 .ds-row__meta > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-row__dot { width: 3px; height: 3px; border-radius: 2px; flex-shrink: 0; background: var(--ds-placeholder); }
+.ds-row__subtitle { display: block; margin-top: 2px; font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-muted); }
 .ds-row__trail { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
-.ds-row__trail .ds-figure { font-size: var(--ds-text-body); }
-.ds-row > .ds-icon:last-child { width: 18px; height: 18px; color: var(--ds-muted); }
+/* On the title's first line: figures share its 19px line box; 24px pills are centered on it. */
+.ds-row__trail .ds-figure { font-size: var(--ds-text-body); line-height: 19px; }
+.ds-row__trail > .ds-pill:first-child, .ds-row > .ds-pill { margin-top: calc((19px - 24px) / 2); }
+.ds-row > .ds-icon:last-child { width: 18px; height: 18px; color: var(--ds-muted); align-self: center; }
+.ds-row > .ds-switch, .ds-row > .ds-icon-btn:last-child { align-self: center; }
 .ds-row--nav { padding: var(--ds-space-lg); }
 .ds-row--nav .ds-icon-tile { border-radius: var(--ds-radius-md); }
 .ds-row--nav .ds-icon-tile .ds-icon { width: 20px; height: 20px; }

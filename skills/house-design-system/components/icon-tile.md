@@ -19,6 +19,7 @@ A rounded square (or circle) tinted with a solid soft mix of a color, holding a 
 - Background: color mixed 12% over `surface` (20% dark), solid
 - Glyph: ~52% of the tile (min 18), the color itself
 - Badge (optional): 18 circle, 2px `badgeRing`, bottom-right at -4, glyph 11 stroke 2.6 in `onSignal` on a status color
+- In a row: top-aligned with the title, never centered on the row
 
 ## Variants
 

@@ -17,11 +17,11 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 ## Anatomy
 
 - Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height
-- Leading: Icon tile 42 (optional badge), Avatar, or Selection mark
+- Leading: Icon tile 42 (optional badge), Avatar, or Selection mark, **top-aligned**: its top edge is level with the title's top edge, however many lines the title or subtitle take
 - Title: 14/19 bold, up to 2 lines
-- Meta: 12/16 medium `muted`, parts joined by a 3px `placeholder` dot, 3 above
+- Meta: 12/16 medium `muted`, one line, parts joined by a 3px `placeholder` dot, 3 above; or a Subtitle (12/16 `muted`, 2 above) that may wrap to several lines
 - Tags (optional): Row tags, 4 above
-- Trailing: figure 14 (never wraps), Pill, or chevron 18; small marker below (gap 3)
+- Trailing: figure 14 (never wraps) or Pill, both on the title's first line; chevron 18 (or a switch) centered vertically; small marker below the figure (gap 3)
 - Divider: 1px `divider` between rows
 
 ## Variants
@@ -58,7 +58,8 @@ Neutral props for any implementation (React Native names shown; map them to your
 | Prop | Type | Default | Notes |
 |---|---|---|---|
 | `title` | `string` | — |  |
-| `meta` | `string[]` | — | Joined with a dot |
+| `meta` | `string[]` | — | Joined with a dot, one line |
+| `subtitle` | `string` | — | Free text under the title; may wrap |
 | `leading` | `ReactNode` | — | IconTile, Avatar or SelectionMark |
 | `trailing` | `ReactNode` | — | Figure, Pill or chevron |
 | `tags` | `{ icon, label, color }[]` | — |  |
@@ -79,8 +80,10 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 - **Do:** Let the title wrap and keep the trailing figure whole.
 - **Do:** Keep the same 16 on top, bottom and both sides, whatever the content height.
+- **Do:** Top-align the leading icon with the title; center only the chevron (or switch) at the end.
 - **Don't:** Put two trailing figures in one row.
 - **Don't:** Add a min-height that makes the top and bottom larger than the sides.
+- **Don't:** Center the leading icon vertically: with a two-line subtitle it drifts away from the title.
 
 ## Web
 
@@ -104,12 +107,17 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     <span class="ds-row__body"><span class="ds-row__title">Buy groceries</span><span class="ds-row__meta"><span>Errands</span><i class="ds-row__dot"></i><span>Yesterday</span></span></span>
     <span class="ds-row__trail"><span class="ds-pill ds-pill--negative">Overdue</span></span>
   </div>
+  <div class="ds-row ds-row--action" role="button" tabindex="0">
+    <span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-5)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-suitcase"/></svg></span>
+    <span class="ds-row__body"><span class="ds-row__title">Plan the weekend trip</span><span class="ds-row__subtitle">Book the train, pack the tent and check the weather for Saturday morning</span></span>
+    <span class="ds-row__trail"><span class="ds-pill ds-pill--tertiary">Shared</span></span>
+  </div>
 </div>
 <div class="ds-card ds-card--list">
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-info)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-bell"/></svg></span>
-    <span class="ds-row__body"><span class="ds-row__title">Notifications</span><span class="ds-row__meta"><span>Reminders and updates</span></span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
+    <span class="ds-row__body"><span class="ds-row__title">Notifications</span><span class="ds-row__subtitle">Reminders, shared-list updates and a weekly summary every Sunday evening</span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-tertiary)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-palette"/></svg></span>
-    <span class="ds-row__body"><span class="ds-row__title">Appearance</span><span class="ds-row__meta"><span>Palette, dark mode</span></span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
+    <span class="ds-row__body"><span class="ds-row__title">Appearance</span><span class="ds-row__subtitle">Brand color, dark mode</span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
 </div>
 ```
 

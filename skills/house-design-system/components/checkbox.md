@@ -20,7 +20,7 @@ A 24px rounded square with a label row (min height 52), and a round selection ma
 - Box: 24, radius 7, 2px `borderStrong`, `surface`
 - Check: 16, stroke 2.6, `onAccent`
 - Label 14 bold, optional hint 12/17 `muted`
-- Selection mark: 22 circle, 2px `borderStrong`; selected = `accent` with a 13 check
+- Selection mark: 22 circle, 2px `borderStrong`; selected = `accent` with a 13 check; leading a list row it is top-aligned with the title
 
 ## Variants
 
