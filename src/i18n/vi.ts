@@ -1422,5 +1422,9 @@ export const vi: Record<string, string> = {
   "Defaults for new entries": "Mặc định khi thêm mới",
   "Use the last one": "Dùng lần gần nhất",
   "Automatic ({{account}})": "Tự động ({{account}})",
-  "A person's + button fills in only the person. Duplicate debt still copies everything.": "Nút + của một người chỉ điền sẵn người đó. Nhân bản khoản nợ vẫn chép toàn bộ."
+  "A person's + button fills in only the person. Duplicate debt still copies everything.": "Nút + của một người chỉ điền sẵn người đó. Nhân bản khoản nợ vẫn chép toàn bộ.",
+  "About": "Về ứng dụng",
+  "What's new": "Có gì mới",
+  "Version {{version}}": "Phiên bản {{version}}",
+  "Got it": "Đã hiểu"
 };

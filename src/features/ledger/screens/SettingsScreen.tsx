@@ -85,6 +85,9 @@ type SettingsScreenProps = {
   reviewCount: number;
   onOpenReview: () => void;
   onOpenBackup: () => void;
+  /** The installed version, shown under "What's new". */
+  appVersion: string;
+  onOpenWhatsNew: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -175,6 +178,8 @@ export function SettingsScreen({
   reviewCount,
   onOpenReview,
   onOpenBackup,
+  appVersion,
+  onOpenWhatsNew,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
@@ -396,6 +401,11 @@ export function SettingsScreen({
           tint={colors.warning}
           last
         />
+      </Card>
+
+      <SectionHeader title={t("About")} />
+      <Card style={common.rowsCard}>
+        <NavRow icon="sparkles" title={t("What's new")} subtitle={t("Version {{version}}", { version: appVersion })} onPress={onOpenWhatsNew} last />
       </Card>
       </ScrollScreen>
 

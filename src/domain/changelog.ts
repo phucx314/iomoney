@@ -1,0 +1,159 @@
+/**
+ * What changed in each version: shown once after an update ("What's new") and in Settings.
+ * The only source: CHANGELOG.md is generated from it (`node scripts/changelog-md.js`), and the
+ * tests check that both match and that app.json's version has an entry here.
+ * Newest first. `date` is the day the version was bumped (YYYY-MM-DD).
+ */
+export type ChangelogItem = { en: string; vi: string };
+export type ChangelogEntry = { version: string; date: string; items: ChangelogItem[] };
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "2.16.0",
+    date: "2026-12-06",
+    items: [
+      {
+        en: "What's new: see what changed after each update, and anytime in Settings.",
+        vi: "Có gì mới: xem thay đổi sau mỗi lần cập nhật, và bất cứ lúc nào trong Cài đặt."
+      },
+      { en: "The Import from phone button fits on one line.", vi: "Nút Nhập từ điện thoại gọn trên một dòng." }
+    ]
+  },
+  {
+    version: "2.15.0",
+    date: "2026-12-06",
+    items: [
+      { en: "New People tab: switch between Debts and Contacts at the top.", vi: "Tab Người mới: chuyển giữa Nợ và Danh bạ ngay trên cùng." },
+      {
+        en: "Settings reorganized: tools first, maintenance last; entry defaults open in a sheet.",
+        vi: "Cài đặt được sắp xếp lại: công cụ lên đầu, bảo trì xuống cuối; mặc định khi thêm mới mở trong một sheet."
+      },
+      { en: "Row icons line up with the title.", vi: "Icon đầu dòng thẳng hàng với tiêu đề." }
+    ]
+  },
+  {
+    version: "2.14.3",
+    date: "2026-12-06",
+    items: [{ en: "List rows have even padding on all sides.", vi: "Các dòng trong danh sách có khoảng đệm đều bốn phía." }]
+  },
+  {
+    version: "2.14.2",
+    date: "2026-12-05",
+    items: [{ en: "Tidier spacing in Settings → Defaults for new entries.", vi: "Khoảng cách gọn hơn ở Cài đặt → Mặc định khi thêm mới." }]
+  },
+  {
+    version: "2.14.1",
+    date: "2026-12-05",
+    items: [
+      {
+        en: "Fixed the Filter button disappearing when opening Ledger from a Home card.",
+        vi: "Sửa lỗi nút Lọc biến mất khi mở Sổ từ thẻ ở Trang chủ."
+      }
+    ]
+  },
+  {
+    version: "2.14.0",
+    date: "2026-12-05",
+    items: [{ en: "New entries suggest a category from your past records.", vi: "Giao dịch mới tự gợi ý danh mục theo các ghi chép cũ." }]
+  },
+  {
+    version: "2.13.0",
+    date: "2026-12-05",
+    items: [
+      {
+        en: "Set default values for new transactions and debts in Settings.",
+        vi: "Đặt giá trị mặc định cho giao dịch và khoản nợ mới trong Cài đặt."
+      },
+      { en: "Clearer debt wording.", vi: "Cách gọi khoản nợ rõ ràng hơn." }
+    ]
+  },
+  {
+    version: "2.12.4",
+    date: "2026-12-05",
+    items: [
+      {
+        en: "Fixed Ledger sometimes showing old rows; fixed the Christmas tree art.",
+        vi: "Sửa lỗi Sổ đôi khi hiện dữ liệu cũ; sửa hình cây thông Noel."
+      }
+    ]
+  }
+];
+
+/** Settings key: the newest version whose changes the user has seen. */
+export const LAST_SEEN_CHANGELOG_SETTING = "lastSeenChangelogVersion";
+/** At most this many versions in the sheet shown after an update. */
+export const WHATS_NEW_LIMIT = 3;
+
+function parts(version: string): number[] {
+  return version.split(".").map((part) => Number.parseInt(part, 10) || 0);
+}
+
+/** < 0 when `a` is older than `b`, 0 when the same, > 0 when newer ("2.10.0" > "2.9.1"). */
+export function compareVersions(a: string, b: string): number {
+  const left = parts(a);
+  const right = parts(b);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/** Every version up to `current` (a version listed here but not released yet stays hidden). */
+export function changelogUpTo(current: string, log: ChangelogEntry[] = CHANGELOG): ChangelogEntry[] {
+  return log.filter((entry) => compareVersions(entry.version, current) <= 0);
+}
+
+export type WhatsNewPlan = {
+  /** Versions to show now, newest first; empty: show nothing. */
+  show: ChangelogEntry[];
+  /** Save this as the last seen version right away (nothing to show, but remember it). */
+  saveNow: string | null;
+};
+
+/**
+ * What to do when the app opens. `lastSeen`: the saved version (null before this feature or on a
+ * new install). `hasData`: the user has records, so this is an update, not a new install.
+ * - New install: show nothing, remember the current version.
+ * - Updated: the versions after the one seen, up to the current one, at most WHATS_NEW_LIMIT.
+ *   No saved version yet (updated from before this feature): only the current version.
+ * - Already seen (or an older app opened on newer data): nothing.
+ */
+export function planWhatsNew(current: string, lastSeen: string | null, hasData: boolean, log: ChangelogEntry[] = CHANGELOG): WhatsNewPlan {
+  const seen = lastSeen?.trim() || null;
+  if (!seen) {
+    if (!hasData) return { show: [], saveNow: current };
+    const entry = log.find((item) => compareVersions(item.version, current) === 0);
+    return entry ? { show: [entry], saveNow: null } : { show: [], saveNow: current };
+  }
+  if (compareVersions(current, seen) <= 0) return { show: [], saveNow: null };
+  const show = changelogUpTo(current, log)
+    .filter((entry) => compareVersions(entry.version, seen) > 0)
+    .slice(0, WHATS_NEW_LIMIT);
+  return show.length > 0 ? { show, saveNow: null } : { show: [], saveNow: current };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "6 Dec 2026" in English, "6/12/2026" in Vietnamese. */
+export function changelogDate(date: string, language: "en" | "vi"): string {
+  const [year, month, day] = date.split("-").map((part) => Number.parseInt(part, 10));
+  if (!year || !month || !day) return date;
+  return language === "vi" ? `${day}/${month}/${year}` : `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+/** Markdown for CHANGELOG.md (English, then the Vietnamese line under each item). */
+export function changelogMarkdown(log: ChangelogEntry[] = CHANGELOG): string {
+  const lines = [
+    "# Changelog",
+    "",
+    "Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.",
+    ""
+  ];
+  for (const entry of log) {
+    lines.push(`## ${entry.version} · ${entry.date}`, "");
+    for (const item of entry.items) lines.push(`- ${item.en}`, `  - ${item.vi}`);
+    lines.push("");
+  }
+  return lines.join("\n");
+}

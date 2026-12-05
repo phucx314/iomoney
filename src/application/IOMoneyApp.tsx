@@ -24,6 +24,7 @@ import {
   deleteDebtPayments,
   deleteTransactions,
   getSetting,
+  hasUserRecords,
   loadCategoryIndex,
   getTransactionById,
   hardDeleteSmartNote,
@@ -160,6 +161,9 @@ import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImage
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup } from "./backgroundBackup";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
+import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
+import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
+import { APP_VERSION } from "./appVersion";
 import { formatVnd } from "../shared/format";
 import { IconName } from "../shared/icons/Icon";
 import { ActionOption } from "../features/ledger/components/BulkActionsToolbar";
@@ -257,6 +261,12 @@ export function IOMoneyApp() {
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
+  // "What's new": the versions to show after an update (waiting until nothing else is on screen),
+  // and the sheet itself (after an update, or the whole history from Settings).
+  const [pendingWhatsNew, setPendingWhatsNew] = useState<ChangelogEntry[] | null>(null);
+  const [whatsNew, setWhatsNew] = useState<{ entries: ChangelogEntry[]; afterUpdate: boolean } | null>(null);
+  // The one-time "Data updated" report goes first; set once its check is done.
+  const [migrationChecked, setMigrationChecked] = useState(false);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const {
     notifications,
@@ -507,8 +517,54 @@ export function IOMoneyApp() {
         });
         if (report.lines.length > 0) notify(report.lines[0]);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot read update report")));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot read update report")))
+      .finally(() => setMigrationChecked(true));
   }, [notify, ready, requestConfirmation]);
+
+  // Once per update: what changed since the version the user last saw. A new install shows nothing.
+  useEffect(() => {
+    if (!ready) return;
+    Promise.all([getSetting(LAST_SEEN_CHANGELOG_SETTING), hasUserRecords()])
+      .then(async ([lastSeen, hasData]) => {
+        const plan = planWhatsNew(APP_VERSION, lastSeen, hasData);
+        if (plan.saveNow) await setSetting(LAST_SEEN_CHANGELOG_SETTING, plan.saveNow);
+        if (plan.show.length > 0) setPendingWhatsNew(plan.show);
+      })
+      .catch(() => undefined);
+  }, [ready]);
+
+  // Never on top of another sheet, dialog or form opened at start-up (the update report, a shared
+  // link...): it waits until the screen is clear, then a moment longer.
+  const startupBusy = Boolean(
+    !migrationChecked ||
+      busy ||
+      confirmDialog ||
+      choiceSheet ||
+      profileOpen ||
+      addChooserOpen ||
+      draft ||
+      debtDraft ||
+      debtPaymentDraft ||
+      transferDraft ||
+      selectedTransaction ||
+      quickSettle ||
+      reminderPersonId !== null ||
+      whatsNew
+  );
+  useEffect(() => {
+    if (!pendingWhatsNew || startupBusy) return;
+    const timer = setTimeout(() => {
+      setWhatsNew({ entries: pendingWhatsNew, afterUpdate: true });
+      setPendingWhatsNew(null);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [pendingWhatsNew, startupBusy]);
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNew(null);
+    setPendingWhatsNew(null);
+    setSetting(LAST_SEEN_CHANGELOG_SETTING, APP_VERSION).catch(() => undefined);
+  }, []);
 
   // Once: tell the user how many rows are left out of reports, so hidden totals are never a surprise.
   useEffect(() => {
@@ -2437,6 +2493,8 @@ export function IOMoneyApp() {
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
           onOpenBackup={() => setTab("backup")}
+          appVersion={APP_VERSION}
+          onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -2621,6 +2679,7 @@ export function IOMoneyApp() {
           <ActionOption key={option.label} icon={option.icon} text={option.label} destructive={option.destructive} onPress={option.onPress} />
         ))}
       </BottomSheetModal>
+      <WhatsNewSheet entries={whatsNew?.entries ?? null} afterUpdate={whatsNew?.afterUpdate ?? false} onClose={closeWhatsNew} />
       <ConfirmDialog
         visible={Boolean(confirmDialog)}
         title={confirmDialog?.title ?? ""}

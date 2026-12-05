@@ -1,0 +1,51 @@
+# Changelog
+
+Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
+
+## 2.16.0 · 2026-12-06
+
+- What's new: see what changed after each update, and anytime in Settings.
+  - Có gì mới: xem thay đổi sau mỗi lần cập nhật, và bất cứ lúc nào trong Cài đặt.
+- The Import from phone button fits on one line.
+  - Nút Nhập từ điện thoại gọn trên một dòng.
+
+## 2.15.0 · 2026-12-06
+
+- New People tab: switch between Debts and Contacts at the top.
+  - Tab Người mới: chuyển giữa Nợ và Danh bạ ngay trên cùng.
+- Settings reorganized: tools first, maintenance last; entry defaults open in a sheet.
+  - Cài đặt được sắp xếp lại: công cụ lên đầu, bảo trì xuống cuối; mặc định khi thêm mới mở trong một sheet.
+- Row icons line up with the title.
+  - Icon đầu dòng thẳng hàng với tiêu đề.
+
+## 2.14.3 · 2026-12-06
+
+- List rows have even padding on all sides.
+  - Các dòng trong danh sách có khoảng đệm đều bốn phía.
+
+## 2.14.2 · 2026-12-05
+
+- Tidier spacing in Settings → Defaults for new entries.
+  - Khoảng cách gọn hơn ở Cài đặt → Mặc định khi thêm mới.
+
+## 2.14.1 · 2026-12-05
+
+- Fixed the Filter button disappearing when opening Ledger from a Home card.
+  - Sửa lỗi nút Lọc biến mất khi mở Sổ từ thẻ ở Trang chủ.
+
+## 2.14.0 · 2026-12-05
+
+- New entries suggest a category from your past records.
+  - Giao dịch mới tự gợi ý danh mục theo các ghi chép cũ.
+
+## 2.13.0 · 2026-12-05
+
+- Set default values for new transactions and debts in Settings.
+  - Đặt giá trị mặc định cho giao dịch và khoản nợ mới trong Cài đặt.
+- Clearer debt wording.
+  - Cách gọi khoản nợ rõ ràng hơn.
+
+## 2.12.4 · 2026-12-05
+
+- Fixed Ledger sometimes showing old rows; fixed the Christmas tree art.
+  - Sửa lỗi Sổ đôi khi hiện dữ liệu cũ; sửa hình cây thông Noel.

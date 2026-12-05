@@ -25,7 +25,7 @@ export {
   settleAllWithCounterparty,
   updateDebt
 } from "./debtRepository";
-export { getSetting, setSetting } from "./settingsRepository";
+export { getSetting, hasUserRecords, setSetting } from "./settingsRepository";
 export { guessCategory, loadCategoryIndex } from "./categoryHistory";
 export {
   allTransactionsForExport,
