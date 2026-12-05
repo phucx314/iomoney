@@ -979,6 +979,8 @@ export const vi: Record<string, string> = {
   "From phone": "Từ điện thoại",
   "Theme default": "Theo chủ đề",
   "Or pick one": "Hoặc chọn một",
+  Avatar: "Ảnh đại diện",
+  "Page {{page}} of {{count}}": "Trang {{page}} / {{count}}",
   "Open amount calculator": "Mở máy tính số tiền",
   Calculator: "Máy tính",
   "Use amount": "Dùng số này",

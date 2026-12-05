@@ -170,8 +170,8 @@ type ChoiceSheetState = {
   options: Array<{ label: string; icon: IconName; destructive?: boolean; onPress: () => void }>;
 };
 import { localDateKey } from "../shared/date";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, MemoAddMenu, PrimaryButton, TabBar } from "../shared/components";
-import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
+import { AppHeader, BottomSheetModal, ConfirmDialog, isMainTab, MemoAddMenu, PrimaryButton, TabBar } from "../shared/components";
+import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
@@ -2582,8 +2582,7 @@ export function IOMoneyApp() {
         onClose={closeProfile}
         footer={<PrimaryButton icon="save" text={t("Save profile")} onPress={saveProfile} disabled={busy} />}
       >
-        <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
-        <Field label={t("Name")} value={profileDraft} onChangeText={setProfileDraft} />
+        <ProfileForm name={profileDraft} onNameChange={setProfileDraft} avatar={avatarDraft} onAvatarChange={changeAvatarDraft} />
       </BottomSheetModal>
       <MemoQuickSettleSheet
         target={quickSettle}
