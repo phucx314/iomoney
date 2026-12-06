@@ -3,7 +3,7 @@ export { DangerButton, GhostButton, IconButton, PillButton, PrimaryButton, Secon
 export { AmountCalculatorButton } from "./ui/calculator";
 export { useCommonStyles } from "./ui/common";
 export { FitText } from "./ui/fitText";
-export { AmountField, ChipGroup, DateField, Field, FilterButton, FocusFrame, SearchBox, SegmentedControl, SelectButton, SuggestionChips, useFieldFocus } from "./ui/inputs";
+export { AmountField, ChipGroup, DateField, Field, FilterButton, FocusFrame, MultiSelectButton, SearchBox, SegmentedControl, SelectButton, SuggestionChips, useFieldFocus } from "./ui/inputs";
 export {
   Card,
   Checkbox,

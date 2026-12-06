@@ -448,6 +448,66 @@ export function SelectButton<T extends string>({
   );
 }
 
+/**
+ * Like SelectButton, for several values: each option toggles, the dropdown stays open until closed.
+ * `summary` says what is chosen (shown in the field).
+ */
+export function MultiSelectButton<T extends string>({
+  title,
+  options,
+  values,
+  onChange,
+  label = plainLabel,
+  summary,
+  leading,
+  empty
+}: {
+  title: string;
+  options: T[];
+  values: T[];
+  onChange: (values: T[]) => void;
+  label?: (value: T) => string;
+  summary: string;
+  leading?: SelectLeading<T>;
+  /** Shown in the dropdown when there is nothing to choose. */
+  empty?: string;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const backdrop = useModalBackdrop(open);
+  const toggle = (item: T) => onChange(values.includes(item) ? values.filter((value) => value !== item) : [...values, item]);
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>{title}</Text>
+      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+        {leading && values[0] ? leading(values[0], 28) : null}
+        <Text style={styles.selectText} numberOfLines={1}>
+          {summary}
+        </Text>
+        <Icon name="chevron-down" size={18} color={colors.muted} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
+          <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>{title}</Text>
+              <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
+            </View>
+            <FlatList
+              data={options}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => <SelectOption item={item} active={values.includes(item)} label={label} leading={leading} onPick={toggle} />}
+              ListEmptyComponent={<Text style={styles.emptyOptions}>{empty ?? t("No options.")}</Text>}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
 type SelectOptionProps<T extends string> = {
   item: T;
   active: boolean;

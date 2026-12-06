@@ -2185,6 +2185,7 @@ export function IOMoneyApp() {
     },
     closeQuickPay: () => setQuickPay(null),
     savePayCodeFor,
+    changeBankApps: (ids: string[]) => void updateEntryDefaults({ ...entryDefaults, bankApps: ids }),
     syncPayCodes,
     processPayMatches,
     changeNotifyPay: async (enabled: boolean) => {
@@ -2868,6 +2869,8 @@ export function IOMoneyApp() {
         onClose={h.closeQuickPay}
         onAskTransferred={h.askQuickPayTransferred}
         onPayCodeChange={h.savePayCodeFor}
+        bankApps={entryDefaults.bankApps}
+        onBankAppsChange={h.changeBankApps}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
