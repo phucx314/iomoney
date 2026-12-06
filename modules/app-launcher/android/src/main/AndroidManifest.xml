@@ -1,0 +1,21 @@
+<!--
+  Android 11+ only lets an app see the packages it names here (package visibility). These are the
+  banking apps quick pay can open (src/domain/bankApps.ts, keep both lists the same). <queries> is
+  not a permission: the app asks for nothing more, and does not use QUERY_ALL_PACKAGES.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <package android:name="com.VCB" />
+    <package android:name="com.mbmobile" />
+    <package android:name="vn.com.techcombank.bb.app" />
+    <package android:name="com.vnpay.bidv" />
+    <package android:name="com.vietinbank.ipay" />
+    <package android:name="mobile.acb.com.vn" />
+    <package android:name="com.tpb.mb.gprsandroid" />
+    <package android:name="com.vnpay.vpbankonline" />
+    <package android:name="com.sacombank.ewallet" />
+    <package android:name="com.vnpay.Agribank3g" />
+    <package android:name="com.mservice.momotransfer" />
+    <package android:name="vn.com.vng.zalopay" />
+  </queries>
+</manifest>
