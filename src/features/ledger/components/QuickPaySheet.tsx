@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Linking, PixelRatio, Text, View } from "react-native";
+import { canSaveToGallery } from "../../../application/gallery";
+import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
+import { findBank } from "../../../domain/banks";
+import { fillTransferNote, shouldAskTransferred } from "../../../domain/quickPay";
+import { DebtSummary, PaymentQrCode } from "../../../domain/types";
+import { buildVietQrWithAmount, cleanTransferNote, groupAccountNumber, hasPaymentQr, quickPayAccount, TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
+import { t } from "../../../i18n";
+import { AmountField, BottomSheetModal, Field, Icon, PillButton, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
+import { formatVnd } from "../../../shared/format";
+import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
+import { makeStyles, useTheme } from "../../../theme";
+import { BankMark } from "./BankMark";
+import { BankQrCard } from "./BankQrCard";
+import { PaymentQrViewer } from "./PaymentQr";
+import { paymentQrTitle } from "./paymentQrInfo";
+import { QrCode } from "./QrCode";
+import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
+
+export type QuickPayTarget = {
+  code: PaymentQrCode;
+  /** As shown in the app ("Minh · …286"). */
+  personName: string;
+  /** The plain name, for "{to}" in the transfer note. */
+  toName: string;
+  /** The debt a transfer pays, or null (nothing owed to this person). */
+  debt: DebtSummary | null;
+};
+
+/** Width of the shared picture's card, in real pixels (as saved images). */
+const SHARE_WIDTH = 1080;
+
+/**
+ * Pay someone back by bank transfer: their account, the amount (what is left of the debt) and the
+ * transfer note, and a QR with both inside for the bank app. An account no QR can be made for (a
+ * wallet, an unknown bank) can only be copied. After a share, save or copy, when the user comes back
+ * to the app, `onAskTransferred` is called once to ask whether the money went out.
+ */
+export function QuickPaySheet({
+  target,
+  template,
+  myName,
+  onClose,
+  onAskTransferred
+}: {
+  target: QuickPayTarget | null;
+  /** The transfer note template (Settings), see fillTransferNote. */
+  template: string;
+  myName: string;
+  onClose: () => void;
+  onAskTransferred: (debt: DebtSummary, amount: number, note: string) => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const [amountText, setAmountText] = useState("");
+  const [amount, setAmount] = useState(0);
+  const [note, setNote] = useState("");
+  const [copied, setCopied] = useState<"account" | "note" | null>(null);
+  const [message, setMessage] = useState("");
+  const [showSaved, setShowSaved] = useState(false);
+  const card = useRef<View>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // "Did you transfer?": armed by share / save / copy, asked at most once per opening.
+  const session = useRef({ acted: false, asked: false, awayAt: 0 });
+
+  const code = target?.code ?? null;
+  const account = code ? quickPayAccount(code) : null;
+  const sentNote = cleanTransferNote(note);
+  const payload = useMemo(() => (account ? buildVietQrWithAmount(account.bin, account.account, amount, note) : ""), [account?.bin, account?.account, amount, note]);
+  // The code as saved or shared: this payment's QR, with the amount and note on the card.
+  const payCode = useMemo(
+    () => (code && payload ? { ...code, payload, label: [amount > 0 ? formatVnd(amount) : "", sentNote].filter(Boolean).join(" · ") } : null),
+    [code, payload, amount, sentNote]
+  );
+  const image = useSaveQrImage(payCode ? { ...payCode, id: -1 } : null);
+
+  useEffect(() => {
+    session.current = { acted: false, asked: false, awayAt: 0 };
+    setMessage("");
+    setCopied(null);
+    setShowSaved(false);
+    if (!target) return;
+    const left = target.debt?.remainingAmount ?? 0;
+    setAmount(left);
+    setAmountText(left > 0 ? formatMoneyInput(left) : "");
+    setNote(fillTransferNote(template, { name: myName, to: target.toName }));
+  }, [target]);
+
+  // The latest values for the AppState listener.
+  const latest = useRef({ amount, note: sentNote, target, onAskTransferred });
+  latest.current = { amount, note: sentNote, target, onAskTransferred };
+
+  useEffect(() => {
+    if (!target) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      const now = Date.now();
+      const s = session.current;
+      if (state === "background") {
+        if (s.acted) s.awayAt = now;
+        return;
+      }
+      if (state !== "active" || !s.awayAt) return;
+      const awayMs = now - s.awayAt;
+      s.awayAt = 0;
+      const { amount: paid, note: paidNote, target: shown, onAskTransferred: ask } = latest.current;
+      if (!shown?.debt || !shouldAskTransferred({ acted: s.acted, awayMs, asked: s.asked, amount: paid, debtId: shown.debt.id })) return;
+      s.asked = true;
+      ask(shown.debt, paid, paidNote);
+    });
+    return () => subscription.remove();
+  }, [target]);
+
+  useEffect(() => {
+    if (image.state === "saved") session.current.acted = true;
+  }, [image.state]);
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
+
+  const copy = async (what: "account" | "note", text: string) => {
+    await copyAccountNumber(text).catch(() => undefined);
+    session.current.acted = true;
+    setCopied(what);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(null), 2500);
+  };
+
+  const share = async () => {
+    if (!target || !payCode) return;
+    setMessage("");
+    session.current.acted = true;
+    try {
+      await shareQrCard(card, t("Pay {{name}}", { name: target.personName }));
+    } catch {
+      setMessage(t("Could not share the QR code."));
+    }
+  };
+
+  const bank = code ? findBank(code.bankId) : null;
+  const shareWidth = SHARE_WIDTH / PixelRatio.get();
+  const footer = payCode ? (
+    canSaveToGallery ? (
+      <>
+        <SecondaryButton icon="share" text={t("Share")} onPress={share} />
+        <PrimaryButton
+          icon={image.state === "saved" ? "check" : "download"}
+          text={image.state === "saving" ? t("Saving image...") : image.state === "saved" ? t("Saved to gallery") : t("Save image")}
+          disabled={image.state !== "idle"}
+          onPress={image.save}
+        />
+      </>
+    ) : (
+      <PrimaryButton icon="share" text={t("Share or save")} onPress={share} />
+    )
+  ) : undefined;
+
+  return (
+    <BottomSheetModal visible={Boolean(target)} title={target ? t("Pay {{name}}", { name: target.personName }) : ""} onClose={onClose} footer={footer}>
+      {code ? (
+        <View style={styles.body}>
+          <View style={styles.account}>
+            <BankMark bankId={code.bankId} height={26} />
+            <View style={common.flex}>
+              <Text style={common.rowTitle} numberOfLines={1}>
+                {code.accountName || paymentQrTitle(code)}
+              </Text>
+              {code.accountNumber ? (
+                <Text style={styles.number} selectable>
+                  {groupAccountNumber(code.accountNumber)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <AmountField
+            label={t("Amount")}
+            value={amountText}
+            hint={target?.debt ? t("Left to pay: {{amount}}", { amount: formatVnd(target.debt.remainingAmount) }) : undefined}
+            onChangeText={(value) => {
+              setAmountText(value);
+              setAmount(Math.abs(parseMoneyInput(value)));
+            }}
+            onBlur={() => setAmountText(amount > 0 ? formatMoneyInput(amount) : "")}
+            calculatorValue={amount}
+            onCalculatorApply={(value) => {
+              setAmount(value);
+              setAmountText(value > 0 ? formatMoneyInput(value) : "");
+            }}
+          />
+          <Field
+            label={t("Transfer note")}
+            value={note}
+            onChangeText={setNote}
+            hint={
+              sentNote
+                ? sentNote === note.trim()
+                  ? t("{{count}}/{{max}} characters", { count: sentNote.length, max: TRANSFER_NOTE_MAX })
+                  : t("Sent as: {{note}} · {{count}}/{{max}}", { note: sentNote, count: sentNote.length, max: TRANSFER_NOTE_MAX })
+                : t("No transfer note")
+            }
+          />
+
+          {payload ? (
+            <View style={styles.qrArea}>
+              <View style={styles.qrFrame}>
+                <QrCode value={payload} size={200} radius={12} />
+              </View>
+              <View style={styles.qrHint}>
+                <Icon name="info" size={14} color={colors.muted} />
+                <Text style={styles.hintText}>{t("Open your bank app and scan this QR from the gallery, or show it on another phone.")}</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.qrHint}>
+              <Icon name="info" size={14} color={colors.muted} />
+              <Text style={styles.hintText}>{t("No QR can be made for this account. Copy the number and the note into your bank or wallet app.")}</Text>
+            </View>
+          )}
+
+          <View style={styles.pills}>
+            {code.accountNumber ? (
+              <PillButton icon={copied === "account" ? "check" : "copy"} text={copied === "account" ? t("Copied") : t("Copy account number")} onPress={() => void copy("account", code.accountNumber)} />
+            ) : null}
+            {sentNote ? <PillButton icon={copied === "note" ? "check" : "copy"} text={copied === "note" ? t("Copied") : t("Copy note")} onPress={() => void copy("note", sentNote)} /> : null}
+            {!payload && hasPaymentQr(code) ? <PillButton icon="qr" text={t("Show QR")} onPress={() => setShowSaved(true)} /> : null}
+          </View>
+
+          {message ? <Text style={styles.hintText}>{message}</Text> : null}
+          {image.problem ? <Text style={styles.hintText}>{galleryProblemText(image.problem)}</Text> : null}
+          {image.problem === "blocked" ? <SecondaryButton icon="settings" text={t("Open Settings")} onPress={() => void Linking.openSettings().catch(() => undefined)} /> : null}
+
+          {/* The shared picture: the bank card with this payment's QR, drawn off screen. */}
+          {payCode ? (
+            <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.offscreen, { left: -shareWidth * 4, width: shareWidth }]}>
+              <BankQrCard ref={card} bank={bank} payload={payCode.payload} accountNumber={code.accountNumber} accountName={code.accountName} label={payCode.label} size={shareWidth} />
+            </View>
+          ) : null}
+          {image.host}
+          <PaymentQrViewer code={showSaved ? code : null} personName={target?.personName ?? ""} onClose={() => setShowSaved(false)} />
+        </View>
+      ) : null}
+    </BottomSheetModal>
+  );
+}
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    body: { gap: space.md },
+    account: { flexDirection: "row", alignItems: "center", gap: space.md },
+    number: { color: c.text, fontSize: type.size.title, lineHeight: Math.round(type.size.title * 1.3), fontFamily: f.extraBold, marginTop: 2 },
+    qrArea: { alignItems: "center", gap: space.sm },
+    qrFrame: { padding: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceRaised },
+    qrHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs },
+    hintText: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
+    pills: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.xs },
+    offscreen: { position: "absolute", top: 0 }
+  };
+});

@@ -1426,5 +1426,26 @@ export const vi: Record<string, string> = {
   "About": "Về ứng dụng",
   "What's new": "Có gì mới",
   "Version {{version}}": "Phiên bản {{version}}",
-  "Got it": "Đã hiểu"
+  "Got it": "Đã hiểu",
+  "Paying back by QR": "Trả nợ bằng QR",
+  "Transfer note": "Nội dung chuyển khoản",
+  "Paying Minh: {{note}} · {{count}}/{{max}}": "Khi trả Minh: {{note}} · {{count}}/{{max}}",
+  "No transfer note": "Không có nội dung chuyển khoản",
+  "{name} is your profile name, {to} the person you pay. Marks are removed and the note is cut to {{max}} characters, as banks need.":
+    "{name} là tên hồ sơ của bạn, {to} là người nhận tiền. Dấu được bỏ và nội dung cắt còn {{max}} ký tự theo yêu cầu của ngân hàng.",
+  "Left to pay: {{amount}}": "Còn phải trả: {{amount}}",
+  "{{count}}/{{max}} characters": "{{count}}/{{max}} ký tự",
+  "Sent as: {{note}} · {{count}}/{{max}}": "Gửi đi: {{note}} · {{count}}/{{max}}",
+  "Open your bank app and scan this QR from the gallery, or show it on another phone.": "Mở app ngân hàng và quét QR này từ thư viện ảnh, hoặc đưa cho máy khác quét.",
+  "No QR can be made for this account. Copy the number and the note into your bank or wallet app.":
+    "Không tạo được QR cho tài khoản này. Hãy sao chép số tài khoản và nội dung vào app ngân hàng hoặc ví.",
+  "Copy note": "Sao chép nội dung",
+  "Pay by QR": "Trả bằng QR",
+  "Transferred {{amount}} to {{name}}?": "Đã chuyển {{amount}} cho {{name}} chưa?",
+  "Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise.": "Chọn Đã chuyển để ghi khoản trả này vào nợ. Nếu không, app không ghi gì.",
+  "Transferred": "Đã chuyển",
+  "Not yet": "Chưa",
+  "Recorded {{amount}} paid to {{name}}.": "Đã ghi trả {{amount}} cho {{name}}.",
+  "Payment undone.": "Đã hoàn tác khoản trả.",
+  "That is more than what is left. Check the payment, then save it.": "Số tiền nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu."
 };

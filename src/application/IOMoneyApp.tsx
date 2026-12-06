@@ -111,6 +111,8 @@ import {
 import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
+import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
+import { debtToPay } from "../domain/quickPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
 import { PeopleTab } from "../features/ledger/screens/PeopleTab";
@@ -249,6 +251,7 @@ export function IOMoneyApp() {
   const [reviewCount, setReviewCount] = useState(0);
   const [backupUnhealthy, setBackupUnhealthy] = useState(false);
   const [quickSettle, setQuickSettle] = useState<QuickSettleTarget | null>(null);
+  const [quickPay, setQuickPay] = useState<QuickPayTarget | null>(null);
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
@@ -548,6 +551,7 @@ export function IOMoneyApp() {
       transferDraft ||
       selectedTransaction ||
       quickSettle ||
+      quickPay ||
       reminderPersonId !== null ||
       whatsNew
   );
@@ -1460,6 +1464,58 @@ export function IOMoneyApp() {
   };
 
   /** The account last used for a payment with this person, so it is the default next time. */
+  /** Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any. */
+  const openQuickPay = (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null = debtToPay(debts, counterpartyId)) => {
+    const person = counterparties.find((item) => item.id === counterpartyId);
+    const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt?.counterpartyName ?? "";
+    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt });
+  };
+
+  /** "Did you transfer?" after coming back from the bank app; Transferred records the payment, with Undo. */
+  const askQuickPayTransferred = (debt: DebtSummary, amount: number, note: string) => {
+    const name = quickPay?.personName || debt.counterpartyName;
+    setConfirmDialog({
+      title: t("Transferred {{amount}} to {{name}}?", { amount: formatVnd(amount), name }),
+      message: t("Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise."),
+      confirmText: t("Transferred"),
+      cancelText: t("Not yet"),
+      confirmIcon: "check",
+      onConfirm: () => void recordQuickPay(debt, amount, note, name)
+    });
+  };
+
+  const recordQuickPay = async (debt: DebtSummary, amount: number, note: string, name: string) => {
+    const payment = { debtId: debt.id, amount, date: todayCsvDate(), note, account: lastPaymentAccount(debt) ?? debt.account ?? accountBalances[0]?.name ?? "Cash" };
+    setBusy(true);
+    try {
+      const paymentId = await recordDebtPayment(payment);
+      setQuickPay(null);
+      await refresh();
+      setUndoToast({
+        id: Date.now(),
+        message: t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(amount), name }),
+        onUndo: async () => {
+          await deleteDebtPayments([paymentId]);
+          await refresh();
+          notify(t("Payment undone."));
+        }
+      });
+    } catch (error) {
+      if (error instanceof OverpaymentError) {
+        // More than what is left: the payment form asks what the extra is, as for any payment.
+        setQuickPay(null);
+        showPeople("debts");
+        setDebtPaymentDraft(payment);
+        setDebtPaymentBaseline(payment);
+        notify(t("That is more than what is left. Check the payment, then save it."));
+        return;
+      }
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const lastPaymentAccount = (debt: DebtSummary) => {
     const debtIdsWithPerson = new Set(debts.filter((item) => item.counterpartyId === debt.counterpartyId).map((item) => item.id));
     return debtPayments.find((payment) => debtIdsWithPerson.has(payment.debtId))?.account ?? null;
@@ -1988,6 +2044,12 @@ export function IOMoneyApp() {
     deleteSelectedTransactions,
     openDebtEdit,
     quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
+    openQuickPay,
+    openQuickPayForContact: (code: PaymentQrCode) => {
+      if (personSheetId !== null) openQuickPay(code, personSheetId);
+    },
+    closeQuickPay: () => setQuickPay(null),
+    askQuickPayTransferred,
     openDebtCreateForPerson,
     duplicateDebt,
     openPerson,
@@ -2443,6 +2505,7 @@ export function IOMoneyApp() {
           paymentQrCodes={paymentQrCodes}
           onOpenPerson={h.openPerson}
           onRemindPerson={h.openReminder}
+          onQuickPay={h.openQuickPay}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
           onDeleteDebts={h.requestDeleteDebts}
           onOpenPayment={h.openDebtPayment}
@@ -2557,6 +2620,7 @@ export function IOMoneyApp() {
           onMoveQr={h.movePaymentQr}
           onQrUsage={h.setPaymentQrUsageFor}
           onDeleteQr={h.deletePaymentQr}
+          onQuickPay={h.openQuickPayForContact}
           scrollOffset={scrollOffsets.current.contact}
           onScrollOffsetChange={(offset) => saveScrollOffset("contact", offset)}
         />
@@ -2651,6 +2715,7 @@ export function IOMoneyApp() {
         onConfirm={h.confirmQuickSettle}
         qrCodes={quickSettleQr}
       />
+      <QuickPaySheet target={quickPay} template={entryDefaults.transferNote} myName={displayName} onClose={h.closeQuickPay} onAskTransferred={h.askQuickPayTransferred} />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}

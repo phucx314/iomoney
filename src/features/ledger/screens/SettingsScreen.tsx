@@ -6,6 +6,7 @@ import {
   Card,
   categoryLeading,
   CategoryIcon,
+  Field,
   Icon,
   IconName,
   NavRow,
@@ -24,7 +25,9 @@ import { makeStyles, softTint, ThemeDefinition, ThemeModePreference, useAmbience
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
+import { DEFAULT_TRANSFER_NOTE, fillTransferNote } from "../../../domain/quickPay";
 import type { DebtDirection, DebtKind } from "../../../domain/types";
+import { TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
 function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style: StyleProp<ViewStyle> }) {
@@ -211,6 +214,7 @@ export function SettingsScreen({
   const changeDefaults = (patch: Partial<EntryDefaults>) => onEntryDefaultsChange({ ...entryDefaults, ...patch });
   const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
   // One line on the row, so the current defaults show without opening the sheet.
+  const transferNotePreview = fillTransferNote(entryDefaults.transferNote, { name: displayName, to: "Minh" });
   const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
   const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
 
@@ -455,6 +459,23 @@ export function SettingsScreen({
             />
           </View>
           <Text style={common.hint}>{t("A person's + button fills in only the person. Duplicate debt still copies everything.")}</Text>
+        </View>
+        <View style={styles.defaultsGroup}>
+          <Text style={styles.rowLabel}>{t("Paying back by QR")}</Text>
+          <View style={styles.defaultsFields}>
+            <Field
+              label={t("Transfer note")}
+              value={entryDefaults.transferNote}
+              onChangeText={(transferNote) => changeDefaults({ transferNote })}
+              placeholder={DEFAULT_TRANSFER_NOTE}
+              hint={
+                transferNotePreview
+                  ? t("Paying Minh: {{note}} · {{count}}/{{max}}", { note: transferNotePreview, count: transferNotePreview.length, max: TRANSFER_NOTE_MAX })
+                  : t("No transfer note")
+              }
+            />
+          </View>
+          <Text style={common.hint}>{t("{name} is your profile name, {to} the person you pay. Marks are removed and the note is cut to {{max}} characters, as banks need.", { max: TRANSFER_NOTE_MAX })}</Text>
         </View>
       </BottomSheetModal>
     </View>

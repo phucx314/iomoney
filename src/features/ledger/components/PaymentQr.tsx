@@ -6,7 +6,7 @@ import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../applicati
 import { findBank } from "../../../domain/banks";
 import { accountToCopy, firstShown } from "../../../domain/paymentQrUsage";
 import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
-import { hasPaymentQr } from "../../../domain/vietqr";
+import { hasPaymentQr, quickPayAccount } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, SectionHeader, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
@@ -42,6 +42,8 @@ type PaymentQrListProps = {
   /** Mark as often used, normal, or no longer used. */
   onUsage?: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDelete?: (code: PaymentQrCode) => void;
+  /** Pay by QR with an amount and note (QuickPaySheet): tapping an account a QR can be made for. */
+  onPay?: (code: PaymentQrCode) => void;
 };
 
 /**
@@ -51,7 +53,7 @@ type PaymentQrListProps = {
  * reordered and deleted; it shows nothing while there are no accounts.
  */
 export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>(function PaymentQrList(
-  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete },
+  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete, onPay },
   ref
 ) {
   const common = useCommonStyles();
@@ -61,7 +63,7 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
   const [actionsId, setActionsId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
   const open = codes.find((code) => code.id === openId) ?? null;
-  const openCode = (code: PaymentQrCode) => setOpenId(code.id);
+  const openCode = (code: PaymentQrCode) => (onPay && quickPayAccount(code) ? onPay(code) : setOpenId(code.id));
   useImperativeHandle(ref, () => ({
     add: () => setSheet({ code: null }),
     showQr: () => {
@@ -83,13 +85,13 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
           codes={codes}
           code={codes.find((code) => code.id === actionsId) ?? null}
           onClose={() => setActionsId(null)}
-          onOpen={openCode}
+          onOpen={(code) => setOpenId(code.id)}
           onEdit={(code) => setSheet({ code })}
           onMove={onMove}
           onUsage={onUsage}
           onDelete={onDelete}
         />
-        <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} />
+        <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} onPay={onPay} />
         <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
         <PaymentQrSheet visible={Boolean(sheet)} personName={personName} holderName={holderName ?? ""} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={onSave} />
       </>
@@ -284,12 +286,15 @@ export function PaymentQrViewer({
 export function PayAccountSheet({
   target,
   title,
-  onClose
+  onClose,
+  onPay
 }: {
   target: { personName: string; codes: PaymentQrCode[] } | null;
   /** Instead of "Pay ...": only looking at the accounts, so nothing is copied by itself. */
   title?: string;
   onClose: () => void;
+  /** Pay by QR with an amount and note, for accounts a QR can be made for (this sheet closes first). */
+  onPay?: (code: PaymentQrCode) => void;
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
@@ -350,7 +355,18 @@ export function PayAccountSheet({
                       />
                     </View>
                   ) : null}
-                  {hasPaymentQr(code) ? (
+                  {onPay && quickPayAccount(code) ? (
+                    <View style={common.flex}>
+                      <SecondaryButton
+                        icon="qr"
+                        text={t("Pay by QR")}
+                        onPress={() => {
+                          onClose();
+                          onPay(code);
+                        }}
+                      />
+                    </View>
+                  ) : hasPaymentQr(code) ? (
                     <View style={common.flex}>
                       <SecondaryButton icon="qr" text={t("Show QR")} onPress={() => setOpen(code)} />
                     </View>
