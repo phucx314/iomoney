@@ -9,6 +9,17 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.17.0",
+    date: "2026-12-06",
+    items: [
+      {
+        en: "Note suggestions by first letters: type \"bbxx\" to get \"bánh bao xá xíu\". Notes containing what you typed still come first.",
+        vi: "Gợi ý ghi chú theo chữ cái đầu: gõ \"bbxx\" ra \"bánh bao xá xíu\". Ghi chú chứa đúng chữ bạn gõ vẫn hiện trước."
+      },
+      { en: "Note suggestions ignore Vietnamese marks: \"banh\" finds \"bánh\".", vi: "Gợi ý ghi chú không cần gõ dấu: \"banh\" cũng ra \"bánh\"." }
+    ]
+  },
+  {
     version: "2.16.0",
     date: "2026-12-06",
     items: [

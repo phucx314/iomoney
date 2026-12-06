@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.17.0 · 2026-12-06
+
+- Note suggestions by first letters: type "bbxx" to get "bánh bao xá xíu". Notes containing what you typed still come first.
+  - Gợi ý ghi chú theo chữ cái đầu: gõ "bbxx" ra "bánh bao xá xíu". Ghi chú chứa đúng chữ bạn gõ vẫn hiện trước.
+- Note suggestions ignore Vietnamese marks: "banh" finds "bánh".
+  - Gợi ý ghi chú không cần gõ dấu: "banh" cũng ra "bánh".
+
 ## 2.16.0 · 2026-12-06
 
 - What's new: see what changed after each update, and anytime in Settings.
