@@ -17,6 +17,8 @@ export type ParsedQr =
       accountName: string;
       /** Fixed amount inside the code, if any (a QR made for one payment). */
       amount: number | null;
+      /** Transfer note inside the code (field 62, sub-field 08), "" when none. */
+      note: string;
       /** A wallet that receives through a bank account ("99MM..." MoMo, "99ZP..." ZaloPay). */
       walletLabel: string;
     }
@@ -102,6 +104,7 @@ function parseEmv(payload: string): ParsedQr {
     accountNumber,
     accountName,
     amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+    note: (parseTlv(fields.get("62") ?? "")?.get("08") ?? "").trim(),
     walletLabel: /^99MM/i.test(accountNumber) ? "MoMo" : /^99ZP/i.test(accountNumber) ? "ZaloPay" : ""
   };
 }
@@ -169,6 +172,56 @@ export function buildVietQr(bin: string, account: string) {
     tlv("58", "VN") +
     "6304";
   return body + crc16(body);
+}
+
+/** Longest transfer note put in a QR: what bank apps keep without cutting it. */
+export const TRANSFER_NOTE_MAX = 25;
+
+/** A transfer note every bank accepts: no Vietnamese marks (đ -> d), only letters, digits and single spaces, 25 at most. */
+export function cleanTransferNote(note: string) {
+  const plain = note.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+  return plain
+    .replace(/[^A-Za-z0-9 ]+/g, " ")
+    .replace(/ +/g, " ")
+    .trim()
+    .slice(0, TRANSFER_NOTE_MAX)
+    .trim();
+}
+
+/**
+ * A VietQR for one payment: the amount (whole VND; none when 0) and the transfer note are filled in,
+ * so the bank app only asks to confirm. The note is cleaned (cleanTransferNote).
+ */
+export function buildVietQrWithAmount(bin: string, account: string, amount: number, note: string) {
+  if (!/^\d{6}$/.test(bin) || !ACCOUNT_NUMBER.test(account)) throw new Error("not a bank account");
+  const whole = Number.isFinite(amount) ? Math.round(amount) : 0;
+  const cleanNote = cleanTransferNote(note);
+  const beneficiary = tlv("00", bin) + tlv("01", account);
+  const body =
+    tlv("00", "01") +
+    tlv("01", "12") +
+    tlv("38", tlv("00", NAPAS_GUID) + tlv("01", beneficiary) + tlv("02", TO_ACCOUNT)) +
+    tlv("53", "704") +
+    (whole > 0 ? tlv("54", String(whole)) : "") +
+    tlv("58", "VN") +
+    (cleanNote ? tlv("62", tlv("08", cleanNote)) : "") +
+    "6304";
+  return body + crc16(body);
+}
+
+/**
+ * The bank account a payment QR can be made for, or null (a wallet, an unknown bank, an old
+ * picture, a number that is not an account): those can only be copied. A scanned VietQR gives its
+ * own BIN and account; a typed account needs a known bank.
+ */
+export function quickPayAccount(code: { payload: string; bankId: string | null; accountNumber: string }): { bin: string; account: string } | null {
+  if (code.payload) {
+    const parsed = parsePaymentQr(code.payload);
+    if (parsed.kind === "vietqr") return { bin: parsed.bin, account: parsed.accountNumber };
+  }
+  const bank = findBank(code.bankId);
+  const account = cleanAccountNumber(code.accountNumber);
+  return bank?.kind === "bank" && bank.bin && isAccountNumber(account) && account.length <= TYPED_QR_MAX ? { bin: bank.bin, account } : null;
 }
 
 /**
