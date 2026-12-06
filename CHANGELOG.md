@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.19.0 · 2026-12-07
+
+- Quick pay opens your banking or wallet app in one tap: the QR is saved to your gallery and the note copied, then pick Scan QR → image.
+  - Trả nhanh mở app ngân hàng hoặc ví chỉ một chạm: QR được lưu vào thư viện, nội dung được sao chép, rồi chọn Quét QR → Ảnh.
+- Choose your apps in Settings → Defaults for new entries → Open with.
+  - Chọn app hay dùng ở Cài đặt → Mặc định khi thêm mới → Mở bằng app.
+
 ## 2.18.0 · 2026-12-07
 
 - Pay a debt by QR: the QR carries the amount and transfer note; open it with Pay by QR on a bank card.

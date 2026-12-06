@@ -9,6 +9,17 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.19.0",
+    date: "2026-12-07",
+    items: [
+      {
+        en: "Quick pay opens your banking or wallet app in one tap: the QR is saved to your gallery and the note copied, then pick Scan QR → image.",
+        vi: "Trả nhanh mở app ngân hàng hoặc ví chỉ một chạm: QR được lưu vào thư viện, nội dung được sao chép, rồi chọn Quét QR → Ảnh."
+      },
+      { en: "Choose your apps in Settings → Defaults for new entries → Open with.", vi: "Chọn app hay dùng ở Cài đặt → Mặc định khi thêm mới → Mở bằng app." }
+    ]
+  },
+  {
     version: "2.18.0",
     date: "2026-12-07",
     items: [
