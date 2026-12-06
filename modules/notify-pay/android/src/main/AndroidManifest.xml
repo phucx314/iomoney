@@ -1,0 +1,2 @@
+<!-- iomoneyNotifyPay=off (default): no listener, no permission. See ../build.gradle. -->
+<manifest />

@@ -1,0 +1,17 @@
+<!--
+  iomoneyNotifyPay=on (see ../build.gradle). The system binds the listener only after the user allows
+  notification access for IOMoney in the phone's settings; the app cannot grant it itself.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <service
+      android:name="expo.modules.notifypay.PayNotificationListener"
+      android:label="IOMoney"
+      android:exported="false"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>
