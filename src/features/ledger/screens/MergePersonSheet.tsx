@@ -99,7 +99,7 @@ export function MergePersonSheet({
               onPress={() => setTargetId(person.id)}
             >
               <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
-              <View style={common.flex}>
+              <View style={styles.text}>
                 <Text style={common.rowTitle}>{label(person)}</Text>
                 {person.phone || person.note ? (
                   <Text style={common.rowMeta} numberOfLines={1}>
@@ -125,6 +125,8 @@ const useStyles = makeStyles((t) => {
     // Avatar at the top, level with the name; the selection mark stays centred (markCenter).
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     markCenter: { alignSelf: "center" },
+    // A name alone is shorter than the avatar (40): centred on it; taller text starts at the top.
+    text: { flex: 1, minHeight: 40, justifyContent: "center" },
     pressed: { opacity: 0.6 }
   };
 });

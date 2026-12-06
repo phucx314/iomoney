@@ -800,7 +800,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
           >
             <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
           </Pressable>
-          <View style={common.flex}>
+          <View style={styles.groupText}>
             <RowHeader name={displayName} amount={approx(formatVnd(group.net), group.debts.some((debt) => debt.amountUncertain && debt.status !== "settled"))} color={netTone} />
             <Text style={styles.rowMeta} numberOfLines={2}>
               {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
@@ -1121,6 +1121,8 @@ const useStyles = makeStyles((t) => {
     // Person row: the top line holds avatar, text and chevron; the actions get a line of their own.
     groupRow: { padding: space.lg },
     groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    // Text shorter than the avatar (42) is centred on it; taller text starts at the avatar's top.
+    groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
     debtRowNested: { paddingLeft: space.xl + space.sm },
