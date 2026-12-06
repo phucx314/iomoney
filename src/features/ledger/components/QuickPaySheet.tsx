@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Linking, PixelRatio, Text, View } from "react-native";
+import { AppState, Linking, PixelRatio, Text, useWindowDimensions, View } from "react-native";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
 import { findBank } from "../../../domain/banks";
@@ -16,7 +16,6 @@ import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
 import { PaymentQrViewer } from "./PaymentQr";
 import { paymentQrTitle } from "./paymentQrInfo";
-import { QrCode } from "./QrCode";
 import { galleryProblemText, useSaveQrImage } from "./SaveQrImage";
 
 export type QuickPayTarget = {
@@ -31,6 +30,9 @@ export type QuickPayTarget = {
   payCode: string | null;
 };
 
+/** The card in the sheet: at least its full layout (BankQrCard draws a thumbnail below 200). */
+const CARD_MIN = 220;
+const CARD_MAX = 264;
 /** Width of the shared picture's card, in real pixels (as saved images). */
 const SHARE_WIDTH = 1080;
 
@@ -61,6 +63,7 @@ export function QuickPaySheet({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [amountText, setAmountText] = useState("");
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
@@ -156,6 +159,8 @@ export function QuickPaySheet({
 
   const bank = code ? findBank(code.bankId) : null;
   const shareWidth = SHARE_WIDTH / PixelRatio.get();
+  // Big enough for the card's full layout (not its thumbnail), small enough for a 360dp sheet.
+  const cardSize = Math.max(CARD_MIN, Math.min(CARD_MAX, windowWidth - 96));
   const footer = payCode ? (
     canSaveToGallery ? (
       <>
@@ -220,9 +225,8 @@ export function QuickPaySheet({
 
           {payload ? (
             <View style={styles.qrArea}>
-              <View style={styles.qrFrame}>
-                <QrCode value={payload} size={200} radius={12} />
-              </View>
+              {/* The same bank card as the full-screen QR (and the saved picture), sized to fit the sheet. */}
+              <BankQrCard bank={bank} payload={payload} accountNumber={code.accountNumber} accountName={code.accountName} label={payCode?.label} size={cardSize} />
               <View style={styles.qrHint}>
                 <Icon name="info" size={14} color={colors.muted} />
                 <Text style={styles.hintText}>{t("Open your bank app and scan this QR from the gallery, or show it on another phone.")}</Text>
@@ -269,7 +273,6 @@ const useStyles = makeStyles((t) => {
     account: { flexDirection: "row", alignItems: "center", gap: space.md },
     number: { color: c.text, fontSize: type.size.title, lineHeight: Math.round(type.size.title * 1.3), fontFamily: f.extraBold, marginTop: 2 },
     qrArea: { alignItems: "center", gap: space.sm },
-    qrFrame: { padding: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceRaised },
     qrHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs },
     hintText: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
     pills: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.xs },

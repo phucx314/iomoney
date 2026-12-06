@@ -63,7 +63,8 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
   const [actionsId, setActionsId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
   const open = codes.find((code) => code.id === openId) ?? null;
-  const openCode = (code: PaymentQrCode) => (onPay && quickPayAccount(code) ? onPay(code) : setOpenId(code.id));
+  // A card always opens its QR full screen (the bank art); paying by QR is a button there and in "...".
+  const openCode = (code: PaymentQrCode) => setOpenId(code.id);
   useImperativeHandle(ref, () => ({
     add: () => setSheet({ code: null }),
     showQr: () => {
@@ -85,14 +86,15 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
           codes={codes}
           code={codes.find((code) => code.id === actionsId) ?? null}
           onClose={() => setActionsId(null)}
-          onOpen={(code) => setOpenId(code.id)}
+          onOpen={openCode}
+          onPay={onPay}
           onEdit={(code) => setSheet({ code })}
           onMove={onMove}
           onUsage={onUsage}
           onDelete={onDelete}
         />
         <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} onPay={onPay} />
-        <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
+        <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} onPay={onPay} />
         <PaymentQrSheet visible={Boolean(sheet)} personName={personName} holderName={holderName ?? ""} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={onSave} />
       </>
     );
@@ -173,12 +175,15 @@ export function PaymentQrViewer({
   code,
   personName,
   onClose,
-  onReadAgain
+  onReadAgain,
+  onPay
 }: {
   code: PaymentQrCode | null;
   personName: string;
   onClose: () => void;
   onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
+  /** Pay by QR with an amount and note (the viewer closes first); only for accounts a QR can be made for. */
+  onPay?: (code: PaymentQrCode) => void;
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -258,6 +263,17 @@ export function PaymentQrViewer({
         ) : null}
         {code?.accountNumber ? (
           <SecondaryButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} style={styles.stackButton} onPress={() => copy(code.accountNumber)} />
+        ) : null}
+        {code && onPay && quickPayAccount(code) ? (
+          <SecondaryButton
+            icon="hand-coins"
+            text={t("Pay by QR")}
+            style={styles.stackButton}
+            onPress={() => {
+              onClose();
+              onPay(code);
+            }}
+          />
         ) : null}
         {code && canSaveToGallery ? (
           <View style={common.buttonRow}>
