@@ -9,6 +9,16 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.18.0",
+    date: "2026-12-07",
+    items: [
+      { en: "Pay a debt by QR: the QR carries the amount and transfer note; open it with Pay by QR on a bank card.", vi: "Trả nợ bằng QR: QR có sẵn số tiền và nội dung; mở bằng nút Trả bằng QR trên thẻ ngân hàng." },
+      { en: "After paying, the app asks if you transferred and records it in one tap.", vi: "Chuyển xong quay lại, app hỏi đã chuyển chưa và ghi khoản trả chỉ với một chạm." },
+      { en: "Experimental: spot the transfer in your bank notification and record it automatically (Settings → Defaults for new entries).", vi: "Thử nghiệm: tự nhận ra khoản đã chuyển qua thông báo ngân hàng và ghi luôn (Cài đặt → Mặc định khi thêm mới)." },
+      { en: "Notes tab redesigned; short contact names sit centred on their avatar.", vi: "Tab Ghi chú được làm lại; tên ngắn trong danh bạ nằm giữa avatar." }
+    ]
+  },
+  {
     version: "2.17.0",
     date: "2026-12-06",
     items: [

@@ -2,6 +2,17 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.18.0 · 2026-12-07
+
+- Pay a debt by QR: the QR carries the amount and transfer note; open it with Pay by QR on a bank card.
+  - Trả nợ bằng QR: QR có sẵn số tiền và nội dung; mở bằng nút Trả bằng QR trên thẻ ngân hàng.
+- After paying, the app asks if you transferred and records it in one tap.
+  - Chuyển xong quay lại, app hỏi đã chuyển chưa và ghi khoản trả chỉ với một chạm.
+- Experimental: spot the transfer in your bank notification and record it automatically (Settings → Defaults for new entries).
+  - Thử nghiệm: tự nhận ra khoản đã chuyển qua thông báo ngân hàng và ghi luôn (Cài đặt → Mặc định khi thêm mới).
+- Notes tab redesigned; short contact names sit centred on their avatar.
+  - Tab Ghi chú được làm lại; tên ngắn trong danh bạ nằm giữa avatar.
+
 ## 2.17.0 · 2026-12-06
 
 - Note suggestions by first letters: type "bbxx" to get "bánh bao xá xíu". Notes containing what you typed still come first.
