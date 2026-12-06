@@ -1,0 +1,44 @@
+// Paying back by QR: the transfer note template, which debt a transfer pays, and when to ask
+// "Did you transfer?". Names here are made up.
+const { test } = require("node:test");
+const assert = require("assert");
+const path = require("path");
+const { BUILD } = require("./support/paths");
+const p = require(path.join(BUILD, "domain/quickPay.js"));
+
+test("the template is filled in and cleaned for banks", () => {
+  assert.equal(p.fillTransferNote(p.DEFAULT_TRANSFER_NOTE, { name: "Linh", to: "Minh" }), "Linh tra no");
+  assert.equal(p.fillTransferNote("{name} trả nợ {to}", { name: "Lan", to: "Đặng Minh" }), "Lan tra no Dang Minh");
+  // No profile name: the rest stays, without a space in front.
+  assert.equal(p.fillTransferNote("{name} tra no", { name: " ", to: "Minh" }), "tra no");
+  assert.equal(p.fillTransferNote("{TO}: tien dien", { name: "", to: "Minh" }), "Minh tien dien");
+  assert.equal(p.fillTransferNote("", { name: "Linh", to: "Minh" }), "");
+  assert.equal(p.fillTransferNote("{name} tra no tien an trua {to}", { name: "Nguyen Van An", to: "Minh" }).length, 25);
+});
+
+const debt = (id, extra) => ({ id, counterpartyId: 1, direction: "i_owe_them", deletedAt: null, remainingAmount: 100000, date: "05/12/2026", ...extra });
+
+test("a transfer pays the oldest open debt I owe this person", () => {
+  const debts = [
+    debt(1, { date: "01/12/2026", direction: "they_owe_me" }),
+    debt(2, { date: "03/12/2026" }),
+    debt(3, { date: "20/11/2026", remainingAmount: 0 }),
+    debt(4, { date: "02/12/2026", deletedAt: "x" }),
+    debt(5, { date: "03/12/2026" }),
+    debt(6, { date: "28/11/2026", counterpartyId: 2 }),
+    debt(7, { date: "15/01/2027" })
+  ];
+  assert.equal(p.debtToPay(debts, 1).id, 2);
+  assert.equal(p.debtToPay(debts, 2).id, 6);
+  assert.equal(p.debtToPay(debts, 3), null);
+});
+
+test("ask once, only after share / save / copy and a real trip away, with an amount and a debt", () => {
+  const base = { acted: true, awayMs: 10000, asked: false, amount: 500000, debtId: 4 };
+  assert.equal(p.shouldAskTransferred(base), true);
+  assert.equal(p.shouldAskTransferred({ ...base, acted: false }), false);
+  assert.equal(p.shouldAskTransferred({ ...base, asked: true }), false);
+  assert.equal(p.shouldAskTransferred({ ...base, awayMs: p.MIN_AWAY_MS - 1 }), false);
+  assert.equal(p.shouldAskTransferred({ ...base, amount: 0 }), false);
+  assert.equal(p.shouldAskTransferred({ ...base, debtId: null }), false);
+});

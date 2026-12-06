@@ -304,21 +304,23 @@ const PersonRow = memo(function PersonRow({
   return (
     <Pressable style={[common.rowsCardRow, styles.personRow, !last && common.rowDivider]} onPress={() => onOpen(person.id)}>
       <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
-      <View style={common.flex}>
-        <Text style={common.rowTitle} numberOfLines={2}>
-          {label}
-        </Text>
+      <View style={styles.personText}>
+        <View style={styles.personTop}>
+          <Text style={[common.rowTitle, common.flex]} numberOfLines={2}>
+            {label}
+          </Text>
+          {net !== 0 ? (
+            <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
+              {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
+            </Text>
+          ) : null}
+        </View>
         {person.phone || person.email ? (
           <Text style={common.rowMeta} numberOfLines={1}>
             {person.phone || person.email}
           </Text>
         ) : null}
       </View>
-      {net !== 0 ? (
-        <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
-          {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
-        </Text>
-      ) : null}
     </Pressable>
   );
 });
@@ -516,8 +518,12 @@ const ImportRow = memo(function ImportRow({
 
 const useStyles = makeStyles((t) => ({
   bookActions: { marginTop: t.space.sm },
-  // Avatar at the top, level with the name; the amount sits on the name's first line.
+  // Avatar at the top, level with the name. A name alone is shorter than the avatar, so the text
+  // is centred on it (minHeight = avatar); taller text starts at the avatar's top.
   personRow: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
+  personText: { flex: 1, minHeight: 40, justifyContent: "center" },
+  // The amount sits on the name's first line, wherever the name is.
+  personTop: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
   privacy: { marginTop: 0, paddingBottom: t.space.md },
   // 16 + 2 centres the first line on the name's 19dp line box.
   personNet: { maxWidth: 130, marginTop: 2, textAlign: "right", fontSize: t.typography.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },

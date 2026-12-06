@@ -6,6 +6,7 @@ import {
   Card,
   categoryLeading,
   CategoryIcon,
+  Field,
   Icon,
   IconName,
   NavRow,
@@ -24,7 +25,10 @@ import { makeStyles, softTint, ThemeDefinition, ThemeModePreference, useAmbience
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
+import { DEFAULT_TRANSFER_NOTE, fillTransferNote } from "../../../domain/quickPay";
+import { notifyPayAvailable, openNotifyPayAccess, useNotifyPayAccess } from "../../../application/notifyPay";
 import type { DebtDirection, DebtKind } from "../../../domain/types";
+import { TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
 function ThemeSwatch({ definition, style }: { definition: ThemeDefinition; style: StyleProp<ViewStyle> }) {
@@ -75,6 +79,9 @@ type SettingsScreenProps = {
   /** What a new transaction or debt starts with. */
   entryDefaults: EntryDefaults;
   onEntryDefaultsChange: (next: EntryDefaults) => void;
+  /** Experimental: record a quick pay when the bank's notification shows its code (builds with the listener only). */
+  notifyPayEnabled: boolean;
+  onNotifyPayChange: (enabled: boolean) => void;
   categoryNames: string[];
   accountNames: string[];
   onOpenPlanning: () => void;
@@ -104,6 +111,10 @@ const useStyles = makeStyles((t) => {
     // fields keep the add forms' space.md (their Card gap) between one control and the next field's label.
     defaultsGroup: { gap: space.sm },
     defaultsFields: { gap: space.md },
+    notifyPay: { gap: space.sm, marginTop: space.sm },
+    switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Buttons flex in rows by default; in this column it sizes to its content.
+    stackButton: { flex: 0, flexBasis: "auto" },
     // Tools: two Card tiles per row, as the Home metric grid (MetricGrid gap).
     toolGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
     toolTile: { flexGrow: 1, flexBasis: "40%", gap: space.md },
@@ -168,6 +179,8 @@ export function SettingsScreen({
   onShowDebtCashflowChange,
   entryDefaults,
   onEntryDefaultsChange,
+  notifyPayEnabled,
+  onNotifyPayChange,
   categoryNames,
   accountNames,
   onOpenPlanning,
@@ -211,6 +224,8 @@ export function SettingsScreen({
   const changeDefaults = (patch: Partial<EntryDefaults>) => onEntryDefaultsChange({ ...entryDefaults, ...patch });
   const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
   // One line on the row, so the current defaults show without opening the sheet.
+  const notifyAccess = useNotifyPayAccess();
+  const transferNotePreview = fillTransferNote(entryDefaults.transferNote, { name: displayName, to: "Minh" });
   const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
   const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
 
@@ -455,6 +470,45 @@ export function SettingsScreen({
             />
           </View>
           <Text style={common.hint}>{t("A person's + button fills in only the person. Duplicate debt still copies everything.")}</Text>
+        </View>
+        <View style={styles.defaultsGroup}>
+          <Text style={styles.rowLabel}>{t("Paying back by QR")}</Text>
+          <View style={styles.defaultsFields}>
+            <Field
+              label={t("Transfer note")}
+              value={entryDefaults.transferNote}
+              onChangeText={(transferNote) => changeDefaults({ transferNote })}
+              placeholder={DEFAULT_TRANSFER_NOTE}
+              hint={
+                transferNotePreview
+                  ? t("Paying Minh: {{note}} · {{count}}/{{max}}", { note: transferNotePreview, count: transferNotePreview.length, max: TRANSFER_NOTE_MAX })
+                  : t("No transfer note")
+              }
+            />
+          </View>
+          <Text style={common.hint}>{t("{name} is your profile name, {to} the person you pay. Marks are removed and the note is cut to {{max}} characters, as banks need.", { max: TRANSFER_NOTE_MAX })}</Text>
+          {notifyPayAvailable ? (
+            <View style={styles.notifyPay}>
+              <View style={styles.switchLine}>
+                <View style={common.flex}>
+                  <Text style={common.rowTitle}>{t("Notice when I have transferred (experimental)")}</Text>
+                  <Text style={[common.rowMeta, notifyAccess && { color: colors.income }]}>
+                    {notifyAccess ? t("Notification access: allowed") : t("Notification access: not allowed")}
+                  </Text>
+                </View>
+                <Switch value={notifyPayEnabled} onValueChange={onNotifyPayChange} {...switchColors} />
+              </View>
+              <Text style={common.hint}>
+                {t(
+                  "A quick pay then adds a short code like IOM7K2Q to the transfer note. When your bank's notification shows that code, the payment is recorded for you, with Undo. IOMoney reads notifications only to look for that code: nothing is saved or sent anywhere. Needs notification access."
+                )}
+              </Text>
+              <SecondaryButton icon="settings" text={t("Open notification access")} style={styles.stackButton} onPress={openNotifyPayAccess} />
+              {!notifyAccess ? (
+                <Text style={common.hint}>{t("Installed from an APK on Android 13 or later and IOMoney is greyed out there? Open App info > ⋮ > Allow restricted settings, then try again.")}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       </BottomSheetModal>
     </View>

@@ -1428,5 +1428,37 @@ export const vi: Record<string, string> = {
   "About": "Về ứng dụng",
   "What's new": "Có gì mới",
   "Version {{version}}": "Phiên bản {{version}}",
-  "Got it": "Đã hiểu"
+  "Got it": "Đã hiểu",
+  "Paying back by QR": "Trả nợ bằng QR",
+  "Transfer note": "Nội dung chuyển khoản",
+  "Paying Minh: {{note}} · {{count}}/{{max}}": "Khi trả Minh: {{note}} · {{count}}/{{max}}",
+  "No transfer note": "Không có nội dung chuyển khoản",
+  "{name} is your profile name, {to} the person you pay. Marks are removed and the note is cut to {{max}} characters, as banks need.":
+    "{name} là tên hồ sơ của bạn, {to} là người nhận tiền. Dấu được bỏ và nội dung cắt còn {{max}} ký tự theo yêu cầu của ngân hàng.",
+  "Left to pay: {{amount}}": "Còn phải trả: {{amount}}",
+  "{{count}}/{{max}} characters": "{{count}}/{{max}} ký tự",
+  "Sent as: {{note}} · {{count}}/{{max}}": "Gửi đi: {{note}} · {{count}}/{{max}}",
+  "Open your bank app and scan this QR from the gallery, or show it on another phone.": "Mở app ngân hàng và quét QR này từ thư viện ảnh, hoặc đưa cho máy khác quét.",
+  "No QR can be made for this account. Copy the number and the note into your bank or wallet app.":
+    "Không tạo được QR cho tài khoản này. Hãy sao chép số tài khoản và nội dung vào app ngân hàng hoặc ví.",
+  "Copy note": "Sao chép nội dung",
+  "Pay by QR": "Trả bằng QR",
+  "Transferred {{amount}} to {{name}}?": "Đã chuyển {{amount}} cho {{name}} chưa?",
+  "Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise.": "Chọn Đã chuyển để ghi khoản trả này vào nợ. Nếu không, app không ghi gì.",
+  "Transferred": "Đã chuyển",
+  "Not yet": "Chưa",
+  "Recorded {{amount}} paid to {{name}}.": "Đã ghi trả {{amount}} cho {{name}}.",
+  "Payment undone.": "Đã hoàn tác khoản trả.",
+  "That is more than what is left. Check the payment, then save it.": "Số tiền nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu.",
+  "Notice when I have transferred (experimental)": "Tự nhận biết khi đã chuyển (thử nghiệm)",
+  "Notification access: allowed": "Quyền đọc thông báo: đã cấp",
+  "Notification access: not allowed": "Quyền đọc thông báo: chưa cấp",
+  "A quick pay then adds a short code like IOM7K2Q to the transfer note. When your bank's notification shows that code, the payment is recorded for you, with Undo. IOMoney reads notifications only to look for that code: nothing is saved or sent anywhere. Needs notification access.":
+    "Khi trả nhanh, app thêm một mã ngắn như IOM7K2Q vào nội dung chuyển khoản. Khi thông báo của ngân hàng có mã đó, khoản trả được ghi tự động, kèm Hoàn tác. IOMoney chỉ đọc thông báo để tìm mã này: không lưu và không gửi gì đi đâu. Cần cấp quyền đọc thông báo.",
+  "Open notification access": "Mở quyền đọc thông báo",
+  "Installed from an APK on Android 13 or later and IOMoney is greyed out there? Open App info > ⋮ > Allow restricted settings, then try again.":
+    "Cài từ file APK trên Android 13 trở lên và IOMoney bị mờ trong đó? Mở Thông tin ứng dụng > ⋮ > Cho phép cài đặt bị hạn chế, rồi thử lại.",
+  "Your bank shows {{amount}} sent to {{name}}, more than what is left. Check the payment, then save it.":
+    "Ngân hàng báo đã chuyển {{amount}} cho {{name}}, nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu.",
+  "Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.": "Đã ghi trả {{amount}} cho {{name}}: theo số ngân hàng báo, không phải {{expected}}."
 };

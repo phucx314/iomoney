@@ -36,6 +36,7 @@ import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
+import { debtToPay } from "../../../domain/quickPay";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
@@ -71,6 +72,8 @@ type DebtsScreenProps = {
   paymentQrCodes: PaymentQrCode[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
+  /** Pay by QR with an amount and note: the account, the person, and the debt it pays (null: none). */
+  onQuickPay: (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null) => void;
   /** "Add to ledger" on a legacy payment (old payment saved without a ledger row). */
   onAddLegacyToLedger: (payment: DebtPaymentHistory) => void;
   onOpenPayment: (debt: DebtSummary) => void;
@@ -106,6 +109,7 @@ export function DebtsScreen({
   paymentQrCodes,
   onOpenPerson,
   onRemindPerson,
+  onQuickPay,
   onAddLegacyToLedger,
   onOpenPayment,
   onOpenPaymentEdit,
@@ -165,8 +169,13 @@ export function DebtsScreen({
     }
     return map;
   }, [openDebtsByPerson, paymentQrCodes, peopleById]);
-  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
-  const openPayAccount = useCallback((codes: PaymentQrCode[], personName: string) => setPayTarget({ codes, personName }), []);
+  // `debt`: what "Pay by QR" pays; the person's oldest open debt to them when not chosen.
+  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[]; counterpartyId: number; debt: DebtSummary | null } | null>(null);
+  const openPayAccount = useCallback(
+    (codes: PaymentQrCode[], personName: string, counterpartyId: number, debt?: DebtSummary) =>
+      setPayTarget({ codes, personName, counterpartyId, debt: debt ?? debtToPay(debts, counterpartyId) }),
+    [debts]
+  );
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -384,7 +393,7 @@ export function DebtsScreen({
         />
       </ScrollView>
 
-      <PayAccountSheet target={payTarget} onClose={() => setPayTarget(null)} />
+      <PayAccountSheet target={payTarget} onClose={() => setPayTarget(null)} onPay={payTarget ? (code) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt) : undefined} />
       <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
 
       <BottomSheetModal
@@ -434,7 +443,12 @@ export function DebtsScreen({
                   label={t("Copy account")}
                   color={colors.accent}
                   onPress={() =>
-                    openPayAccount(payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [], nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName))
+                    openPayAccount(
+                      payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [],
+                      nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName),
+                      selectedPaymentDebt.counterpartyId,
+                      selectedPaymentDebt.remainingAmount > 0 ? selectedPaymentDebt : undefined
+                    )
                   }
                 />
               ) : null}
@@ -517,7 +531,7 @@ type DebtListProps = {
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
   payCodesByPerson: Map<number, PaymentQrCode[]>;
-  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
+  onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
 };
 
 /** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
@@ -746,7 +760,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   onRemindPerson: (counterpartyId: number) => void;
   /** Their payment codes, when I owe them. */
   payCodes?: PaymentQrCode[];
-  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
+  onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
   peopleById: Map<number, Counterparty>;
   group: DebtCounterpartyGroup;
   last: boolean;
@@ -800,7 +814,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
           >
             <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
           </Pressable>
-          <View style={common.flex}>
+          <View style={styles.groupText}>
             <RowHeader name={displayName} amount={approx(formatVnd(group.net), group.debts.some((debt) => debt.amountUncertain && debt.status !== "settled"))} color={netTone} />
             <Text style={styles.rowMeta} numberOfLines={2}>
               {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
@@ -845,7 +859,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
                 text={payCodes.some((code) => code.accountNumber) ? t("Copy account") : t("Show QR")}
                 color={colors.accent}
                 accessibilityLabel={t("Account and QR of {{name}}", { name: displayName })}
-                onPress={() => onPayAccount(payCodes, displayName)}
+                onPress={() => onPayAccount(payCodes, displayName, group.debts[0].counterpartyId)}
               />
             ) : null}
             <ActionPill
@@ -1121,6 +1135,8 @@ const useStyles = makeStyles((t) => {
     // Person row: the top line holds avatar, text and chevron; the actions get a line of their own.
     groupRow: { padding: space.lg },
     groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    // Text shorter than the avatar (42) is centred on it; taller text starts at the avatar's top.
+    groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
     debtRowNested: { paddingLeft: space.xl + space.sm },

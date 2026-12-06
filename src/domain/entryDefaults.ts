@@ -1,4 +1,5 @@
 import { isBuiltInCategory } from "./category";
+import { DEFAULT_TRANSFER_NOTE } from "./quickPay";
 import type { DebtDirection, DebtKind, Transaction } from "./types";
 
 /**
@@ -14,6 +15,8 @@ export type EntryDefaults = {
   debtKind: DebtKind;
   /** An account name, or "" for the app's own choice (the first account). */
   debtAccount: string;
+  /** Transfer note for paying a debt by QR: "{name}" = the profile name, "{to}" = the person paid. May be "". */
+  transferNote: string;
 };
 
 export const ENTRY_DEFAULTS_SETTING = "entryDefaults";
@@ -29,7 +32,8 @@ export const APP_ENTRY_DEFAULTS: EntryDefaults = {
   transactionAccount: "",
   debtDirection: "i_owe_them",
   debtKind: "cash",
-  debtAccount: ""
+  debtAccount: "",
+  transferNote: DEFAULT_TRANSFER_NOTE
 };
 
 const text = (value: unknown, fallback: string) => (typeof value === "string" ? value.trim() : fallback);
@@ -49,7 +53,8 @@ export function parseEntryDefaults(raw: string | null | undefined): EntryDefault
     transactionAccount: text(saved.transactionAccount, d.transactionAccount),
     debtDirection: saved.debtDirection === "they_owe_me" || saved.debtDirection === "i_owe_them" ? saved.debtDirection : d.debtDirection,
     debtKind: saved.debtKind === "cash" || saved.debtKind === "deferred" ? saved.debtKind : d.debtKind,
-    debtAccount: text(saved.debtAccount, d.debtAccount)
+    debtAccount: text(saved.debtAccount, d.debtAccount),
+    transferNote: text(saved.transferNote, d.transferNote)
   };
 }
 

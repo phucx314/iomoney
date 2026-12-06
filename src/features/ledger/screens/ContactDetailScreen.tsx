@@ -64,6 +64,8 @@ type ContactDetailScreenProps = {
   /** Often used / normal / no longer used. */
   onQrUsage: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDeleteQr: (code: PaymentQrCode) => void;
+  /** Pay this person by QR with an amount and note. */
+  onQuickPay: (code: PaymentQrCode) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -96,6 +98,7 @@ export function ContactDetailScreen({
   onMoveQr,
   onQrUsage,
   onDeleteQr,
+  onQuickPay,
   scrollOffset,
   onScrollOffsetChange
 }: ContactDetailScreenProps) {
@@ -264,6 +267,7 @@ export function ContactDetailScreen({
           onMove={onMoveQr}
           onUsage={onQrUsage}
           onDelete={onDeleteQr}
+          onPay={onQuickPay}
         />
 
         {hasInfo ? (
