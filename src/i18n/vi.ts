@@ -1447,5 +1447,16 @@ export const vi: Record<string, string> = {
   "Not yet": "Chưa",
   "Recorded {{amount}} paid to {{name}}.": "Đã ghi trả {{amount}} cho {{name}}.",
   "Payment undone.": "Đã hoàn tác khoản trả.",
-  "That is more than what is left. Check the payment, then save it.": "Số tiền nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu."
+  "That is more than what is left. Check the payment, then save it.": "Số tiền nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu.",
+  "Notice when I have transferred (experimental)": "Tự nhận biết khi đã chuyển (thử nghiệm)",
+  "Notification access: allowed": "Quyền đọc thông báo: đã cấp",
+  "Notification access: not allowed": "Quyền đọc thông báo: chưa cấp",
+  "A quick pay then adds a short code like IOM7K2Q to the transfer note. When your bank's notification shows that code, the payment is recorded for you, with Undo. IOMoney reads notifications only to look for that code: nothing is saved or sent anywhere. Needs notification access.":
+    "Khi trả nhanh, app thêm một mã ngắn như IOM7K2Q vào nội dung chuyển khoản. Khi thông báo của ngân hàng có mã đó, khoản trả được ghi tự động, kèm Hoàn tác. IOMoney chỉ đọc thông báo để tìm mã này: không lưu và không gửi gì đi đâu. Cần cấp quyền đọc thông báo.",
+  "Open notification access": "Mở quyền đọc thông báo",
+  "Installed from an APK on Android 13 or later and IOMoney is greyed out there? Open App info > ⋮ > Allow restricted settings, then try again.":
+    "Cài từ file APK trên Android 13 trở lên và IOMoney bị mờ trong đó? Mở Thông tin ứng dụng > ⋮ > Cho phép cài đặt bị hạn chế, rồi thử lại.",
+  "Your bank shows {{amount}} sent to {{name}}, more than what is left. Check the payment, then save it.":
+    "Ngân hàng báo đã chuyển {{amount}} cho {{name}}, nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu.",
+  "Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.": "Đã ghi trả {{amount}} cho {{name}}: theo số ngân hàng báo, không phải {{expected}}."
 };

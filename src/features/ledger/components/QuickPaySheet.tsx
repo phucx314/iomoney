@@ -3,6 +3,7 @@ import { AppState, Linking, PixelRatio, Text, View } from "react-native";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
 import { findBank } from "../../../domain/banks";
+import { withPayCode } from "../../../domain/payCode";
 import { fillTransferNote, shouldAskTransferred } from "../../../domain/quickPay";
 import { DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { buildVietQrWithAmount, cleanTransferNote, groupAccountNumber, hasPaymentQr, quickPayAccount, TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
@@ -26,6 +27,8 @@ export type QuickPayTarget = {
   toName: string;
   /** The debt a transfer pays, or null (nothing owed to this person). */
   debt: DebtSummary | null;
+  /** Experimental: a code added to the transfer note, so the bank's notification can be recognised. */
+  payCode: string | null;
 };
 
 /** Width of the shared picture's card, in real pixels (as saved images). */
@@ -42,14 +45,18 @@ export function QuickPaySheet({
   template,
   myName,
   onClose,
-  onAskTransferred
+  onAskTransferred,
+  onPayCodeChange
 }: {
   target: QuickPayTarget | null;
   /** The transfer note template (Settings), see fillTransferNote. */
   template: string;
   myName: string;
   onClose: () => void;
+  /** `note`: the transfer note without the pay code. */
   onAskTransferred: (debt: DebtSummary, amount: number, note: string) => void;
+  /** With a pay code: the amount and note it stands for, whenever they change. */
+  onPayCodeChange?: (amount: number, note: string) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -67,8 +74,10 @@ export function QuickPaySheet({
 
   const code = target?.code ?? null;
   const account = code ? quickPayAccount(code) : null;
-  const sentNote = cleanTransferNote(note);
-  const payload = useMemo(() => (account ? buildVietQrWithAmount(account.bin, account.account, amount, note) : ""), [account?.bin, account?.account, amount, note]);
+  const baseNote = cleanTransferNote(note);
+  const matchCode = target?.payCode ?? null;
+  const sentNote = matchCode ? withPayCode(baseNote, matchCode) : baseNote;
+  const payload = useMemo(() => (account ? buildVietQrWithAmount(account.bin, account.account, amount, sentNote) : ""), [account?.bin, account?.account, amount, sentNote]);
   // The code as saved or shared: this payment's QR, with the amount and note on the card.
   const payCode = useMemo(
     () => (code && payload ? { ...code, payload, label: [amount > 0 ? formatVnd(amount) : "", sentNote].filter(Boolean).join(" · ") } : null),
@@ -89,8 +98,15 @@ export function QuickPaySheet({
   }, [target]);
 
   // The latest values for the AppState listener.
-  const latest = useRef({ amount, note: sentNote, target, onAskTransferred });
-  latest.current = { amount, note: sentNote, target, onAskTransferred };
+  const latest = useRef({ amount, note: baseNote, target, onAskTransferred });
+  latest.current = { amount, note: baseNote, target, onAskTransferred };
+
+  // The pay code's record follows the amount and note (after a pause in typing).
+  useEffect(() => {
+    if (!matchCode || !target?.debt || !onPayCodeChange) return;
+    const timer = setTimeout(() => onPayCodeChange(amount, baseNote), 400);
+    return () => clearTimeout(timer);
+  }, [matchCode, amount, baseNote]);
 
   useEffect(() => {
     if (!target) return;
@@ -195,7 +211,7 @@ export function QuickPaySheet({
             onChangeText={setNote}
             hint={
               sentNote
-                ? sentNote === note.trim()
+                ? sentNote === note.trim() && !matchCode
                   ? t("{{count}}/{{max}} characters", { count: sentNote.length, max: TRANSFER_NOTE_MAX })
                   : t("Sent as: {{note}} · {{count}}/{{max}}", { note: sentNote, count: sentNote.length, max: TRANSFER_NOTE_MAX })
                 : t("No transfer note")

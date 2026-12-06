@@ -52,6 +52,22 @@ export async function isPayCodeUsed(code: string) {
   return Boolean(row?.used_at);
 }
 
+/**
+ * Marks a code used when its payment is recorded by hand ("Transferred?"), so a late notification
+ * does not record it again. False when it was used already (the notification came first).
+ */
+export async function claimPayCode(code: string, now = new Date()) {
+  const db = await database();
+  const result = await db.runAsync("UPDATE pay_codes SET used_at = ? WHERE code = ? AND used_at IS NULL", [now.toISOString(), code.toUpperCase()]);
+  return result.changes === 1;
+}
+
+/** Undoes claimPayCode when the payment could not be recorded. */
+export async function releasePayCode(code: string) {
+  const db = await database();
+  await db.runAsync("UPDATE pay_codes SET used_at = NULL, payment_id = NULL WHERE code = ?", [code.toUpperCase()]);
+}
+
 export type PayCodeMatch =
   | {
       kind: "recorded";

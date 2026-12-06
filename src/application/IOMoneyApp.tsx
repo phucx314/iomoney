@@ -113,6 +113,17 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { debtToPay } from "../domain/quickPay";
+import { newPayCode } from "../domain/payCode";
+import { applyPayCodeMatch, claimPayCode, isPayCodeUsed, listPendingPayCodes, PayCodeMatch, releasePayCode, savePayCode } from "../data/payCodeRepository";
+import {
+  NOTIFY_PAY_SETTING,
+  notifyPayAvailable,
+  notifyPayHasAccess,
+  onNotifyPayMatch,
+  postNotifyPayNotice,
+  setNotifyPayCodes,
+  takeNotifyPayMatches
+} from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
 import { PeopleTab } from "../features/ledger/screens/PeopleTab";
@@ -252,6 +263,11 @@ export function IOMoneyApp() {
   const [backupUnhealthy, setBackupUnhealthy] = useState(false);
   const [quickSettle, setQuickSettle] = useState<QuickSettleTarget | null>(null);
   const [quickPay, setQuickPay] = useState<QuickPayTarget | null>(null);
+  // Experimental: record a quick pay when the bank's notification shows its code (Settings).
+  const [notifyPayEnabled, setNotifyPayEnabled] = useState(false);
+  const notifyPayEnabledRef = useRef(false);
+  notifyPayEnabledRef.current = notifyPayEnabled;
+  const notifyPayActive = notifyPayAvailable && notifyPayEnabled;
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
@@ -430,6 +446,17 @@ export function IOMoneyApp() {
       .catch((error) => {
         notify(error instanceof Error ? error.message : t("Cannot load settings"));
       });
+    if (notifyPayAvailable) {
+      getSetting(NOTIFY_PAY_SETTING)
+        .then((saved) => {
+          notifyPayEnabledRef.current = saved === "1";
+          setNotifyPayEnabled(saved === "1");
+          return h.syncPayCodes();
+        })
+        // Matches found while the app was closed are applied now.
+        .then(() => h.processPayMatches())
+        .catch(() => undefined);
+    }
   }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
   useEffect(() => {
@@ -1463,30 +1490,122 @@ export function IOMoneyApp() {
     }
   };
 
-  /** The account last used for a payment with this person, so it is the default next time. */
   /** Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any. */
   const openQuickPay = (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null = debtToPay(debts, counterpartyId)) => {
     const person = counterparties.find((item) => item.id === counterpartyId);
     const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt?.counterpartyName ?? "";
-    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt });
+    // Experimental: a code the bank's notification can be recognised by (only with access to read it).
+    const payCode = debt && notifyPayActive && notifyPayHasAccess() ? newPayCode() : null;
+    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode });
+  };
+
+  /** The open quick pay's code now stands for this amount and note. */
+  const savePayCodeFor = async (amount: number, note: string) => {
+    const target = quickPay;
+    if (!target?.payCode || !target.debt) return;
+    try {
+      await savePayCode({ code: target.payCode, debtId: target.debt.id, counterpartyId: target.debt.counterpartyId, amount, note, account: paymentAccountFor(target.debt) });
+      await syncPayCodes();
+    } catch {
+      // Without its record the code is only ignored; the "Transferred?" question still works.
+    }
+  };
+
+  /** The listener looks only for codes still waiting, and for none while the feature is off. */
+  const syncPayCodes = async () => {
+    if (!notifyPayAvailable) return;
+    setNotifyPayCodes(notifyPayEnabledRef.current ? await listPendingPayCodes() : []);
+  };
+
+  const payMatchQueue = useRef<Promise<void>>(Promise.resolve());
+  /** Applies bank notifications that held a waiting code, one at a time. */
+  const processPayMatches = () => {
+    payMatchQueue.current = payMatchQueue.current
+      .then(async () => {
+        const matches = takeNotifyPayMatches();
+        for (const match of matches) {
+          const result = await applyPayCodeMatch(match.text).catch(() => null);
+          if (result) await showPayMatch(result);
+        }
+        if (matches.length) await syncPayCodes();
+      })
+      .catch(() => undefined);
+    return payMatchQueue.current;
+  };
+
+  /** The "Transferred?" question shown for this code, closed when its notification records it first. */
+  const promptPayCode = useRef<string | null>(null);
+
+  const showPayMatch = async (result: PayCodeMatch) => {
+    const person = counterparties.find((item) => item.id === result.counterpartyId);
+    const name = person ? personLabel(person, nameDisambiguators(counterparties)) : "";
+    if (promptPayCode.current === result.code) {
+      promptPayCode.current = null;
+      setConfirmDialog(null);
+    }
+    setQuickPay((open) => (open?.payCode === result.code ? null : open));
+    const background = AppState.currentState !== "active";
+    if (result.kind === "overpaid") {
+      const payment = { debtId: result.debtId, amount: result.amount, date: todayCsvDate(), note: result.note, account: result.account };
+      showPeople("debts");
+      setDebtPaymentDraft(payment);
+      setDebtPaymentBaseline(payment);
+      const message = t("Your bank shows {{amount}} sent to {{name}}, more than what is left. Check the payment, then save it.", { amount: formatVnd(result.amount), name });
+      notify(message);
+      if (background) postNotifyPayNotice("IOMoney", message);
+      return;
+    }
+    await refresh();
+    const message =
+      result.amount === result.expected
+        ? t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(result.amount), name })
+        : t("Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.", { amount: formatVnd(result.amount), name, expected: formatVnd(result.expected) });
+    setUndoToast({
+      id: Date.now(),
+      message,
+      onUndo: async () => {
+        await deleteDebtPayments([result.paymentId]);
+        await refresh();
+        notify(t("Payment undone."));
+      }
+    });
+    if (background) postNotifyPayNotice("IOMoney", message);
   };
 
   /** "Did you transfer?" after coming back from the bank app; Transferred records the payment, with Undo. */
-  const askQuickPayTransferred = (debt: DebtSummary, amount: number, note: string) => {
+  const askQuickPayTransferred = async (debt: DebtSummary, amount: number, note: string) => {
     const name = quickPay?.personName || debt.counterpartyName;
+    const payCode = quickPay?.payCode ?? null;
+    if (payCode) {
+      // The bank's notification may have recorded it already: then there is nothing to ask.
+      await processPayMatches();
+      if (await isPayCodeUsed(payCode).catch(() => false)) return;
+      promptPayCode.current = payCode;
+    }
     setConfirmDialog({
       title: t("Transferred {{amount}} to {{name}}?", { amount: formatVnd(amount), name }),
       message: t("Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise."),
       confirmText: t("Transferred"),
       cancelText: t("Not yet"),
       confirmIcon: "check",
-      onConfirm: () => void recordQuickPay(debt, amount, note, name)
+      onConfirm: () => {
+        promptPayCode.current = null;
+        void recordQuickPay(debt, amount, note, name, payCode);
+      }
     });
   };
 
-  const recordQuickPay = async (debt: DebtSummary, amount: number, note: string, name: string) => {
-    const payment = { debtId: debt.id, amount, date: todayCsvDate(), note, account: lastPaymentAccount(debt) ?? debt.account ?? accountBalances[0]?.name ?? "Cash" };
+  const paymentAccountFor = (debt: DebtSummary) => lastPaymentAccount(debt) ?? debt.account ?? accountBalances[0]?.name ?? "Cash";
+
+  const recordQuickPay = async (debt: DebtSummary, amount: number, note: string, name: string, payCode: string | null = null) => {
+    const payment = { debtId: debt.id, amount, date: todayCsvDate(), note, account: paymentAccountFor(debt) };
     setBusy(true);
+    // Taken first, so a notification arriving now does not record it a second time.
+    if (payCode && !(await claimPayCode(payCode).catch(() => true))) {
+      setBusy(false);
+      setQuickPay(null);
+      return;
+    }
     try {
       const paymentId = await recordDebtPayment(payment);
       setQuickPay(null);
@@ -1500,7 +1619,9 @@ export function IOMoneyApp() {
           notify(t("Payment undone."));
         }
       });
+      if (payCode) await syncPayCodes().catch(() => undefined);
     } catch (error) {
+      if (payCode) await releasePayCode(payCode).catch(() => undefined);
       if (error instanceof OverpaymentError) {
         // More than what is left: the payment form asks what the extra is, as for any payment.
         setQuickPay(null);
@@ -1516,6 +1637,7 @@ export function IOMoneyApp() {
     }
   };
 
+  /** The account last used for a payment with this person, so it is the default next time. */
   const lastPaymentAccount = (debt: DebtSummary) => {
     const debtIdsWithPerson = new Set(debts.filter((item) => item.counterpartyId === debt.counterpartyId).map((item) => item.id));
     return debtPayments.find((payment) => debtIdsWithPerson.has(payment.debtId))?.account ?? null;
@@ -2015,6 +2137,19 @@ export function IOMoneyApp() {
   const quickSettleUid = quickSettle ? counterparties.find((item) => item.id === quickSettle.debts[0]?.counterpartyId)?.uid ?? null : null;
   const quickSettleQr = useMemo(() => paymentQrCodes.filter((code) => code.counterpartyUid === quickSettleUid), [paymentQrCodes, quickSettleUid]);
 
+  // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
+  useEffect(() => {
+    if (!notifyPayAvailable) return;
+    const match = onNotifyPayMatch(() => void h.processPayMatches());
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "active") void h.processPayMatches();
+    });
+    return () => {
+      match.remove();
+      state.remove();
+    };
+  }, []);
+
   const h = useStableHandlers({
     openProfile,
     openNotifications,
@@ -2049,6 +2184,15 @@ export function IOMoneyApp() {
       if (personSheetId !== null) openQuickPay(code, personSheetId);
     },
     closeQuickPay: () => setQuickPay(null),
+    savePayCodeFor,
+    syncPayCodes,
+    processPayMatches,
+    changeNotifyPay: async (enabled: boolean) => {
+      notifyPayEnabledRef.current = enabled;
+      setNotifyPayEnabled(enabled);
+      await setSetting(NOTIFY_PAY_SETTING, enabled ? "1" : "0").catch(() => undefined);
+      await syncPayCodes().catch(() => undefined);
+    },
     askQuickPayTransferred,
     openDebtCreateForPerson,
     duplicateDebt,
@@ -2540,6 +2684,8 @@ export function IOMoneyApp() {
           onShowDebtCashflowChange={updateShowDebtCashflow}
           entryDefaults={entryDefaults}
           onEntryDefaultsChange={updateEntryDefaults}
+          notifyPayEnabled={notifyPayEnabled}
+          onNotifyPayChange={h.changeNotifyPay}
           categoryNames={pickableCategories}
           accountNames={accountNames}
           onOpenPlanning={() => setTab("planning")}
@@ -2715,7 +2861,14 @@ export function IOMoneyApp() {
         onConfirm={h.confirmQuickSettle}
         qrCodes={quickSettleQr}
       />
-      <QuickPaySheet target={quickPay} template={entryDefaults.transferNote} myName={displayName} onClose={h.closeQuickPay} onAskTransferred={h.askQuickPayTransferred} />
+      <QuickPaySheet
+        target={quickPay}
+        template={entryDefaults.transferNote}
+        myName={displayName}
+        onClose={h.closeQuickPay}
+        onAskTransferred={h.askQuickPayTransferred}
+        onPayCodeChange={h.savePayCodeFor}
+      />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}
