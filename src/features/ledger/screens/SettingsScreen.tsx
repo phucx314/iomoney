@@ -8,6 +8,7 @@ import {
   CategoryIcon,
   Field,
   Icon,
+  MultiSelectButton,
   IconName,
   NavRow,
   ScreenHeader,
@@ -27,6 +28,9 @@ import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../.
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
 import { DEFAULT_TRANSFER_NOTE, fillTransferNote } from "../../../domain/quickPay";
 import { notifyPayAvailable, openNotifyPayAccess, useNotifyPayAccess } from "../../../application/notifyPay";
+import { canOpenBankApps, installedApps } from "../../../application/appLauncher";
+import { findBankApp } from "../../../domain/bankApps";
+import { BankMark } from "../components/BankMark";
 import type { DebtDirection, DebtKind } from "../../../domain/types";
 import { TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 
@@ -225,6 +229,9 @@ export function SettingsScreen({
   const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
   // One line on the row, so the current defaults show without opening the sheet.
   const notifyAccess = useNotifyPayAccess();
+  // Only the banking apps on this phone, looked up each time the sheet opens.
+  const bankAppChoices = useMemo(() => (defaultsOpen && canOpenBankApps ? installedApps().map((app) => app.id) : []), [defaultsOpen]);
+  const chosenBankAppIds = entryDefaults.bankApps.filter((id) => bankAppChoices.includes(id));
   const transferNotePreview = fillTransferNote(entryDefaults.transferNote, { name: displayName, to: "Minh" });
   const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
   const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
@@ -487,6 +494,21 @@ export function SettingsScreen({
             />
           </View>
           <Text style={common.hint}>{t("{name} is your profile name, {to} the person you pay. Marks are removed and the note is cut to {{max}} characters, as banks need.", { max: TRANSFER_NOTE_MAX })}</Text>
+          {canOpenBankApps ? (
+            <View style={styles.notifyPay}>
+              <MultiSelectButton
+                title={t("Open with app")}
+                options={bankAppChoices}
+                values={chosenBankAppIds}
+                onChange={(bankApps) => changeDefaults({ bankApps })}
+                label={(id) => findBankApp(id)?.name ?? id}
+                summary={chosenBankAppIds.length ? chosenBankAppIds.map((id) => findBankApp(id)?.short ?? id).join(", ") : t("Ask when paying")}
+                leading={bankAppLeading}
+                empty={t("No supported banking app found on this phone.")}
+              />
+              <Text style={common.hint}>{t("Quick pay shows a button for each: it saves the QR to your gallery, copies the transfer note and opens the app.")}</Text>
+            </View>
+          ) : null}
           {notifyPayAvailable ? (
             <View style={styles.notifyPay}>
               <View style={styles.switchLine}>
@@ -514,6 +536,9 @@ export function SettingsScreen({
     </View>
   );
 }
+
+/** A banking app's logo in the "Open with app" list (module level, so the rows stay memoized). */
+const bankAppLeading = (id: string, size: number) => <BankMark bankId={findBankApp(id)?.bankId ?? null} height={Math.round(size * 0.7)} />;
 
 /** A feature reached from Settings: a Card-styled tile, two per row, with the NavRow's tinted icon. */
 function ToolTile({ icon, title, subtitle, onPress, tint }: { icon: IconName; title: string; subtitle: string; onPress: () => void; tint?: string }) {

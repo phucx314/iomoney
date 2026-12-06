@@ -1,0 +1,73 @@
+// Banking apps quick pay can open: the list, which are installed, and the launch steps in order.
+const { test } = require("node:test");
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { BUILD } = require("./support/paths");
+const a = require(path.join(BUILD, "domain/bankApps.js"));
+const { findBank } = require(path.join(BUILD, "domain/banks.js"));
+
+test("the list: unique ids and packages, known logos, the same packages as the manifest's <queries>", () => {
+  const ids = a.BANK_APPS.map((app) => app.id);
+  const packages = a.BANK_APPS.map((app) => app.androidPackage);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(new Set(packages).size, packages.length);
+  for (const app of a.BANK_APPS) {
+    assert.match(app.androidPackage, /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/, app.id);
+    assert.ok(app.name && app.short, app.id);
+    if (app.bankId) assert.ok(findBank(app.bankId), `${app.id}: ${app.bankId} is in banks.ts`);
+  }
+  for (const id of ["vcb", "mb", "tcb", "bidv", "icb", "acb", "tpb", "vpb", "stb", "vba", "momo", "zalopay"]) assert.ok(a.findBankApp(id), id);
+  const manifest = fs.readFileSync(path.join(__dirname, "../modules/app-launcher/android/src/main/AndroidManifest.xml"), "utf8");
+  assert.deepEqual([...manifest.matchAll(/<package android:name="([^"]+)"/g)].map((match) => match[1]), packages);
+  // <queries> only: no permission (QUERY_ALL_PACKAGES or any other).
+  assert.ok(!/<uses-permission/.test(manifest));
+});
+
+test("only installed apps are offered; chosen ones keep their order", () => {
+  const onPhone = new Set(["com.mbmobile", "com.mservice.momotransfer", "com.VCB"]);
+  const installed = a.installedBankApps((pkg) => onPhone.has(pkg));
+  assert.deepEqual(installed.map((app) => app.id), ["vcb", "mb", "momo"]);
+  assert.deepEqual(a.chosenBankApps(["momo", "tcb", "mb", "nope"], installed).map((app) => app.id), ["momo", "mb"]);
+  assert.deepEqual(a.installedBankApps(() => false), []);
+});
+
+const mocked = (overrides = {}) => {
+  const calls = [];
+  const steps = {
+    isInstalled: (pkg) => (calls.push(`installed?${pkg}`), true),
+    saveImage: async () => (calls.push("save"), true),
+    copyNote: async () => void calls.push("copy"),
+    launch: (pkg) => (calls.push(`launch:${pkg}`), true),
+    ...overrides(calls)
+  };
+  return { calls, steps };
+};
+const mb = () => a.findBankApp("mb");
+
+test("save the QR, then copy the note, then open the app", async () => {
+  const { calls, steps } = mocked(() => ({}));
+  assert.equal(await a.launchBankApp(mb(), steps), "opened");
+  assert.deepEqual(calls, ["installed?com.mbmobile", "save", "copy", "launch:com.mbmobile"]);
+});
+
+test("not installed: nothing saved or copied; not saved: the app is not opened; a failed start is reported", async () => {
+  let run = mocked((calls) => ({ isInstalled: (pkg) => (calls.push(`installed?${pkg}`), false) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "not_installed");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile"]);
+
+  run = mocked((calls) => ({ saveImage: async () => (calls.push("save"), false) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "not_saved");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile", "save"]);
+
+  run = mocked((calls) => ({ launch: (pkg) => (calls.push(`launch:${pkg}`), false) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "failed");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "launch:com.mbmobile"]);
+});
+
+test("Play Store links: the store app, then the web page", () => {
+  assert.deepEqual(a.storeLinks("com.mbmobile"), {
+    market: "market://details?id=com.mbmobile",
+    web: "https://play.google.com/store/apps/details?id=com.mbmobile"
+  });
+});

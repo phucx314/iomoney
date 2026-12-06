@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Linking, PixelRatio, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Linking, PixelRatio, Text, ToastAndroid, useWindowDimensions, View } from "react-native";
+import { canOpenBankApps, installedApps, isAppInstalled, launchApp, openStorePage } from "../../../application/appLauncher";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
+import { BankApp, chosenBankApps, launchBankApp } from "../../../domain/bankApps";
 import { findBank } from "../../../domain/banks";
 import { withPayCode } from "../../../domain/payCode";
 import { fillTransferNote, shouldAskTransferred } from "../../../domain/quickPay";
@@ -12,6 +14,7 @@ import { AmountField, BottomSheetModal, Field, Icon, PillButton, PrimaryButton, 
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { BankAppButton, BankAppPickSheet } from "./BankAppButtons";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
 import { PaymentQrViewer } from "./PaymentQr";
@@ -48,7 +51,9 @@ export function QuickPaySheet({
   myName,
   onClose,
   onAskTransferred,
-  onPayCodeChange
+  onPayCodeChange,
+  bankApps,
+  onBankAppsChange
 }: {
   target: QuickPayTarget | null;
   /** The transfer note template (Settings), see fillTransferNote. */
@@ -59,6 +64,10 @@ export function QuickPaySheet({
   onAskTransferred: (debt: DebtSummary, amount: number, note: string) => void;
   /** With a pay code: the amount and note it stands for, whenever they change. */
   onPayCodeChange?: (amount: number, note: string) => void;
+  /** Banking apps to offer (BankApp ids, Settings); see launchBankApp. */
+  bankApps: string[];
+  /** The app picked when none was chosen, remembered for next time. */
+  onBankAppsChange: (ids: string[]) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -70,6 +79,10 @@ export function QuickPaySheet({
   const [copied, setCopied] = useState<"account" | "note" | null>(null);
   const [message, setMessage] = useState("");
   const [showSaved, setShowSaved] = useState(false);
+  const [installed, setInstalled] = useState<BankApp[]>([]);
+  const [picking, setPicking] = useState(false);
+  /** An app that could not be opened: offered on the Play Store. */
+  const [storeOffer, setStoreOffer] = useState<BankApp | null>(null);
   const card = useRef<View>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // "Did you transfer?": armed by share / save / copy, asked at most once per opening.
@@ -93,7 +106,10 @@ export function QuickPaySheet({
     setMessage("");
     setCopied(null);
     setShowSaved(false);
+    setPicking(false);
+    setStoreOffer(null);
     if (!target) return;
+    setInstalled(installedApps());
     const left = target.debt?.remainingAmount ?? 0;
     setAmount(left);
     setAmountText(left > 0 ? formatMoneyInput(left) : "");
@@ -156,6 +172,30 @@ export function QuickPaySheet({
       setMessage(t("Could not share the QR code."));
     }
   };
+
+  /**
+   * One tap into the banking app: the QR picture is saved to the gallery (the app scans it from
+   * there), the transfer note copied, then the app opened at its main screen.
+   */
+  const openApp = async (app: BankApp) => {
+    setMessage("");
+    setStoreOffer(null);
+    session.current.acted = true;
+    const result = await launchBankApp(app, {
+      saveImage: () => (payCode ? image.save() : Promise.resolve(true)),
+      copyNote: async () => {
+        if (sentNote) await copyAccountNumber(sentNote).catch(() => undefined);
+      },
+      isInstalled: isAppInstalled,
+      launch: launchApp
+    });
+    if (result === "opened") {
+      ToastAndroid.show(payCode ? t("QR saved to your gallery. In the app, choose Scan QR, then Photo.") : t("Transfer note copied. Paste it in the app."), ToastAndroid.LONG);
+    } else if (result === "not_installed" || result === "failed") {
+      setStoreOffer(app);
+    }
+  };
+  const chosenApps = chosenBankApps(bankApps, installed);
 
   const bank = code ? findBank(code.bankId) : null;
   const shareWidth = SHARE_WIDTH / PixelRatio.get();
@@ -223,6 +263,22 @@ export function QuickPaySheet({
             }
           />
 
+          {canOpenBankApps && installed.length > 0 ? (
+            <View style={styles.apps}>
+              {chosenApps.length > 0 ? (
+                chosenApps.map((app) => <BankAppButton key={app.id} app={app} onPress={() => void openApp(app)} />)
+              ) : (
+                <BankAppButton app={null} onPress={() => setPicking(true)} />
+              )}
+            </View>
+          ) : null}
+          {storeOffer ? (
+            <View style={styles.storeOffer}>
+              <Text style={styles.hintText}>{t("{{app}} is not installed on this phone, or could not be opened.", { app: storeOffer.name })}</Text>
+              <PillButton icon="download" text={t("Get it on Google Play")} onPress={() => void openStorePage(storeOffer.androidPackage)} />
+            </View>
+          ) : null}
+
           {payload ? (
             <View style={styles.qrArea}>
               {/* The same bank card as the full-screen QR (and the saved picture), sized to fit the sheet. */}
@@ -259,6 +315,16 @@ export function QuickPaySheet({
           ) : null}
           {image.host}
           <PaymentQrViewer code={showSaved ? code : null} personName={target?.personName ?? ""} onClose={() => setShowSaved(false)} />
+          <BankAppPickSheet
+            visible={picking}
+            apps={installed}
+            onClose={() => setPicking(false)}
+            onPick={(app) => {
+              setPicking(false);
+              onBankAppsChange([app.id]);
+              void openApp(app);
+            }}
+          />
         </View>
       ) : null}
     </BottomSheetModal>
@@ -276,6 +342,8 @@ const useStyles = makeStyles((t) => {
     qrHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs },
     hintText: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
     pills: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.xs },
+    apps: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    storeOffer: { alignItems: "center", gap: space.xs },
     offscreen: { position: "absolute", top: 0 }
   };
 });

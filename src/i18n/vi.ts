@@ -1460,5 +1460,18 @@ export const vi: Record<string, string> = {
     "Cài từ file APK trên Android 13 trở lên và IOMoney bị mờ trong đó? Mở Thông tin ứng dụng > ⋮ > Cho phép cài đặt bị hạn chế, rồi thử lại.",
   "Your bank shows {{amount}} sent to {{name}}, more than what is left. Check the payment, then save it.":
     "Ngân hàng báo đã chuyển {{amount}} cho {{name}}, nhiều hơn phần còn nợ. Kiểm tra lại khoản trả rồi lưu.",
-  "Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.": "Đã ghi trả {{amount}} cho {{name}}: theo số ngân hàng báo, không phải {{expected}}."
+  "Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.": "Đã ghi trả {{amount}} cho {{name}}: theo số ngân hàng báo, không phải {{expected}}.",
+  "Open {{app}}": "Mở {{app}}",
+  "Open bank app": "Mở app ngân hàng",
+  "Open with": "Mở bằng",
+  "IOMoney remembers this app. Change it in Settings > Defaults for new entries.": "IOMoney sẽ nhớ app này. Đổi trong Cài đặt > Mặc định khi thêm mới.",
+  "QR saved to your gallery. In the app, choose Scan QR, then Photo.": "Đã lưu QR vào thư viện, mở app rồi chọn Quét QR → Ảnh",
+  "Transfer note copied. Paste it in the app.": "Đã sao chép nội dung, dán vào app khi chuyển.",
+  "{{app}} is not installed on this phone, or could not be opened.": "{{app}} chưa được cài trên máy này, hoặc không mở được.",
+  "Get it on Google Play": "Tải trên Google Play",
+  "Open with app": "Mở bằng app",
+  "Ask when paying": "Hỏi khi trả",
+  "No supported banking app found on this phone.": "Không tìm thấy app ngân hàng nào được hỗ trợ trên máy này.",
+  "Quick pay shows a button for each: it saves the QR to your gallery, copies the transfer note and opens the app.":
+    "Khi trả nhanh, mỗi app có một nút: lưu QR vào thư viện ảnh, sao chép nội dung chuyển khoản rồi mở app."
 };

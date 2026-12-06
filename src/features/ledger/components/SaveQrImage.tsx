@@ -41,8 +41,10 @@ export function useSaveQrImage(code: PaymentQrCode | null) {
     return stop;
   }, [code?.id]);
 
-  const save = async () => {
-    if (!code || current.current) return;
+  /** True once the picture is in the gallery (also when it was just saved and is still shown as saved). */
+  const save = async (): Promise<boolean> => {
+    if (!code) return false;
+    if (current.current) return state === "saved";
     const mine = {};
     current.current = mine;
     setState("saving");
@@ -51,26 +53,28 @@ export function useSaveQrImage(code: PaymentQrCode | null) {
     let drawing: Job | null = null;
     try {
       await askToSaveToGallery();
-      if (current.current !== mine) return;
+      if (current.current !== mine) return false;
       if (code.payload) {
         captured = await new Promise<string>((done, reject) => {
           drawing = { code, done, fail: () => reject(new GalleryError("failed")) };
           setJob(drawing);
         });
       }
-      if (current.current !== mine) return;
+      if (current.current !== mine) return false;
       await saveToGallery(captured || oldQrImageUri(code.imageUri), qrImageName(code));
-      if (current.current !== mine) return;
+      if (current.current !== mine) return false;
       setState("saved");
       timer.current = setTimeout(() => {
         setState("idle");
         current.current = null;
       }, SAVED_FOR);
+      return true;
     } catch (error) {
-      if (current.current !== mine) return;
+      if (current.current !== mine) return false;
       current.current = null;
       setState("idle");
       setProblem(error instanceof GalleryError ? error.problem : "failed");
+      return false;
     } finally {
       if (captured) dropQrCapture(captured);
       // The card is only kept while it is needed.
