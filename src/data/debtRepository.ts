@@ -19,6 +19,7 @@ import {
   captureDebtUndoInside,
   captureTransactionCreateUndoInside
 } from "./maintenanceRepository";
+import { NOTE_CANDIDATE_LIMIT, rankNoteSuggestions } from "../domain/noteSuggest";
 import { pickerDateToCsvDate } from "../shared/date";
 import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
@@ -178,23 +179,25 @@ export async function listDebtPaymentHistory(): Promise<DebtPaymentHistory[]> {
   return rows.map(fromPaymentDb);
 }
 
+/** Like `listNoteSuggestions`, from debt and payment notes. */
 export async function listDebtPaymentNoteSuggestions(query: string): Promise<string[]> {
   const db = await database();
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const rows = await db.getAllAsync<{ note: string }>(
+  const rows = await db.getAllAsync<{ note: string; latest_at: string }>(
     `SELECT note, MAX(updated_at) AS latest_at
      FROM (
-       SELECT note, updated_at FROM debt_payments WHERE deleted_at IS NULL AND note LIKE ? AND note <> ''
+       SELECT note, updated_at FROM debt_payments WHERE deleted_at IS NULL AND note <> ''
        UNION ALL
-       SELECT note, updated_at FROM debts WHERE deleted_at IS NULL AND note LIKE ? AND note <> ''
+       SELECT note, updated_at FROM debts WHERE deleted_at IS NULL AND note <> ''
      )
      GROUP BY note
-     ORDER BY latest_at DESC
-     LIMIT 8`,
-    [`%${trimmed}%`, `%${trimmed}%`]
+     ORDER BY note LIKE ? DESC, latest_at DESC
+     LIMIT ?`,
+    [`%${trimmed}%`, NOTE_CANDIDATE_LIMIT]
   );
-  return rows.map((row) => row.note);
+  rows.sort((a, b) => (a.latest_at < b.latest_at ? 1 : a.latest_at > b.latest_at ? -1 : 0));
+  return rankNoteSuggestions(trimmed, rows.map((row) => row.note));
 }
 
 // ---------------------------------------------------------------------------

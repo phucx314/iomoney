@@ -7,6 +7,7 @@ import { captureTransactionCreateUndoInside, captureTransactionUndoInside } from
 import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DATE_KEY } from "./queryHelpers";
 import { expandTransferIdsInside } from "./transferRepository";
 import { categoryLabel } from "../domain/category";
+import { NOTE_CANDIDATE_LIMIT, rankNoteSuggestions } from "../domain/noteSuggest";
 import { t } from "../i18n";
 
 const ACCOUNT_DEFAULT = "Cash";
@@ -435,20 +436,25 @@ export async function listCategories(): Promise<string[]> {
   return rows.map((row) => row.category);
 }
 
+/**
+ * Notes to suggest while typing: the most recent distinct notes (any that contain the text as typed
+ * come first, so older ones are not lost), ranked by `rankNoteSuggestions`.
+ */
 export async function listNoteSuggestions(query: string): Promise<string[]> {
   const db = await database();
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const rows = await db.getAllAsync<{ note: string }>(
+  const rows = await db.getAllAsync<{ note: string; latest_id: number }>(
     `SELECT note, MAX(id) AS latest_id
      FROM transactions
-     WHERE deleted_at IS NULL AND note LIKE ?
+     WHERE deleted_at IS NULL AND note <> ''
      GROUP BY note
-     ORDER BY latest_id DESC
-     LIMIT 8`,
-    [`%${trimmed}%`]
+     ORDER BY note LIKE ? DESC, latest_id DESC
+     LIMIT ?`,
+    [`%${trimmed}%`, NOTE_CANDIDATE_LIMIT]
   );
-  return rows.map((row) => row.note);
+  rows.sort((a, b) => b.latest_id - a.latest_id);
+  return rankNoteSuggestions(trimmed, rows.map((row) => row.note));
 }
 
 export async function listMonths(): Promise<string[]> {
