@@ -25,6 +25,12 @@ export function debtToPay(debts: DebtSummary[], counterpartyId: number): DebtSum
   return open[0] ?? null;
 }
 
+/** The amount a quick pay starts with: a part payment being typed, otherwise what is left of the debt (0: none). */
+export function quickPayStartAmount(target: { amount?: number; debt: { remainingAmount: number } | null }) {
+  if (target.amount && target.amount > 0) return target.amount;
+  return Math.max(0, target.debt?.remainingAmount ?? 0);
+}
+
 /** Shorter trips away (a share sheet closed at once, a permission prompt) are not a transfer. */
 export const MIN_AWAY_MS = 3000;
 

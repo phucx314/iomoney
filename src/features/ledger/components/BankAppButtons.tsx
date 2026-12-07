@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BankApp } from "../../../domain/bankApps";
+import { BankApp, chosenBankApps } from "../../../domain/bankApps";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
@@ -17,6 +18,47 @@ export function BankAppButton({ app, onPress }: { app: BankApp | null; onPress: 
         {text}
       </Text>
     </Pressable>
+  );
+}
+
+/**
+ * The banking apps to pay with: the ones chosen in Settings that are on this phone, or "Open bank
+ * app", which asks for one (and remembers it). Nothing without any known banking app.
+ */
+export function BankAppRow({
+  installed,
+  chosen,
+  onOpen,
+  onChoose
+}: {
+  /** The known banking apps on this phone (installedApps()). */
+  installed: BankApp[];
+  /** BankApp ids, Settings > Defaults for new entries. */
+  chosen: string[];
+  onOpen: (app: BankApp) => void;
+  /** The app picked when none was chosen, to remember (it is then opened). */
+  onChoose: (ids: string[]) => void;
+}) {
+  const styles = useStyles();
+  const [picking, setPicking] = useState(false);
+  if (installed.length === 0) return null;
+  const apps = chosenBankApps(chosen, installed);
+  return (
+    <>
+      <View style={styles.apps}>
+        {apps.length > 0 ? apps.map((app) => <BankAppButton key={app.id} app={app} onPress={() => onOpen(app)} />) : <BankAppButton app={null} onPress={() => setPicking(true)} />}
+      </View>
+      <BankAppPickSheet
+        visible={picking}
+        apps={installed}
+        onClose={() => setPicking(false)}
+        onPick={(app) => {
+          setPicking(false);
+          onChoose([app.id]);
+          onOpen(app);
+        }}
+      />
+    </>
   );
 }
 
@@ -49,12 +91,13 @@ export function BankAppPickSheet({ visible, apps, onPick, onClose }: { visible: 
 }
 
 const useStyles = makeStyles((t) => {
-  const { colors: c, space, radius, typography: type } = t;
+  const { colors: c, space, radius, sizing, typography: type } = t;
   return {
     button: {
       flexGrow: 1,
       flexBasis: "40%",
-      minHeight: 44,
+      // As tall as the buttons beside them (PayAccountSheet), and spaced like a button row.
+      minHeight: sizing.control,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
@@ -67,6 +110,7 @@ const useStyles = makeStyles((t) => {
     },
     buttonText: { flexShrink: 1, color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
+    apps: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
     pressed: { opacity: 0.6 }
   };
 });

@@ -42,3 +42,12 @@ test("ask once, only after share / save / copy and a real trip away, with an amo
   assert.equal(p.shouldAskTransferred({ ...base, amount: 0 }), false);
   assert.equal(p.shouldAskTransferred({ ...base, debtId: null }), false);
 });
+
+test("a quick pay starts with the part payment being typed, otherwise what is left", () => {
+  assert.equal(p.quickPayStartAmount({ debt: { remainingAmount: 250000 } }), 250000);
+  assert.equal(p.quickPayStartAmount({ amount: 100000, debt: { remainingAmount: 250000 } }), 100000);
+  // Nothing typed yet (0) is not a part payment.
+  assert.equal(p.quickPayStartAmount({ amount: 0, debt: { remainingAmount: 250000 } }), 250000);
+  assert.equal(p.quickPayStartAmount({ amount: 50000, debt: null }), 50000);
+  assert.equal(p.quickPayStartAmount({ debt: null }), 0);
+});

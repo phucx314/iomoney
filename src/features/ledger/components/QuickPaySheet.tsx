@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking, PixelRatio, Text, ToastAndroid, useWindowDimensions, View } from "react-native";
-import { canOpenBankApps, installedApps, isAppInstalled, launchApp, openStorePage } from "../../../application/appLauncher";
+import { installedApps, isAppInstalled, launchApp, openStorePage } from "../../../application/appLauncher";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
-import { BankApp, chosenBankApps, launchBankApp } from "../../../domain/bankApps";
+import { BankApp, launchBankApp } from "../../../domain/bankApps";
 import { findBank } from "../../../domain/banks";
 import { withPayCode } from "../../../domain/payCode";
-import { fillTransferNote, shouldAskTransferred } from "../../../domain/quickPay";
+import { fillTransferNote, quickPayStartAmount, shouldAskTransferred } from "../../../domain/quickPay";
 import { DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { buildVietQrWithAmount, cleanTransferNote, groupAccountNumber, hasPaymentQr, quickPayAccount, TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
@@ -14,7 +14,7 @@ import { AmountField, BottomSheetModal, Field, Icon, PillButton, PrimaryButton, 
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
-import { BankAppButton, BankAppPickSheet } from "./BankAppButtons";
+import { BankAppRow } from "./BankAppButtons";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
 import { PaymentQrViewer } from "./PaymentQr";
@@ -31,6 +31,10 @@ export type QuickPayTarget = {
   debt: DebtSummary | null;
   /** Experimental: a code added to the transfer note, so the bank's notification can be recognised. */
   payCode: string | null;
+  /** The amount to start with (a part payment being typed); otherwise what is left of the debt. */
+  amount?: number;
+  /** Open this banking app at once (tapped in the Debts tab's pay sheet), as its button here does. */
+  launch?: BankApp;
 };
 
 /** The card in the sheet: at least its full layout (BankQrCard draws a thumbnail below 200). */
@@ -62,8 +66,8 @@ export function QuickPaySheet({
   onClose: () => void;
   /** `note`: the transfer note without the pay code. */
   onAskTransferred: (debt: DebtSummary, amount: number, note: string) => void;
-  /** With a pay code: the amount and note it stands for, whenever they change. */
-  onPayCodeChange?: (amount: number, note: string) => void;
+  /** With a pay code: the amount and note it stands for, whenever they change (and before a bank app opens). */
+  onPayCodeChange?: (amount: number, note: string) => void | Promise<void>;
   /** Banking apps to offer (BankApp ids, Settings); see launchBankApp. */
   bankApps: string[];
   /** The app picked when none was chosen, remembered for next time. */
@@ -80,7 +84,8 @@ export function QuickPaySheet({
   const [message, setMessage] = useState("");
   const [showSaved, setShowSaved] = useState(false);
   const [installed, setInstalled] = useState<BankApp[]>([]);
-  const [picking, setPicking] = useState(false);
+  /** target.launch, opened once the amount and note are filled in. */
+  const [autoApp, setAutoApp] = useState<BankApp | null>(null);
   /** An app that could not be opened: offered on the Play Store. */
   const [storeOffer, setStoreOffer] = useState<BankApp | null>(null);
   const card = useRef<View>(null);
@@ -106,15 +111,23 @@ export function QuickPaySheet({
     setMessage("");
     setCopied(null);
     setShowSaved(false);
-    setPicking(false);
     setStoreOffer(null);
+    setAutoApp(null);
     if (!target) return;
     setInstalled(installedApps());
-    const left = target.debt?.remainingAmount ?? 0;
-    setAmount(left);
-    setAmountText(left > 0 ? formatMoneyInput(left) : "");
+    const start = quickPayStartAmount(target);
+    setAmount(start);
+    setAmountText(start > 0 ? formatMoneyInput(start) : "");
     setNote(fillTransferNote(template, { name: myName, to: target.toName }));
+    setAutoApp(target.launch ?? null);
   }, [target]);
+
+  // After the render with this target's amount and note, so the saved QR carries them.
+  useEffect(() => {
+    if (!autoApp) return;
+    setAutoApp(null);
+    void openApp(autoApp);
+  }, [autoApp]);
 
   // The latest values for the AppState listener.
   const latest = useRef({ amount, note: baseNote, target, onAskTransferred });
@@ -181,6 +194,8 @@ export function QuickPaySheet({
     setMessage("");
     setStoreOffer(null);
     session.current.acted = true;
+    // The pay code's record is saved now: the debounced save may not run while the bank app is open.
+    if (matchCode && target?.debt && onPayCodeChange) await Promise.resolve(onPayCodeChange(amount, baseNote)).catch(() => undefined);
     const result = await launchBankApp(app, {
       saveImage: () => (payCode ? image.save() : Promise.resolve(true)),
       copyNote: async () => {
@@ -195,7 +210,6 @@ export function QuickPaySheet({
       setStoreOffer(app);
     }
   };
-  const chosenApps = chosenBankApps(bankApps, installed);
 
   const bank = code ? findBank(code.bankId) : null;
   const shareWidth = SHARE_WIDTH / PixelRatio.get();
@@ -263,15 +277,7 @@ export function QuickPaySheet({
             }
           />
 
-          {canOpenBankApps && installed.length > 0 ? (
-            <View style={styles.apps}>
-              {chosenApps.length > 0 ? (
-                chosenApps.map((app) => <BankAppButton key={app.id} app={app} onPress={() => void openApp(app)} />)
-              ) : (
-                <BankAppButton app={null} onPress={() => setPicking(true)} />
-              )}
-            </View>
-          ) : null}
+          <BankAppRow installed={installed} chosen={bankApps} onOpen={(app) => void openApp(app)} onChoose={onBankAppsChange} />
           {storeOffer ? (
             <View style={styles.storeOffer}>
               <Text style={styles.hintText}>{t("{{app}} is not installed on this phone, or could not be opened.", { app: storeOffer.name })}</Text>
@@ -315,16 +321,6 @@ export function QuickPaySheet({
           ) : null}
           {image.host}
           <PaymentQrViewer code={showSaved ? code : null} personName={target?.personName ?? ""} onClose={() => setShowSaved(false)} />
-          <BankAppPickSheet
-            visible={picking}
-            apps={installed}
-            onClose={() => setPicking(false)}
-            onPick={(app) => {
-              setPicking(false);
-              onBankAppsChange([app.id]);
-              void openApp(app);
-            }}
-          />
         </View>
       ) : null}
     </BottomSheetModal>
@@ -342,7 +338,6 @@ const useStyles = makeStyles((t) => {
     qrHint: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs },
     hintText: { flexShrink: 1, color: c.muted, fontSize: type.size.caption, fontFamily: f.medium, textAlign: "center" },
     pills: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.xs },
-    apps: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     storeOffer: { alignItems: "center", gap: space.xs },
     offscreen: { position: "absolute", top: 0 }
   };
