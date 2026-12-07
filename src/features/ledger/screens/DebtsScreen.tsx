@@ -2,6 +2,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
+import { BankApp } from "../../../domain/bankApps";
 import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
@@ -72,8 +73,14 @@ type DebtsScreenProps = {
   paymentQrCodes: PaymentQrCode[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
-  /** Pay by QR with an amount and note: the account, the person, and the debt it pays (null: none). */
-  onQuickPay: (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null) => void;
+  /**
+   * Pay by QR with an amount and note: the account, the person, and the debt it pays (null: none).
+   * `amount`: a part payment being typed; `launch`: open this banking app at once.
+   */
+  onQuickPay: (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null, options?: { amount?: number; launch?: BankApp }) => void;
+  /** Banking apps offered in the pay sheet (BankApp ids, Settings). */
+  bankApps: string[];
+  onBankAppsChange: (ids: string[]) => void;
   /** "Add to ledger" on a legacy payment (old payment saved without a ledger row). */
   onAddLegacyToLedger: (payment: DebtPaymentHistory) => void;
   onOpenPayment: (debt: DebtSummary) => void;
@@ -110,6 +117,8 @@ export function DebtsScreen({
   onOpenPerson,
   onRemindPerson,
   onQuickPay,
+  bankApps,
+  onBankAppsChange,
   onAddLegacyToLedger,
   onOpenPayment,
   onOpenPaymentEdit,
@@ -170,10 +179,11 @@ export function DebtsScreen({
     return map;
   }, [openDebtsByPerson, paymentQrCodes, peopleById]);
   // `debt`: what "Pay by QR" pays; the person's oldest open debt to them when not chosen.
-  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[]; counterpartyId: number; debt: DebtSummary | null } | null>(null);
+  // `amount`: the part payment typed in the payment sheet, instead of what is left.
+  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[]; counterpartyId: number; debt: DebtSummary | null; amount?: number } | null>(null);
   const openPayAccount = useCallback(
-    (codes: PaymentQrCode[], personName: string, counterpartyId: number, debt?: DebtSummary) =>
-      setPayTarget({ codes, personName, counterpartyId, debt: debt ?? debtToPay(debts, counterpartyId) }),
+    (codes: PaymentQrCode[], personName: string, counterpartyId: number, debt?: DebtSummary, amount?: number) =>
+      setPayTarget({ codes, personName, counterpartyId, debt: debt ?? debtToPay(debts, counterpartyId), amount }),
     [debts]
   );
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
@@ -393,7 +403,14 @@ export function DebtsScreen({
         />
       </ScrollView>
 
-      <PayAccountSheet target={payTarget} onClose={() => setPayTarget(null)} onPay={payTarget ? (code) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt) : undefined} />
+      <PayAccountSheet
+        target={payTarget}
+        onClose={() => setPayTarget(null)}
+        onPay={payTarget ? (code) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt, { amount: payTarget.amount }) : undefined}
+        bankApps={bankApps}
+        onBankAppsChange={onBankAppsChange}
+        onOpenApp={payTarget ? (code, app) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt, { amount: payTarget.amount, launch: app }) : undefined}
+      />
       <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
 
       <BottomSheetModal
@@ -447,7 +464,9 @@ export function DebtsScreen({
                       payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [],
                       nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName),
                       selectedPaymentDebt.counterpartyId,
-                      selectedPaymentDebt.remainingAmount > 0 ? selectedPaymentDebt : undefined
+                      selectedPaymentDebt.remainingAmount > 0 ? selectedPaymentDebt : undefined,
+                      // The part payment being typed (a new one), paid instead of what is left.
+                      !paymentDraft.id && paymentDraft.amount > 0 ? paymentDraft.amount : undefined
                     )
                   }
                 />

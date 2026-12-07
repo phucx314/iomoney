@@ -113,6 +113,7 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { debtToPay } from "../domain/quickPay";
+import { BankApp } from "../domain/bankApps";
 import { newPayCode } from "../domain/payCode";
 import { applyPayCodeMatch, claimPayCode, isPayCodeUsed, listPendingPayCodes, PayCodeMatch, releasePayCode, savePayCode } from "../data/payCodeRepository";
 import {
@@ -1490,13 +1491,16 @@ export function IOMoneyApp() {
     }
   };
 
-  /** Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any. */
-  const openQuickPay = (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null = debtToPay(debts, counterpartyId)) => {
+  /**
+   * Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any.
+   * `amount`: a part payment instead of what is left; `launch`: open this banking app at once.
+   */
+  const openQuickPay = (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null = debtToPay(debts, counterpartyId), options: { amount?: number; launch?: BankApp } = {}) => {
     const person = counterparties.find((item) => item.id === counterpartyId);
     const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt?.counterpartyName ?? "";
     // Experimental: a code the bank's notification can be recognised by (only with access to read it).
     const payCode = debt && notifyPayActive && notifyPayHasAccess() ? newPayCode() : null;
-    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode });
+    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode, amount: options.amount, launch: options.launch });
   };
 
   /** The open quick pay's code now stands for this amount and note. */
@@ -1609,6 +1613,10 @@ export function IOMoneyApp() {
     try {
       const paymentId = await recordDebtPayment(payment);
       setQuickPay(null);
+      // A new payment being typed for this debt (quick pay opened from it) is now recorded: close it, so it is not saved twice.
+      const typedHere = (draft: DebtPaymentDraft | null) => Boolean(draft && !draft.id && draft.debtId === debt.id);
+      setDebtPaymentDraft((draft) => (typedHere(draft) ? null : draft));
+      setDebtPaymentBaseline((draft) => (typedHere(draft) ? null : draft));
       await refresh();
       setUndoToast({
         id: Date.now(),
@@ -2651,6 +2659,8 @@ export function IOMoneyApp() {
           onOpenPerson={h.openPerson}
           onRemindPerson={h.openReminder}
           onQuickPay={h.openQuickPay}
+          bankApps={entryDefaults.bankApps}
+          onBankAppsChange={h.changeBankApps}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
           onDeleteDebts={h.requestDeleteDebts}
           onOpenPayment={h.openDebtPayment}

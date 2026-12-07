@@ -1,8 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { installedApps } from "../../../application/appLauncher";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
+import { BankApp } from "../../../domain/bankApps";
 import { findBank } from "../../../domain/banks";
 import { accountToCopy, firstShown } from "../../../domain/paymentQrUsage";
 import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
@@ -11,6 +13,7 @@ import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, SectionHeader, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { AccountActionsSheet, AccountCards } from "./AccountCards";
+import { BankAppRow } from "./BankAppButtons";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
 import { paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
@@ -297,13 +300,18 @@ export function PaymentQrViewer({
 /**
  * Pay someone back by transfer: their accounts, each with copy and show QR, favourites first. With
  * one account in use the number is copied as soon as it opens; accounts no longer used wait behind
- * "Show more" when others are in use, and are never copied by themselves.
+ * "Show more" when others are in use, and are never copied by themselves. With `onOpenApp`, an
+ * account a QR can be made for also has the chosen banking apps' buttons ("Open MB"), straight into
+ * the app with the QR saved and the note copied (see QuickPaySheet).
  */
 export function PayAccountSheet({
   target,
   title,
   onClose,
-  onPay
+  onPay,
+  bankApps = [],
+  onBankAppsChange,
+  onOpenApp
 }: {
   target: { personName: string; codes: PaymentQrCode[] } | null;
   /** Instead of "Pay ...": only looking at the accounts, so nothing is copied by itself. */
@@ -311,16 +319,24 @@ export function PayAccountSheet({
   onClose: () => void;
   /** Pay by QR with an amount and note, for accounts a QR can be made for (this sheet closes first). */
   onPay?: (code: PaymentQrCode) => void;
+  /** Banking apps to offer (BankApp ids, Settings). */
+  bankApps?: string[];
+  /** The app picked when none was chosen, remembered for next time. */
+  onBankAppsChange?: (ids: string[]) => void;
+  /** Pay into this account in a banking app (this sheet closes first). */
+  onOpenApp?: (code: PaymentQrCode, app: BankApp) => void;
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [open, setOpen] = useState<PaymentQrCode | null>(null);
+  const [installed, setInstalled] = useState<BankApp[]>([]);
 
   useEffect(() => {
     setCopiedId(null);
     setOpen(null);
+    setInstalled(target && onOpenApp ? installedApps() : []);
     const only = target ? accountToCopy(target.codes) : null;
     if (title || !only) return;
     copyAccountNumber(only.accountNumber)
@@ -388,6 +404,19 @@ export function PayAccountSheet({
                     </View>
                   ) : null}
                 </View>
+                {onOpenApp && installed.length > 0 && quickPayAccount(code) ? (
+                  <View style={styles.accountApps}>
+                    <BankAppRow
+                      installed={installed}
+                      chosen={bankApps}
+                      onChoose={(ids) => onBankAppsChange?.(ids)}
+                      onOpen={(app) => {
+                        onClose();
+                        onOpenApp(code, app);
+                      }}
+                    />
+                  </View>
+                ) : null}
               </View>
             );
           }}
@@ -436,6 +465,7 @@ const useStyles = makeStyles((t) => {
     faded: { opacity: 0.4 },
     accountHead: { marginBottom: space.xs },
     accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
-    accountActions: { marginTop: space.sm }
+    accountActions: { marginTop: space.sm },
+    accountApps: { marginTop: space.sm }
   };
 });
