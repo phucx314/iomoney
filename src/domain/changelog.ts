@@ -9,6 +9,17 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.20.0",
+    date: "2026-12-07",
+    items: [
+      {
+        en: "Debts tab: the Pay sheet now has Open MB / Open MoMo… buttons under each account, so you can open your bank app with the amount left to pay.",
+        vi: "Tab Nợ: sheet Trả có luôn nút Mở MB / Mở MoMo… dưới mỗi tài khoản, mở app ngân hàng với đúng số tiền còn nợ."
+      },
+      { en: "When paying part of a debt, the bank app uses the amount you typed.", vi: "Khi trả một phần, app ngân hàng dùng đúng số tiền bạn vừa nhập." }
+    ]
+  },
+  {
     version: "2.19.0",
     date: "2026-12-07",
     items: [

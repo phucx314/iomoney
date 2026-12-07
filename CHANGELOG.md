@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.20.0 · 2026-12-07
+
+- Debts tab: the Pay sheet now has Open MB / Open MoMo… buttons under each account, so you can open your bank app with the amount left to pay.
+  - Tab Nợ: sheet Trả có luôn nút Mở MB / Mở MoMo… dưới mỗi tài khoản, mở app ngân hàng với đúng số tiền còn nợ.
+- When paying part of a debt, the bank app uses the amount you typed.
+  - Khi trả một phần, app ngân hàng dùng đúng số tiền bạn vừa nhập.
+
 ## 2.19.0 · 2026-12-07
 
 - Quick pay opens your banking or wallet app in one tap: the QR is saved to your gallery and the note copied, then pick Scan QR → image.
