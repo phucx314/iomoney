@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking, PixelRatio, Text, ToastAndroid, useWindowDimensions, View } from "react-native";
-import { installedApps, isAppInstalled, launchApp, openStorePage } from "../../../application/appLauncher";
+import { installedApps, isAppInstalled, launchApp, openStorePage, shareQrToApp } from "../../../application/appLauncher";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard } from "../../../application/paymentQr";
 import { BankApp, launchBankApp } from "../../../domain/bankApps";
@@ -192,8 +192,9 @@ export function QuickPaySheet({
   };
 
   /**
-   * One tap into the banking app: the QR picture is saved to the gallery (the app scans it from
-   * there), the transfer note copied, then the app opened at its main screen.
+   * One tap into the banking app: the QR picture is put in the gallery (once per amount and note;
+   * the app scans it from there), the transfer note copied, then the app opened at its main screen,
+   * or sent the picture where that was turned on (see shareQrToApp).
    */
   const openApp = async (app: BankApp) => {
     setMessage("");
@@ -202,14 +203,17 @@ export function QuickPaySheet({
     // The pay code's record is saved now: the debounced save may not run while the bank app is open.
     if (matchCode && target?.debt && onPayCodeChange) await Promise.resolve(onPayCodeChange(amount, baseNote)).catch(() => undefined);
     const result = await launchBankApp(app, {
-      saveImage: () => (payCode ? image.save() : Promise.resolve(true)),
+      saveImage: () => (payCode ? image.place() : Promise.resolve("")),
       copyNote: async () => {
         if (sentNote) await copyAccountNumber(sentNote).catch(() => undefined);
       },
       isInstalled: isAppInstalled,
+      share: shareQrToApp,
       launch: launchApp
     });
-    if (result === "opened") {
+    if (result === "shared") {
+      ToastAndroid.show(t("QR sent to {{app}}. The transfer note is copied.", { app: app.short }), ToastAndroid.LONG);
+    } else if (result === "opened") {
       ToastAndroid.show(payCode ? t("QR saved to your gallery. In the app, choose Scan QR, then Photo.") : t("Transfer note copied. Paste it in the app."), ToastAndroid.LONG);
     } else if (result === "not_installed" || result === "failed") {
       setStoreOffer(app);

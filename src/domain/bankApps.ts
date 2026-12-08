@@ -87,25 +87,32 @@ export function storeLinks(androidPackage: string) {
 }
 
 export type BankAppLaunchSteps = {
-  /** Saves the QR picture to the gallery; false when it could not be saved. */
-  saveImage: () => Promise<boolean>;
+  /**
+   * Puts the QR picture in the gallery (once: a picture already there is not saved again). Where
+   * it is ("" when unknown, or when there is no QR), or null when it could not be saved.
+   */
+  saveImage: () => Promise<string | null>;
   copyNote: () => Promise<void>;
   isInstalled: (androidPackage: string) => boolean;
+  /** Sends the saved picture to the app, where that was turned on; false to only start the app. */
+  share?: (app: BankApp, uri: string) => Promise<boolean>;
   /** Starts the app; false when it could not be started. */
   launch: (androidPackage: string) => boolean;
 };
 
-export type BankAppLaunchResult = "opened" | "not_saved" | "not_installed" | "failed";
+export type BankAppLaunchResult = "opened" | "shared" | "not_saved" | "not_installed" | "failed";
 
 /**
  * Opening a banking app from quick pay, in this order: save the QR picture (the bank app scans it
- * from the gallery), copy the transfer note, then start the app. Nothing is started when the
- * picture could not be saved; an app that is not installed (any more) is reported before anything
- * is saved.
+ * from the gallery), copy the transfer note, then send the picture to the app (where turned on) or
+ * start it. Nothing is started when the picture could not be saved; an app that is not installed
+ * (any more) is reported before anything is saved.
  */
 export async function launchBankApp(app: BankApp, steps: BankAppLaunchSteps): Promise<BankAppLaunchResult> {
   if (!steps.isInstalled(app.androidPackage)) return "not_installed";
-  if (!(await steps.saveImage())) return "not_saved";
+  const uri = await steps.saveImage();
+  if (uri === null) return "not_saved";
   await steps.copyNote();
+  if (uri && steps.share && (await steps.share(app, uri))) return "shared";
   return steps.launch(app.androidPackage) ? "opened" : "failed";
 }

@@ -1477,5 +1477,17 @@ export const vi: Record<string, string> = {
   "Ask when paying": "Hỏi khi trả",
   "No supported banking app found on this phone.": "Không tìm thấy app ngân hàng nào được hỗ trợ trên máy này.",
   "Quick pay shows a button for the {{count}} apps you opened last, and Other… for the rest. Pick the ones to start with. A button saves the QR to your gallery, copies the transfer note and opens the app.":
-    "Khi trả nhanh có nút cho {{count}} app bạn mở gần nhất, và Khác… cho các app còn lại. Chọn ở đây các app muốn hiện trước. Mỗi nút lưu QR vào thư viện ảnh, sao chép nội dung chuyển khoản rồi mở app."
+    "Khi trả nhanh có nút cho {{count}} app bạn mở gần nhất, và Khác… cho các app còn lại. Chọn ở đây các app muốn hiện trước. Mỗi nút lưu QR vào thư viện ảnh, sao chép nội dung chuyển khoản rồi mở app.",
+  "QR sent to {{app}}. The transfer note is copied.": "Đã gửi QR sang {{app}}. Nội dung chuyển khoản đã được sao chép.",
+  "Bank app check": "Kiểm tra app ngân hàng",
+  "What each banking app on this phone accepts, as Android reports it. Nothing is sent anywhere.": "Những gì từng app ngân hàng trên máy nhận được, theo Android báo. Không gửi gì đi đâu cả.",
+  "Start screen": "Màn hình mở đầu",
+  "Takes a shared picture": "Nhận ảnh chia sẻ",
+  "Takes shared text": "Nhận chữ chia sẻ",
+  "Opens a picture": "Mở được ảnh",
+  no: "không",
+  "This version cannot check apps.": "Bản này chưa kiểm tra được app.",
+  "Send the QR picture to it when opening": "Gửi ảnh QR sang app này khi mở",
+  "Turn sending on only for an app that then shows its transfer with the account filled in. Otherwise the app is only opened, as before.":
+    "Chỉ bật gửi ảnh cho app nào sau đó hiện màn chuyển tiền đã điền sẵn tài khoản. Nếu không, app chỉ được mở như trước."
 };

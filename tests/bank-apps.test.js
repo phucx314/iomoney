@@ -63,7 +63,7 @@ const mocked = (overrides = {}) => {
   const calls = [];
   const steps = {
     isInstalled: (pkg) => (calls.push(`installed?${pkg}`), true),
-    saveImage: async () => (calls.push("save"), true),
+    saveImage: async () => (calls.push("save"), "content://media/external/images/media/7"),
     copyNote: async () => void calls.push("copy"),
     launch: (pkg) => (calls.push(`launch:${pkg}`), true),
     ...overrides(calls)
@@ -83,12 +83,27 @@ test("not installed: nothing saved or copied; not saved: the app is not opened; 
   assert.equal(await a.launchBankApp(mb(), run.steps), "not_installed");
   assert.deepEqual(run.calls, ["installed?com.mbmobile"]);
 
-  run = mocked((calls) => ({ saveImage: async () => (calls.push("save"), false) }));
+  run = mocked((calls) => ({ saveImage: async () => (calls.push("save"), null) }));
   assert.equal(await a.launchBankApp(mb(), run.steps), "not_saved");
   assert.deepEqual(run.calls, ["installed?com.mbmobile", "save"]);
 
   run = mocked((calls) => ({ launch: (pkg) => (calls.push(`launch:${pkg}`), false) }));
   assert.equal(await a.launchBankApp(mb(), run.steps), "failed");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "launch:com.mbmobile"]);
+});
+
+test("a picture sent to the app (where turned on) instead of starting it; otherwise started as before", async () => {
+  let run = mocked((calls) => ({ share: async (app, uri) => (calls.push(`share:${app.id}:${uri}`), true) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "shared");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "share:mb:content://media/external/images/media/7"]);
+
+  run = mocked((calls) => ({ share: async () => (calls.push("share"), false) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "opened");
+  assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "share", "launch:com.mbmobile"]);
+
+  // No picture place known (no QR, or a build that cannot tell): only started.
+  run = mocked((calls) => ({ saveImage: async () => (calls.push("save"), ""), share: async () => (calls.push("share"), true) }));
+  assert.equal(await a.launchBankApp(mb(), run.steps), "opened");
   assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "launch:com.mbmobile"]);
 });
 
