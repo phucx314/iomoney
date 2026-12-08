@@ -112,7 +112,7 @@ import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScree
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
-import { debtToPay } from "../domain/quickPay";
+import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
 import { newPayCode } from "../domain/payCode";
 import { applyPayCodeMatch, claimPayCode, isPayCodeUsed, listPendingPayCodes, PayCodeMatch, releasePayCode, savePayCode } from "../data/payCodeRepository";
@@ -1193,8 +1193,14 @@ export function IOMoneyApp() {
 
   /** Pays what is left of the given debts (one payment each), then offers Undo for a few seconds. */
   const confirmQuickSettle = async (date: string, account: string) => {
-    if (!quickSettle) return;
-    const target = quickSettle;
+    if (quickSettle) await settleDebts(quickSettle, date, account);
+  };
+
+  // The open settle, for a "Transferred?" answered later: it settles only if this settle is still open.
+  const quickSettleNow = useRef<QuickSettleTarget | null>(null);
+  quickSettleNow.current = quickSettle;
+
+  const settleDebts = async (target: QuickSettleTarget, date: string, account: string) => {
     setBusy(true);
     const paymentIds: number[] = [];
     try {
@@ -1493,14 +1499,29 @@ export function IOMoneyApp() {
 
   /**
    * Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any.
-   * `amount`: a part payment instead of what is left; `launch`: open this banking app at once.
+   * `amount`: a part payment instead of what is left; `launch`: open this banking app at once;
+   * `settle`: paying the open settle (see quickPayRecording).
    */
-  const openQuickPay = (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null = debtToPay(debts, counterpartyId), options: { amount?: number; launch?: BankApp } = {}) => {
+  const openQuickPay = (
+    code: PaymentQrCode,
+    counterpartyId: number,
+    debt: DebtSummary | null = debtToPay(debts, counterpartyId),
+    options: { amount?: number; launch?: BankApp; settle?: QuickPayTarget["settle"] } = {}
+  ) => {
     const person = counterparties.find((item) => item.id === counterpartyId);
     const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt?.counterpartyName ?? "";
     // Experimental: a code the bank's notification can be recognised by (only with access to read it).
-    const payCode = debt && notifyPayActive && notifyPayHasAccess() ? newPayCode() : null;
-    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode, amount: options.amount, launch: options.launch });
+    const payCode = quickPayWantsPayCode({ debt, settle: options.settle }) && notifyPayActive && notifyPayHasAccess() ? newPayCode() : null;
+    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode, amount: options.amount, launch: options.launch, settle: options.settle });
+  };
+
+  /** From the settle sheet: pay what the settle pays, by QR or in a banking app; "Transferred" then settles. */
+  const openSettlePay = (code: PaymentQrCode, options: { launch?: BankApp; date: string; account: string }) => {
+    const target = quickSettle;
+    const amount = target ? settlePayAmount(target.debts) : 0;
+    const counterpartyId = target?.debts[0]?.counterpartyId;
+    if (!target || amount <= 0 || counterpartyId === undefined) return;
+    openQuickPay(code, counterpartyId, debtToPay(target.debts, counterpartyId), { amount, launch: options.launch, settle: { amount, date: options.date, account: options.account } });
   };
 
   /** The open quick pay's code now stands for this amount and note. */
@@ -1579,6 +1600,27 @@ export function IOMoneyApp() {
   /** "Did you transfer?" after coming back from the bank app; Transferred records the payment, with Undo. */
   const askQuickPayTransferred = async (debt: DebtSummary, amount: number, note: string) => {
     const name = quickPay?.personName || debt.counterpartyName;
+    const recording = quickPayRecording(quickPay ?? {}, amount);
+    if (recording === "none") return;
+    const settle = quickPay?.settle;
+    const settleTarget = quickSettleNow.current;
+    if (recording === "settle" && settle) {
+      // The transfer is the settle: recorded only as the settle, never also as a payment.
+      if (!settleTarget) return;
+      setConfirmDialog({
+        title: t("Transferred {{amount}} to {{name}}?", { amount: formatVnd(amount), name }),
+        message: t("Tap Transferred to settle these debts. Nothing is recorded otherwise."),
+        confirmText: t("Transferred"),
+        cancelText: t("Not yet"),
+        confirmIcon: "check",
+        onConfirm: () => {
+          setQuickPay(null);
+          // Already settled (or closed) in the meantime: nothing more.
+          if (quickSettleNow.current === settleTarget) void settleDebts(settleTarget, settle.date, settle.account);
+        }
+      });
+      return;
+    }
     const payCode = quickPay?.payCode ?? null;
     if (payCode) {
       // The bank's notification may have recorded it already: then there is nothing to ask.
@@ -2253,6 +2295,7 @@ export function IOMoneyApp() {
     },
     saveDebtDraft,
     closeQuickSettle: () => setQuickSettle(null),
+    openSettlePay,
     confirmQuickSettle,
     linkPersonContact,
     unlinkPersonContact: async (person: Counterparty) => {
@@ -2871,6 +2914,9 @@ export function IOMoneyApp() {
         onClose={h.closeQuickSettle}
         onConfirm={h.confirmQuickSettle}
         qrCodes={quickSettleQr}
+        onPay={h.openSettlePay}
+        bankApps={entryDefaults.bankApps}
+        onBankAppsChange={h.changeBankApps}
       />
       <QuickPaySheet
         target={quickPay}

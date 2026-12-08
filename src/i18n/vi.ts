@@ -1445,6 +1445,7 @@ export const vi: Record<string, string> = {
   "Pay by QR": "Trả bằng QR",
   "Transferred {{amount}} to {{name}}?": "Đã chuyển {{amount}} cho {{name}} chưa?",
   "Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise.": "Chọn Đã chuyển để ghi khoản trả này vào nợ. Nếu không, app không ghi gì.",
+  "Tap Transferred to settle these debts. Nothing is recorded otherwise.": "Chọn Đã chuyển để tất toán các khoản nợ này. Nếu không, app không ghi gì.",
   "Transferred": "Đã chuyển",
   "Not yet": "Chưa",
   "Recorded {{amount}} paid to {{name}}.": "Đã ghi trả {{amount}} cho {{name}}.",

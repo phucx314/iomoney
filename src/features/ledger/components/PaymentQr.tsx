@@ -47,6 +47,10 @@ type PaymentQrListProps = {
   onDelete?: (code: PaymentQrCode) => void;
   /** Pay by QR with an amount and note (QuickPaySheet): tapping an account a QR can be made for. */
   onPay?: (code: PaymentQrCode) => void;
+  /** Without `onSave` (the settle sheet): each account's banking-app buttons, see BankAppRow. */
+  onOpenApp?: (code: PaymentQrCode, app: BankApp) => void;
+  bankApps?: string[];
+  onBankAppsChange?: (ids: string[]) => void;
 };
 
 /**
@@ -56,7 +60,7 @@ type PaymentQrListProps = {
  * reordered and deleted; it shows nothing while there are no accounts.
  */
 export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>(function PaymentQrList(
-  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete, onPay },
+  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete, onPay, onOpenApp, bankApps = [], onBankAppsChange },
   ref
 ) {
   const common = useCommonStyles();
@@ -65,6 +69,7 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
   const [sheet, setSheet] = useState<{ code: PaymentQrCode | null } | null>(null);
   const [actionsId, setActionsId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
+  const installed = useInstalledApps(Boolean(onOpenApp));
   const open = codes.find((code) => code.id === openId) ?? null;
   // A card always opens its QR full screen (the bank art); paying by QR is a button there and in "...".
   const openCode = (code: PaymentQrCode) => setOpenId(code.id);
@@ -158,14 +163,26 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
               <View style={[styles.tools, styles.toolsIndent]}>
                 <CopyAccountPill accountNumber={code.accountNumber} />
               </View>
+              {onOpenApp && installed.length > 0 ? (
+                <View style={styles.accountApps}>
+                  <BankAppRow installed={installed} chosen={bankApps} onChoose={(ids) => onBankAppsChange?.(ids)} onOpen={(app) => onOpenApp(code, app)} />
+                </View>
+              ) : null}
             </View>
           );
         }}
       />
-      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
+      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} onPay={onPay} />
     </View>
   );
 });
+
+/** The known banking apps on this phone, looked up when `wanted` turns on ([] otherwise). */
+function useInstalledApps(wanted: boolean) {
+  const [installed, setInstalled] = useState<BankApp[]>([]);
+  useEffect(() => setInstalled(wanted ? installedApps() : []), [wanted]);
+  return installed;
+}
 
 function CopyAccountPill({ accountNumber }: { accountNumber: string }) {
   const { copied, copy } = useCopied();
@@ -300,9 +317,9 @@ export function PaymentQrViewer({
 /**
  * Pay someone back by transfer: their accounts, each with copy and show QR, favourites first. With
  * one account in use the number is copied as soon as it opens; accounts no longer used wait behind
- * "Show more" when others are in use, and are never copied by themselves. With `onOpenApp`, an
- * account a QR can be made for also has the chosen banking apps' buttons ("Open MB"), straight into
- * the app with the QR saved and the note copied (see QuickPaySheet).
+ * "Show more" when others are in use, and are never copied by themselves. With `onOpenApp`, each
+ * account also has the chosen banking apps' buttons ("Open MB"), straight into the app with the QR
+ * saved (when one can be made) and the note copied (see QuickPaySheet).
  */
 export function PayAccountSheet({
   target,
@@ -323,7 +340,7 @@ export function PayAccountSheet({
   bankApps?: string[];
   /** The app picked when none was chosen, remembered for next time. */
   onBankAppsChange?: (ids: string[]) => void;
-  /** Pay into this account in a banking app (this sheet closes first). */
+  /** Pay into this account in a banking app (this sheet closes first); also a wallet or a bank no QR can be made for (the note is copied). */
   onOpenApp?: (code: PaymentQrCode, app: BankApp) => void;
 }) {
   const common = useCommonStyles();
@@ -404,7 +421,7 @@ export function PayAccountSheet({
                     </View>
                   ) : null}
                 </View>
-                {onOpenApp && installed.length > 0 && quickPayAccount(code) ? (
+                {onOpenApp && installed.length > 0 ? (
                   <View style={styles.accountApps}>
                     <BankAppRow
                       installed={installed}

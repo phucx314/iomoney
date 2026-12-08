@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import { BankApp } from "../../../domain/bankApps";
+import { settlePayAmount } from "../../../domain/quickPay";
 import { DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { BottomSheetModal, ChipGroup, DateField, PrimaryButton, SecondaryButton, SelectButton, useCommonStyles } from "../../../shared/components";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
@@ -23,6 +25,14 @@ type QuickSettleSheetProps = {
   onConfirm: (date: string, account: string) => void;
   /** The person's payment QR codes: shown when the user is paying them. */
   qrCodes?: PaymentQrCode[];
+  /**
+   * Pay what this settle pays (settlePayAmount) into an account: by QR (QuickPaySheet), or straight
+   * into a banking app (`launch`). Its "Transferred" records this settle, with this date and account.
+   */
+  onPay?: (code: PaymentQrCode, options: { launch?: BankApp; date: string; account: string }) => void;
+  /** Banking apps offered under each account (BankApp ids, Settings). */
+  bankApps?: string[];
+  onBankAppsChange?: (ids: string[]) => void;
 };
 
 /**
@@ -30,7 +40,7 @@ type QuickSettleSheetProps = {
  * before saving: an expense / income in the debt's category for pay-later debts, or a
  * move in the chosen account (not income or expense) for cash debts.
  */
-export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClose, onConfirm, qrCodes }: QuickSettleSheetProps) {
+export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClose, onConfirm, qrCodes, onPay, bankApps, onBankAppsChange }: QuickSettleSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -55,6 +65,8 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
   const accountOptions = Array.from(new Set([account, ...accounts, "Cash"].filter(Boolean)));
   const single = open.length === 1 ? open[0] : null;
   const net = collect - pay;
+  // Only when this settle pays something out (not when they owe me as much or more).
+  const payOut = onPay && settlePayAmount(open) > 0 ? onPay : undefined;
   // One direction: the whole amount. Both directions: what actually changes hands, and which way.
   const buttonText =
     collect > 0 && pay === 0
@@ -97,7 +109,14 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
 
       {pay > 0 && (qrCodes?.length ?? 0) > 0 ? (
         <View style={common.spaced}>
-          <PaymentQrList codes={qrCodes ?? []} personName={target.personName} />
+          <PaymentQrList
+            codes={qrCodes ?? []}
+            personName={target.personName}
+            onPay={payOut ? (code) => payOut(code, { date, account }) : undefined}
+            onOpenApp={payOut ? (code, app) => payOut(code, { launch: app, date, account }) : undefined}
+            bankApps={bankApps}
+            onBankAppsChange={onBankAppsChange}
+          />
         </View>
       ) : null}
 
