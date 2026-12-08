@@ -51,3 +51,33 @@ test("a quick pay starts with the part payment being typed, otherwise what is le
   assert.equal(p.quickPayStartAmount({ amount: 50000, debt: null }), 50000);
   assert.equal(p.quickPayStartAmount({ debt: null }), 0);
 });
+
+const open = (direction, remainingAmount) => ({ direction, remainingAmount });
+
+test("a settle pays what I owe minus what they owe me", () => {
+  // Mixed directions: the net.
+  assert.equal(p.settlePayAmount([open("i_owe_them", 200000), open("i_owe_them", 80000), open("they_owe_me", 30000), open("they_owe_me", 1500)]), 248500);
+  // "Pay all" on one debt: what is left of it.
+  assert.equal(p.settlePayAmount([open("i_owe_them", 120000)]), 120000);
+  // Paid debts do not count.
+  assert.equal(p.settlePayAmount([open("i_owe_them", 0), open("they_owe_me", 0), open("i_owe_them", 5000)]), 5000);
+  // It evens out, or they owe me: nothing to transfer.
+  assert.equal(p.settlePayAmount([open("i_owe_them", 50000), open("they_owe_me", 50000)]), 0);
+  assert.equal(p.settlePayAmount([open("i_owe_them", 10000), open("they_owe_me", 90000)]), 0);
+  assert.equal(p.settlePayAmount([]), 0);
+});
+
+test("a transfer from the settle sheet is recorded once, as the settle", () => {
+  const settle = { amount: 248500 };
+  assert.equal(p.quickPayRecording({ settle }, 248500), "settle");
+  // Another amount: nothing, the settle sheet's Pay button is still there.
+  assert.equal(p.quickPayRecording({ settle }, 100000), "none");
+  assert.equal(p.quickPayRecording({ settle }, 0), "none");
+  // Elsewhere: a payment on the debt, as before.
+  assert.equal(p.quickPayRecording({}, 100000), "payment");
+  assert.equal(p.quickPayRecording({ settle: null }, 100000), "payment");
+  // No pay code for a settle, so a bank notification cannot record a payment on top of it.
+  assert.equal(p.quickPayWantsPayCode({ debt: { id: 1 }, settle }), false);
+  assert.equal(p.quickPayWantsPayCode({ debt: { id: 1 } }), true);
+  assert.equal(p.quickPayWantsPayCode({ debt: null }), false);
+});

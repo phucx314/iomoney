@@ -31,6 +31,38 @@ export function quickPayStartAmount(target: { amount?: number; debt: { remaining
   return Math.max(0, target.debt?.remainingAmount ?? 0);
 }
 
+/**
+ * What settling these debts pays out: what I owe minus what they owe me (one debt: what is left of
+ * it). 0 when it evens out or they owe me more, so there is nothing to transfer.
+ */
+export function settlePayAmount(debts: Pick<DebtSummary, "direction" | "remainingAmount">[]) {
+  let net = 0;
+  for (const debt of debts) {
+    if (debt.remainingAmount <= 0) continue;
+    net += debt.direction === "i_owe_them" ? debt.remainingAmount : -debt.remainingAmount;
+  }
+  return Math.max(0, net);
+}
+
+/**
+ * What "Transferred" records for a quick pay. Opened from the settle sheet (`settle`), the transfer
+ * is the settle itself: it is recorded only as that settle (the same as its Pay button, which then
+ * closes), and only for the amount the settle pays; with another amount nothing is recorded, since
+ * the settle sheet is still open and its button would pay the debts a second time.
+ */
+export function quickPayRecording(target: { settle?: { amount: number } | null }, amount: number): "payment" | "settle" | "none" {
+  if (!target.settle) return "payment";
+  return amount > 0 && amount === target.settle.amount ? "settle" : "none";
+}
+
+/**
+ * Whether a quick pay gets a pay code (for the bank's notification). Not for a settle: a matched
+ * notification records one payment on one debt, which would come on top of the settle.
+ */
+export function quickPayWantsPayCode(target: { debt: unknown; settle?: unknown }) {
+  return Boolean(target.debt) && !target.settle;
+}
+
 /** Shorter trips away (a share sheet closed at once, a permission prompt) are not a transfer. */
 export const MIN_AWAY_MS = 3000;
 

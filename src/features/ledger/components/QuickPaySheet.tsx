@@ -35,6 +35,11 @@ export type QuickPayTarget = {
   amount?: number;
   /** Open this banking app at once (tapped in the Debts tab's pay sheet), as its button here does. */
   launch?: BankApp;
+  /**
+   * Opened from the settle sheet: the transfer is that settle (see quickPayRecording), `amount` what
+   * it pays, and `date` and `account` what its Pay button would record with.
+   */
+  settle?: { amount: number; date: string; account: string };
 };
 
 /** The card in the sheet: at least its full layout (BankQrCard draws a thumbnail below 200). */
@@ -252,7 +257,7 @@ export function QuickPaySheet({
           <AmountField
             label={t("Amount")}
             value={amountText}
-            hint={target?.debt ? t("Left to pay: {{amount}}", { amount: formatVnd(target.debt.remainingAmount) }) : undefined}
+            hint={target?.settle ? t("Left to pay: {{amount}}", { amount: formatVnd(target.settle.amount) }) : target?.debt ? t("Left to pay: {{amount}}", { amount: formatVnd(target.debt.remainingAmount) }) : undefined}
             onChangeText={(value) => {
               setAmountText(value);
               setAmount(Math.abs(parseMoneyInput(value)));
