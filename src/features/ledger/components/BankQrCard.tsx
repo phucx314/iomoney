@@ -1,8 +1,9 @@
 import { forwardRef, memo, useMemo, useRef } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Bank } from "../../../domain/banks";
 import { t } from "../../../i18n";
-import { makeStyles, opaqueColor, useTheme } from "../../../theme";
+import { Icon } from "../../../shared/icons/Icon";
+import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
 import { BankArt } from "./bankArt";
 import { brandCardColors, readableUnder } from "./bankColors";
 import { BankPlate, plateLogo } from "./BankMark";
@@ -22,6 +23,15 @@ type BankQrCardProps = {
   onDrawn?: () => void;
   /** The logo or the QR could not be drawn: must not be captured. */
   onDrawFailed?: () => void;
+  /**
+   * On-screen cards only: a copy button right after the account number. Never pass it to a card
+   * that is only drawn to be captured; an on-screen card that is captured sets `copyHidden` meanwhile.
+   */
+  onCopyNumber?: () => void;
+  /** Shows a check on the copy button for a moment after copying. */
+  numberCopied?: boolean;
+  /** Keeps the copy button's place but draws nothing there (while the card is captured). */
+  copyHidden?: boolean;
 };
 
 const DEFAULT_SIZE = 320;
@@ -57,7 +67,10 @@ export function useCardColors(bank: Bank | null | undefined) {
  * captured as an image. The code itself always sits black on white, with a white margin.
  */
 export const BankQrCard = memo(
-  forwardRef<View, BankQrCardProps>(function BankQrCard({ bank, payload, accountNumber, accountName, label, size = DEFAULT_SIZE, onDrawn, onDrawFailed }, ref) {
+  forwardRef<View, BankQrCardProps>(function BankQrCard(
+    { bank, payload, accountNumber, accountName, label, size = DEFAULT_SIZE, onDrawn, onDrawFailed, onCopyNumber, numberCopied, copyHidden },
+    ref
+  ) {
     const styles = useStyles();
     const drawn = useRef({ layout: false, logo: false });
     const brand = useCardColors(bank);
@@ -78,6 +91,8 @@ export const BankQrCard = memo(
     const named = Boolean(bank && plateLogo(bank.id, tile, plate));
     const number = accountNumber ? groupDigits(accountNumber) : "";
     const ink = { color: brand.ink };
+    const copyable = Boolean(onCopyNumber && number && !thumbnail);
+    const copySize = 30 * k;
     const mark = (part: "layout" | "logo") => {
       if (drawn.current[part]) return;
       drawn.current[part] = true;
@@ -92,6 +107,9 @@ export const BankQrCard = memo(
         accessible
         accessibilityRole="image"
         accessibilityLabel={[title, subtitle, accountName, accountNumber].filter(Boolean).join(", ")}
+        // The card reads as one image, so a screen reader gets the copy button as an action on it.
+        accessibilityActions={copyable ? [{ name: "copy", label: t("Copy account number") }] : undefined}
+        onAccessibilityAction={copyable ? (event) => (event.nativeEvent.actionName === "copy" ? onCopyNumber?.() : undefined) : undefined}
         style={[styles.card, { width: size, padding: pad, borderRadius: (thumbnail ? 12 : 24) * k, backgroundColor: brand.start }]}
       >
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -132,9 +150,29 @@ export const BankQrCard = memo(
               </Text>
             ) : null}
             {number ? (
-              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.number, ink, { fontSize: (number.length > 15 ? 17 : 21) * k, lineHeight: 28 * k, letterSpacing: 0.4 * k }]}>
-                {number}
-              </Text>
+              <View style={[styles.numberRow, { gap: 8 * k }]}>
+                <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.number, ink, { fontSize: (number.length > 15 ? 17 : 21) * k, lineHeight: 28 * k, letterSpacing: 0.4 * k }]}>
+                  {number}
+                </Text>
+                {copyable ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Copy account number")}
+                    // 30dp drawn, 46dp to tap.
+                    hitSlop={8}
+                    disabled={copyHidden}
+                    onPress={onCopyNumber}
+                    style={({ pressed }) => [
+                      styles.copy,
+                      { width: copySize, height: copySize, backgroundColor: mixColor(brand.ink, brand.start, 0.2) },
+                      pressed && { opacity: 0.7 },
+                      copyHidden && { opacity: 0 }
+                    ]}
+                  >
+                    <Icon name={numberCopied ? "check" : "copy"} size={16 * k} color={brand.ink} />
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -154,6 +192,8 @@ const useStyles = makeStyles((tokens) => {
     panel: { backgroundColor: WHITE, overflow: "hidden" },
     // Roomy line boxes: stacked Vietnamese tones on capitals get clipped otherwise.
     accountName: { fontFamily: f.bold, includeFontPadding: false },
-    number: { fontFamily: MONO, fontWeight: "700", includeFontPadding: false }
+    numberRow: { flexDirection: "row", alignItems: "center" },
+    number: { flexShrink: 1, fontFamily: MONO, fontWeight: "700", includeFontPadding: false },
+    copy: { borderRadius: 999, alignItems: "center", justifyContent: "center" }
   };
 });

@@ -190,6 +190,11 @@ function CopyAccountPill({ accountNumber }: { accountNumber: string }) {
   return <PillButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account")} onPress={() => copy(accountNumber)} />;
 }
 
+/** Waits until a state change has been drawn (two frames), e.g. before capturing a view. */
+function nextFrames() {
+  return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+}
+
 /** Full-screen QR: the card, big and plain enough for another phone or a bank app to scan. */
 export function PaymentQrViewer({
   code,
@@ -214,6 +219,8 @@ export function PaymentQrViewer({
   const { copied, copy } = useCopied();
   const image = useSaveQrImage(code);
   const [message, setMessage] = useState("");
+  // The on-screen card is the shared picture: its copy button is hidden while it is captured.
+  const [capturing, setCapturing] = useState(false);
 
   useEffect(() => setMessage(""), [code?.id]);
 
@@ -221,9 +228,15 @@ export function PaymentQrViewer({
     if (!code) return;
     try {
       const title = [personName, paymentQrTitle(code)].join(" · ");
-      await (code.payload ? shareQrCard(card, title) : shareQrImage(code.imageUri, title));
+      if (code.payload) {
+        setCapturing(true);
+        await nextFrames();
+        await shareQrCard(card, title);
+      } else await shareQrImage(code.imageUri, title);
     } catch {
       setMessage(t("Could not share the QR code."));
+    } finally {
+      setCapturing(false);
     }
   };
 
@@ -254,6 +267,9 @@ export function PaymentQrViewer({
               accountName={code.accountName}
               label={code.label}
               size={Math.min(width - space.lg * 2, 380)}
+              onCopyNumber={code.accountNumber ? () => copy(code.accountNumber) : undefined}
+              numberCopied={copied}
+              copyHidden={capturing}
             />
           </ScrollView>
         ) : null}
@@ -281,7 +297,8 @@ export function PaymentQrViewer({
             onPress={async () => setMessage((await onReadAgain(code)) ? "" : t("No single payment QR could be read in this picture."))}
           />
         ) : null}
-        {code?.accountNumber ? (
+        {/* An old picture has no card to copy from: the number gets its own button. */}
+        {code?.accountNumber && !code.payload ? (
           <SecondaryButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} style={styles.stackButton} onPress={() => copy(code.accountNumber)} />
         ) : null}
         {code && onPay && quickPayAccount(code) ? (

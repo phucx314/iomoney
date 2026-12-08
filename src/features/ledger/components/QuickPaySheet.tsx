@@ -293,7 +293,16 @@ export function QuickPaySheet({
           {payload ? (
             <View style={styles.qrArea}>
               {/* The same bank card as the full-screen QR (and the saved picture), sized to fit the sheet. */}
-              <BankQrCard bank={bank} payload={payload} accountNumber={code.accountNumber} accountName={code.accountName} label={payCode?.label} size={cardSize} />
+              <BankQrCard
+                bank={bank}
+                payload={payload}
+                accountNumber={code.accountNumber}
+                accountName={code.accountName}
+                label={payCode?.label}
+                size={cardSize}
+                onCopyNumber={code.accountNumber ? () => void copy("account", code.accountNumber) : undefined}
+                numberCopied={copied === "account"}
+              />
               <View style={styles.qrHint}>
                 <Icon name="info" size={14} color={colors.muted} />
                 <Text style={styles.hintText}>{t("Open your bank app and scan this QR from the gallery, or show it on another phone.")}</Text>
@@ -307,7 +316,8 @@ export function QuickPaySheet({
           )}
 
           <View style={styles.pills}>
-            {code.accountNumber ? (
+            {/* With a QR card the number is copied from the card itself. */}
+            {code.accountNumber && !payload ? (
               <PillButton icon={copied === "account" ? "check" : "copy"} text={copied === "account" ? t("Copied") : t("Copy account number")} onPress={() => void copy("account", code.accountNumber)} />
             ) : null}
             {sentNote ? <PillButton icon={copied === "note" ? "check" : "copy"} text={copied === "note" ? t("Copied") : t("Copy note")} onPress={() => void copy("note", sentNote)} /> : null}
