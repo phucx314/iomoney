@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.23.0 · 2026-12-08
+
+- Techcombank, MoMo and Zalopay buttons now send the QR picture straight in, opening the transfer with the account filled in.
+  - Nút Techcombank, MoMo và Zalopay giờ gửi thẳng ảnh QR vào app, mở màn chuyển tiền đã điền sẵn tài khoản.
+- If an app does not take the picture, it simply opens as before. Turn it off per app by long-pressing Other….
+  - Nếu app không nhận ảnh thì vẫn chỉ mở app như trước. Tắt cho từng app bằng cách nhấn giữ Khác….
+
 ## 2.22.1 · 2026-12-08
 
 - The bank app row shows just your 2 most recently opened apps plus Other…, instead of growing with every pick; shorter names (TCB, STB, VTB…).

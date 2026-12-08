@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.23.0",
+    date: "2026-12-08",
+    items: [
+      { en: "Techcombank, MoMo and Zalopay buttons now send the QR picture straight in, opening the transfer with the account filled in.", vi: "Nút Techcombank, MoMo và Zalopay giờ gửi thẳng ảnh QR vào app, mở màn chuyển tiền đã điền sẵn tài khoản." },
+      { en: "If an app does not take the picture, it simply opens as before. Turn it off per app by long-pressing Other….", vi: "Nếu app không nhận ảnh thì vẫn chỉ mở app như trước. Tắt cho từng app bằng cách nhấn giữ Khác…." }
+    ]
+  },
+  {
     version: "2.22.1",
     date: "2026-12-08",
     items: [
