@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.22.1",
+    date: "2026-12-08",
+    items: [
+      { en: "The bank app row shows just your 2 most recently opened apps plus Other…, instead of growing with every pick; shorter names (TCB, STB, VTB…).", vi: "Hàng app ngân hàng chỉ hiện 2 app bạn mở gần nhất cùng nút Khác…, không còn dài ra mỗi lần chọn; tên ngắn gọn (TCB, STB, VTB…)." },
+      { en: "The same QR is saved to your gallery only once, however many times you tap.", vi: "Cùng một QR chỉ lưu vào thư viện một lần, bấm bao nhiêu lần cũng vậy." },
+      { en: "Experimental: long-press Other… to see which banking apps accept a shared QR picture, and try sending it straight to them.", vi: "Thử nghiệm: nhấn giữ Khác… để xem app ngân hàng nào nhận ảnh QR gửi thẳng vào, và bật thử cho từng app." }
+    ]
+  },
+  {
     version: "2.22.0",
     date: "2026-12-08",
     items: [

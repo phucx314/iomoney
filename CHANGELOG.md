@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.22.1 · 2026-12-08
+
+- The bank app row shows just your 2 most recently opened apps plus Other…, instead of growing with every pick; shorter names (TCB, STB, VTB…).
+  - Hàng app ngân hàng chỉ hiện 2 app bạn mở gần nhất cùng nút Khác…, không còn dài ra mỗi lần chọn; tên ngắn gọn (TCB, STB, VTB…).
+- The same QR is saved to your gallery only once, however many times you tap.
+  - Cùng một QR chỉ lưu vào thư viện một lần, bấm bao nhiêu lần cũng vậy.
+- Experimental: long-press Other… to see which banking apps accept a shared QR picture, and try sending it straight to them.
+  - Thử nghiệm: nhấn giữ Khác… để xem app ngân hàng nào nhận ảnh QR gửi thẳng vào, và bật thử cho từng app.
+
 ## 2.22.0 · 2026-12-08
 
 - Pay sheets have an Other… button to open another banking app on the spot; it is added to your apps.
