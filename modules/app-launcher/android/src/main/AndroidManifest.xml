@@ -17,5 +17,17 @@
     <package android:name="com.vnpay.Agribank3g" />
     <package android:name="com.mservice.momotransfer" />
     <package android:name="vn.com.vng.zalopay" />
+    <package android:name="xyz.be.cake" />
+    <package android:name="io.lifestyle.plus" />
+    <package android:name="com.vib.myvib2" />
+    <package android:name="com.vnpay.hdbank" />
+    <package android:name="vn.shb.saha.mbanking" />
+    <package android:name="vn.com.ocb.awe" />
+    <package android:name="vn.com.msb.smartBanking" />
+    <package android:name="vn.com.seabank.mb1" />
+    <package android:name="vn.com.lpbank.digibank" />
+    <package android:name="com.vnpay.EximBankOmni" />
+    <package android:name="ops.namabank.com.vn" />
+    <package android:name="com.shinhan.global.vn.bank" />
   </queries>
 </manifest>

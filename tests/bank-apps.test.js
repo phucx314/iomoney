@@ -17,7 +17,7 @@ test("the list: unique ids and packages, known logos, the same packages as the m
     assert.ok(app.name && app.short, app.id);
     if (app.bankId) assert.ok(findBank(app.bankId), `${app.id}: ${app.bankId} is in banks.ts`);
   }
-  for (const id of ["vcb", "mb", "tcb", "bidv", "icb", "acb", "tpb", "vpb", "stb", "vba", "momo", "zalopay"]) assert.ok(a.findBankApp(id), id);
+  for (const id of ["vcb", "mb", "tcb", "bidv", "icb", "acb", "tpb", "vpb", "stb", "vba", "momo", "zalopay", "cake", "timo", "vib", "hdb", "shb", "ocb", "msb", "seab", "lpb", "eib", "nab", "shinhan"]) assert.ok(a.findBankApp(id), id);
   const manifest = fs.readFileSync(path.join(__dirname, "../modules/app-launcher/android/src/main/AndroidManifest.xml"), "utf8");
   assert.deepEqual([...manifest.matchAll(/<package android:name="([^"]+)"/g)].map((match) => match[1]), packages);
   // <queries> only: no permission (QUERY_ALL_PACKAGES or any other).
