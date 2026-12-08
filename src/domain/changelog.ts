@@ -9,6 +9,18 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.20.1",
+    date: "2026-12-08",
+    items: [
+      {
+        en: "Settle with a person: each account now has Open MB / Open MoMo… buttons, with the amount you actually owe after what they owe you.",
+        vi: "Tất toán với một người: mỗi tài khoản có nút Mở MB / Mở MoMo…, với đúng số tiền bạn còn phải trả sau khi trừ phần họ nợ bạn."
+      },
+      { en: "Back in the app, tap Transferred to settle those debts in one go, recorded once.", vi: "Quay lại app, chọn Đã chuyển để tất toán các khoản đó luôn, chỉ ghi một lần." },
+      { en: "Wallets like MoMo get the open-app buttons too.", vi: "Ví như MoMo cũng có nút mở app." }
+    ]
+  },
+  {
     version: "2.20.0",
     date: "2026-12-07",
     items: [

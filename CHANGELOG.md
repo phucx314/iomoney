@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.20.1 · 2026-12-08
+
+- Settle with a person: each account now has Open MB / Open MoMo… buttons, with the amount you actually owe after what they owe you.
+  - Tất toán với một người: mỗi tài khoản có nút Mở MB / Mở MoMo…, với đúng số tiền bạn còn phải trả sau khi trừ phần họ nợ bạn.
+- Back in the app, tap Transferred to settle those debts in one go, recorded once.
+  - Quay lại app, chọn Đã chuyển để tất toán các khoản đó luôn, chỉ ghi một lần.
+- Wallets like MoMo get the open-app buttons too.
+  - Ví như MoMo cũng có nút mở app.
+
 ## 2.20.0 · 2026-12-07
 
 - Debts tab: the Pay sheet now has Open MB / Open MoMo… buttons under each account, so you can open your bank app with the amount left to pay.
