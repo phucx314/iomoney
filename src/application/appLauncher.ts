@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Linking, Platform } from "react-native";
 import { getSetting, setSetting } from "../data/db";
-import { BankApp, installedBankApps, storeLinks } from "../domain/bankApps";
+import { BankApp, canShareQr, installedBankApps, parseShareQrChoices, ShareQrChoices, sharesQr, storeLinks } from "../domain/bankApps";
 
 /**
  * Opens banking apps for quick pay (modules/app-launcher). Android only: null on iOS and the web,
@@ -66,41 +66,42 @@ export function probeApp(androidPackage: string): AppProbe | null {
 }
 
 /**
- * Apps the QR picture is sent to (its share screen) instead of only being opened: turned on per app
- * in the check sheet (long press on "Other…"), after trying it. Off by default: Android only tells
- * that an app takes a picture, not whether it then scans it for a transfer.
+ * Sending the QR picture to an app (its share screen) instead of only starting it: on by default for
+ * the apps marked shareQrByDefault, turned on or off per app in the check sheet (long press on
+ * "Other…"). Android only tells that an app takes a picture, not whether it then fills in a transfer,
+ * so other apps stay off until tried.
  */
 const SHARE_QR_SETTING = "bankAppsShareQr";
-let shareQr: Set<string> | null = null;
+let shareQr: ShareQrChoices | null = null;
 
-export async function shareQrApps(): Promise<Set<string>> {
+export async function shareQrChoices(): Promise<ShareQrChoices> {
   if (shareQr) return shareQr;
-  let ids: unknown = [];
+  let raw: string | null = null;
   try {
-    ids = JSON.parse((await getSetting(SHARE_QR_SETTING)) ?? "[]");
+    raw = await getSetting(SHARE_QR_SETTING);
   } catch {
-    ids = [];
+    raw = null;
   }
-  shareQr = new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
+  shareQr = parseShareQrChoices(raw);
   return shareQr;
 }
 
+/** Keeps the choice, off as well as on, so turning off an app that sends by default sticks. */
 export async function setShareQrApp(id: string, on: boolean) {
-  const ids = new Set(await shareQrApps());
-  if (on) ids.add(id);
-  else ids.delete(id);
-  shareQr = ids;
-  await setSetting(SHARE_QR_SETTING, JSON.stringify([...ids])).catch(() => undefined);
+  const choices = { ...(await shareQrChoices()), [id]: on };
+  shareQr = choices;
+  await setSetting(SHARE_QR_SETTING, JSON.stringify(choices)).catch(() => undefined);
 }
 
 /**
- * Sends the saved QR picture (`uri`, a content:// uri from the gallery) to the app, when it was
- * turned on for it and the app takes a picture. False otherwise, or when it could not be started:
- * the app is then opened as usual.
+ * Sends the saved QR picture (`uri`, a content:// uri from the gallery) to the app, when that is on
+ * for it and Android says the app takes a picture (canShareQr). False otherwise, or when it could not
+ * be started: the app is then started as usual.
  */
 export async function shareQrToApp(app: BankApp, uri: string): Promise<boolean> {
-  if (!uri.startsWith("content://") || !native?.shareImage) return false;
-  if (!(await shareQrApps()).has(app.id)) return false;
+  if (!native?.shareImage) return false;
+  const wanted = sharesQr(app, await shareQrChoices());
+  if (!canShareQr(wanted, uri, wanted ? probeApp(app.androidPackage)?.sendImage : null)) return false;
   try {
     return native.shareImage(app.androidPackage, uri);
   } catch {

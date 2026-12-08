@@ -21,12 +21,18 @@ export type BankApp = {
   androidPackage: string;
   /** The bank in banks.ts, for its logo; null when it has none. */
   bankId: string | null;
+  /**
+   * Quick pay sends it the QR picture (its share screen) instead of only starting it, unless turned
+   * off in the check sheet: set only for apps seen on a phone to open their transfer with the
+   * account filled in from a shared QR picture.
+   */
+  shareQrByDefault?: boolean;
 };
 
 export const BANK_APPS: BankApp[] = [
   { id: "vcb", name: "VCB Digibank", short: "VCB", androidPackage: "com.VCB", bankId: "vietcombank" }, // "VCB Digibank"
   { id: "mb", name: "MB Bank", short: "MB", androidPackage: "com.mbmobile", bankId: "mb" }, // "MB Bank"
-  { id: "tcb", name: "Techcombank", short: "TCB", androidPackage: "vn.com.techcombank.bb.app", bankId: "techcombank" }, // "Techcombank Mobile"
+  { id: "tcb", name: "Techcombank", short: "TCB", androidPackage: "vn.com.techcombank.bb.app", bankId: "techcombank", shareQrByDefault: true }, // "Techcombank Mobile"
   { id: "bidv", name: "BIDV SmartBanking", short: "BIDV", androidPackage: "com.vnpay.bidv", bankId: "bidv" }, // "BIDV SmartBanking"
   { id: "icb", name: "VietinBank iPay", short: "VTB", androidPackage: "com.vietinbank.ipay", bankId: "vietinbank" }, // "VietinBank iPay"
   { id: "acb", name: "ACB ONE", short: "ACB", androidPackage: "mobile.acb.com.vn", bankId: "acb" }, // "ACB ONE"
@@ -34,8 +40,8 @@ export const BANK_APPS: BankApp[] = [
   { id: "vpb", name: "VPBank NEO", short: "VPBank", androidPackage: "com.vnpay.vpbankonline", bankId: "vpbank" }, // "VPBank NEO"
   { id: "stb", name: "Sacombank Pay", short: "STB", androidPackage: "com.sacombank.ewallet", bankId: "sacombank" }, // "SACOMBANK PAY"
   { id: "vba", name: "Agribank Plus", short: "Agribank", androidPackage: "com.vnpay.Agribank3g", bankId: "agribank" }, // "Agribank Plus"
-  { id: "momo", name: "MoMo", short: "MoMo", androidPackage: "com.mservice.momotransfer", bankId: "momo" }, // "MoMo-Trợ Thủ Tài Chính với AI"
-  { id: "zalopay", name: "Zalopay", short: "Zalopay", androidPackage: "vn.com.vng.zalopay", bankId: "zalopay" }, // "Zalopay-Thanh toán & Tài chính"
+  { id: "momo", name: "MoMo", short: "MoMo", androidPackage: "com.mservice.momotransfer", bankId: "momo", shareQrByDefault: true }, // "MoMo-Trợ Thủ Tài Chính với AI"
+  { id: "zalopay", name: "Zalopay", short: "Zalopay", androidPackage: "vn.com.vng.zalopay", bankId: "zalopay", shareQrByDefault: true }, // "Zalopay-Thanh toán & Tài chính"
   { id: "cake", name: "Cake", short: "Cake", androidPackage: "xyz.be.cake", bankId: "cake" }, // "CAKE - Digital Banking"
   { id: "timo", name: "Timo", short: "Timo", androidPackage: "io.lifestyle.plus", bankId: "timo" }, // "Timo" (BVBank)
   { id: "vib", name: "MyVIB", short: "VIB", androidPackage: "com.vib.myvib2", bankId: "vib" }, // "MyVIB"
@@ -84,6 +90,44 @@ export function chosenBankApps(ids: string[], installed: BankApp[]) {
 /** Play Store page of an app: the store app first, the web page if there is no store app. */
 export function storeLinks(androidPackage: string) {
   return { market: `market://details?id=${androidPackage}`, web: `https://play.google.com/store/apps/details?id=${androidPackage}` };
+}
+
+/** Sending the QR picture, turned on or off per app in the check sheet (app id -> on). */
+export type ShareQrChoices = Record<string, boolean>;
+
+/**
+ * The stored choices. Each one is kept, off as well as on, so turning off an app that sends by
+ * default sticks. 2.22.1 stored only the ids turned on (an array): read as those turned on.
+ */
+export function parseShareQrChoices(raw: string | null | undefined): ShareQrChoices {
+  let value: unknown = null;
+  try {
+    value = raw ? JSON.parse(raw) : null;
+  } catch {
+    value = null;
+  }
+  const choices: ShareQrChoices = {};
+  if (Array.isArray(value)) {
+    for (const id of value) if (typeof id === "string") choices[id] = true;
+  } else if (value && typeof value === "object") {
+    for (const [id, on] of Object.entries(value)) if (typeof on === "boolean") choices[id] = on;
+  }
+  return choices;
+}
+
+/** Whether quick pay sends the app the QR picture: its choice in the check sheet, else its default. */
+export function sharesQr(app: Pick<BankApp, "id" | "shareQrByDefault">, choices: ShareQrChoices): boolean {
+  return choices[app.id] ?? app.shareQrByDefault === true;
+}
+
+/**
+ * Whether to send the picture now: it is turned on for the app, the picture is in the gallery
+ * (content://, which another app can be let read), and Android says the app on this phone takes a
+ * shared picture (`takesPicture`: the probe's sendImage). Otherwise the app is only started, so
+ * another version of it that no longer takes pictures still opens.
+ */
+export function canShareQr(wanted: boolean, uri: string, takesPicture: string | null | undefined): boolean {
+  return wanted && uri.startsWith("content://") && Boolean(takesPicture);
 }
 
 export type BankAppLaunchSteps = {

@@ -107,6 +107,53 @@ test("a picture sent to the app (where turned on) instead of starting it; otherw
   assert.deepEqual(run.calls, ["installed?com.mbmobile", "save", "copy", "launch:com.mbmobile"]);
 });
 
+test("the QR picture is sent by default only to Techcombank, MoMo and Zalopay", () => {
+  const byDefault = a.BANK_APPS.filter((app) => a.sharesQr(app, {})).map((app) => [app.id, app.androidPackage]);
+  assert.deepEqual(byDefault, [
+    ["tcb", "vn.com.techcombank.bb.app"],
+    ["momo", "com.mservice.momotransfer"],
+    ["zalopay", "vn.com.vng.zalopay"]
+  ]);
+});
+
+test("sending the picture: the stored choice, off as well as on, else the app's default", () => {
+  const tcb = a.findBankApp("tcb");
+  const stb = a.findBankApp("stb");
+  // No stored value: the flag.
+  assert.equal(a.sharesQr(tcb, {}), true);
+  assert.equal(a.sharesQr(stb, {}), false);
+  // Stored off: off, even by default on.
+  assert.equal(a.sharesQr(tcb, { tcb: false }), false);
+  // Stored on: on, even without the flag.
+  assert.equal(a.sharesQr(stb, { stb: true }), true);
+  assert.equal(a.sharesQr(tcb, { tcb: true }), true);
+  // Another app's choice changes nothing.
+  assert.equal(a.sharesQr(tcb, { momo: false }), true);
+});
+
+test("stored choices: the object kept as is; 2.22.1's list of ids turned on; anything else dropped", () => {
+  assert.deepEqual(a.parseShareQrChoices('{"tcb":false,"stb":true}'), { tcb: false, stb: true });
+  assert.deepEqual(a.parseShareQrChoices('["stb","momo",3]'), { stb: true, momo: true });
+  assert.deepEqual(a.parseShareQrChoices('{"tcb":"no","momo":false}'), { momo: false });
+  for (const raw of [null, undefined, "", "not json", "7", "null"]) assert.deepEqual(a.parseShareQrChoices(raw), {});
+  // Round trip: turning off a default app sticks.
+  const stored = JSON.stringify({ ...a.parseShareQrChoices(null), tcb: false });
+  assert.equal(a.sharesQr(a.findBankApp("tcb"), a.parseShareQrChoices(stored)), false);
+});
+
+test("the picture is sent only when on, in the gallery, and the app takes a picture; otherwise started", () => {
+  const uri = "content://media/external/images/media/7";
+  const takes = "com.example.bank.ShareActivity";
+  assert.equal(a.canShareQr(true, uri, takes), true);
+  assert.equal(a.canShareQr(false, uri, takes), false);
+  // Another version of the app that takes no picture, or a build that cannot ask.
+  assert.equal(a.canShareQr(true, uri, null), false);
+  assert.equal(a.canShareQr(true, uri, undefined), false);
+  // Not in the gallery, or a file path another app cannot be let read.
+  assert.equal(a.canShareQr(true, "", takes), false);
+  assert.equal(a.canShareQr(true, "file:///sdcard/Pictures/qr.png", takes), false);
+});
+
 test("Play Store links: the store app, then the web page", () => {
   assert.deepEqual(a.storeLinks("com.mbmobile"), {
     market: "market://details?id=com.mbmobile",

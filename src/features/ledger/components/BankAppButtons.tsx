@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
-import { AppProbe, probeApp, setShareQrApp, shareQrApps } from "../../../application/appLauncher";
-import { BANK_APP_ROW_LIMIT, BankApp, chosenBankApps, rememberBankApp } from "../../../domain/bankApps";
+import { AppProbe, probeApp, setShareQrApp, shareQrChoices } from "../../../application/appLauncher";
+import { BANK_APP_ROW_LIMIT, BankApp, chosenBankApps, rememberBankApp, ShareQrChoices, sharesQr } from "../../../domain/bankApps";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
@@ -127,19 +127,15 @@ function BankAppCheckSheet({ visible, apps, onClose }: { visible: boolean; apps:
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [probes, setProbes] = useState<Record<string, AppProbe | null>>({});
-  const [sharing, setSharing] = useState<Set<string>>(new Set());
+  // The stored choices; an app without one shows its default (shareQrByDefault).
+  const [choices, setChoices] = useState<ShareQrChoices>({});
   useEffect(() => {
     if (!visible) return;
     setProbes(Object.fromEntries(apps.map((app) => [app.id, probeApp(app.androidPackage)])));
-    void shareQrApps().then((ids) => setSharing(new Set(ids)));
+    void shareQrChoices().then(setChoices);
   }, [visible]);
   const toggle = (app: BankApp, on: boolean) => {
-    setSharing((ids) => {
-      const next = new Set(ids);
-      if (on) next.add(app.id);
-      else next.delete(app.id);
-      return next;
-    });
+    setChoices((old) => ({ ...old, [app.id]: on }));
     void setShareQrApp(app.id, on);
   };
   const line = (label: string, value: string | null) => `${label}: ${value ?? t("no")}`;
@@ -178,7 +174,7 @@ function BankAppCheckSheet({ visible, apps, onClose }: { visible: boolean; apps:
               {probe?.sendImage ? (
                 <View style={styles.row}>
                   <Text style={[common.rowMeta, common.flex]}>{t("Send the QR picture to it when opening")}</Text>
-                  <Switch value={sharing.has(app.id)} onValueChange={(on) => toggle(app, on)} {...switchColors} />
+                  <Switch value={sharesQr(app, choices)} onValueChange={(on) => toggle(app, on)} {...switchColors} />
                 </View>
               ) : null}
             </View>
