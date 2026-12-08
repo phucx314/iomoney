@@ -76,7 +76,7 @@ export function BankAppRow({
       <BankAppPickSheet
         visible={picking}
         apps={apps.length > 0 ? others : installed}
-        hint={apps.length > 0 ? t("Added to your apps. Change them in Settings > Defaults for new entries.") : undefined}
+        hint={apps.length > 0 ? t("The app you pick is added to your apps. Change them in Settings > Defaults for new entries.") : undefined}
         onClose={() => setPicking(false)}
         onPick={(app) => {
           setPicking(false);

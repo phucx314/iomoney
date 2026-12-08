@@ -1468,7 +1468,7 @@ export const vi: Record<string, string> = {
   "IOMoney remembers this app. Change it in Settings > Defaults for new entries.": "IOMoney sẽ nhớ app này. Đổi trong Cài đặt > Mặc định khi thêm mới.",
   "Other…": "Khác…",
   "Open another bank app": "Mở app ngân hàng khác",
-  "Added to your apps. Change them in Settings > Defaults for new entries.": "Đã thêm vào các app của bạn. Đổi trong Cài đặt > Mặc định khi thêm mới.",
+  "The app you pick is added to your apps. Change them in Settings > Defaults for new entries.": "App bạn chọn sẽ được thêm vào danh sách app của bạn. Đổi trong Cài đặt > Mặc định khi thêm mới.",
   "QR saved to your gallery. In the app, choose Scan QR, then Photo.": "Đã lưu QR vào thư viện, mở app rồi chọn Quét QR → Ảnh",
   "Transfer note copied. Paste it in the app.": "Đã sao chép nội dung, dán vào app khi chuyển.",
   "{{app}} is not installed on this phone, or could not be opened.": "{{app}} chưa được cài trên máy này, hoặc không mở được.",
