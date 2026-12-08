@@ -8,6 +8,7 @@ import { applyTransactionFilter, DbTransaction, fromDb, periodCondition, SQL_DAT
 import { expandTransferIdsInside } from "./transferRepository";
 import { categoryLabel } from "../domain/category";
 import { NOTE_CANDIDATE_LIMIT, rankNoteSuggestions } from "../domain/noteSuggest";
+import { RecentCategoryUse } from "../domain/recentCategories";
 import { t } from "../i18n";
 
 const ACCOUNT_DEFAULT = "Cash";
@@ -434,6 +435,25 @@ export async function listCategories(): Promise<string[]> {
      ORDER BY category COLLATE NOCASE`
   );
   return rows.map((row) => row.category);
+}
+
+/**
+ * Each category's latest use per side (expense / income), newest first: when a row with it was last
+ * added or changed, not the row's date. Transfers are left out. One grouped read, for the "Recent"
+ * section of a category picker (recentCategoryChoices picks from it).
+ */
+export async function listRecentCategoryUses(limit = 40): Promise<RecentCategoryUse[]> {
+  const db = await database();
+  const rows = await db.getAllAsync<{ category: string; side: string; used_at: string }>(
+    `SELECT category, CASE WHEN amount < 0 THEN 'expense' ELSE 'income' END AS side, MAX(updated_at) AS used_at, MAX(id) AS latest_id
+     FROM transactions
+     WHERE deleted_at IS NULL AND transfer_id IS NULL AND TRIM(category) <> ''
+     GROUP BY category, side
+     ORDER BY used_at DESC, latest_id DESC
+     LIMIT ?`,
+    [limit]
+  );
+  return rows.map((row) => ({ category: row.category, side: row.side === "expense" ? "expense" : "income", usedAt: row.used_at }));
 }
 
 /**

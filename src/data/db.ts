@@ -40,6 +40,7 @@ export {
   listCategories,
   listMonths,
   listNoteSuggestions,
+  listRecentCategoryUses,
   listTransactions,
   listTransactionsForPeriod,
   makeBlankTransaction,
