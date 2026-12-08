@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.22.0",
+    date: "2026-12-08",
+    items: [
+      { en: "Pay sheets have an Other… button to open another banking app on the spot; it is added to your apps.", vi: "Sheet trả tiền có nút Khác… để mở app ngân hàng khác ngay tại chỗ; app đó được thêm vào danh sách của bạn." },
+      { en: "12 more banking apps: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL.", vi: "Thêm 12 app ngân hàng: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL." },
+      { en: "Copy the account number with the small icon next to it on the QR card.", vi: "Sao chép số tài khoản bằng icon nhỏ ngay cạnh số trên thẻ QR." }
+    ]
+  },
+  {
     version: "2.21.0",
     date: "2026-12-08",
     items: [

@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.22.0 · 2026-12-08
+
+- Pay sheets have an Other… button to open another banking app on the spot; it is added to your apps.
+  - Sheet trả tiền có nút Khác… để mở app ngân hàng khác ngay tại chỗ; app đó được thêm vào danh sách của bạn.
+- 12 more banking apps: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL.
+  - Thêm 12 app ngân hàng: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL.
+- Copy the account number with the small icon next to it on the QR card.
+  - Sao chép số tài khoản bằng icon nhỏ ngay cạnh số trên thẻ QR.
+
 ## 2.21.0 · 2026-12-08
 
 - Category lists show your 5 most recently used categories first, under Recent; the full A–Z list stays below.
