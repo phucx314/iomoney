@@ -4,6 +4,7 @@ import { BottomSheetModal, categoryLeading, Icon, IconButton, IconName, SelectBu
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { i18n, t } from "../../../i18n";
+import { useRecentCategories } from "./useRecentCategories";
 
 const moveLabel = (category: string) => (category ? categoryLabel(category) : t("Choose category"));
 const moveLeading = (category: string, size: number) => (category ? categoryLeading(category, size) : null);
@@ -90,6 +91,8 @@ export function BulkActionsToolbar({
     // The language too: the order follows the shown labels.
     [active, categoryOptions, i18n.language]
   );
+  // The selection may hold expenses and income: recent ones from both.
+  const recentCategories = useRecentCategories(moveOpen, moveCategories);
   const hasSelectedTransactions = selectedTransactionCount > 0;
 
   if (!active) return null;
@@ -152,6 +155,7 @@ export function BulkActionsToolbar({
           }}
           label={moveLabel}
           leading={moveLeading}
+          recent={recentCategories}
         />
       </BottomSheetModal>
     </>

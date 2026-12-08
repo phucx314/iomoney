@@ -25,6 +25,7 @@ import {
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { useRecentCategories } from "../components/useRecentCategories";
 import { t } from "../../../i18n";
 
 type EditorModalProps = {
@@ -76,6 +77,8 @@ export function EditorModal({
   metadataRef.current = categoryMetadata;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // Recent ones follow the sign: an expense gets the categories last used for expenses.
+  const recentCategories = useRecentCategories(visible, categories, draft && (draft.amount < 0 || draft.reportGroup === "expense") ? "expense" : "income");
   const suggester = useRef<CategorySuggester | null>(null);
   if (!suggester.current) {
     suggester.current = new CategorySuggester({
@@ -164,6 +167,18 @@ export function EditorModal({
     setNewCategoryIcon(categoryIcon(draft.category || "Other"));
     setAddingCategory(true);
   };
+  const categoryOption = (category: string) => (
+    <ActionOption
+      key={category}
+      text={categoryLabel(category)}
+      active={category === draft.category}
+      leading={<CategoryIcon category={category} size={36} />}
+      onPress={() => {
+        updateCategory(category);
+        closeCategorySheet();
+      }}
+    />
+  );
   const closeCategorySheet = () => {
     setCategorySheetOpen(false);
     setAddingCategory(false);
@@ -317,18 +332,14 @@ export function EditorModal({
             <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
-        {sortCategoriesByLabel(categories).map((category) => (
-          <ActionOption
-            key={category}
-            text={categoryLabel(category)}
-            active={category === draft.category}
-            leading={<CategoryIcon category={category} size={36} />}
-            onPress={() => {
-              updateCategory(category);
-              closeCategorySheet();
-            }}
-          />
-        ))}
+        {recentCategories.length > 0 ? (
+          <>
+            <Text style={[common.label, styles.categoryGroup]}>{t("Recent")}</Text>
+            {recentCategories.map(categoryOption)}
+            <Text style={[common.label, styles.categoryGroup]}>{t("All")}</Text>
+          </>
+        ) : null}
+        {sortCategoriesByLabel(categories).map(categoryOption)}
       </BottomSheetModal>
     </PageModal>
   );
@@ -399,6 +410,8 @@ const useStyles = makeStyles((t) => {
       textTransform: "uppercase",
       letterSpacing: type.letterSpacing.wide
     },
+    // "Recent" / "All" in the category sheet, lined up with the rows' text.
+    categoryGroup: { paddingHorizontal: space.md, marginTop: space.sm },
     iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     iconChoice: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     iconChoiceActive: { backgroundColor: c.accent, borderColor: c.accent }

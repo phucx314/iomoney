@@ -42,6 +42,7 @@ import { parseMoneyInput } from "../../../shared/moneyInput";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
+import { useRecentCategories } from "../components/useRecentCategories";
 import { t } from "../../../i18n";
 
 type LegacyReviewScreenProps = {
@@ -520,6 +521,7 @@ function LegacyDebtCard({
   // Every old payment is ticked by default; untick one that was already recorded by hand.
   const [unticked, setUnticked] = useState<Set<number>>(new Set());
   const theyOwe = debt.direction === "they_owe_me";
+  const recentCategories = useRecentCategories(choosing === "deferred", categories, theyOwe ? "income" : "expense");
   const options = answerOptions(theyOwe, debt.counterpartyName);
   const ticked = legacyPayments.filter((payment) => !unticked.has(payment.id));
   const toggle = (id: number) =>
@@ -578,6 +580,7 @@ function LegacyDebtCard({
               onChange={setCategory}
               label={categoryLabel}
               leading={categoryLeading}
+              recent={recentCategories}
             />
           ) : null}
           {legacyPayments.length > 0 ? (
@@ -714,6 +717,8 @@ function BatchAnswerCard({
   const [answer, setAnswer] = useState<Answer>("deferred");
   const [category, setCategory] = useState(categories[0] ?? "Other");
   const [addLegacyPayments, setAddLegacyPayments] = useState(true);
+  // Debts of both directions may be in the batch: recent ones from both sides.
+  const recentCategories = useRecentCategories(answer === "deferred" && reviews.length >= 2, categories);
   if (reviews.length < 2) return null;
   const total = reviews.reduce((sum, item) => sum + item.debt.principal, 0);
   const paymentCount = reviews.reduce((sum, item) => sum + item.legacyPayments.length, 0);
@@ -742,7 +747,7 @@ function BatchAnswerCard({
         />
       </View>
       {answer === "deferred" ? (
-        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} leading={categoryLeading} />
+        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} leading={categoryLeading} recent={recentCategories} />
       ) : null}
       {paymentCount > 0 ? (
         <TickRow

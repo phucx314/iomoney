@@ -10,6 +10,7 @@ import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { categoryLabel, debtAutoCategory, isDebtAutoCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
+import { useRecentCategories } from "../components/useRecentCategories";
 
 type DebtEditorModalProps = {
   visible: boolean;
@@ -116,6 +117,9 @@ export function DebtEditorModal({
     }, 180);
     return () => clearTimeout(timeout);
   }, [draft?.note]);
+
+  // What a pay-later debt is for: its payments are expenses when I owe them, income when they owe me.
+  const recentCategories = useRecentCategories(visible, categories, draft?.direction === "they_owe_me" ? "income" : "expense");
 
   // People ordered by their latest debt.
   const recentPeople = useMemo(() => {
@@ -300,6 +304,7 @@ export function DebtEditorModal({
               }}
               label={categoryLabel}
               leading={categoryLeading}
+              recent={recentCategories}
             />
           ) : (
             <Field

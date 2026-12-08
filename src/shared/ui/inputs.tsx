@@ -101,6 +101,8 @@ const useStyles = makeStyles((t) => {
     optionText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.medium },
     optionTextActive: { color: c.accent, fontFamily: f.bold },
     emptyOptions: { padding: space.lg, color: c.muted, fontFamily: f.medium },
+    // "Recent" / "All" above the options of a SelectButton.
+    optionGroup: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
     filterButton: {
       minHeight: 54,
       borderRadius: radius.lg,
@@ -393,7 +395,8 @@ export function SelectButton<T extends string>({
   value,
   onChange,
   label = plainLabel,
-  leading
+  leading,
+  recent
 }: {
   title: string;
   options: T[];
@@ -402,6 +405,11 @@ export function SelectButton<T extends string>({
   label?: (value: T) => string;
   /** Keep it a stable (module-level) function so the option rows stay memoized. */
   leading?: SelectLeading<T>;
+  /**
+   * Shown first under "Recent", then all options under "All" (the recent ones stay in the full list
+   * too). Nothing extra when empty.
+   */
+  recent?: T[];
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -439,6 +447,17 @@ export function SelectButton<T extends string>({
               data={options}
               keyExtractor={(item) => item}
               renderItem={renderItem}
+              ListHeaderComponent={
+                recent && recent.length > 0 ? (
+                  <>
+                    <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
+                    {recent.map((item) => (
+                      <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
+                    ))}
+                    <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
+                  </>
+                ) : null
+              }
               ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
             />
           </Pressable>
