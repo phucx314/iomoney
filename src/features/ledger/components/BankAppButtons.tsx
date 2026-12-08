@@ -1,38 +1,48 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BankApp, chosenBankApps } from "../../../domain/bankApps";
+import { BANK_APP_ROW_LIMIT, BankApp, chosenBankApps, rememberBankApp } from "../../../domain/bankApps";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { BankMark } from "./BankMark";
 
-/** "Open MB" with the bank's logo; without an app, "Open bank app" (to choose one). */
-export function BankAppButton({ app, onPress }: { app: BankApp | null; onPress: () => void }) {
+/**
+ * An app's button: "Open MB" with the bank's logo when it is the only app on the row, its short name
+ * ("TCB") beside another one; without an app, "Open bank app" (to choose one).
+ */
+export function BankAppButton({ app, named, onPress }: { app: BankApp | null; named?: boolean; onPress: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const text = app ? t("Open {{app}}", { app: app.short }) : t("Open bank app");
+  const text = app ? (named ? app.short : t("Open {{app}}", { app: app.short })) : t("Open bank app");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={app ? t("Open {{app}}", { app: app.name }) : text} style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={app ? t("Open {{app}}", { app: app.name }) : text}
+      style={({ pressed }) => [styles.button, named && styles.named, pressed && styles.pressed]}
+      onPress={onPress}
+    >
       {app ? <BankMark bankId={app.bankId} height={18} /> : <Icon name="open" size={17} color={colors.accent} />}
-      <Text style={styles.buttonText} numberOfLines={1}>
+      {/* Android: a name too long for the row gets a little smaller rather than cut. */}
+      <Text style={styles.buttonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {text}
       </Text>
     </Pressable>
   );
 }
 
-/** "Other…": opens another banking app on this phone (not one of the buttons beside it). */
-function OtherBankAppButton({ wide, onPress }: { wide: boolean; onPress: () => void }) {
+/**
+ * "Other…": opens another banking app on this phone (not one of the buttons beside it). Only its
+ * text (the "…" says there is more), so the app names beside it have room.
+ */
+function OtherBankAppButton({ onPress }: { onPress: () => void }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t("Open another bank app")}
-      style={({ pressed }) => [styles.button, !wide && styles.compact, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.button, styles.compact, pressed && styles.pressed]}
       onPress={onPress}
     >
-      <Icon name="more" size={17} color={colors.accent} />
       <Text style={styles.buttonText} numberOfLines={1}>
         {t("Other…")}
       </Text>
@@ -41,10 +51,10 @@ function OtherBankAppButton({ wide, onPress }: { wide: boolean; onPress: () => v
 }
 
 /**
- * The banking apps to pay with: the ones chosen in Settings that are on this phone, then "Other…"
- * for the rest of the known apps on it (the one picked is added to the chosen ones). With none
- * chosen, "Open bank app", which asks for one (and remembers it). Nothing without any known
- * banking app.
+ * The banking apps to pay with, on one row: the BANK_APP_ROW_LIMIT opened last (that are on this
+ * phone), then "Other…" for the rest of the known apps on it. Opening one, from the row or from
+ * "Other…", puts it first. With none remembered, "Open bank app", which asks for one. Nothing
+ * without any known banking app.
  */
 export function BankAppRow({
   installed,
@@ -54,34 +64,43 @@ export function BankAppRow({
 }: {
   /** The known banking apps on this phone (installedApps()). */
   installed: BankApp[];
-  /** BankApp ids, Settings > Defaults for new entries. */
+  /** BankApp ids opened last, latest first (Settings > Defaults for new entries). */
   chosen: string[];
   onOpen: (app: BankApp) => void;
-  /** The app picked when none was chosen, to remember (it is then opened). */
+  /** The apps to remember after one was opened (latest first, see rememberBankApp). */
   onChoose: (ids: string[]) => void;
 }) {
   const styles = useStyles();
   const [picking, setPicking] = useState(false);
   if (installed.length === 0) return null;
-  const apps = chosenBankApps(chosen, installed);
+  const apps = chosenBankApps(chosen, installed).slice(0, BANK_APP_ROW_LIMIT);
   const others = installed.filter((app) => !apps.includes(app));
+  const open = (app: BankApp) => {
+    const ids = rememberBankApp(
+      apps.map((shown) => shown.id),
+      app.id
+    );
+    if (ids.join() !== chosen.join()) onChoose(ids);
+    onOpen(app);
+  };
   return (
     <>
       <View style={styles.apps}>
-        {apps.length > 0 ? apps.map((app) => <BankAppButton key={app.id} app={app} onPress={() => onOpen(app)} />) : <BankAppButton app={null} onPress={() => setPicking(true)} />}
-        {/* Two buttons a row: after an odd number of apps it shares the last row (compact, the app
-            button beside it widens); after an even number it has a row of its own (full width). */}
-        {apps.length > 0 && others.length > 0 ? <OtherBankAppButton wide={apps.length % 2 === 0} onPress={() => setPicking(true)} /> : null}
+        {apps.length > 0 ? (
+          apps.map((app) => <BankAppButton key={app.id} app={app} named={apps.length > 1} onPress={() => open(app)} />)
+        ) : (
+          <BankAppButton app={null} onPress={() => setPicking(true)} />
+        )}
+        {apps.length > 0 && others.length > 0 ? <OtherBankAppButton onPress={() => setPicking(true)} /> : null}
       </View>
       <BankAppPickSheet
         visible={picking}
         apps={apps.length > 0 ? others : installed}
-        hint={apps.length > 0 ? t("The app you pick is added to your apps. Change them in Settings > Defaults for new entries.") : undefined}
+        hint={apps.length > 0 ? t("The two apps you opened last are shown here. Choose them in Settings > Defaults for new entries.") : undefined}
         onClose={() => setPicking(false)}
         onPick={(app) => {
           setPicking(false);
-          onChoose(apps.length > 0 ? [...chosen.filter((id) => id !== app.id), app.id] : [app.id]);
-          onOpen(app);
+          open(app);
         }}
       />
     </>
@@ -134,24 +153,29 @@ const useStyles = makeStyles((t) => {
   return {
     button: {
       flexGrow: 1,
-      flexBasis: "40%",
+      flexShrink: 1,
+      flexBasis: "auto",
       // As tall as the buttons beside them (PayAccountSheet), and spaced like a button row.
       minHeight: sizing.control,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: space.sm,
-      paddingHorizontal: space.md,
+      // Room for "MoMo", "TCB", "Agribank" beside a second app and "Other…" on a 360dp phone.
+      paddingHorizontal: space.sm,
       borderRadius: radius.round,
       borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surfaceRaised
     },
-    // "Other…" beside an app button: as wide as its text, the app button takes the rest.
-    compact: { flexGrow: 0, flexBasis: "auto" },
+    // Two apps on the row: each as wide as its logo and name (a short name leaves room for a long one).
+    named: { gap: space.xs },
+    // "Other…" beside the app buttons: as wide as its text, the app buttons share the rest.
+    compact: { flexGrow: 0, flexShrink: 0, paddingHorizontal: space.md },
     buttonText: { flexShrink: 1, color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
-    apps: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+    // One row: at most two apps and "Other…" (short names fit a 360dp phone).
+    apps: { flexDirection: "row", gap: space.sm },
     pressed: { opacity: 0.6 }
   };
 });

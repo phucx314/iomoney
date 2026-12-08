@@ -1468,7 +1468,7 @@ export const vi: Record<string, string> = {
   "IOMoney remembers this app. Change it in Settings > Defaults for new entries.": "IOMoney sẽ nhớ app này. Đổi trong Cài đặt > Mặc định khi thêm mới.",
   "Other…": "Khác…",
   "Open another bank app": "Mở app ngân hàng khác",
-  "The app you pick is added to your apps. Change them in Settings > Defaults for new entries.": "App bạn chọn sẽ được thêm vào danh sách app của bạn. Đổi trong Cài đặt > Mặc định khi thêm mới.",
+  "The two apps you opened last are shown here. Choose them in Settings > Defaults for new entries.": "Ở đây hiện 2 app bạn mở gần nhất. Chọn trong Cài đặt > Mặc định khi thêm mới.",
   "QR saved to your gallery. In the app, choose Scan QR, then Photo.": "Đã lưu QR vào thư viện, mở app rồi chọn Quét QR → Ảnh",
   "Transfer note copied. Paste it in the app.": "Đã sao chép nội dung, dán vào app khi chuyển.",
   "{{app}} is not installed on this phone, or could not be opened.": "{{app}} chưa được cài trên máy này, hoặc không mở được.",
@@ -1476,6 +1476,6 @@ export const vi: Record<string, string> = {
   "Open with app": "Mở bằng app",
   "Ask when paying": "Hỏi khi trả",
   "No supported banking app found on this phone.": "Không tìm thấy app ngân hàng nào được hỗ trợ trên máy này.",
-  "Quick pay shows a button for each: it saves the QR to your gallery, copies the transfer note and opens the app.":
-    "Khi trả nhanh, mỗi app có một nút: lưu QR vào thư viện ảnh, sao chép nội dung chuyển khoản rồi mở app."
+  "Quick pay shows a button for the {{count}} apps you opened last, and Other… for the rest. Pick the ones to start with. A button saves the QR to your gallery, copies the transfer note and opens the app.":
+    "Khi trả nhanh có nút cho {{count}} app bạn mở gần nhất, và Khác… cho các app còn lại. Chọn ở đây các app muốn hiện trước. Mỗi nút lưu QR vào thư viện ảnh, sao chép nội dung chuyển khoản rồi mở app."
 };

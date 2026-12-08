@@ -59,6 +59,8 @@ test("a stored setting is read field by field; anything broken takes the app def
   assert.deepEqual(d.parseEntryDefaults("[1,2]"), d.APP_ENTRY_DEFAULTS);
   assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ debtKind: "maybe", debtDirection: 3, transactionCategory: "  " })), d.APP_ENTRY_DEFAULTS);
   assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ debtKind: "deferred" })), { ...d.APP_ENTRY_DEFAULTS, debtKind: "deferred" });
+  // Before 2.23 any number of apps were kept: the first two stay (the row shows two).
+  assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ bankApps: ["vcb", "mb", "momo", "mb"] })).bankApps, ["vcb", "mb"]);
   // An emptied transfer note stays empty (no note in the QR).
   assert.equal(d.parseEntryDefaults(JSON.stringify({ transferNote: "" })).transferNote, "");
 });

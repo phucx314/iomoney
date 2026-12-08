@@ -32,6 +32,33 @@ test("only installed apps are offered; chosen ones keep their order", () => {
   assert.deepEqual(a.installedBankApps(() => false), []);
 });
 
+test("the row remembers the two apps opened last, latest first", () => {
+  assert.equal(a.BANK_APP_ROW_LIMIT, 2);
+  assert.deepEqual(a.rememberBankApp([], "momo"), ["momo"]);
+  assert.deepEqual(a.rememberBankApp(["momo"], "tcb"), ["tcb", "momo"]);
+  // A third app pushes out the one opened longest ago; it never grows.
+  assert.deepEqual(a.rememberBankApp(["tcb", "momo"], "mb"), ["mb", "tcb"]);
+  // Opening the second one moves it to the front.
+  assert.deepEqual(a.rememberBankApp(["mb", "tcb"], "tcb"), ["tcb", "mb"]);
+  assert.deepEqual(a.rememberBankApp(["tcb", "mb"], "tcb"), ["tcb", "mb"]);
+});
+
+test("Settings: an app just ticked goes first, at most two", () => {
+  assert.deepEqual(a.chooseBankApps([], ["mb"]), ["mb"]);
+  assert.deepEqual(a.chooseBankApps(["mb"], ["mb", "vcb"]), ["vcb", "mb"]);
+  assert.deepEqual(a.chooseBankApps(["vcb", "mb"], ["vcb", "mb", "momo"]), ["momo", "vcb"]);
+  assert.deepEqual(a.chooseBankApps(["vcb", "mb"], ["mb"]), ["mb"]);
+  assert.deepEqual(a.chooseBankApps(["vcb", "mb"], []), []);
+});
+
+test("short names fit a button: at most 8 characters", () => {
+  for (const app of a.BANK_APPS) assert.ok(app.short.length <= 8, `${app.id}: ${app.short}`);
+  assert.equal(a.findBankApp("tcb").short, "TCB");
+  assert.equal(a.findBankApp("stb").short, "STB");
+  assert.equal(a.findBankApp("vcb").short, "VCB");
+  assert.equal(a.findBankApp("icb").short, "VTB");
+});
+
 const mocked = (overrides = {}) => {
   const calls = [];
   const steps = {

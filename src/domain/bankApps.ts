@@ -12,7 +12,10 @@
 export type BankApp = {
   id: string;
   name: string;
-  /** On buttons: "Open MB". */
+  /**
+   * On buttons ("MB", "Open MB"): the name people call it by, short enough for two app buttons and
+   * "Other…" on one row of a 360dp phone (Techcombank -> TCB, VietinBank -> VTB).
+   */
   short: string;
   /** Android package name. */
   androidPackage: string;
@@ -23,27 +26,27 @@ export type BankApp = {
 export const BANK_APPS: BankApp[] = [
   { id: "vcb", name: "VCB Digibank", short: "VCB", androidPackage: "com.VCB", bankId: "vietcombank" }, // "VCB Digibank"
   { id: "mb", name: "MB Bank", short: "MB", androidPackage: "com.mbmobile", bankId: "mb" }, // "MB Bank"
-  { id: "tcb", name: "Techcombank", short: "Techcombank", androidPackage: "vn.com.techcombank.bb.app", bankId: "techcombank" }, // "Techcombank Mobile"
+  { id: "tcb", name: "Techcombank", short: "TCB", androidPackage: "vn.com.techcombank.bb.app", bankId: "techcombank" }, // "Techcombank Mobile"
   { id: "bidv", name: "BIDV SmartBanking", short: "BIDV", androidPackage: "com.vnpay.bidv", bankId: "bidv" }, // "BIDV SmartBanking"
-  { id: "icb", name: "VietinBank iPay", short: "VietinBank", androidPackage: "com.vietinbank.ipay", bankId: "vietinbank" }, // "VietinBank iPay"
+  { id: "icb", name: "VietinBank iPay", short: "VTB", androidPackage: "com.vietinbank.ipay", bankId: "vietinbank" }, // "VietinBank iPay"
   { id: "acb", name: "ACB ONE", short: "ACB", androidPackage: "mobile.acb.com.vn", bankId: "acb" }, // "ACB ONE"
   { id: "tpb", name: "TPBank Mobile", short: "TPBank", androidPackage: "com.tpb.mb.gprsandroid", bankId: "tpbank" }, // "TPBank Mobile"
   { id: "vpb", name: "VPBank NEO", short: "VPBank", androidPackage: "com.vnpay.vpbankonline", bankId: "vpbank" }, // "VPBank NEO"
-  { id: "stb", name: "Sacombank Pay", short: "Sacombank", androidPackage: "com.sacombank.ewallet", bankId: "sacombank" }, // "SACOMBANK PAY"
+  { id: "stb", name: "Sacombank Pay", short: "STB", androidPackage: "com.sacombank.ewallet", bankId: "sacombank" }, // "SACOMBANK PAY"
   { id: "vba", name: "Agribank Plus", short: "Agribank", androidPackage: "com.vnpay.Agribank3g", bankId: "agribank" }, // "Agribank Plus"
   { id: "momo", name: "MoMo", short: "MoMo", androidPackage: "com.mservice.momotransfer", bankId: "momo" }, // "MoMo-Trợ Thủ Tài Chính với AI"
   { id: "zalopay", name: "Zalopay", short: "Zalopay", androidPackage: "vn.com.vng.zalopay", bankId: "zalopay" }, // "Zalopay-Thanh toán & Tài chính"
   { id: "cake", name: "Cake", short: "Cake", androidPackage: "xyz.be.cake", bankId: "cake" }, // "CAKE - Digital Banking"
   { id: "timo", name: "Timo", short: "Timo", androidPackage: "io.lifestyle.plus", bankId: "timo" }, // "Timo" (BVBank)
-  { id: "vib", name: "MyVIB", short: "MyVIB", androidPackage: "com.vib.myvib2", bankId: "vib" }, // "MyVIB"
+  { id: "vib", name: "MyVIB", short: "VIB", androidPackage: "com.vib.myvib2", bankId: "vib" }, // "MyVIB"
   { id: "hdb", name: "HDBank", short: "HDBank", androidPackage: "com.vnpay.hdbank", bankId: "hdbank" }, // "HDBank"
   { id: "shb", name: "SHB SAHA", short: "SHB", androidPackage: "vn.shb.saha.mbanking", bankId: "shb" }, // "SHB SAHA"
   { id: "ocb", name: "OCB OMNI", short: "OCB", androidPackage: "vn.com.ocb.awe", bankId: "ocb" }, // "OCB OMNI"
   { id: "msb", name: "MSB mBank", short: "MSB", androidPackage: "vn.com.msb.smartBanking", bankId: "msb" }, // "MSB mBank"
   { id: "seab", name: "SeAMobile", short: "SeABank", androidPackage: "vn.com.seabank.mb1", bankId: "seabank" }, // "SeAMobile"
   { id: "lpb", name: "LPBank Plus", short: "LPBank", androidPackage: "vn.com.lpbank.digibank", bankId: "lpbank" }, // "LPBank Plus"
-  { id: "eib", name: "Eximbank EDigi", short: "Eximbank", androidPackage: "com.vnpay.EximBankOmni", bankId: "eximbank" }, // "Eximbank EDigi"
-  { id: "nab", name: "Nam A Bank Open Banking", short: "Nam A Bank", androidPackage: "ops.namabank.com.vn", bankId: "namabank" }, // "Nam A Bank Open Banking"
+  { id: "eib", name: "Eximbank EDigi", short: "EIB", androidPackage: "com.vnpay.EximBankOmni", bankId: "eximbank" }, // "Eximbank EDigi"
+  { id: "nab", name: "Nam A Bank Open Banking", short: "Nam A", androidPackage: "ops.namabank.com.vn", bankId: "namabank" }, // "Nam A Bank Open Banking"
   { id: "shinhan", name: "Shinhan SOL", short: "Shinhan", androidPackage: "com.shinhan.global.vn.bank", bankId: null } // "Shinhan SOL Viet Nam"
 ];
 
@@ -54,6 +57,23 @@ export function findBankApp(id: string) {
 /** The apps on this phone, in the list's order. */
 export function installedBankApps(isInstalled: (androidPackage: string) => boolean, apps: BankApp[] = BANK_APPS) {
   return apps.filter((app) => isInstalled(app.androidPackage));
+}
+
+/** Quick pay shows this many app buttons (the ones opened last), then "Other…" for the rest. */
+export const BANK_APP_ROW_LIMIT = 2;
+
+/** The remembered apps after opening `id`: it goes first, and only the latest BANK_APP_ROW_LIMIT are kept. */
+export function rememberBankApp(ids: string[], id: string): string[] {
+  return [id, ...ids.filter((other) => other !== id)].slice(0, BANK_APP_ROW_LIMIT);
+}
+
+/**
+ * Settings' choice of apps (ticked in a list): an app just ticked goes first, unticked ones are
+ * dropped, and past BANK_APP_ROW_LIMIT the oldest ones make room.
+ */
+export function chooseBankApps(before: string[], after: string[]): string[] {
+  const added = after.filter((id) => !before.includes(id)).reverse();
+  return [...added, ...before.filter((id) => after.includes(id))].slice(0, BANK_APP_ROW_LIMIT);
 }
 
 /** The chosen apps that are still installed, in the order they were chosen; unknown ids are skipped. */

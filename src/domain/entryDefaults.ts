@@ -1,3 +1,4 @@
+import { BANK_APP_ROW_LIMIT } from "./bankApps";
 import { isBuiltInCategory } from "./category";
 import { DEFAULT_TRANSFER_NOTE } from "./quickPay";
 import type { DebtDirection, DebtKind, Transaction } from "./types";
@@ -17,7 +18,11 @@ export type EntryDefaults = {
   debtAccount: string;
   /** Transfer note for paying a debt by QR: "{name}" = the profile name, "{to}" = the person paid. May be "". */
   transferNote: string;
-  /** Banking apps quick pay offers to open (BankApp ids, in the order chosen). */
+  /**
+   * Banking apps quick pay shows a button for (BankApp ids): the ones opened last, latest first, at
+   * most BANK_APP_ROW_LIMIT (see rememberBankApp). Before 2.23 any number were kept, in the order
+   * chosen: reading keeps the first ones.
+   */
   bankApps: string[];
 };
 
@@ -58,7 +63,7 @@ export function parseEntryDefaults(raw: string | null | undefined): EntryDefault
     debtKind: saved.debtKind === "cash" || saved.debtKind === "deferred" ? saved.debtKind : d.debtKind,
     debtAccount: text(saved.debtAccount, d.debtAccount),
     transferNote: text(saved.transferNote, d.transferNote),
-    bankApps: Array.isArray(saved.bankApps) ? [...new Set(saved.bankApps.filter((id): id is string => typeof id === "string" && id.trim() !== ""))] : d.bankApps
+    bankApps: Array.isArray(saved.bankApps) ? [...new Set(saved.bankApps.filter((id): id is string => typeof id === "string" && id.trim() !== ""))].slice(0, BANK_APP_ROW_LIMIT) : d.bankApps
   };
 }
 

@@ -29,7 +29,7 @@ import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOU
 import { DEFAULT_TRANSFER_NOTE, fillTransferNote } from "../../../domain/quickPay";
 import { notifyPayAvailable, openNotifyPayAccess, useNotifyPayAccess } from "../../../application/notifyPay";
 import { canOpenBankApps, installedApps } from "../../../application/appLauncher";
-import { findBankApp } from "../../../domain/bankApps";
+import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
 import type { DebtDirection, DebtKind } from "../../../domain/types";
 import { TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
@@ -500,13 +500,15 @@ export function SettingsScreen({
                 title={t("Open with app")}
                 options={bankAppChoices}
                 values={chosenBankAppIds}
-                onChange={(bankApps) => changeDefaults({ bankApps })}
+                onChange={(bankApps) => changeDefaults({ bankApps: chooseBankApps(chosenBankAppIds, bankApps) })}
                 label={(id) => findBankApp(id)?.name ?? id}
                 summary={chosenBankAppIds.length ? chosenBankAppIds.map((id) => findBankApp(id)?.short ?? id).join(", ") : t("Ask when paying")}
                 leading={bankAppLeading}
                 empty={t("No supported banking app found on this phone.")}
               />
-              <Text style={common.hint}>{t("Quick pay shows a button for each: it saves the QR to your gallery, copies the transfer note and opens the app.")}</Text>
+              <Text style={common.hint}>
+                {t("Quick pay shows a button for the {{count}} apps you opened last, and Other… for the rest. Pick the ones to start with. A button saves the QR to your gallery, copies the transfer note and opens the app.", { count: BANK_APP_ROW_LIMIT })}
+              </Text>
             </View>
           ) : null}
           {notifyPayAvailable ? (
