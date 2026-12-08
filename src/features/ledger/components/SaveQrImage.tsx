@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { PixelRatio, View } from "react-native";
 import { askToSaveToGallery, GalleryError, GalleryProblem, saveToGallery } from "../../../application/gallery";
 import { captureQrCard, dropQrCapture, oldQrImageUri } from "../../../application/paymentQr";
+import { rememberQrPicture, savedQrPicture } from "../../../application/qrGallerySaves";
 import { findBank } from "../../../domain/banks";
+import { qrSaveKey, qrSaveSlot } from "../../../domain/qrGallerySaves";
 import { qrImageName } from "../../../domain/qrImageName";
 import { PaymentQrCode } from "../../../domain/types";
 import { t } from "../../../i18n";
@@ -20,15 +22,19 @@ type Job = { code: PaymentQrCode; done: (uri: string) => void; fail: () => void 
 /**
  * Saves a code's picture to the gallery: its card, drawn for this in full size off screen, or the
  * original of an old picture. `host` must be rendered while saving. A second tap does nothing until
- * the first save is over and its result was shown.
+ * the first save is over and its result was shown. A picture already in the gallery (the same QR,
+ * amount, note and name) is not saved again. With `replacePrevious` (quick pay), a new amount or
+ * note replaces this account's previous picture, where Android allows that without asking.
  */
-export function useSaveQrImage(code: PaymentQrCode | null) {
+export function useSaveQrImage(code: PaymentQrCode | null, { replacePrevious = false }: { replacePrevious?: boolean } = {}) {
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [problem, setProblem] = useState<GalleryProblem | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   /** The code a save is running or shown for; anything else is out of date. */
   const current = useRef<object | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Where the last picture is, while it is shown as saved. */
+  const placed = useRef("");
 
   const stop = () => {
     current.current = null;
@@ -41,10 +47,13 @@ export function useSaveQrImage(code: PaymentQrCode | null) {
     return stop;
   }, [code?.id]);
 
-  /** True once the picture is in the gallery (also when it was just saved and is still shown as saved). */
-  const save = async (): Promise<boolean> => {
-    if (!code) return false;
-    if (current.current) return state === "saved";
+  /**
+   * Where the gallery has the picture ("" when this build cannot tell), or null when it could not
+   * be saved. Also when it was just saved and is still shown as saved, or was saved before.
+   */
+  const place = async (): Promise<string | null> => {
+    if (!code) return null;
+    if (current.current) return state === "saved" ? placed.current : null;
     const mine = {};
     current.current = mine;
     setState("saving");
@@ -52,29 +61,37 @@ export function useSaveQrImage(code: PaymentQrCode | null) {
     let captured = "";
     let drawing: Job | null = null;
     try {
-      await askToSaveToGallery();
-      if (current.current !== mine) return false;
-      if (code.payload) {
-        captured = await new Promise<string>((done, reject) => {
-          drawing = { code, done, fail: () => reject(new GalleryError("failed")) };
-          setJob(drawing);
-        });
+      const key = qrSaveKey(code);
+      let uri = await savedQrPicture(key).catch(() => null);
+      if (current.current !== mine) return null;
+      if (uri === null) {
+        await askToSaveToGallery();
+        if (current.current !== mine) return null;
+        if (code.payload) {
+          captured = await new Promise<string>((done, reject) => {
+            drawing = { code, done, fail: () => reject(new GalleryError("failed")) };
+            setJob(drawing);
+          });
+        }
+        if (current.current !== mine) return null;
+        uri = await saveToGallery(captured || oldQrImageUri(code.imageUri), qrImageName(code));
+        // Remembered even if the sheet moved on: the picture is in the gallery either way.
+        await rememberQrPicture({ key, slot: replacePrevious ? qrSaveSlot(code) : null, uri }).catch(() => undefined);
       }
-      if (current.current !== mine) return false;
-      await saveToGallery(captured || oldQrImageUri(code.imageUri), qrImageName(code));
-      if (current.current !== mine) return false;
+      if (current.current !== mine) return null;
+      placed.current = uri;
       setState("saved");
       timer.current = setTimeout(() => {
         setState("idle");
         current.current = null;
       }, SAVED_FOR);
-      return true;
+      return uri;
     } catch (error) {
-      if (current.current !== mine) return false;
+      if (current.current !== mine) return null;
       current.current = null;
       setState("idle");
       setProblem(error instanceof GalleryError ? error.problem : "failed");
-      return false;
+      return null;
     } finally {
       if (captured) dropQrCapture(captured);
       // The card is only kept while it is needed.
@@ -82,7 +99,10 @@ export function useSaveQrImage(code: PaymentQrCode | null) {
     }
   };
 
-  return { state, problem, save, host: job ? <QrCardCapture job={job} /> : null };
+  /** True once the picture is in the gallery. */
+  const save = async () => (await place()) !== null;
+
+  return { state, problem, save, place, host: job ? <QrCardCapture job={job} /> : null };
 }
 
 /** What went wrong and what to do about it. */

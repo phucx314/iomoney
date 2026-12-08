@@ -7,7 +7,12 @@ import { PermissionsAndroid, Platform } from "react-native";
  * asks to add only.
  */
 
-type GallerySaver = { saveImage(uri: string, name: string, album: string): Promise<void> };
+/** saveImage returns where the gallery has the picture (Android; nothing on iOS and in builds before 2.23). */
+type GallerySaver = {
+  saveImage(uri: string, name: string, album: string): Promise<string | void>;
+  exists?(uri: string): Promise<boolean>;
+  remove?(uri: string): Promise<boolean>;
+};
 
 const ALBUM = "IOMoney";
 /** Null on the web and in builds made before the module existed. */
@@ -32,11 +37,15 @@ export async function askToSaveToGallery() {
   throw new GalleryError(answer === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? "blocked" : "permission");
 }
 
-/** `uri` is a file:// picture in the app's own folders; `name` has no extension. */
-export async function saveToGallery(uri: string, name: string) {
+/**
+ * `uri` is a file:// picture in the app's own folders; `name` has no extension. Returns where the
+ * gallery has it, or "" when this build cannot tell (iOS, older builds).
+ */
+export async function saveToGallery(uri: string, name: string): Promise<string> {
   if (!saver) throw new GalleryError("failed");
   try {
-    await saver.saveImage(uri, name, ALBUM);
+    const saved = await saver.saveImage(uri, name, ALBUM);
+    return typeof saved === "string" ? saved : "";
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
     if (code === "ERR_GALLERY_SPACE") throw new GalleryError("space");
@@ -45,4 +54,19 @@ export async function saveToGallery(uri: string, name: string) {
     if (__DEV__) console.warn("[gallery] save failed:", error instanceof Error ? error.message : error);
     throw new GalleryError("failed");
   }
+}
+
+/** Whether a picture saveToGallery returned is still in the gallery; false when this build cannot tell. */
+export async function isInGallery(uri: string): Promise<boolean> {
+  if (!uri || !saver?.exists) return false;
+  return saver.exists(uri).catch(() => false);
+}
+
+/**
+ * Deletes a picture saveToGallery returned, only where no question is asked (the app's own
+ * pictures); false when it stays.
+ */
+export async function removeFromGallery(uri: string): Promise<boolean> {
+  if (!uri || !saver?.remove) return false;
+  return saver.remove(uri).catch(() => false);
 }

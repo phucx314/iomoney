@@ -109,7 +109,7 @@ export function QuickPaySheet({
     () => (code && payload ? { ...code, payload, label: [amount > 0 ? formatVnd(amount) : "", sentNote].filter(Boolean).join(" · ") } : null),
     [code, payload, amount, sentNote]
   );
-  const image = useSaveQrImage(payCode ? { ...payCode, id: -1 } : null);
+  const image = useSaveQrImage(payCode ? { ...payCode, id: -1 } : null, { replacePrevious: true });
 
   useEffect(() => {
     session.current = { acted: false, asked: false, awayAt: 0 };
