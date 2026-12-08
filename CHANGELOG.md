@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.21.0 · 2026-12-08
+
+- Category lists show your 5 most recently used categories first, under Recent; the full A–Z list stays below.
+  - Danh sách danh mục hiện 5 danh mục bạn dùng gần nhất lên đầu, trong mục Gần đây; danh sách A–Z đầy đủ vẫn ở bên dưới.
+- Works when adding transactions, debts, and changing the category of several transactions.
+  - Áp dụng khi thêm giao dịch, thêm khoản nợ và đổi danh mục nhiều giao dịch cùng lúc.
+
 ## 2.20.1 · 2026-12-08
 
 - Settle with a person: each account now has Open MB / Open MoMo… buttons, with the amount you actually owe after what they owe you.

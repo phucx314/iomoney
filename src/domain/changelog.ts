@@ -9,6 +9,17 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.21.0",
+    date: "2026-12-08",
+    items: [
+      {
+        en: "Category lists show your 5 most recently used categories first, under Recent; the full A–Z list stays below.",
+        vi: "Danh sách danh mục hiện 5 danh mục bạn dùng gần nhất lên đầu, trong mục Gần đây; danh sách A–Z đầy đủ vẫn ở bên dưới."
+      },
+      { en: "Works when adding transactions, debts, and changing the category of several transactions.", vi: "Áp dụng khi thêm giao dịch, thêm khoản nợ và đổi danh mục nhiều giao dịch cùng lúc." }
+    ]
+  },
+  {
     version: "2.20.1",
     date: "2026-12-08",
     items: [
