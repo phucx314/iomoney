@@ -7,7 +7,7 @@ const path = require("path");
 const { BUILD } = require("./support/paths");
 const h = require("./support/harness");
 const r = require(path.join(BUILD, "data/releasedObject.js"));
-const { database } = require(path.join(BUILD, "data/database.js"));
+const { database, releasedObjectLogWritten } = require(path.join(BUILD, "data/database.js"));
 const db = require(path.join(BUILD, "data/db.js"));
 async function test(name, fn) {
   return nodeTest(name, async () => { await fn(); });
@@ -83,7 +83,10 @@ function failNext(message, count = 1) {
   };
   return state;
 }
-const settled = () => new Promise((resolve) => setTimeout(resolve, 30));
+// The log is written a moment after each failure (a timer). Wait for those writes themselves, never
+// for a fixed time: a slow machine would read the log too early, or a late write would meet the next
+// failNext and use up its failure.
+const settled = () => releasedObjectLogWritten();
 const log = async () => JSON.parse((await db.getSetting(r.SQLITE_RELEASED_LOG_SETTING)) ?? "[]");
 const count = async (key) => (await (await database()).getFirstAsync("SELECT COUNT(*) AS n FROM settings WHERE key = ?", [key])).n;
 
@@ -92,6 +95,7 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
   await db.initDb();
 
   await test("a write whose statement was lost is made once more, and written once; the log says so", async () => {
+    await settled();
     const fail = failNext(PREPARE);
     try {
       await db.setSetting("madeUpKey", "one");
@@ -110,6 +114,7 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
   });
 
   await test("a read is made once more; a lost database is opened again", async () => {
+    await settled();
     let fail = failNext(PREPARE);
     try {
       assert.equal(await db.getSetting("madeUpKey"), "one");
@@ -117,6 +122,7 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
       fail.restore();
     }
     assert.equal(fail.tries, 2);
+    await settled();
     fail = failNext(DATABASE);
     try {
       assert.equal(await db.getSetting("madeUpKey"), "one");
@@ -127,16 +133,19 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
   });
 
   await test("not made again: other errors, a lost finalize, a second failure", async () => {
+    await settled();
     let fail = failNext("database is locked");
     await assert.rejects(() => db.setSetting("madeUpKey", "two"), /database is locked/);
     fail.restore();
     assert.equal(fail.tries, 1);
 
+    await settled();
     fail = failNext(FINALIZE);
     await assert.rejects(() => db.setSetting("madeUpKey", "two"), /already released/);
     fail.restore();
     assert.equal(fail.tries, 1);
 
+    await settled();
     fail = failNext(PREPARE, 2);
     await assert.rejects(() => db.setSetting("madeUpKey", "two"), /already released/);
     fail.restore();
@@ -147,6 +156,7 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
   });
 
   await test("inside a transaction a lost write is not made again: the whole transaction rolls back", async () => {
+    await settled();
     const conn = await database();
     let fail = null;
     await assert.rejects(
@@ -170,6 +180,7 @@ const count = async (key) => (await (await database()).getFirstAsync("SELECT COU
   });
 
   await test("a lost BEGIN is made again before the task runs; the task runs once", async () => {
+    await settled();
     const conn = await database();
     // execAsync does not prepare in the test adapter: make BEGIN itself fail once.
     let runs = 0;

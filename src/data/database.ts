@@ -93,6 +93,11 @@ function record(call: string, failure: ReleasedObjectFailure, outcome: ReleasedO
     .catch(() => undefined);
 }
 
+/** Resolves once every failure recorded so far is in the log setting (tests wait on it, not on a clock). */
+export function releasedObjectLogWritten(): Promise<void> {
+  return logging;
+}
+
 async function call(method: GuardedMethod, args: unknown[]): Promise<unknown> {
   const db = current();
   const run = (target: SQLite.SQLiteDatabase) => (target[method] as (...params: unknown[]) => Promise<unknown>).apply(target, args);
