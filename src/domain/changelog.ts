@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.24.2",
+    date: "2026-12-09",
+    items: [
+      { en: "Paying a MoMo wallet with the MoMo button now just opens MoMo, since MoMo refuses its own QR as a bank transfer.", vi: "Trả cho ví MoMo bằng nút MoMo giờ chỉ mở app MoMo, vì MoMo không nhận QR của chính nó dưới dạng chuyển ngân hàng." }
+    ]
+  },
+  {
     version: "2.24.1",
     date: "2026-12-09",
     items: [

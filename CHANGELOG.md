@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.24.2 · 2026-12-09
+
+- Paying a MoMo wallet with the MoMo button now just opens MoMo, since MoMo refuses its own QR as a bank transfer.
+  - Trả cho ví MoMo bằng nút MoMo giờ chỉ mở app MoMo, vì MoMo không nhận QR của chính nó dưới dạng chuyển ngân hàng.
+
 ## 2.24.1 · 2026-12-09
 
 - Fixed a rare database error that could make adding or editing fail; the app now quietly tries again.
