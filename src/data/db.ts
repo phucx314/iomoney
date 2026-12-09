@@ -56,6 +56,7 @@ export {
   getCategorySummary,
   getCategorySummaryForPeriod,
   getCashflowTrend,
+  getDailyTotals,
   getFullCategorySummaryForPeriod,
   getLedgerFilterSummary,
   getMonthlySummary,

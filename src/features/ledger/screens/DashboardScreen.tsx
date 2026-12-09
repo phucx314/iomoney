@@ -29,6 +29,7 @@ import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
+import { MonthCalendarCard } from "../components/MonthCalendarCard";
 import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
@@ -45,6 +46,8 @@ type DashboardScreenProps = {
   onOpenIncome: () => void;
   onOpenExpense: () => void;
   onOpenNet: () => void;
+  /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy). */
+  onOpenDay: (date: string) => void;
   onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
@@ -124,6 +127,7 @@ export function DashboardScreen({
   onOpenIncome,
   onOpenExpense,
   onOpenNet,
+  onOpenDay,
   onOpenDebts,
   onOpenCashflow,
   onOpenCategories,
@@ -336,6 +340,8 @@ export function DashboardScreen({
       {/* Below the fold: drawn right after the tab's first frame (see useAfterFirstFrame). */}
       {belowFoldReady ? (
         <>
+          <MonthCalendarCard refreshKey={summary} onOpenDay={onOpenDay} style={common.spacedLarge} />
+
           <DashboardGraphs
             trend={cashflowTrend}
             debts={debts}

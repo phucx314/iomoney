@@ -2093,11 +2093,12 @@ export function IOMoneyApp() {
     }
   };
 
-  const openLedgerWithFlow = (flow: "all" | "expense" | "income") => {
+  /** The Ledger with the Dashboard's view: its period (or `period`), one flow, other filters cleared. */
+  const openLedgerWithFlow = (flow: "all" | "expense" | "income", period: PeriodFilter = dashboardPeriod) => {
     setSelectedTransactionIds([]);
     setFilter({
       query: "",
-      period: dashboardPeriod,
+      period,
       categories: [],
       flow,
       scope: "operating",
@@ -2214,6 +2215,8 @@ export function IOMoneyApp() {
     openIncome: () => openLedgerWithFlow("income"),
     openExpense: () => openLedgerWithFlow("expense"),
     openNet: () => openLedgerWithFlow("all"),
+    // A day on the Dashboard's calendar: that day's rows, the period chip shows it (and clears it).
+    openDay: (date: string) => openLedgerWithFlow("all", { mode: "range", startDate: date, endDate: date }),
     openDebtsWithDirection,
     openCashflowTab: () => setTab("cashflow"),
     openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
@@ -2500,6 +2503,7 @@ export function IOMoneyApp() {
           onOpenIncome={h.openIncome}
           onOpenExpense={h.openExpense}
           onOpenNet={h.openNet}
+          onOpenDay={h.openDay}
           onOpenDebts={h.openDebtsWithDirection}
           onOpenCashflow={h.openCashflowTab}
           onOpenCategories={h.openDashboardCategories}

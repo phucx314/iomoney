@@ -1,0 +1,84 @@
+/**
+ * The Dashboard's month calendar: a grid of the month's days, each tinted by how much was spent
+ * that day and showing its net. Dates are the ledger's own dd/MM/yyyy strings (the day the row is
+ * booked on, no time zone), so a day here is the same day the Ledger's date filter picks.
+ */
+
+/** One day's income and expense, counted like the Dashboard's totals (getPeriodSummary). */
+export type DayTotals = { date: string; income: number; expense: number };
+
+/** A place in the grid: a day of the month, or null before its first and after its last day. */
+export type CalendarCell = { date: string; day: number } | null;
+
+/** How many tints a spending day can have (1 = the least, HEAT_LEVELS = the month's biggest days). */
+export const HEAT_LEVELS = 4;
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** The number of days in a month (1-12), leap years included. */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/**
+ * The month ("yyyy-mm") as weeks of seven cells, Monday first (the Vietnamese week), empty cells
+ * before the 1st and after the last day so each row is a full week. Four to six weeks.
+ */
+export function monthGrid(month: string): CalendarCell[][] {
+  const [year, mm] = month.split("-").map(Number);
+  const days = daysInMonth(year, mm);
+  // getDay(): 0 = Sunday. Monday first: Monday 0 ... Sunday 6.
+  const leading = (new Date(year, mm - 1, 1).getDay() + 6) % 7;
+  const cells: CalendarCell[] = Array.from({ length: leading }, () => null);
+  for (let day = 1; day <= days; day += 1) cells.push({ date: `${pad(day)}/${pad(mm)}/${year}`, day });
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: CalendarCell[][] = [];
+  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
+  return weeks;
+}
+
+/**
+ * How dark a day's tint is: 0 for no spending, else 1..HEAT_LEVELS by its share of the month's
+ * biggest spending day (that day is always the darkest).
+ */
+export function heatLevel(expense: number, monthMax: number): number {
+  if (expense <= 0 || monthMax <= 0) return 0;
+  return Math.min(HEAT_LEVELS, Math.max(1, Math.ceil((expense / monthMax) * HEAT_LEVELS)));
+}
+
+/** "yyyy-mm" moved by `delta` months (-1: the month before). */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, mm] = month.split("-").map(Number);
+  const moved = new Date(year, mm - 1 + delta, 1);
+  return `${moved.getFullYear()}-${pad(moved.getMonth() + 1)}`;
+}
+
+/** The phone's current month ("yyyy-mm") and today's date (dd/MM/yyyy), on its own clock. */
+export function calendarToday(now = new Date()): { month: string; date: string } {
+  return {
+    month: `${now.getFullYear()}-${pad(now.getMonth() + 1)}`,
+    date: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`
+  };
+}
+
+export type MonthCalendar = {
+  /** By date (dd/MM/yyyy); days without income or expense are left out. */
+  days: Record<string, DayTotals & { net: number; heat: number }>;
+  income: number;
+  expense: number;
+};
+
+/** The month's days with their net and tint, and its totals (the footer). */
+export function monthCalendar(totals: DayTotals[]): MonthCalendar {
+  const kept = totals.filter((day) => day.income > 0 || day.expense > 0);
+  const max = kept.reduce((most, day) => Math.max(most, day.expense), 0);
+  const days: MonthCalendar["days"] = {};
+  let income = 0;
+  let expense = 0;
+  for (const day of kept) {
+    days[day.date] = { ...day, net: day.income - day.expense, heat: heatLevel(day.expense, max) };
+    income += day.income;
+    expense += day.expense;
+  }
+  return { days, income, expense };
+}

@@ -1,5 +1,6 @@
 import { CashflowTrendPoint, CategorySummary, LedgerFilterSummary, MonthlySummary, PeriodFilter, ReportOverview, TransactionFilter } from "../domain/types";
 import { database } from "./database";
+import { DayTotals } from "../domain/monthCalendar";
 import { applyTransactionFilter, periodCondition, periodLabel } from "./queryHelpers";
 
 /**
@@ -74,6 +75,29 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
     count: row?.count ?? 0,
     uncertainCount: row?.uncertain_count ?? 0
   };
+}
+
+/**
+ * Each day's income and expense in a month ("yyyy-mm"), for the Dashboard's calendar: one grouped
+ * read, counted exactly like getPeriodSummary's total income and expense (so the days add up to
+ * the month's totals). Days with neither are left out.
+ */
+export async function getDailyTotals(month: string): Promise<DayTotals[]> {
+  const db = await database();
+  const periodWhere = periodCondition({ mode: "month", month });
+  const rows = await db.getAllAsync<{ date: string; income: number | null; expense: number | null }>(
+    `SELECT
+       date,
+       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_INFLOW} THEN amount ELSE 0 END) AS income,
+       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense
+     FROM transactions
+     WHERE ${COUNTED} ${periodWhere.where ? `AND ${periodWhere.where}` : ""}
+     GROUP BY date`,
+    periodWhere.params
+  );
+  return rows
+    .map((row) => ({ date: row.date, income: row.income ?? 0, expense: row.expense ?? 0 }))
+    .filter((row) => row.income > 0 || row.expense > 0);
 }
 
 export async function getCategorySummary(month: string): Promise<CategorySummary[]> {

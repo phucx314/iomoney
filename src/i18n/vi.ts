@@ -1489,5 +1489,15 @@ export const vi: Record<string, string> = {
   "This version cannot check apps.": "Bản này chưa kiểm tra được app.",
   "Send the QR picture to it when opening": "Gửi ảnh QR sang app này khi mở",
   "Turn sending on only for an app that then shows its transfer with the account filled in. Otherwise the app is only opened, as before.":
-    "Chỉ bật gửi ảnh cho app nào sau đó hiện màn chuyển tiền đã điền sẵn tài khoản. Nếu không, app chỉ được mở như trước."
+    "Chỉ bật gửi ảnh cho app nào sau đó hiện màn chuyển tiền đã điền sẵn tài khoản. Nếu không, app chỉ được mở như trước.",
+  Mo: "T2",
+  Tu: "T3",
+  We: "T4",
+  Th: "T5",
+  Fr: "T6",
+  Sa: "T7",
+  Su: "CN",
+  "Previous month": "Tháng trước",
+  "Next month": "Tháng sau",
+  "{{date}}: income {{income}}, expense {{expense}}": "{{date}}: thu {{income}}, chi {{expense}}"
 };
