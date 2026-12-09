@@ -75,6 +75,7 @@ import {
   DebtPaymentDraft,
   DebtPaymentHistory,
   DebtSummary,
+  MyAccount,
   PaymentQrCode,
   PaymentQrUsage,
   OverpaymentChoice,
@@ -112,6 +113,10 @@ import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScree
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
+import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
+import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
+import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
+import { debtRequestAmount } from "../domain/requestQr";
 import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
 import { newPayCode } from "../domain/payCode";
@@ -290,6 +295,12 @@ export function IOMoneyApp() {
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
+  // My own receiving accounts, and the request QR sheet. A request opened before any account was
+  // added waits in `pendingRequest` while the account is added, then opens on `requestBackTab`.
+  const [myAccounts, setMyAccounts] = useState<MyAccount[]>([]);
+  const [requestQr, setRequestQr] = useState<RequestQrTarget | null>(null);
+  const [pendingRequest, setPendingRequest] = useState<RequestQrTarget | null>(null);
+  const [requestBackTab, setRequestBackTab] = useState<Tab>("settings");
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
   // "What's new": the versions to show after an update (waiting until nothing else is on screen),
   // and the sheet itself (after an update, or the whole history from Settings).
@@ -355,7 +366,8 @@ export function IOMoneyApp() {
     undo: 0,
     review: 0,
     backup: 0,
-    contact: 0
+    contact: 0,
+    myAccounts: 0
   });
   // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
   const contactsScroll = useRef(0);
@@ -1526,6 +1538,29 @@ export function IOMoneyApp() {
     setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode, amount: options.amount, launch: options.launch, settle: options.settle });
   };
 
+  /**
+   * Ask to be paid back with a QR for one of my accounts. Without any account yet, My receiving
+   * accounts opens to add one first; the request then opens where it was asked from.
+   */
+  const openRequest = (target: RequestQrTarget) => {
+    if (target.owed <= 0) return;
+    if (myAccounts.length > 0) {
+      setRequestQr(target);
+      return;
+    }
+    setPendingRequest(target);
+    setRequestBackTab(tab);
+    setTab("myAccounts");
+  };
+
+  /** Back from My receiving accounts: to where a waiting request was asked from, else Settings. */
+  const leaveMyAccounts = () => {
+    if (pendingRequest) {
+      setPendingRequest(null);
+      setTab(requestBackTab);
+    } else setTab("settings");
+  };
+
   /** From the settle sheet: pay what the settle pays, by QR or in a banking app; "Transferred" then settles. */
   const openSettlePay = (code: PaymentQrCode, options: { launch?: BankApp; date: string; account: string }) => {
     const target = quickSettle;
@@ -1731,6 +1766,10 @@ export function IOMoneyApp() {
         setTab(contactPageBackTab(contactBackTab));
         return true;
       }
+      if (tab === "myAccounts") {
+        leaveMyAccounts();
+        return true;
+      }
       if (transferDraft) {
         setTransferDraft(null);
         return true;
@@ -1775,7 +1814,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId, contactBackTab]);
+  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId, contactBackTab, pendingRequest, requestBackTab]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1894,6 +1933,7 @@ export function IOMoneyApp() {
       }
       await importNativeCounterparties(parsed.counterparties);
       await importPaymentQr(parsed.paymentQr);
+      await importMyAccounts(parsed.myAccounts);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
@@ -2180,9 +2220,17 @@ export function IOMoneyApp() {
   const refreshPaymentQr = useCallback(async () => {
     setPaymentQrCodes(await listPaymentQrCodes());
   }, []);
+  const refreshMyAccounts = useCallback(async () => {
+    const accounts = await listMyAccounts();
+    setMyAccounts(accounts);
+    return accounts;
+  }, []);
   useEffect(() => {
-    if (ready) refreshPaymentQr().catch(() => undefined);
-  }, [ready, counterparties, refreshPaymentQr]);
+    if (!ready) return;
+    refreshPaymentQr().catch(() => undefined);
+    // Also after a restore or an import, which come with new people.
+    refreshMyAccounts().catch(() => undefined);
+  }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
     if (!ready) return;
@@ -2255,6 +2303,60 @@ export function IOMoneyApp() {
       if (personSheetId !== null) openQuickPay(code, personSheetId);
     },
     closeQuickPay: () => setQuickPay(null),
+    requestForDebt: (debt: DebtSummary) => {
+      const person = counterparties.find((item) => item.id === debt.counterpartyId);
+      const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt.counterpartyName;
+      openRequest({ personName, toName: person?.name ?? debt.counterpartyName, owed: debtRequestAmount(debt) });
+    },
+    requestForPerson: (person: Counterparty, amount: number) =>
+      openRequest({ personName: personLabel(person, nameDisambiguators(counterparties)), toName: person.name, owed: amount }),
+    closeRequestQr: () => setRequestQr(null),
+    openMyAccounts: () => {
+      setPendingRequest(null);
+      setTab("myAccounts");
+    },
+    leaveMyAccounts,
+    saveMyAccount: async (draft: PaymentQrDraft, account: MyAccount | null): Promise<SaveQrResult> => {
+      try {
+        if (account) await updateMyAccount(account.id, draft);
+        else await addMyAccount(draft);
+        const accounts = await refreshMyAccounts();
+        // The request that was waiting for an account opens now, where it was asked from.
+        if (!account && pendingRequest && accounts.length > 0) {
+          const waiting = pendingRequest;
+          setPendingRequest(null);
+          setTab(requestBackTab);
+          setRequestQr(waiting);
+        }
+        return "ok";
+      } catch (error) {
+        return error instanceof MyAccountExistsError ? "exists" : "error";
+      }
+    },
+    setDefaultMyAccount: async (account: MyAccount) => {
+      await setDefaultMyAccount(account.id);
+      await refreshMyAccounts();
+    },
+    deleteMyAccount: (account: MyAccount) =>
+      requestConfirmation({
+        title: t("Delete this account?"),
+        message: t("It is removed from your receiving accounts. You can undo it."),
+        confirmText: t("Delete"),
+        confirmIcon: "trash",
+        destructive: true,
+        onConfirm: async () => {
+          await deleteMyAccount(account.id);
+          await refreshMyAccounts();
+          setUndoToast({
+            id: Date.now(),
+            message: t("Deleted account"),
+            onUndo: async () => {
+              await restoreMyAccount(account.id);
+              await refreshMyAccounts();
+            }
+          });
+        }
+      }),
     savePayCodeFor,
     changeBankApps: (ids: string[]) => void updateEntryDefaults({ ...entryDefaults, bankApps: ids }),
     syncPayCodes,
@@ -2731,6 +2833,7 @@ export function IOMoneyApp() {
           onOpenPerson={h.openPerson}
           onRemindPerson={h.openReminder}
           onQuickPay={h.openQuickPay}
+          onRequestQr={h.requestForDebt}
           bankApps={entryDefaults.bankApps}
           onBankAppsChange={h.changeBankApps}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
@@ -2785,6 +2888,8 @@ export function IOMoneyApp() {
           reviewCount={reviewCount}
           onOpenReview={() => setTab("review")}
           onOpenBackup={() => setTab("backup")}
+          myAccounts={myAccounts}
+          onOpenMyAccounts={h.openMyAccounts}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
           scrollOffset={scrollOffsets.current.settings}
@@ -2825,6 +2930,20 @@ export function IOMoneyApp() {
         />
       ) : null}
 
+      {tab === "myAccounts" ? (
+        <MyAccountsScreen
+          accounts={myAccounts}
+          displayName={displayName}
+          requestFor={pendingRequest?.personName ?? null}
+          onBack={h.leaveMyAccounts}
+          onSave={h.saveMyAccount}
+          onSetDefault={h.setDefaultMyAccount}
+          onDelete={h.deleteMyAccount}
+          scrollOffset={scrollOffsets.current.myAccounts}
+          onScrollOffsetChange={(offset) => saveScrollOffset("myAccounts", offset)}
+        />
+      ) : null}
+
       {tab === "contact" ? (
         <ContactDetailScreen
           person={counterparties.find((item) => item.id === personSheetId) ?? null}
@@ -2850,6 +2969,7 @@ export function IOMoneyApp() {
           onQrUsage={h.setPaymentQrUsageFor}
           onDeleteQr={h.deletePaymentQr}
           onQuickPay={h.openQuickPayForContact}
+          onRequestQr={h.requestForPerson}
           scrollOffset={scrollOffsets.current.contact}
           onScrollOffsetChange={(offset) => saveScrollOffset("contact", offset)}
         />
@@ -2957,6 +3077,7 @@ export function IOMoneyApp() {
         bankApps={entryDefaults.bankApps}
         onBankAppsChange={h.changeBankApps}
       />
+      <RequestQrSheet target={requestQr} accounts={myAccounts} myName={displayName} onClose={h.closeRequestQr} />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}

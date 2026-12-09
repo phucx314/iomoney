@@ -32,7 +32,9 @@ import { notifyPayAvailable, openNotifyPayAccess, useNotifyPayAccess } from "../
 import { canOpenBankApps, installedApps } from "../../../application/appLauncher";
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
-import type { DebtDirection, DebtKind } from "../../../domain/types";
+import type { DebtDirection, DebtKind, MyAccount } from "../../../domain/types";
+import { defaultMyAccount, myAccountAsCode } from "../../../domain/requestQr";
+import { paymentQrTitle } from "../components/paymentQrInfo";
 import { TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 
 /** Small preview of a theme: its hero gradient with three of its colors. */
@@ -97,6 +99,9 @@ type SettingsScreenProps = {
   reviewCount: number;
   onOpenReview: () => void;
   onOpenBackup: () => void;
+  /** My own receiving accounts (Settings > My receiving accounts). */
+  myAccounts: MyAccount[];
+  onOpenMyAccounts: () => void;
   /** The installed version, shown under "What's new". */
   appVersion: string;
   onOpenWhatsNew: () => void;
@@ -196,6 +201,8 @@ export function SettingsScreen({
   reviewCount,
   onOpenReview,
   onOpenBackup,
+  myAccounts,
+  onOpenMyAccounts,
   appVersion,
   onOpenWhatsNew,
   scrollOffset,
@@ -234,6 +241,12 @@ export function SettingsScreen({
   const bankAppChoices = useMemo(() => (defaultsOpen && canOpenBankApps ? installedApps().map((app) => app.id) : []), [defaultsOpen]);
   const chosenBankAppIds = entryDefaults.bankApps.filter((id) => bankAppChoices.includes(id));
   const transferNotePreview = fillTransferNote(entryDefaults.transferNote, { name: displayName, to: "Minh" });
+  const mainAccount = defaultMyAccount(myAccounts);
+  const myAccountsSummary = mainAccount
+    ? [[paymentQrTitle(myAccountAsCode(mainAccount)), mainAccount.accountNumber ? `…${mainAccount.accountNumber.slice(-4)}` : ""].filter(Boolean).join(" "), myAccounts.length > 1 ? t("{{count}} accounts", { count: myAccounts.length }) : ""]
+        .filter(Boolean)
+        .join(" · ")
+    : t("Add the account people pay you back into");
   const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
 
   return (
@@ -288,6 +301,7 @@ export function SettingsScreen({
           </View>
           <ToggleSwitch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} />
         </View>
+        <NavRow icon="qr" title={t("My receiving accounts")} subtitle={myAccountsSummary} onPress={onOpenMyAccounts} tint={colors.debtReceivable} />
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>
 

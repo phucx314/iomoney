@@ -1,6 +1,7 @@
 import { database } from "./database";
 import { seedDefaultCategoriesInside } from "./categoryRepository";
 import { PAY_CODES_TABLE_SQL } from "./payCodeRepository";
+import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
@@ -196,6 +197,8 @@ export async function initDb() {
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await db.execAsync(PAYMENT_QR_TABLE_SQL);
   await db.execAsync(PAY_CODES_TABLE_SQL);
+  // 2.28: the user's own receiving accounts. A new, empty table: no existing row is touched.
+  await db.execAsync(MY_ACCOUNTS_TABLE_SQL);
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

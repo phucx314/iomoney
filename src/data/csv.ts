@@ -1,5 +1,6 @@
 import { isReportGroup, normalizeReportGroup } from "../domain/reportGroup";
 import { readPaymentQrUsage } from "../domain/paymentQrUsage";
+import type { MyAccountRecord } from "./myAccountsRepository";
 import type { PaymentQrRecord } from "./paymentQrRepository";
 import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtKind, DebtPayment, NativeCsvTransaction, Transaction } from "../domain/types";
 
@@ -21,7 +22,9 @@ const HEADER = [
  * transfer id); 6 + "amount not sure" flag on transactions and debts; 7 + a person's other
  * emails; 8 + payment QR codes (their text, bank and account); 9 + accounts typed by hand (which may have no
  * QR); 10 + an account's usage (favourite / no longer used; older files import as normal). Older
- * versions still import.
+ * versions still import. Since 2.28 a version 10 file may also have "my_payment_qr" rows: the user's
+ * own receiving accounts, in the payment QR columns (no person; usage "default" marks the default).
+ * Versions before 2.28 leave those rows out as unreadable and restore the rest.
  * Photos are not in the CSV.
  */
 const IOMONEY_SCHEMA_VERSION = "10";
@@ -284,11 +287,12 @@ export function parseIOMoneyCsv(text: string): {
   debts: Array<Omit<Debt, "id" | "counterpartyId"> & { counterpartyUid: string }>;
   debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>;
   paymentQr: PaymentQrRecord[];
+  myAccounts: MyAccountRecord[];
   invalidRows: Array<{ row: number; reason: string }>;
 } {
   const rows = parseCsv(text);
   const invalidRows: Array<{ row: number; reason: string }> = [];
-  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
+  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
   const validV10Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
@@ -309,6 +313,7 @@ export function parseIOMoneyCsv(text: string): {
       debts: [],
       debtPayments: [],
       paymentQr: [],
+      myAccounts: [],
       invalidRows: [{ row: 1, reason: `expected IOMoney header: ${IOMONEY_HEADER.join(",")}` }]
     };
   }
@@ -319,9 +324,11 @@ export function parseIOMoneyCsv(text: string): {
   const debts: Array<Omit<Debt, "id" | "counterpartyId"> & { counterpartyUid: string }> = [];
   const debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }> = [];
   const paymentQr: PaymentQrRecord[] = [];
+  const myAccounts: MyAccountRecord[] = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV10Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    if (validV10Header && cells[1] === "my_payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseMyAccountRow(cells, rowNo, myAccounts, invalidRows);
+    else     if (validV10Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV9Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V9_HEADER.length && cells[0] === "9") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV8Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V8_HEADER.length && cells[0] === "8") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV10Header) parseIOMoneyV4Row(cells, rowNo, "10", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
@@ -336,7 +343,7 @@ export function parseIOMoneyCsv(text: string): {
     else parseIOMoneyTransactionRow(cells, rowNo, 0, "1", parsed, invalidRows);
   });
 
-  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, invalidRows };
+  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, invalidRows };
 }
 
 export function toIOMoneyCsv(
@@ -345,7 +352,8 @@ export function toIOMoneyCsv(
   counterparties: Counterparty[] = [],
   debts: Debt[] = [],
   debtPayments: DebtPayment[] = [],
-  paymentQr: PaymentQrRecord[] = []
+  paymentQr: PaymentQrRecord[] = [],
+  myAccounts: MyAccountRecord[] = []
 ): string {
   const rows: string[][] = [
     IOMONEY_HEADER,
@@ -493,6 +501,23 @@ export function toIOMoneyCsv(
       code.updatedAt,
       code.source,
       code.usage
+    ]),
+    ...myAccounts.map((account) => [
+      IOMONEY_SCHEMA_VERSION,
+      "my_payment_qr",
+      ...emptyCells(IOMONEY_V7_HEADER.length - 2),
+      account.uid,
+      "",
+      account.label,
+      account.payload,
+      account.bankId ?? "",
+      account.accountNumber,
+      account.accountName,
+      String(account.sortOrder),
+      account.createdAt,
+      account.updatedAt,
+      account.source,
+      account.isDefault ? MY_DEFAULT_USAGE : "normal"
     ])
     // Every record row has as many cells as the header.
   ].map((row) => [...row, ...emptyCells(IOMONEY_HEADER.length - row.length)]);
@@ -877,6 +902,32 @@ function parseIOMoneyPaymentQrRow(cells: string[], rowNo: number, paymentQr: Pay
     accountName: cells[IOMONEY_COLUMN.payment_qr_account_name] || "",
     // Missing before version 10: a normal account.
     usage: readPaymentQrUsage(cells[IOMONEY_COLUMN.payment_qr_usage]),
+    sortOrder: Number(cells[IOMONEY_COLUMN.payment_qr_sort_order]) || 0,
+    createdAt: cells[IOMONEY_COLUMN.payment_qr_created_at] || new Date().toISOString(),
+    updatedAt: cells[IOMONEY_COLUMN.payment_qr_updated_at] || new Date().toISOString()
+  });
+}
+
+/** In a "my_payment_qr" row, the usage column says which account is the default. */
+const MY_DEFAULT_USAGE = "default";
+
+function parseMyAccountRow(cells: string[], rowNo: number, myAccounts: MyAccountRecord[], invalidRows: Array<{ row: number; reason: string }>) {
+  const uid = cells[IOMONEY_COLUMN.payment_qr_uid];
+  const payload = cells[IOMONEY_COLUMN.payment_qr_payload];
+  const source = cells[IOMONEY_COLUMN.payment_qr_source] === "typed" ? "typed" : "scan";
+  if (!uid || !(source === "typed" ? cells[IOMONEY_COLUMN.payment_qr_account_number] : payload)) {
+    invalidRows.push({ row: rowNo, reason: "payment_qr_uid and payment_qr_payload (or a typed account number) are required" });
+    return;
+  }
+  myAccounts.push({
+    uid,
+    label: cells[IOMONEY_COLUMN.payment_qr_label] || "",
+    payload,
+    source,
+    bankId: cells[IOMONEY_COLUMN.payment_qr_bank_id] || null,
+    accountNumber: cells[IOMONEY_COLUMN.payment_qr_account_number] || "",
+    accountName: cells[IOMONEY_COLUMN.payment_qr_account_name] || "",
+    isDefault: cells[IOMONEY_COLUMN.payment_qr_usage] === MY_DEFAULT_USAGE,
     sortOrder: Number(cells[IOMONEY_COLUMN.payment_qr_sort_order]) || 0,
     createdAt: cells[IOMONEY_COLUMN.payment_qr_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.payment_qr_updated_at] || new Date().toISOString()

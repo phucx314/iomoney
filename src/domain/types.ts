@@ -240,6 +240,27 @@ export type PaymentQrCode = {
   updatedAt: string;
 };
 
+/**
+ * One of the user's own accounts, to be paid back into (Settings > My receiving accounts). Kept apart
+ * from the people's codes (PaymentQrCode): it belongs to nobody in the contact book.
+ */
+export type MyAccount = {
+  id: number;
+  uid: string;
+  label: string;
+  /** Text inside the QR it was read from, or made from a typed account ("" when none can be made). */
+  payload: string;
+  source: "scan" | "typed";
+  bankId: string | null;
+  accountNumber: string;
+  accountName: string;
+  /** The account a request QR starts with (domain/requestQr.ts defaultMyAccount). */
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type DebtSummary = Debt & {
   counterpartyName: string;
   counterpartyType: CounterpartyType;
@@ -532,4 +553,6 @@ export type Tab =
   | "review"
   | "backup"
   /** One person's page in the contact book. */
-  | "contact";
+  | "contact"
+  /** Settings > My receiving accounts. */
+  | "myAccounts";

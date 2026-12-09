@@ -5,6 +5,7 @@ import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { categoryLabel } from "../../../domain/category";
 import { canRemind, nameDisambiguators, netOwedBy, normalizePhone, personLabel } from "../../../domain/people";
 import { Counterparty, DebtSummary, PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
+import { personRequestAmount } from "../../../domain/requestQr";
 import { hasPaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import {
@@ -66,6 +67,8 @@ type ContactDetailScreenProps = {
   onDeleteQr: (code: PaymentQrCode) => void;
   /** Pay this person by QR with an amount and note. */
   onQuickPay: (code: PaymentQrCode) => void;
+  /** Ask this person to pay back what they owe in all (a QR for one of my accounts). */
+  onRequestQr: (person: Counterparty, amount: number) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -99,6 +102,7 @@ export function ContactDetailScreen({
   onQrUsage,
   onDeleteQr,
   onQuickPay,
+  onRequestQr,
   scrollOffset,
   onScrollOffsetChange
 }: ContactDetailScreenProps) {
@@ -212,7 +216,12 @@ export function ContactDetailScreen({
               ) : null}
               {reminded && net > 0 ? <Text style={styles.netMeta}>{reminded}</Text> : null}
             </View>
-            {canRemind(person.id, debts) ? <PrimaryButton compact icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} /> : null}
+            {canRemind(person.id, debts) ? (
+              <View style={styles.netActions}>
+                <PrimaryButton compact icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} />
+                <SecondaryButton compact icon="qr" text={t("Request with QR")} onPress={() => onRequestQr(person, personRequestAmount(mine))} />
+              </View>
+            ) : null}
           </Card>
         ) : null}
         <Card style={[common.rowsCard, open.length > 0 && common.spaced]}>
@@ -521,6 +530,7 @@ const useStyles = makeStyles((t) => {
     // With large text the button moves under the total.
     netCard: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
     netTexts: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+    netActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     net: { ...line(type.size.title, 1.4), fontFamily: f.extraBold },
     netMeta: { color: c.subtle, ...line(type.size.label), fontFamily: f.medium, marginTop: 2 },
     // Leading dot or avatar at the top, level with the title (amount on the title line); the

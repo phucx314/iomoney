@@ -6,6 +6,7 @@ import { iomoneyCsvVersion, parseIOMoneyCsv } from "./csv";
 import { database, markDatabaseActivity } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
+import { importMyAccountsInside } from "./myAccountsRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
 import { importNativeTransactionsInside } from "./transactionsRepository";
@@ -151,7 +152,9 @@ async function dataStamp(db: Db) {
        (SELECT MAX(updated_at) FROM category_meta) AS m,
        (SELECT COUNT(*) FROM category_meta) AS mc,
        (SELECT MAX(updated_at) FROM payment_qr_codes) AS q,
-       (SELECT COUNT(*) FROM payment_qr_codes) AS qc`
+       (SELECT COUNT(*) FROM payment_qr_codes) AS qc,
+       (SELECT MAX(updated_at) FROM my_payment_accounts) AS a,
+       (SELECT COUNT(*) FROM my_payment_accounts) AS ac`
   );
   return JSON.stringify(row ?? {});
 }
@@ -431,6 +434,8 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     await importNativeCounterpartiesInside(db, parsed.counterparties);
     // Keyed by the person's uid. Codes that are not in the file (older backups) stay.
     await importPaymentQrInside(db, parsed.paymentQr, true);
+    // My own receiving accounts; those not in the file (older backups) stay too.
+    await importMyAccountsInside(db, parsed.myAccounts, true);
     await importNativeDebtsInside(db, parsed.debts);
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);

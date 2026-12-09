@@ -51,6 +51,8 @@ type PaymentQrSheetProps = {
   code: PaymentQrCode | null;
   onClose: () => void;
   onSave: SaveQr;
+  /** One of the user's own accounts (Settings): `holderName` is the profile name, and the messages speak of "your accounts". */
+  own?: boolean;
 };
 
 const OTHER = "";
@@ -66,7 +68,7 @@ const bankLabel = (id: string) => (id === NOT_CHOSEN ? t("Choose a bank or walle
  * bank and number are shown once more before saving, since a typo would pay someone else. A picture
  * without a usable QR, or copied text, fills the typed form with what its text seems to say.
  */
-export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave }: PaymentQrSheetProps) {
+export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave, own = false }: PaymentQrSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const [draft, setDraft] = useState<PaymentQrDraft | null>(null);
@@ -257,7 +259,9 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       result === "typed"
         ? t("You typed this account for {{name}} before. Replace it with the scanned code?", { name: personName })
         : result === "exists"
-          ? t("This account or QR code is already saved for {{name}}.", { name: personName })
+          ? own
+            ? t("This account or QR code is already one of your receiving accounts.")
+            : t("This account or QR code is already saved for {{name}}.", { name: personName })
           : t("Could not save the QR code.")
     );
   };
@@ -288,7 +292,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         label={t("Account holder")}
         value={item.accountName}
         onChangeText={(accountName) => change({ accountName })}
-        hint={prefilledHolder && item.accountName === prefilledHolder ? t("Taken from your contacts, please check it.") : undefined}
+        hint={prefilledHolder && item.accountName === prefilledHolder ? (own ? t("Taken from your profile, please check it.") : t("Taken from your contacts, please check it.")) : undefined}
       />
       <Field label={t("Label")} value={item.label} onChangeText={(label) => change({ label })} placeholder={t("Optional, e.g. salary account")} />
     </>

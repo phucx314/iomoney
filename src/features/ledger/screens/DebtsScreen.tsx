@@ -38,6 +38,7 @@ import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
 import { debtToPay } from "../../../domain/quickPay";
+import { debtRequestAmount } from "../../../domain/requestQr";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
@@ -78,6 +79,8 @@ type DebtsScreenProps = {
    * `amount`: a part payment being typed; `launch`: open this banking app at once.
    */
   onQuickPay: (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null, options?: { amount?: number; launch?: BankApp }) => void;
+  /** Ask the person to pay back what is left of a debt they owe me (a QR for one of my accounts). */
+  onRequestQr: (debt: DebtSummary) => void;
   /** Banking apps offered in the pay sheet (BankApp ids, Settings). */
   bankApps: string[];
   onBankAppsChange: (ids: string[]) => void;
@@ -117,6 +120,7 @@ export function DebtsScreen({
   onOpenPerson,
   onRemindPerson,
   onQuickPay,
+  onRequestQr,
   bankApps,
   onBankAppsChange,
   onAddLegacyToLedger,
@@ -469,6 +473,14 @@ export function DebtsScreen({
                       !paymentDraft.id && paymentDraft.amount > 0 ? paymentDraft.amount : undefined
                     )
                   }
+                />
+              ) : null}
+              {debtRequestAmount(selectedPaymentDebt) > 0 ? (
+                <IconButton
+                  icon="qr"
+                  label={t("Request with QR")}
+                  color={colors.accent}
+                  onPress={() => onRequestQr(selectedPaymentDebt)}
                 />
               ) : null}
               {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (
