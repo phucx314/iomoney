@@ -201,7 +201,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
-import { DashboardHeroMode } from "../domain/monthCalendar";
+import { calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
 // re-renders what that change touches. Their function props come from useStableHandlers below.
@@ -243,6 +243,8 @@ export function IOMoneyApp() {
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
   // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
+  // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
+  const [dashboardCalendarMonth, setDashboardCalendarMonth] = useState(() => calendarToday().month);
   const [entryDefaults, setEntryDefaults] = useState<EntryDefaults>(APP_ENTRY_DEFAULTS);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
@@ -2223,6 +2225,8 @@ export function IOMoneyApp() {
     openNet: () => openLedgerWithFlow("all"),
     // A day on the Dashboard's calendar: that day's rows, the period chip shows it (and clears it).
     openDay: (date: string) => openLedgerWithFlow("all", { mode: "range", startDate: date, endDate: date }),
+    // The calendar's chips: the Ledger on that month (the Ledger's filter only; the Dashboard's period is left alone).
+    openMonth: (flow: "all" | "income" | "expense", month: string) => openLedgerWithFlow(flow, { mode: "month", month }),
     // Only the hero's look: the Dashboard's period is left as it is.
     changeDashboardHeroMode: (mode: DashboardHeroMode) => {
       setDashboardHeroMode(mode);
@@ -2517,6 +2521,9 @@ export function IOMoneyApp() {
           onOpenDay={h.openDay}
           heroMode={dashboardHeroMode}
           onHeroModeChange={h.changeDashboardHeroMode}
+          calendarMonth={dashboardCalendarMonth}
+          onCalendarMonthChange={setDashboardCalendarMonth}
+          onOpenMonth={h.openMonth}
           onOpenDebts={h.openDebtsWithDirection}
           onOpenCashflow={h.openCashflowTab}
           onOpenCategories={h.openDashboardCategories}

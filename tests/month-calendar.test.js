@@ -95,7 +95,7 @@ const tx = (note, amount, date, extra = {}) => ({
 
   await test("from the database: grouped by day, counted like the Dashboard (no deleted rows, transfers, debt money or excluded rows)", async () => {
     const rows = [
-      tx("made-up lunch", -50000, "03/12/2026"),
+      tx("made-up lunch", -50000, "03/12/2026", { amountUncertain: true }),
       tx("made-up market", -150000, "03/12/2026"),
       tx("made-up salary", 9000000, "05/12/2026"),
       tx("made-up refund", 20000, "05/12/2026", { category: "Refund", reportGroup: "refund" }),
@@ -113,7 +113,10 @@ const tx = (note, amount, date, extra = {}) => ({
 
     const totals = await db.getDailyTotals("2026-12");
     assert.deepEqual(
-      totals.sort((a, b) => a.date.localeCompare(b.date)),
+      totals
+        .filter((day) => day.income > 0 || day.expense > 0)
+        .map(({ date, income, expense }) => ({ date, income, expense }))
+        .sort((a, b) => a.date.localeCompare(b.date)),
       [
         { date: "03/12/2026", income: 0, expense: 200000 },
         { date: "05/12/2026", income: 9020000, expense: 0 }
@@ -124,42 +127,12 @@ const tx = (note, amount, date, extra = {}) => ({
     const month = c.monthCalendar(totals);
     assert.equal(month.income, summary.totalInflow);
     assert.equal(month.expense, summary.expense);
+    // And its records as the Dashboard's "N records" (a day with only a transfer or debt money too).
+    assert.equal(month.count, summary.count);
+    assert.equal(month.uncertain, summary.uncertainCount);
+    assert.ok(month.count > 3);
+    assert.equal(month.uncertain, 1);
     assert.deepEqual(await db.getDailyTotals("2027-01"), []);
   });
 })();
 
-test("the month shown follows the Dashboard's period: a month, 'all' this month, a range its end (not later than now)", () => {
-  const now = "2026-12";
-  assert.equal(c.calendarMonthFor({ mode: "month", month: "2026-03" }, now), "2026-03");
-  assert.equal(c.calendarMonthFor({ mode: "month", month: "all" }, now), "2026-12");
-  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "10/09/2026", endDate: "20/10/2026" }, now), "2026-10");
-  // Ending later than this month: this month.
-  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "01/11/2026", endDate: "15/02/2027" }, now), "2026-12");
-  // Years compare before months.
-  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "01/11/2025", endDate: "05/01/2026" }, now), "2026-01");
-});
-
-test("days outside the period are dimmed: a range covering part of the month, a month, all", () => {
-  const range = { mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" };
-  assert.equal(c.dayInPeriod("05/10/2026", range), true);
-  assert.equal(c.dayInPeriod("06/10/2026", range), false);
-  assert.equal(c.dayInPeriod("30/09/2026", range), true);
-  assert.equal(c.dayInPeriod("09/09/2026", range), false);
-  // Compared as dates, not as text (dd first).
-  assert.equal(c.dayInPeriod("01/10/2026", range), true);
-  assert.equal(c.dayInPeriod("11/10/2025", range), false);
-  assert.equal(c.dayInPeriod("15/03/2026", { mode: "month", month: "2026-03" }), true);
-  assert.equal(c.dayInPeriod("15/04/2026", { mode: "month", month: "2026-03" }), false);
-  assert.equal(c.dayInPeriod("15/04/2019", { mode: "month", month: "all" }), true);
-  // A one-day range (a tapped day): only that day.
-  const day = { mode: "range", startDate: "07/12/2026", endDate: "07/12/2026" };
-  assert.equal(c.dayInPeriod("07/12/2026", day), true);
-  assert.equal(c.dayInPeriod("08/12/2026", day), false);
-});
-
-test("the calendar reads the period and never returns a new one (the Dashboard's period is shared)", () => {
-  const period = Object.freeze({ mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" });
-  c.calendarMonthFor(period, "2026-12");
-  c.dayInPeriod("01/10/2026", period);
-  assert.deepEqual(period, { mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" });
-});

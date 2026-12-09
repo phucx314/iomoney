@@ -27,10 +27,10 @@ import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
-import { makeStyles, mixColor, useTheme } from "../../../theme";
+import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
-import { HeroCalendar } from "../components/HeroCalendar";
-import { DashboardHeroMode } from "../../../domain/monthCalendar";
+import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
+import { calendarToday, DashboardHeroMode, shiftMonth } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
@@ -49,9 +49,17 @@ type DashboardScreenProps = {
   onOpenNet: () => void;
   /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy). */
   onOpenDay: (date: string) => void;
-  /** What the hero card shows: the period's totals, or its month as a calendar (remembered in Settings). */
+  /** What the hero card shows: the period's totals, or a month as a calendar (remembered in Settings). */
   heroMode: DashboardHeroMode;
   onHeroModeChange: (mode: DashboardHeroMode) => void;
+  /**
+   * The calendar's month ("yyyy-mm"), its own: the period above is neither read nor changed by it
+   * (and hidden, not reset, while the calendar shows).
+   */
+  calendarMonth: string;
+  onCalendarMonthChange: (month: string) => void;
+  /** A calendar chip: the Ledger on that month and flow (its own filter, not the period). */
+  onOpenMonth: (flow: "all" | "income" | "expense", month: string) => void;
   onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
@@ -77,7 +85,9 @@ const useStyles = makeStyles((t) => {
     hero: { borderRadius: radius.xl, overflow: "hidden", marginTop: space.xs, ...t.shadow.raised },
     heroGradient: { padding: space.xl, gap: space.md, minHeight: 210 },
     heroArt: { ...StyleSheet.absoluteFillObject },
-    heroTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    // Wraps when the period is long (a range): the view switch then goes to its own line, nothing is cut.
+    heroTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+    noShrink: { flexShrink: 0 },
     periodChip: {
       flexDirection: "row",
       alignItems: "center",
@@ -100,11 +110,20 @@ const useStyles = makeStyles((t) => {
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
-    modeChip: { marginLeft: "auto" },
+    // The hero's view switch (Totals | Calendar), at the right of the top row.
+    modeSwitch: { flexDirection: "row", marginLeft: "auto", padding: 2, borderRadius: radius.round, overflow: "hidden" },
+    modeSegment: { minHeight: 28, paddingHorizontal: space.sm + 2, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    modeText: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
+    modeTextActive: { color: c.onHero },
+    monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, overflow: "hidden", flexShrink: 1 },
+    monthArrow: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+    monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
     miniFlows: { flexDirection: "row", gap: space.sm },
     miniChip: { flex: 1, borderRadius: radius.md, overflow: "hidden", paddingHorizontal: space.sm, paddingVertical: space.xs + 2, gap: 1 },
     miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
+    flexShrink: { flexShrink: 1 },
+    pressed: { opacity: 0.6 },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
       minHeight: 48,
@@ -140,6 +159,9 @@ export function DashboardScreen({
   onOpenDay,
   heroMode,
   onHeroModeChange,
+  calendarMonth,
+  onCalendarMonthChange,
+  onOpenMonth,
   onOpenDebts,
   onOpenCashflow,
   onOpenCategories,
@@ -208,9 +230,12 @@ export function DashboardScreen({
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const calendarMode = heroMode === "calendar";
-  /** Calendar mode's small Net / Income / Expense chip: opens the Ledger like the big ones. */
-  const miniFlow = (label: string, value: number, onPress: () => void, onLongPress?: () => void) => (
-    <Pressable key={label} style={styles.miniChip} onPress={onPress} onLongPress={onLongPress}>
+  // Read only in calendar mode; the period's summary is not used there.
+  const calendar = useMonthCalendar(calendarMonth, calendarMode, summary);
+  const thisMonth = calendarToday().month;
+  /** Calendar mode's small Net / Income / Expense chip: the calendar month's, opening the Ledger on that month. */
+  const miniFlow = (label: string, value: number, onPress: () => void) => (
+    <Pressable key={label} style={styles.miniChip} onPress={onPress}>
       <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.md} />
       <Text style={styles.miniLabel} numberOfLines={1}>
         {label}
@@ -239,13 +264,37 @@ export function DashboardScreen({
             </View>
           ) : null}
           <View style={styles.heroTop}>
+            {calendarMode ? (
+              <View style={styles.monthChip}>
+                <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Previous month")} hitSlop={4} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, -1))}>
+                  <Icon name="chevron-left" size={16} color={colors.onHero} />
+                </Pressable>
+                {/* Tapped away from this month: back to it. */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("This month")}
+                  disabled={calendarMonth === thisMonth}
+                  onPress={() => onCalendarMonthChange(thisMonth)}
+                  style={styles.flexShrink}
+                >
+                  <Text style={styles.monthText} numberOfLines={1}>
+                    {monthLabel(calendarMonth)}
+                  </Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Next month")} hitSlop={4} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, 1))}>
+                  <Icon name="chevron-right" size={16} color={colors.onHero} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
             <Pressable accessibilityLabel={t("Change period")} style={styles.periodChip} onPress={openFilters}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              <Icon name="calendar" size={15} color={colors.onHero} />
+              <Icon name="calendar" size={15} color={colors.onHero} style={styles.noShrink} />
               <Text style={styles.periodText} numberOfLines={1}>
                 {periodSummary}
               </Text>
-              <Icon name="chevron-down" size={14} color={colors.onHero} />
+              <Icon name="chevron-down" size={14} color={colors.onHero} style={styles.noShrink} />
             </Pressable>
             {periodIsFiltered ? (
               <Pressable accessibilityLabel={t("Reset period")} style={styles.resetChip} onPress={resetPeriodNow}>
@@ -253,26 +302,39 @@ export function DashboardScreen({
                 <Icon name="filter-reset" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
-            {/* Only what the hero shows: the period stays as it is. */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={calendarMode ? t("Show totals") : t("Show month calendar")}
-              hitSlop={6}
-              style={[styles.resetChip, styles.modeChip]}
-              onPress={() => onHeroModeChange(calendarMode ? "numbers" : "calendar")}
-            >
+              </>
+            )}
+            {/* Only what the hero shows: the period stays as it is (hidden, not reset, in calendar mode). */}
+            <View style={styles.modeSwitch}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              <Icon name={calendarMode ? "calculator" : "grid"} size={15} color={colors.onHero} />
-            </Pressable>
+              {(["numbers", "calendar"] as const).map((mode) => {
+                const active = heroMode === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={mode === "numbers" ? t("Show totals") : t("Show month calendar")}
+                    hitSlop={4}
+                    style={[styles.modeSegment, active && { backgroundColor: withAlpha(colors.onHero, 0.2) }]}
+                    onPress={() => !active && onHeroModeChange(mode)}
+                  >
+                    <Text style={[styles.modeText, active && styles.modeTextActive]} numberOfLines={1}>
+                      {mode === "numbers" ? t("Totals") : t("Calendar")}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
           {calendarMode ? (
             <>
               <View style={styles.miniFlows}>
-                {miniFlow(t("Net"), net, onOpenNet, () => setNetBreakdownOpen(true))}
-                {miniFlow(t("Income"), summary?.totalInflow ?? 0, onOpenIncome, () => setIncomeBreakdownOpen(true))}
-                {miniFlow(t("Expense"), summary ? -summary.expense : 0, onOpenExpense)}
+                {miniFlow(t("Net"), calendar.income - calendar.expense, () => onOpenMonth("all", calendarMonth))}
+                {miniFlow(t("Income"), calendar.income, () => onOpenMonth("income", calendarMonth))}
+                {miniFlow(t("Expense"), -calendar.expense, () => onOpenMonth("expense", calendarMonth))}
               </View>
-              <HeroCalendar period={period} refreshKey={summary} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              <HeroCalendar month={calendarMonth} calendar={calendar} solidBase={heroSolid} onOpenDay={onOpenDay} />
             </>
           ) : (
             <>
@@ -330,8 +392,12 @@ export function DashboardScreen({
             </>
           )}
           <Text style={styles.records}>
-            {t("{{count}} records in this period", { count: summary?.count ?? 0 })}
-            {summary?.uncertainCount ? ` · ${t("≈ {{count}} amounts not sure", { count: summary.uncertainCount })}` : ""}
+            {calendarMode
+              ? t("{{count}} records in this month", { count: calendar.count })
+              : t("{{count}} records in this period", { count: summary?.count ?? 0 })}
+            {(calendarMode ? calendar.uncertain : summary?.uncertainCount)
+              ? ` · ${t("≈ {{count}} amounts not sure", { count: calendarMode ? calendar.uncertain : summary?.uncertainCount ?? 0 })}`
+              : ""}
           </Text>
         </LinearGradient>
       </View>

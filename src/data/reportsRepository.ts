@@ -80,24 +80,26 @@ export async function getPeriodSummary(period: PeriodFilter): Promise<MonthlySum
 /**
  * Each day's income and expense in a month ("yyyy-mm"), for the Dashboard's calendar: one grouped
  * read, counted exactly like getPeriodSummary's total income and expense (so the days add up to
- * the month's totals). Days with neither are left out.
+ * the month's totals), and its records counted like getPeriodSummary's count. Days without records
+ * are left out.
  */
 export async function getDailyTotals(month: string): Promise<DayTotals[]> {
   const db = await database();
   const periodWhere = periodCondition({ mode: "month", month });
-  const rows = await db.getAllAsync<{ date: string; income: number | null; expense: number | null }>(
+  const rows = await db.getAllAsync<{ date: string; income: number | null; expense: number | null; count: number; uncertain: number | null }>(
     `SELECT
        date,
        SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_INFLOW} THEN amount ELSE 0 END) AS income,
-       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense
+       SUM(CASE WHEN ${OPERATING_ROW} AND ${IS_OUTFLOW} THEN ABS(amount) ELSE 0 END) AS expense,
+       COUNT(*) AS count,
+       SUM(CASE WHEN amount_uncertain = 1 THEN 1 ELSE 0 END) AS uncertain
      FROM transactions
      WHERE ${COUNTED} ${periodWhere.where ? `AND ${periodWhere.where}` : ""}
      GROUP BY date`,
     periodWhere.params
   );
-  return rows
-    .map((row) => ({ date: row.date, income: row.income ?? 0, expense: row.expense ?? 0 }))
-    .filter((row) => row.income > 0 || row.expense > 0);
+  // Days with records but no income or expense (a transfer, a debt) stay: their records are counted.
+  return rows.map((row) => ({ date: row.date, income: row.income ?? 0, expense: row.expense ?? 0, count: row.count, uncertain: row.uncertain ?? 0 }));
 }
 
 export async function getCategorySummary(month: string): Promise<CategorySummary[]> {

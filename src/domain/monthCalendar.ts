@@ -4,13 +4,14 @@
  * booked on, no time zone), so a day here is the same day the Ledger's date filter picks.
  */
 
-import { PeriodFilter } from "./types";
-
-/** What the Dashboard's hero card shows: the period's totals, or its month as this calendar. */
+/** What the Dashboard's hero card shows: the period's totals, or a month as this calendar (its own month, not the period). */
 export type DashboardHeroMode = "numbers" | "calendar";
 
-/** One day's income and expense, counted like the Dashboard's totals (getPeriodSummary). */
-export type DayTotals = { date: string; income: number; expense: number };
+/**
+ * One day's income and expense, counted like the Dashboard's totals (getPeriodSummary), with its
+ * records (`count`, `uncertain`: not sure of the amount) counted the same way.
+ */
+export type DayTotals = { date: string; income: number; expense: number; count?: number; uncertain?: number };
 
 /** A place in the grid: a day of the month, or null before its first and after its last day. */
 export type CalendarCell = { date: string; day: number } | null;
@@ -71,10 +72,15 @@ export type MonthCalendar = {
   days: Record<string, DayTotals & { net: number; heat: number }>;
   income: number;
   expense: number;
+  /** The month's records, as the Dashboard's "N records" counts them. */
+  count: number;
+  uncertain: number;
 };
 
-/** The month's days with their net and tint, and its totals (the footer). */
+/** The month's days with their net and tint, and its totals (the hero's chips). */
 export function monthCalendar(totals: DayTotals[]): MonthCalendar {
+  const count = totals.reduce((sum, day) => sum + (day.count ?? 0), 0);
+  const uncertain = totals.reduce((sum, day) => sum + (day.uncertain ?? 0), 0);
   const kept = totals.filter((day) => day.income > 0 || day.expense > 0);
   const max = kept.reduce((most, day) => Math.max(most, day.expense), 0);
   const days: MonthCalendar["days"] = {};
@@ -85,26 +91,6 @@ export function monthCalendar(totals: DayTotals[]): MonthCalendar {
     income += day.income;
     expense += day.expense;
   }
-  return { days, income, expense };
+  return { days, income, expense, count, uncertain };
 }
 
-/** yyyymmdd of a dd/MM/yyyy date, for comparing dates as strings. */
-const dateKey = (date: string) => `${date.slice(6, 10)}${date.slice(3, 5)}${date.slice(0, 2)}`;
-
-/**
- * The month the Dashboard's calendar shows for its period (read only, the period is not changed):
- * a month itself; "all" the current month; a range the month it ends in, or the current month when
- * it ends later.
- */
-export function calendarMonthFor(period: PeriodFilter, today = calendarToday().month): string {
-  if (period.mode === "month") return period.month === "all" ? today : period.month;
-  const end = `${period.endDate.slice(6, 10)}-${period.endDate.slice(3, 5)}`;
-  return end > today ? today : end;
-}
-
-/** Whether a day (dd/MM/yyyy) is in the period: days outside it are dimmed on the calendar. */
-export function dayInPeriod(date: string, period: PeriodFilter): boolean {
-  if (period.mode === "month") return period.month === "all" || `${date.slice(6, 10)}-${date.slice(3, 5)}` === period.month;
-  const key = dateKey(date);
-  return key >= dateKey(period.startDate) && key <= dateKey(period.endDate);
-}

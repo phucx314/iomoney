@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { getDailyTotals } from "../../../data/db";
-import { calendarMonthFor, calendarToday, dayInPeriod, DayTotals, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
-import { PeriodFilter } from "../../../domain/types";
+import { calendarToday, DayTotals, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 import { compactVnd } from "../../../shared/format";
 import { FrostedFill } from "../../../shared/ui/frosted";
@@ -14,21 +13,39 @@ const HEAT_ALPHA = [0, 0.16, 0.28, 0.42, 0.58];
 const STRONG_HEAT = 3;
 
 /**
- * The Dashboard hero's calendar mode: the month of the Dashboard's period (calendarMonthFor; the
- * period is only read, never changed), each day tinted by what was spent (the biggest day the
- * darkest) with its net below the day number. Days outside the period are dimmed and cannot be
- * tapped; tapping a day opens the Ledger on that day. Mounted only in calendar mode, so the month's
- * totals are read only then.
+ * The month's days and totals for the hero's calendar mode, read again whenever `refreshKey`
+ * changes. Nothing is read while `active` is false (the hero shows its totals).
+ */
+export function useMonthCalendar(month: string, active: boolean, refreshKey: unknown): MonthCalendar {
+  const [totals, setTotals] = useState<{ month: string; days: DayTotals[] }>({ month: "", days: [] });
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    getDailyTotals(month)
+      .then((days) => live && setTotals({ month, days }))
+      .catch(() => live && setTotals({ month, days: [] }));
+    return () => {
+      live = false;
+    };
+  }, [month, active, refreshKey]);
+  // Another month's days are not shown while this one loads.
+  return useMemo(() => monthCalendar(totals.month === month ? totals.days : []), [totals, month]);
+}
+
+/**
+ * The Dashboard hero's calendar: the month (its own, chosen with the hero's arrows; the Dashboard's
+ * period is not used), each day tinted by what was spent (the biggest day the darkest) with its net
+ * below the day number. Tapping a day opens the Ledger on that day.
  */
 export function HeroCalendar({
-  period,
-  refreshKey,
+  month,
+  calendar,
   solidBase,
   onOpenDay
 }: {
-  period: PeriodFilter;
-  /** Changes whenever the ledger's data does (the Dashboard's summary): the month is read again. */
-  refreshKey: unknown;
+  /** "yyyy-mm". */
+  month: string;
+  calendar: MonthCalendar;
   /** The hero's color under the frosted panel (FrostedFill). */
   solidBase: string;
   onOpenDay: (date: string) => void;
@@ -37,22 +54,9 @@ export function HeroCalendar({
   const theme = useTheme();
   const { colors } = theme;
   const today = calendarToday();
-  const month = calendarMonthFor(period, today.month);
   // Monday first (the Vietnamese week).
   const weekdays = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")];
-  const [totals, setTotals] = useState<DayTotals[]>([]);
-  useEffect(() => {
-    let live = true;
-    getDailyTotals(month)
-      .then((rows) => live && setTotals(rows))
-      .catch(() => live && setTotals([]));
-    return () => {
-      live = false;
-    };
-  }, [month, refreshKey]);
   const weeks = useMemo(() => monthGrid(month), [month]);
-  // Only the period's days are counted (and tinted): a range may cover part of the month.
-  const calendar = useMemo(() => monthCalendar(totals.filter((day) => dayInPeriod(day.date, period))), [totals, period]);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHeroMuted);
   const signed = (value: number) => (value > 0 ? `+${compactVnd(value)}` : compactVnd(value));
 
@@ -70,15 +74,12 @@ export function HeroCalendar({
         <View key={row} style={styles.week}>
           {week.map((cell, column) => {
             if (!cell) return <View key={column} style={styles.cell} />;
-            const inPeriod = dayInPeriod(cell.date, period);
-            const day = inPeriod ? calendar.days[cell.date] : undefined;
+            const day = calendar.days[cell.date];
             const isToday = cell.date === today.date;
             return (
               <Pressable
                 key={column}
-                disabled={!inPeriod}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !inPeriod }}
                 accessibilityLabel={
                   day
                     ? t("{{date}}: income {{income}}, expense {{expense}}", { date: cell.date, income: compactVnd(day.income), expense: compactVnd(day.expense) })
@@ -89,7 +90,6 @@ export function HeroCalendar({
                   styles.day,
                   day?.heat ? { backgroundColor: withAlpha(colors.onHeroNegative, HEAT_ALPHA[day.heat]) } : null,
                   isToday && styles.today,
-                  !inPeriod && styles.outside,
                   pressed && styles.pressed
                 ]}
                 onPress={() => onOpenDay(cell.date)}
@@ -119,7 +119,6 @@ const useStyles = makeStyles((t) => {
     cell: { flex: 1, height: 40 },
     day: { alignItems: "center", justifyContent: "center", gap: 1, borderRadius: radius.xs },
     today: { borderWidth: 1.5, borderColor: c.onHero },
-    outside: { opacity: 0.32 },
     dayNumber: { color: c.onHero, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     net: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, fontVariant: ["lining-nums" as const], includeFontPadding: false, paddingHorizontal: 1 },
     pressed: { opacity: 0.6 }
