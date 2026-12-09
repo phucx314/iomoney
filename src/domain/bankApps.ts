@@ -121,6 +121,21 @@ export function sharesQr(app: Pick<BankApp, "id" | "shareQrByDefault">, choices:
 }
 
 /**
+ * Wallets that refuse a VietQR for an account of their own: MoMo reads it as a transfer out to
+ * another bank and says the account is not supported. Add a wallet here once seen on a phone.
+ */
+export const WALLETS_REFUSING_OWN_QR: readonly string[] = ["momo"];
+
+/**
+ * Whether the QR picture can go to the app for this payee (`payeeBankId`: the bank of the account
+ * paid). False when the app is the payee's own wallet and that wallet refuses its own QR: the app
+ * is then only started (the note still copied, the picture still in the gallery).
+ */
+export function qrSuitsApp(app: Pick<BankApp, "bankId">, payeeBankId: string | null | undefined): boolean {
+  return !(app.bankId && app.bankId === payeeBankId && WALLETS_REFUSING_OWN_QR.includes(app.bankId));
+}
+
+/**
  * Whether to send the picture now: it is turned on for the app, the picture is in the gallery
  * (content://, which another app can be let read), and Android says the app on this phone takes a
  * shared picture (`takesPicture`: the probe's sendImage). Otherwise the app is only started, so

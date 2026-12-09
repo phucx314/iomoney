@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Linking, Platform } from "react-native";
 import { getSetting, setSetting } from "../data/db";
-import { BankApp, canShareQr, installedBankApps, parseShareQrChoices, ShareQrChoices, sharesQr, storeLinks } from "../domain/bankApps";
+import { BankApp, canShareQr, installedBankApps, parseShareQrChoices, qrSuitsApp, ShareQrChoices, sharesQr, storeLinks } from "../domain/bankApps";
 
 /**
  * Opens banking apps for quick pay (modules/app-launcher). Android only: null on iOS and the web,
@@ -96,10 +96,11 @@ export async function setShareQrApp(id: string, on: boolean) {
 /**
  * Sends the saved QR picture (`uri`, a content:// uri from the gallery) to the app, when that is on
  * for it and Android says the app takes a picture (canShareQr). False otherwise, or when it could not
- * be started: the app is then started as usual.
+ * be started, or when the app is the payee's own wallet and refuses that QR (`payeeBankId`, see
+ * qrSuitsApp): the app is then started as usual.
  */
-export async function shareQrToApp(app: BankApp, uri: string): Promise<boolean> {
-  if (!native?.shareImage) return false;
+export async function shareQrToApp(app: BankApp, uri: string, payeeBankId: string | null): Promise<boolean> {
+  if (!native?.shareImage || !qrSuitsApp(app, payeeBankId)) return false;
   const wanted = sharesQr(app, await shareQrChoices());
   if (!canShareQr(wanted, uri, wanted ? probeApp(app.androidPackage)?.sendImage : null)) return false;
   try {

@@ -208,7 +208,8 @@ export function QuickPaySheet({
         if (sentNote) await copyAccountNumber(sentNote).catch(() => undefined);
       },
       isInstalled: isAppInstalled,
-      share: shareQrToApp,
+      // Not into the payee's own wallet where it refuses that QR (MoMo to a MoMo wallet): only started.
+      share: (bankApp, uri) => shareQrToApp(bankApp, uri, code?.bankId ?? null),
       launch: launchApp
     });
     if (result === "shared") {

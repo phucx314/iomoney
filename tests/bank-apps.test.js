@@ -160,3 +160,20 @@ test("Play Store links: the store app, then the web page", () => {
     web: "https://play.google.com/store/apps/details?id=com.mbmobile"
   });
 });
+
+test("the QR picture is not sent into the payee's own wallet where it refuses its own QR (MoMo only for now)", () => {
+  const momo = a.findBankApp("momo");
+  const tcb = a.findBankApp("tcb");
+  const zalopay = a.findBankApp("zalopay");
+  assert.deepEqual(a.WALLETS_REFUSING_OWN_QR, ["momo"]);
+  // A MoMo wallet paid from MoMo: only started.
+  assert.equal(a.qrSuitsApp(momo, "momo"), false);
+  // The same QR into a bank app, and a bank account into MoMo: sent.
+  assert.equal(a.qrSuitsApp(tcb, "momo"), true);
+  assert.equal(a.qrSuitsApp(momo, "techcombank"), true);
+  // Zalopay to a Zalopay wallet: unchanged until seen on a phone.
+  assert.equal(a.qrSuitsApp(zalopay, "zalopay"), true);
+  // No payee bank known, or an app without a bank: unchanged.
+  assert.equal(a.qrSuitsApp(momo, null), true);
+  assert.equal(a.qrSuitsApp({ bankId: null }, null), true);
+});
