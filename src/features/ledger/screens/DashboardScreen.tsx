@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
@@ -20,7 +21,7 @@ import {
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
-import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL } from "../../../shared/ui/common";
+import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } from "../../../shared/ui/common";
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
@@ -123,6 +124,12 @@ const useStyles = makeStyles((t) => {
     monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, overflow: "hidden", flexShrink: 1 },
     monthArrow: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
     monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
+    /**
+     * The calendar mode's chips and month, closer to the hero's edge than its top row (space.md
+     * from it instead of space.xl) for wider days; their radius.md nests in the hero's radius.xl.
+     */
+    calendarBlock: { marginHorizontal: -(space.xl - space.md), gap: space.md },
+    totalsBlock: { gap: space.md },
     miniFlows: { flexDirection: "row", gap: space.sm },
     miniChip: { flex: 1, borderRadius: radius.md, overflow: "hidden", paddingHorizontal: space.sm, paddingVertical: space.xs + 2, gap: 1 },
     miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
@@ -239,6 +246,18 @@ export function DashboardScreen({
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const calendarMode = heroMode === "calendar";
+  // Totals <-> Calendar: the hero's height follows and the new content fades in, unless the phone
+  // asks to reduce motion. Nothing animates when the Dashboard first opens.
+  const reduceMotion = useReducedMotion();
+  const switched = useRef(false);
+  const switchHeroMode = (mode: DashboardHeroMode) => {
+    if (!reduceMotion) {
+      switched.current = true;
+      LayoutAnimation.configureNext({ duration: SWITCH_DURATION_MS, update: { type: LayoutAnimation.Types.easeInEaseOut } });
+    }
+    onHeroModeChange(mode);
+  };
+  const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS) : undefined;
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
   const thisMonth = calendarToday().month;
@@ -342,7 +361,7 @@ export function DashboardScreen({
                     accessibilityLabel={mode === "numbers" ? t("Show totals") : t("Show month calendar")}
                     hitSlop={4}
                     style={[styles.modeSegment, active && styles.selectedFill]}
-                    onPress={() => !active && onHeroModeChange(mode)}
+                    onPress={() => !active && switchHeroMode(mode)}
                   >
                     <Text style={[styles.modeText, active && styles.modeTextActive]} numberOfLines={1}>
                       {mode === "numbers" ? t("Totals") : t("Calendar")}
@@ -353,16 +372,16 @@ export function DashboardScreen({
             </View>
           </View>
           {calendarMode ? (
-            <>
+            <Animated.View key="calendar" entering={switchFade} style={styles.calendarBlock}>
               <View style={styles.miniFlows}>
                 {miniFlow("all", t("Net"), calendar.income - calendar.expense)}
                 {miniFlow("income", t("Income"), calendar.income)}
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
               <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
-            </>
+            </Animated.View>
           ) : (
-            <>
+            <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
           <Text style={styles.heroLabel}>{t("Net cashflow / VND")}</Text>
           <View style={styles.heroValueRow}>
             <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
@@ -414,7 +433,7 @@ export function DashboardScreen({
               />
             </Pressable>
           </View>
-            </>
+            </Animated.View>
           )}
           <Text style={styles.records}>
             {calendarMode

@@ -81,7 +81,7 @@ export const baseSizing: SizingTokens = {
   appHeader: 64,
   secondaryHeader: 60,
   sheetHeader: 58,
-  calendarCell: 40
+  calendarCell: 44
 };
 
 export function softShadows(palette: ThemePalette, scheme: ColorScheme): ShadowTokens {

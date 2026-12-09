@@ -9,6 +9,11 @@ export const DIMMED_OPACITY = 0.6;
 export const SELECTED_FILL = 0.2;
 /** How much of the text color tints a quiet cell on a colored surface (the hero calendar's days without a tint). */
 export const QUIET_FILL = 0.07;
+/**
+ * How long a view switch inside a card takes (the Dashboard hero's Totals | Calendar): the new
+ * content fades in and the card's height follows. Not played when the phone asks to reduce motion.
+ */
+export const SWITCH_DURATION_MS = 200;
 
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {
