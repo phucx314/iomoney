@@ -4,12 +4,11 @@ import { getDailyTotals } from "../../../data/db";
 import { CalendarDay, CalendarFlow, calendarToday, DayTotals, HeatTone, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 import { compactVnd } from "../../../shared/format";
-import { FrostedFill } from "../../../shared/ui/frosted";
 import { PRESSED_OPACITY, QUIET_FILL } from "../../../shared/ui/common";
 import { makeStyles, mixColor, opaqueColor, readableOn, useTheme, withAlpha } from "../../../theme";
 
 /**
- * How far a day moves from the panel toward its tone's color (income green, spending red), for heat
+ * How far a day moves from the tint base (see `base` below) toward its tone's color (income green, spending red), for heat
  * levels 0..4 (0: no tint, the empty-day fill). Not fainter than 0.55: a faint red over a teal or
  * green hero only looks grey-brown.
  */
@@ -60,28 +59,30 @@ export function HeroCalendar({
   /** Built for `flow` (useMonthCalendar). */
   calendar: MonthCalendar;
   flow: CalendarFlow;
-  /** The hero's color under the frosted panel (FrostedFill). */
+  /** The hero's middle color, under the grid. */
   solidBase: string;
   onOpenDay: (date: string, flow: CalendarFlow) => void;
 }) {
   const styles = useStyles();
-  const theme = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme();
   const today = calendarToday();
   // Monday first (the Vietnamese week).
   const weekdays = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")];
   const weeks = useMemo(() => monthGrid(month), [month]);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHeroMuted);
   // Each tone's tints, and the text that reads best on each (the hero's light text, or its dark end).
-  const panel = opaqueColor(colors.heroFrosted, solidBase);
+  // The heat levels start from the hero's frosted tone (the grid once sat on a frosted panel): the tints keep their colors.
+  const base = opaqueColor(colors.heroFrosted, solidBase);
+  // A day without a tint: the same faint shade as before, but solid, so the hero's art never shows through a day.
+  const quiet = opaqueColor(withAlpha(colors.onHero, QUIET_FILL), solidBase);
   const tints = useMemo(() => {
     const levels = (color: string) =>
       HEAT_MIX.map((amount) => {
-        const background = mixColor(mixColor(color, colors.heroStart, TONE_DEPTH), panel, amount);
+        const background = mixColor(mixColor(color, colors.heroStart, TONE_DEPTH), base, amount);
         return { background, ink: readableOn(background, colors.onHero, colors.heroStart) };
       });
     return { positive: levels(colors.income), negative: levels(colors.expense) } as Record<Exclude<HeatTone, "neutral">, { background: string; ink: string }[]>;
-  }, [colors.income, colors.expense, colors.heroStart, colors.onHero, panel]);
+  }, [colors.income, colors.expense, colors.heroStart, colors.onHero, base]);
   const dayLabel = (date: string, day: CalendarDay) =>
     flow === "income"
       ? t("{{date}}: income {{amount}}", { date, amount: compactVnd(day.income) })
@@ -91,8 +92,7 @@ export function HeroCalendar({
   const signed = (value: number) => (value > 0 ? `+${compactVnd(value)}` : compactVnd(value));
 
   return (
-    <View style={styles.panel}>
-      <FrostedFill tint={colors.heroFrosted} solidBase={solidBase} radius={theme.radius.md} />
+    <View style={styles.grid}>
       <View style={styles.week}>
         {weekdays.map((day, column) => (
           <Text key={column} style={styles.weekday} numberOfLines={1}>
@@ -115,7 +115,7 @@ export function HeroCalendar({
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
-                  tint ? { backgroundColor: tint.background } : null,
+                  { backgroundColor: tint ? tint.background : quiet },
                   isToday && styles.today,
                   pressed && styles.pressed
                 ]}
@@ -140,17 +140,18 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     /**
-     * Radii nest: the panel sits space.md in from the hero's edge (radius.xl), so it takes
-     * radius.md (24 - 12); the days sit space.xs inside it and take radius.xs (about 12 - 4).
-     * The padding and the gaps between days are the same space.xs, so the grid reads even.
+     * No panel: the grid sits on the hero, its edges in line with the Net / Income / Expense chips
+     * (space.md in from the hero's edge). Days are space.xs apart, across and down.
      */
-    panel: { borderRadius: radius.md, overflow: "hidden", padding: space.xs, gap: space.xs },
+    grid: { gap: space.xs },
     week: { flexDirection: "row", gap: space.xs },
     weekday: { flex: 1, textAlign: "center", color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, paddingVertical: space.xxs },
-    // About 39 x 44dp on a 360dp phone: the day number, and the net under it.
+    // About 40 x 44dp on a 360dp phone: the day number, and the net under it.
     cell: { flex: 1, height: t.sizing.calendarCell },
-    // A day of the month: a faint neutral fill even without money, so the grid reads as days (the cells around the month stay bare).
-    day: { alignItems: "center", justifyContent: "center", gap: space.xxs, borderRadius: radius.xs, backgroundColor: withAlpha(c.onHero, QUIET_FILL) },
+    // A day of the month: a faint solid fill even without money (set above), so the grid reads as days (the cells around the month stay bare).
+    // radius.sm: a day sits space.md in from the hero's edge (radius.xl), so radius.md would nest
+    // exactly; one step smaller keeps a 40dp day reading as a square, not a pebble.
+    day: { alignItems: "center", justifyContent: "center", gap: space.xxs, borderRadius: radius.sm },
     today: { borderWidth: 1.5, borderColor: c.onHero },
     dayNumber: { color: c.onHero, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     net: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, fontVariant: ["lining-nums" as const], includeFontPadding: false },
