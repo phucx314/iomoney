@@ -97,3 +97,18 @@ function trim(value: number, decimalComma = false) {
   const text = value.toFixed(value >= 10 ? 0 : 1).replace(/\.0$/, "");
   return decimalComma ? text.replace(".", ",") : text;
 }
+
+/**
+ * A date range (dd/MM/yyyy) as short as it reads clearly, for the Dashboard hero's period chip only
+ * (other places keep the full dates), the dash between thin spaces: the year once when both dates share it ("01/11 – 15/12/2025"),
+ * none in the current year ("01/11 – 15/12"), both when the range crosses a year. One day: that day.
+ */
+export function compactRangeLabel(startDate: string, endDate: string, currentYear = new Date().getFullYear()): string {
+  const parse = (date: string) => /^(\d{2}\/\d{2})\/(\d{4})$/.exec(date);
+  const start = parse(startDate);
+  const end = parse(endDate);
+  if (!start || !end) return `${startDate} – ${endDate}`;
+  if (start[2] !== end[2]) return `${startDate} – ${endDate}`;
+  const year = start[2] === String(currentYear) ? "" : `/${start[2]}`;
+  return startDate === endDate ? `${start[1]}${year}` : `${start[1]} – ${end[1]}${year}`;
+}

@@ -26,7 +26,7 @@ import {
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
-import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { compactRangeLabel, compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
@@ -85,21 +85,21 @@ const useStyles = makeStyles((t) => {
     hero: { borderRadius: radius.xl, overflow: "hidden", marginTop: space.xs, ...t.shadow.raised },
     heroGradient: { padding: space.xl, gap: space.md, minHeight: 210 },
     heroArt: { ...StyleSheet.absoluteFillObject },
-    // Wraps when the period is long (a range): the view switch then goes to its own line, nothing is cut.
-    heroTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+    // Always one line: the view switch and the reset chip keep their size, the period chip gives way.
+    heroTop: { flexDirection: "row", alignItems: "center", gap: space.xs + 2 },
     noShrink: { flexShrink: 0 },
     periodChip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: space.xs + 2,
+      gap: space.xs,
       minHeight: 32,
-      paddingHorizontal: space.md,
+      paddingHorizontal: space.sm,
       borderRadius: radius.round,
       overflow: "hidden",
       flexShrink: 1
     },
     periodText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
-    resetChip: { width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+    resetChip: { flexShrink: 0, width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
     heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "84%" },
     heroValuePress: { flexShrink: 1 },
@@ -111,8 +111,8 @@ const useStyles = makeStyles((t) => {
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
     // The hero's view switch (Totals | Calendar), at the right of the top row.
-    modeSwitch: { flexDirection: "row", marginLeft: "auto", padding: 2, borderRadius: radius.round, overflow: "hidden" },
-    modeSegment: { minHeight: 28, paddingHorizontal: space.sm + 2, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    modeSwitch: { flexDirection: "row", flexShrink: 0, marginLeft: "auto", padding: 2, borderRadius: radius.round, overflow: "hidden" },
+    modeSegment: { minHeight: 28, paddingHorizontal: space.sm, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     modeText: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
     modeTextActive: { color: c.onHero },
     monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, overflow: "hidden", flexShrink: 1 },
@@ -186,7 +186,8 @@ export function DashboardScreen({
   const [netFormulaOpen, setNetFormulaOpen] = useState(false);
   const [draftPeriod, setDraftPeriod] = useState<PeriodFilter>(period);
   const periodModeOptions: PeriodFilter["mode"][] = ["month", "range"];
-  const periodSummary = period.mode === "month" ? monthLabel(period.month) : `${period.startDate} - ${period.endDate}`;
+  // Short in the chip (compactRangeLabel); the filter sheet and the Ledger keep the full dates.
+  const periodSummary = period.mode === "month" ? monthLabel(period.month) : compactRangeLabel(period.startDate, period.endDate);
   const periodIsFiltered = period.mode !== "month" || period.month !== "all";
   const draftRangePeriod = draftPeriod.mode === "range" ? draftPeriod : null;
   const net = summary?.net ?? 0;
