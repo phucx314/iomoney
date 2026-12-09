@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.25.0",
+    date: "2026-12-09",
+    items: [
+      { en: "The month calendar now lives in the top card: tap the button next to the period to switch between totals and calendar. Your choice is remembered.", vi: "Lịch tháng giờ nằm trong thẻ đầu trang: bấm nút cạnh chip kỳ để chuyển giữa số liệu và lịch. App nhớ lựa chọn của bạn." },
+      { en: "The calendar follows the Dashboard period: one period control for everything; days outside a custom range are dimmed.", vi: "Lịch theo kỳ của Tổng quan: chỉ một bộ chọn kỳ cho tất cả; ngày ngoài khoảng tuỳ chọn được làm mờ." }
+    ]
+  },
+  {
     version: "2.24.2",
     date: "2026-12-09",
     items: [
