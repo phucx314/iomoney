@@ -24,7 +24,7 @@ Vertical rhythm of a typical main screen at 360:
 ```
 App header 64
   12
-Feature card (min 210; calendar mode about 380: top row, 3 mini stats, month grid)
+Feature card (min 210; calendar mode about 410-450: top row, 3 mini stats, month grid, footnote)
   24  Section header (ornament 20 + title 18/24 + pill button)
   12
 List card (rows padded 16 on every side, 1px dividers)

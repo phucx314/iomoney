@@ -43,7 +43,7 @@ Surfaces and pieces that show content.
 | Component | What it is |
 |---|---|
 | [Card](card.md) | The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content. |
-| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, three mini stats over a month calendar. |
+| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three mini stats over a month calendar. |
 | [Month calendar](month-calendar.md) | A month as a Monday-first grid: each day shows its number and a compact signed net, tinted in four heat levels by how much of the watched measure it holds. |
 | [Tile](tile.md) | Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per row, on `surfaceSoft`). |
 | [List row](list-row.md) | The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron. |
@@ -116,7 +116,7 @@ Each page lists these under "Not from the reference app". In short:
 - **Chip:** Multi-select mode (the app's choice chips pick one).
 - **Keypad:** Exact key layout above (the app's order may differ).
 - **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
-- **Feature card:** Focus and loading looks. The 44 tap area of the mode button (the app gives its 32 button a 6 hit slop, which comes to the same).
+- **Feature card:** Focus and loading looks. 44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows. Pressed opacity 0.82 on the month arrows (the app uses 0.6).
 - **Month calendar:** The card variant. Pressed opacity 0.82 (the app uses 0.6). The `size.calendarCell` token (the app hard-codes 40) and `space.label` for the bottom padding (the app writes `space.xs + 2`). Focus outline, loading and error behaviour.
 - **Tile:** Loading and selected looks.
 - **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).

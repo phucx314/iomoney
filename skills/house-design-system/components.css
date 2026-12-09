@@ -397,17 +397,49 @@
 .ds-feature__stat-label { flex: 1; min-width: 0; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__stat-value { font-size: var(--ds-text-body-large); }
 .ds-feature__foot { font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-on-hero-muted); }
-/* Top row: filter chip, then the round mode button pushed to the end. */
-.ds-feature__top { display: flex; align-items: center; gap: var(--ds-space-sm); }
-.ds-feature__top .ds-feature__chip { align-self: auto; flex-shrink: 1; min-width: 0; }
-.ds-feature__mode {
-  width: 32px; height: 32px; margin-left: auto; flex-shrink: 0; padding: 0; border: 0;
-  display: inline-flex; align-items: center; justify-content: center; position: relative;
+/* Top row: filter chip (or the month navigator), then the view switch pushed to the end. Wraps
+   when the chip is long: the switch then takes its own line, nothing is cut. */
+.ds-feature__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-sm); }
+.ds-feature__top .ds-feature__chip { align-self: auto; flex-shrink: 1; min-width: 0; max-width: 100%; }
+.ds-feature__chip > span, .ds-feature__chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-feature__chip .ds-icon { flex-shrink: 0; }
+.ds-feature__reset {
+  width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
   border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); cursor: pointer;
 }
-.ds-feature__mode::before { content: ""; position: absolute; inset: -6px; } /* 44 to tap */
-.ds-feature__mode .ds-icon { width: 15px; height: 15px; }
+.ds-feature__reset .ds-icon { width: 15px; height: 15px; }
+/* View switch: two labeled segments on a frosted track. */
+.ds-feature__switch {
+  margin-left: auto; flex-shrink: 0; padding: 2px; display: flex;
+  border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.ds-feature__segment {
+  min-height: 28px; padding: 0 10px; border: 0; position: relative; border-radius: var(--ds-radius-round);
+  background: transparent; color: var(--ds-on-hero-muted); cursor: pointer; white-space: nowrap;
+  font: 700 var(--ds-text-label)/16px var(--ds-font-sans);
+}
+.ds-feature__segment::before { content: ""; position: absolute; inset: -8px 0; } /* 44 to tap */
+.ds-feature__segment[aria-pressed="true"], .ds-feature__segment.is-selected { background: color-mix(in srgb, var(--ds-on-hero) 20%, transparent); color: var(--ds-on-hero); }
+/* Month navigator (calendar mode): ‹ month ›, the label returns to this month. */
+.ds-feature__month {
+  min-height: 32px; min-width: 0; flex-shrink: 1; display: flex; align-items: center;
+  border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.ds-feature__month-arrow {
+  width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; position: relative;
+  display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--ds-on-hero); cursor: pointer;
+}
+.ds-feature__month-arrow::before { content: ""; position: absolute; inset: -6px; } /* 44 to tap */
+.ds-feature__month-arrow .ds-icon { width: 16px; height: 16px; }
+.ds-feature__month-label {
+  min-width: 64px; flex-shrink: 1; padding: 0; border: 0; background: transparent; color: var(--ds-on-hero); cursor: pointer;
+  font: 700 calc(var(--ds-text-label) + 1px)/16px var(--ds-font-sans); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ds-feature__month-label:disabled { cursor: default; }
 /* Calendar mode: three mini stats replace the headline figure and the two stat chips. */
 .ds-feature__minis { display: flex; gap: var(--ds-space-sm); }
 .ds-feature__mini {
@@ -418,8 +450,9 @@
 }
 .ds-feature__mini-label { font: 700 var(--ds-text-micro)/13px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__mini-value { font-size: var(--ds-text-body); line-height: 19px; white-space: nowrap; overflow: hidden; }
-.ds-feature__chip:active, .ds-feature__mode:active, .ds-feature__stat:active, .ds-feature__mini:active,
-.ds-feature__mode.is-pressed, .ds-feature__mini.is-pressed { opacity: .82; }
+.ds-feature__chip:active, .ds-feature__reset:active, .ds-feature__stat:active, .ds-feature__mini:active,
+.ds-feature__segment:active, .ds-feature__month-arrow:active, .ds-feature__month-label:not(:disabled):active,
+.ds-feature__mini.is-pressed, .ds-feature__segment.is-pressed, .ds-feature__month-arrow.is-pressed { opacity: .82; }
 
 /* ---------- Month calendar (heat cells) ---------- */
 /* Default: inside the feature card on a frosted panel. --ds-heat-color is the tone of the measure. */
@@ -449,7 +482,6 @@
 /* Strong heat: the +/- colors fade into the tint, so the net takes the text color. */
 .ds-cal__day[data-heat="3"] .ds-cal__net, .ds-cal__day[data-heat="4"] .ds-cal__net { color: var(--ds-cal-text); }
 .ds-cal__day.is-today { box-shadow: inset 0 0 0 1.5px var(--ds-cal-text); }
-.ds-cal__day.is-outside, .ds-cal__day:disabled { opacity: .32; pointer-events: none; }
 .ds-cal__day:active, .ds-cal__day.is-pressed { opacity: .82; }
 .ds-cal__day:focus-visible, .ds-cal__day.is-focused { outline: 2px solid var(--ds-cal-text); outline-offset: -2px; }
 /* House default: the same grid on a card instead of the feature card. */
