@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
 import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
-import { compactVnd, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { compactVnd, formatSignedVnd, periodChipLabel } from "../../../shared/format";
 import { useStableCallback } from "../../../shared/stableHandlers";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
@@ -88,7 +88,7 @@ export function TransactionsScreen({
   const { colors } = useTheme();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchText, setSearchText] = useState(filter.query);
-  const periodSummary = filter.period.mode === "month" ? monthLabel(filter.period.month) : `${filter.period.startDate} - ${filter.period.endDate}`;
+  const periodSummary = periodChipLabel(filter.period);
   const categorySummary =
     filter.categories.length === 0 ? t("All categories") : filter.categories.length <= 2 ? filter.categories.map((name) => categoryLabel(name)).join(", ") : t("{{count}} categories", { count: filter.categories.length });
   const debtScope = filter.scope === "debt";

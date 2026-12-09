@@ -2,14 +2,12 @@ import { memo, startTransition, useCallback, useEffect, useMemo, useState } from
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
-import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, DateField, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
-import { currentMonthRange } from "../../../shared/date";
-import { monthLabel } from "../../../shared/format";
+import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { PeriodFields } from "./PeriodFields";
 import { makeStyles } from "../../../theme";
 import { i18n, t } from "../../../i18n";
 
 const FLOW_OPTIONS: TransactionFilter["flow"][] = ["all", "expense", "income"];
-const PERIOD_MODE_OPTIONS: PeriodFilter["mode"][] = ["month", "range"];
 const SORT_OPTIONS: TransactionFilter["sort"][] = ["dateDesc", "createdDesc", "updatedDesc", "amountDesc", "amountAsc"];
 /** The "All categories" row's key; not a category name anyone can type. */
 const ALL = "\u0000all";
@@ -48,7 +46,6 @@ export const TransactionFilterSheet = memo(function TransactionFilterSheet({
     // The language too: the order follows the shown labels.
     [categoryOptions, i18n.language]
   );
-  const draftRangePeriod = draftFilter.period.mode === "range" ? draftFilter.period : null;
   const setDraftPeriod = (period: PeriodFilter) => setDraftFilter({ ...draftFilter, period });
   const resetFilters = () =>
     setDraftFilter({
@@ -97,42 +94,7 @@ export const TransactionFilterSheet = memo(function TransactionFilterSheet({
         onChange={(flow) => setDraftFilter({ ...draftFilter, flow })}
         label={(flow) => flowLabel(flow, draftFilter.scope)}
       />
-      <SegmentedControl
-        title={t("Period type")}
-        options={PERIOD_MODE_OPTIONS}
-        value={draftFilter.period.mode}
-        onChange={(mode) =>
-          setDraftPeriod(
-            mode === "month" ? { mode, month: "all" } : draftFilter.period.mode === "range" ? draftFilter.period : currentMonthRange()
-          )
-        }
-        label={(mode) => (mode === "month" ? t("Month") : t("Date range"))}
-      />
-      {draftFilter.period.mode === "month" ? (
-        <SelectButton
-          title={t("Period")}
-          options={monthOptions}
-          value={draftFilter.period.month}
-          onChange={(month) => setDraftPeriod({ mode: "month", month })}
-          label={monthLabel}
-        />
-      ) : null}
-      {draftRangePeriod ? (
-        <View style={common.rangeGrid}>
-          <DateField
-            style={common.flex}
-            label={t("From")}
-            value={draftRangePeriod.startDate}
-            onChange={(startDate) => setDraftPeriod({ mode: "range", startDate, endDate: draftRangePeriod.endDate })}
-          />
-          <DateField
-            style={common.flex}
-            label={t("To")}
-            value={draftRangePeriod.endDate}
-            onChange={(endDate) => setDraftPeriod({ mode: "range", startDate: draftRangePeriod.startDate, endDate })}
-          />
-        </View>
-      ) : null}
+      <PeriodFields period={draftFilter.period} onChange={setDraftPeriod} monthOptions={monthOptions} visible={visible} />
       <SelectButton
         title={t("Sort by")}
         options={SORT_OPTIONS}

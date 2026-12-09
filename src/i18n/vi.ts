@@ -1504,5 +1504,8 @@ export const vi: Record<string, string> = {
   "Previous month": "Tháng trước",
   "Next month": "Tháng sau",
   "{{count}} records in this month": "{{count}} bản ghi trong tháng",
+  "Month range": "Nhiều tháng",
+  "From month": "Từ tháng",
+  "To month": "Đến tháng",
   "{{date}}: income {{income}}, expense {{expense}}": "{{date}}: thu {{income}}, chi {{expense}}"
 };

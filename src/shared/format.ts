@@ -1,4 +1,6 @@
 import { monthKeyFromDate } from "../data/csv";
+import { wholeMonthsOf } from "../domain/periodRange";
+import { PeriodFilter } from "../domain/types";
 import { currentLanguage, t } from "../i18n";
 import { paletteColor } from "../theme/color";
 
@@ -111,4 +113,36 @@ export function compactRangeLabel(startDate: string, endDate: string, currentYea
   if (start[2] !== end[2]) return `${startDate} – ${endDate}`;
   const year = start[2] === String(currentYear) ? "" : `/${start[2]}`;
   return startDate === endDate ? `${start[1]}${year}` : `${start[1]} – ${end[1]}${year}`;
+}
+
+/**
+ * Whole months as a range: "Th11 – Th12/2026" / "Nov – Dec 2026", the year on both ends across
+ * years ("Th11/2025 – Th2/2026" / "Nov 2025 – Feb 2026"); one month reads like the month itself.
+ */
+export function monthsRangeLabel(from: string, to: string, currentYear?: number): string {
+  if (from === to) return monthLabel(from);
+  const [fromYear, fromMonth] = from.split("-").map(Number);
+  const [toYear, toMonth] = to.split("-").map(Number);
+  const dash = "\u2009–\u2009";
+  const name = (month: number) => MONTH_NAMES[month - 1] ?? String(month);
+  // The hero's short chip: no year when both months are in the current one.
+  if (fromYear === toYear && toYear === currentYear) {
+    return currentLanguage() === "vi" ? `Th${fromMonth}${dash}Th${toMonth}` : `${name(fromMonth)}${dash}${name(toMonth)}`;
+  }
+  if (currentLanguage() === "vi") {
+    return fromYear === toYear ? `Th${fromMonth}${dash}Th${toMonth}/${toYear}` : `Th${fromMonth}/${fromYear}${dash}Th${toMonth}/${toYear}`;
+  }
+  return fromYear === toYear ? `${name(fromMonth)}${dash}${name(toMonth)} ${toYear}` : `${name(fromMonth)} ${fromYear}${dash}${name(toMonth)} ${toYear}`;
+}
+
+/**
+ * A period as its chip shows it (the Dashboard's hero, the Ledger): a month, whole months
+ * (monthsRangeLabel), or the dates (`compact`, the hero: compactRangeLabel and no year in the
+ * current year; else in full).
+ */
+export function periodChipLabel(period: PeriodFilter, compact = false, currentYear = new Date().getFullYear()): string {
+  if (period.mode === "month") return monthLabel(period.month);
+  const months = wholeMonthsOf(period);
+  if (months) return monthsRangeLabel(months.from, months.to, compact ? currentYear : undefined);
+  return compact ? compactRangeLabel(period.startDate, period.endDate, currentYear) : `${period.startDate} - ${period.endDate}`;
 }

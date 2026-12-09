@@ -5,7 +5,6 @@ import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
   BottomSheetModal,
-  DateField,
   EmptyState,
   FitText,
   Icon,
@@ -17,19 +16,18 @@ import {
   ScrollScreen,
   SecondaryButton,
   SectionHeader,
-  SegmentedControl,
-  SelectButton,
   SignalCard,
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
-import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
-import { compactRangeLabel, compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
+import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
+import { PeriodFields } from "../components/PeriodFields";
 import { calendarToday, DashboardHeroMode, shiftMonth } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 
@@ -185,11 +183,9 @@ export function DashboardScreen({
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
   const [netFormulaOpen, setNetFormulaOpen] = useState(false);
   const [draftPeriod, setDraftPeriod] = useState<PeriodFilter>(period);
-  const periodModeOptions: PeriodFilter["mode"][] = ["month", "range"];
   // Short in the chip (compactRangeLabel); the filter sheet and the Ledger keep the full dates.
-  const periodSummary = period.mode === "month" ? monthLabel(period.month) : compactRangeLabel(period.startDate, period.endDate);
+  const periodSummary = periodChipLabel(period, true);
   const periodIsFiltered = period.mode !== "month" || period.month !== "all";
-  const draftRangePeriod = draftPeriod.mode === "range" ? draftPeriod : null;
   const net = summary?.net ?? 0;
   const debtTotals = useMemo(() => {
     const filteredDebts = debts.filter((debt) => debtMatchesPeriod(debt, period));
@@ -490,23 +486,7 @@ export function DashboardScreen({
           </>
         }
       >
-        <SegmentedControl
-          title={t("Period type")}
-          options={periodModeOptions}
-          value={draftPeriod.mode}
-          onChange={(mode) => setDraftPeriod(mode === "month" ? { mode, month: "all" } : draftPeriod.mode === "range" ? draftPeriod : currentMonthRange())}
-          label={(mode) => (mode === "month" ? t("Month") : t("Date range"))}
-        />
-        {draftPeriod.mode === "month" ? (
-          <SelectButton
-            title={t("Period")}
-            options={monthOptions}
-            value={draftPeriod.month}
-            onChange={(month) => setDraftPeriod({ mode: "month", month })}
-            label={(month) => monthLabel(month)}
-          />
-        ) : null}
-        {draftRangePeriod ? <RangeFields period={draftRangePeriod} onChange={setDraftPeriod} /> : null}
+        <PeriodFields period={draftPeriod} onChange={setDraftPeriod} monthOptions={monthOptions} visible={filtersOpen} />
       </BottomSheetModal>
 
       <BottomSheetModal visible={incomeBreakdownOpen} title={t("Income breakdown")} onClose={() => setIncomeBreakdownOpen(false)}>
@@ -552,15 +532,6 @@ function fitFontSize(text: string, base: number, comfortableLength: number) {
   return Math.max(Math.round(base * 0.62), Math.round((base * comfortableLength) / text.length));
 }
 
-function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mode: "range" }>; onChange: (period: PeriodFilter) => void }) {
-  const common = useCommonStyles();
-  return (
-    <View style={common.rangeGrid}>
-      <DateField label={t("From")} style={common.flex} value={period.startDate} onChange={(startDate) => onChange({ mode: "range", startDate, endDate: period.endDate })} />
-      <DateField label={t("To")} style={common.flex} value={period.endDate} onChange={(endDate) => onChange({ mode: "range", startDate: period.startDate, endDate })} />
-    </View>
-  );
-}
 
 function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
   if (period.mode === "month") {
