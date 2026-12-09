@@ -1507,5 +1507,8 @@ export const vi: Record<string, string> = {
   "Month range": "Nhiều tháng",
   "From month": "Từ tháng",
   "To month": "Đến tháng",
-  "{{date}}: income {{income}}, expense {{expense}}": "{{date}}: thu {{income}}, chi {{expense}}"
+  "{{date}}: income {{income}}, expense {{expense}}": "{{date}}: thu {{income}}, chi {{expense}}",
+  "{{date}}: income {{amount}}": "{{date}}: thu {{amount}}",
+  "{{date}}: expense {{amount}}": "{{date}}: chi {{amount}}",
+  "Long press to open this month in the Ledger": "Nhấn giữ để mở tháng này trong Sổ"
 };

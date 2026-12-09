@@ -20,7 +20,7 @@ import {
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL } from "../../../shared/ui/common";
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
@@ -29,7 +29,7 @@ import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
 import { PeriodFields } from "../components/PeriodFields";
-import { calendarToday, DashboardHeroMode, shiftMonth } from "../../../domain/monthCalendar";
+import { CalendarFlow, calendarToday, DashboardHeroMode, shiftMonth } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
@@ -46,8 +46,8 @@ type DashboardScreenProps = {
   onOpenIncome: () => void;
   onOpenExpense: () => void;
   onOpenNet: () => void;
-  /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy). */
-  onOpenDay: (date: string) => void;
+  /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy), showing the calendar's flow. */
+  onOpenDay: (date: string, flow: CalendarFlow) => void;
   /** What the hero card shows: the period's totals, or a month as a calendar (remembered in Settings). */
   heroMode: DashboardHeroMode;
   onHeroModeChange: (mode: DashboardHeroMode) => void;
@@ -57,8 +57,14 @@ type DashboardScreenProps = {
    */
   calendarMonth: string;
   onCalendarMonthChange: (month: string) => void;
-  /** A calendar chip: the Ledger on that month and flow (its own filter, not the period). */
-  onOpenMonth: (flow: "all" | "income" | "expense", month: string) => void;
+  /**
+   * What the calendar shows (its Net / Income / Expense chips): its own filter, like its month; the
+   * period and the Ledger's filter neither change it nor are changed by it.
+   */
+  calendarFlow: CalendarFlow;
+  onCalendarFlowChange: (flow: CalendarFlow) => void;
+  /** A calendar chip held down: the Ledger on that month and flow (its own filter, not the period). */
+  onOpenMonth: (flow: CalendarFlow, month: string) => void;
   onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
@@ -121,6 +127,9 @@ const useStyles = makeStyles((t) => {
     miniChip: { flex: 1, borderRadius: radius.md, overflow: "hidden", paddingHorizontal: space.sm, paddingVertical: space.xs + 2, gap: 1 },
     miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
+    // The calendar's chosen chip (its flow): the hero's selected fill; the others dimmed.
+    miniChipSelected: { ...StyleSheet.absoluteFillObject, borderRadius: radius.md, backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
+    selectedFill: { backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
     flexShrink: { flexShrink: 1 },
     pressed: { opacity: PRESSED_OPACITY },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
@@ -160,6 +169,8 @@ export function DashboardScreen({
   onHeroModeChange,
   calendarMonth,
   onCalendarMonthChange,
+  calendarFlow,
+  onCalendarFlowChange,
   onOpenMonth,
   onOpenDebts,
   onOpenCashflow,
@@ -229,18 +240,34 @@ export function DashboardScreen({
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const calendarMode = heroMode === "calendar";
   // Read only in calendar mode; the period's summary is not used there.
-  const calendar = useMonthCalendar(calendarMonth, calendarMode, summary);
+  const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
   const thisMonth = calendarToday().month;
-  /** Calendar mode's small Net / Income / Expense chip: the calendar month's, opening the Ledger on that month. */
-  const miniFlow = (label: string, value: number, onPress: () => void) => (
-    <Pressable key={label} style={styles.miniChip} onPress={onPress}>
-      <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.md} />
-      <Text style={styles.miniLabel} numberOfLines={1}>
+  /**
+   * Calendar mode's small Net / Income / Expense chip, the calendar month's totals: a tap shows only
+   * that flow on the calendar (again, or Net: both), held down it opens the Ledger on that month.
+   */
+  const miniFlow = (flow: CalendarFlow, label: string, value: number) => {
+    const selected = calendarFlow === flow;
+    return (
+      <Pressable
+        key={flow}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityHint={t("Long press to open this month in the Ledger")}
+        // Pressed: dimmer than it was (a dimmed chip does not light up).
+        style={({ pressed }) => [styles.miniChip, { opacity: (selected ? 1 : DIMMED_OPACITY) * (pressed ? PRESSED_OPACITY : 1) }]}
+        onPress={() => onCalendarFlowChange(selected ? "all" : flow)}
+        onLongPress={() => onOpenMonth(flow, calendarMonth)}
+      >
+        <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.md} />
+        {selected ? <View style={styles.miniChipSelected} pointerEvents="none" /> : null}
+        <Text style={styles.miniLabel} numberOfLines={1}>
         {label}
       </Text>
-      <FitText text={formatSignedNumber(value)} fallback={compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
-    </Pressable>
-  );
+        <FitText text={formatSignedNumber(value)} fallback={compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
+      </Pressable>
+    );
+  };
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
     setPeriod(DEFAULT_DASHBOARD_PERIOD);
@@ -314,7 +341,7 @@ export function DashboardScreen({
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={mode === "numbers" ? t("Show totals") : t("Show month calendar")}
                     hitSlop={4}
-                    style={[styles.modeSegment, active && { backgroundColor: withAlpha(colors.onHero, 0.2) }]}
+                    style={[styles.modeSegment, active && styles.selectedFill]}
                     onPress={() => !active && onHeroModeChange(mode)}
                   >
                     <Text style={[styles.modeText, active && styles.modeTextActive]} numberOfLines={1}>
@@ -328,11 +355,11 @@ export function DashboardScreen({
           {calendarMode ? (
             <>
               <View style={styles.miniFlows}>
-                {miniFlow(t("Net"), calendar.income - calendar.expense, () => onOpenMonth("all", calendarMonth))}
-                {miniFlow(t("Income"), calendar.income, () => onOpenMonth("income", calendarMonth))}
-                {miniFlow(t("Expense"), -calendar.expense, () => onOpenMonth("expense", calendarMonth))}
+                {miniFlow("all", t("Net"), calendar.income - calendar.expense)}
+                {miniFlow("income", t("Income"), calendar.income)}
+                {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
-              <HeroCalendar month={calendarMonth} calendar={calendar} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
             </>
           ) : (
             <>

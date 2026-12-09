@@ -201,7 +201,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
-import { calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
+import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
 // re-renders what that change touches. Their function props come from useStableHandlers below.
@@ -245,6 +245,9 @@ export function IOMoneyApp() {
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
   const [dashboardCalendarMonth, setDashboardCalendarMonth] = useState(() => calendarToday().month);
+  // What the hero calendar shows (its Net / Income / Expense chips): Net at start, kept while the app runs
+  // (also across the hero's Totals view and the calendar's months). Not saved; not the Ledger's filter.
+  const [dashboardCalendarFlow, setDashboardCalendarFlow] = useState<CalendarFlow>("all");
   const [entryDefaults, setEntryDefaults] = useState<EntryDefaults>(APP_ENTRY_DEFAULTS);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
@@ -2223,10 +2226,10 @@ export function IOMoneyApp() {
     openIncome: () => openLedgerWithFlow("income"),
     openExpense: () => openLedgerWithFlow("expense"),
     openNet: () => openLedgerWithFlow("all"),
-    // A day on the Dashboard's calendar: that day's rows, the period chip shows it (and clears it).
-    openDay: (date: string) => openLedgerWithFlow("all", { mode: "range", startDate: date, endDate: date }),
-    // The calendar's chips: the Ledger on that month (the Ledger's filter only; the Dashboard's period is left alone).
-    openMonth: (flow: "all" | "income" | "expense", month: string) => openLedgerWithFlow(flow, { mode: "month", month }),
+    // A day on the Dashboard's calendar: that day's rows of the calendar's flow, the period chip shows it (and clears it).
+    openDay: (date: string, flow: CalendarFlow) => openLedgerWithFlow(flow, { mode: "range", startDate: date, endDate: date }),
+    // The calendar's chips held down: the Ledger on that month (the Ledger's filter only; the Dashboard's period is left alone).
+    openMonth: (flow: CalendarFlow, month: string) => openLedgerWithFlow(flow, { mode: "month", month }),
     // Only the hero's look: the Dashboard's period is left as it is.
     changeDashboardHeroMode: (mode: DashboardHeroMode) => {
       setDashboardHeroMode(mode);
@@ -2523,6 +2526,8 @@ export function IOMoneyApp() {
           onHeroModeChange={h.changeDashboardHeroMode}
           calendarMonth={dashboardCalendarMonth}
           onCalendarMonthChange={setDashboardCalendarMonth}
+          calendarFlow={dashboardCalendarFlow}
+          onCalendarFlowChange={setDashboardCalendarFlow}
           onOpenMonth={h.openMonth}
           onOpenDebts={h.openDebtsWithDirection}
           onOpenCashflow={h.openCashflowTab}

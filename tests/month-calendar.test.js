@@ -84,6 +84,54 @@ test("the month's days: net and tint per day, totals for the footer, empty days 
   assert.equal(month.expense, 1500000);
 });
 
+test("the calendar's flow filter: Income or Expense keeps only its days, its amounts and its own tint scale", () => {
+  const totals = [
+    { date: "01/12/2026", income: 0, expense: 1200000, count: 2 },
+    { date: "02/12/2026", income: 400000, expense: 100000, count: 3, uncertain: 1 },
+    { date: "05/12/2026", income: 9000000, expense: 0, count: 1 },
+    { date: "07/12/2026", income: 0, expense: 0, count: 1 }
+  ];
+  const all = c.monthCalendar(totals);
+  assert.deepEqual(c.monthCalendar(totals, "all"), all);
+  assert.deepEqual(Object.keys(all.days), ["01/12/2026", "02/12/2026", "05/12/2026"]);
+  assert.equal(all.days["02/12/2026"].value, 300000);
+  assert.equal(all.days["02/12/2026"].heat, 1);
+
+  const income = c.monthCalendar(totals, "income");
+  // Days without income are empty, like days without records.
+  assert.deepEqual(Object.keys(income.days), ["02/12/2026", "05/12/2026"]);
+  assert.equal(income.days["02/12/2026"].value, 400000);
+  assert.equal(income.days["05/12/2026"].value, 9000000);
+  // Scaled to the month's biggest income day, not to spending.
+  assert.equal(income.days["05/12/2026"].heat, c.HEAT_LEVELS);
+  assert.equal(income.days["02/12/2026"].heat, 1);
+
+  const expense = c.monthCalendar(totals, "expense");
+  assert.deepEqual(Object.keys(expense.days), ["01/12/2026", "02/12/2026"]);
+  // Shown as money out, like the Expense chip.
+  assert.equal(expense.days["01/12/2026"].value, -1200000);
+  assert.equal(expense.days["02/12/2026"].value, -100000);
+  assert.equal(expense.days["01/12/2026"].heat, c.HEAT_LEVELS);
+  assert.equal(expense.days["02/12/2026"].heat, 1);
+
+  // The chips' totals and the records line do not change with the flow.
+  for (const month of [income, expense]) {
+    assert.equal(month.income, all.income);
+    assert.equal(month.expense, all.expense);
+    assert.equal(month.count, 7);
+    assert.equal(month.uncertain, 1);
+  }
+  assert.equal(all.income, 9400000);
+  assert.equal(all.expense, 1300000);
+});
+
+test("the calendar's flow filter: a month without that money has no days", () => {
+  const spendOnly = [{ date: "03/12/2026", income: 0, expense: 50000, count: 1 }];
+  assert.deepEqual(c.monthCalendar(spendOnly, "income").days, {});
+  assert.equal(c.monthCalendar(spendOnly, "expense").days["03/12/2026"].heat, c.HEAT_LEVELS);
+  assert.deepEqual(c.monthCalendar([], "expense").days, {});
+});
+
 const tx = (note, amount, date, extra = {}) => ({
   externalId: null, note, amount, category: amount < 0 ? "Groceries" : "Salary", reportGroup: amount < 0 ? "expense" : "income", debtId: null,
   account: "Cash", currency: "VND", date, event: "", excludeReport: false, important: false, ...extra

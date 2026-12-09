@@ -67,9 +67,24 @@ export function calendarToday(now = new Date()): { month: string; date: string }
   };
 }
 
+/**
+ * What the calendar's days show (the hero's Net / Income / Expense chips): "all" both (the net,
+ * tinted by spending), "income" or "expense" only that money. The same names as the Ledger's flow,
+ * so a day opens the Ledger on what it showed.
+ */
+export type CalendarFlow = "all" | "income" | "expense";
+
+export type CalendarDay = DayTotals & {
+  net: number;
+  /** What the day shows for the calendar's flow: the net, the income, or the expense as a negative. */
+  value: number;
+  /** 0..HEAT_LEVELS, by the flow's money (all: spending) against the month's biggest day of it. */
+  heat: number;
+};
+
 export type MonthCalendar = {
-  /** By date (dd/MM/yyyy); days without income or expense are left out. */
-  days: Record<string, DayTotals & { net: number; heat: number }>;
+  /** By date (dd/MM/yyyy); days without money of the flow (all: income or expense) are left out. */
+  days: Record<string, CalendarDay>;
   income: number;
   expense: number;
   /** The month's records, as the Dashboard's "N records" counts them. */
@@ -77,20 +92,29 @@ export type MonthCalendar = {
   uncertain: number;
 };
 
-/** The month's days with their net and tint, and its totals (the hero's chips). */
-export function monthCalendar(totals: DayTotals[]): MonthCalendar {
+/** The money a day is tinted by and shown with, for a flow. */
+function flowMoney(day: DayTotals, flow: CalendarFlow): { tint: number; value: number } {
+  if (flow === "income") return { tint: day.income, value: day.income };
+  if (flow === "expense") return { tint: day.expense, value: -day.expense };
+  return { tint: day.expense, value: day.income - day.expense };
+}
+
+/**
+ * The month's days with what they show and their tint, for `flow` (the tint scaled to the month's
+ * biggest day of that money), and the month's totals (the hero's chips, the same for every flow).
+ */
+export function monthCalendar(totals: DayTotals[], flow: CalendarFlow = "all"): MonthCalendar {
   const count = totals.reduce((sum, day) => sum + (day.count ?? 0), 0);
   const uncertain = totals.reduce((sum, day) => sum + (day.uncertain ?? 0), 0);
-  const kept = totals.filter((day) => day.income > 0 || day.expense > 0);
-  const max = kept.reduce((most, day) => Math.max(most, day.expense), 0);
+  const moved = totals.filter((day) => day.income > 0 || day.expense > 0);
+  const income = moved.reduce((sum, day) => sum + day.income, 0);
+  const expense = moved.reduce((sum, day) => sum + day.expense, 0);
+  const kept = moved.filter((day) => (flow === "income" ? day.income > 0 : flow === "expense" ? day.expense > 0 : true));
+  const max = kept.reduce((most, day) => Math.max(most, flowMoney(day, flow).tint), 0);
   const days: MonthCalendar["days"] = {};
-  let income = 0;
-  let expense = 0;
   for (const day of kept) {
-    days[day.date] = { ...day, net: day.income - day.expense, heat: heatLevel(day.expense, max) };
-    income += day.income;
-    expense += day.expense;
+    const money = flowMoney(day, flow);
+    days[day.date] = { ...day, net: day.income - day.expense, value: money.value, heat: heatLevel(money.tint, max) };
   }
   return { days, income, expense, count, uncertain };
 }
-

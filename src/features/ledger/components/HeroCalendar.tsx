@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { getDailyTotals } from "../../../data/db";
-import { calendarToday, DayTotals, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
+import { CalendarDay, CalendarFlow, calendarToday, DayTotals, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 import { compactVnd } from "../../../shared/format";
 import { FrostedFill } from "../../../shared/ui/frosted";
@@ -9,18 +9,20 @@ import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
 
 /**
- * How far a day moves from the panel toward the spending red, for heat levels 0..4 (0: no tint).
- * Strong from the first level: a faint red over a teal or blue hero only looks grey-brown.
+ * How far a day moves from the panel toward the flow's color (spending red, or income green), for
+ * heat levels 0..4 (0: no tint). Strong from the first level: a faint red over a teal or blue hero
+ * only looks grey-brown.
  */
 const HEAT_MIX = [0, 0.55, 0.68, 0.8, 0.9];
-/** From this level the net is drawn in the hero's text color: the +/- colors fade into the tint. */
+/** From this level the day's amount is drawn in the hero's text color: the +/- colors fade into the tint. */
 const STRONG_HEAT = 1;
 
 /**
- * The month's days and totals for the hero's calendar mode, read again whenever `refreshKey`
- * changes. Nothing is read while `active` is false (the hero shows its totals).
+ * The month's days (as `flow` shows them) and totals for the hero's calendar mode, read again
+ * whenever `refreshKey` changes. Nothing is read while `active` is false (the hero shows its totals).
+ * Changing the flow reads nothing again.
  */
-export function useMonthCalendar(month: string, active: boolean, refreshKey: unknown): MonthCalendar {
+export function useMonthCalendar(month: string, active: boolean, refreshKey: unknown, flow: CalendarFlow): MonthCalendar {
   const [totals, setTotals] = useState<{ month: string; days: DayTotals[] }>({ month: "", days: [] });
   useEffect(() => {
     if (!active) return;
@@ -33,26 +35,30 @@ export function useMonthCalendar(month: string, active: boolean, refreshKey: unk
     };
   }, [month, active, refreshKey]);
   // Another month's days are not shown while this one loads.
-  return useMemo(() => monthCalendar(totals.month === month ? totals.days : []), [totals, month]);
+  return useMemo(() => monthCalendar(totals.month === month ? totals.days : [], flow), [totals, month, flow]);
 }
 
 /**
  * The Dashboard hero's calendar: the month (its own, chosen with the hero's arrows; the Dashboard's
- * period is not used), each day tinted by what was spent (the biggest day the darkest) with its net
- * below the day number. Tapping a day opens the Ledger on that day.
+ * period is not used), as the hero's Net / Income / Expense chip picks (`flow`). Net: each day tinted
+ * by what was spent (the biggest day the darkest) with its net below the day number. Income or
+ * Expense: only that money, tinted in its color. Tapping a day opens the Ledger on that day and flow.
  */
 export function HeroCalendar({
   month,
   calendar,
+  flow,
   solidBase,
   onOpenDay
 }: {
   /** "yyyy-mm". */
   month: string;
+  /** Built for `flow` (useMonthCalendar). */
   calendar: MonthCalendar;
+  flow: CalendarFlow;
   /** The hero's color under the frosted panel (FrostedFill). */
   solidBase: string;
-  onOpenDay: (date: string) => void;
+  onOpenDay: (date: string, flow: CalendarFlow) => void;
 }) {
   const styles = useStyles();
   const theme = useTheme();
@@ -62,10 +68,16 @@ export function HeroCalendar({
   const weekdays = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")];
   const weeks = useMemo(() => monthGrid(month), [month]);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHeroMuted);
-  // The spending red: the theme's expense color, lightened toward its hero tone so it glows on the gradient.
+  // The spending red (or income green): the theme's color, lightened toward its hero tone so it glows on the gradient.
   const panel = opaqueColor(colors.heroFrosted, solidBase);
-  const spend = mixColor(colors.onHeroNegative, colors.expense, 0.2);
-  const heatColors = useMemo(() => HEAT_MIX.map((amount) => mixColor(spend, panel, amount)), [panel, spend]);
+  const heat = flow === "income" ? mixColor(colors.onHeroPositive, colors.income, 0.2) : mixColor(colors.onHeroNegative, colors.expense, 0.2);
+  const heatColors = useMemo(() => HEAT_MIX.map((amount) => mixColor(heat, panel, amount)), [panel, heat]);
+  const dayLabel = (date: string, day: CalendarDay) =>
+    flow === "income"
+      ? t("{{date}}: income {{amount}}", { date, amount: compactVnd(day.income) })
+      : flow === "expense"
+        ? t("{{date}}: expense {{amount}}", { date, amount: compactVnd(day.expense) })
+        : t("{{date}}: income {{income}}, expense {{expense}}", { date, income: compactVnd(day.income), expense: compactVnd(day.expense) });
   const signed = (value: number) => (value > 0 ? `+${compactVnd(value)}` : compactVnd(value));
 
   return (
@@ -88,11 +100,7 @@ export function HeroCalendar({
               <Pressable
                 key={column}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  day
-                    ? t("{{date}}: income {{income}}, expense {{expense}}", { date: cell.date, income: compactVnd(day.income), expense: compactVnd(day.expense) })
-                    : cell.date
-                }
+                accessibilityLabel={day ? dayLabel(cell.date, day) : cell.date}
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
@@ -100,12 +108,12 @@ export function HeroCalendar({
                   isToday && styles.today,
                   pressed && styles.pressed
                 ]}
-                onPress={() => onOpenDay(cell.date)}
+                onPress={() => onOpenDay(cell.date, flow)}
               >
                 <Text style={styles.dayNumber}>{cell.day}</Text>
-                {/* Always there (a no-break space without a net), so every day number sits at the same height. */}
-                <Text style={[styles.net, day ? { color: day.heat >= STRONG_HEAT ? colors.onHero : signColor(day.net) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {day && day.net !== 0 ? signed(day.net) : " "}
+                {/* Always there (a no-break space without an amount), so every day number sits at the same height. */}
+                <Text style={[styles.net, day ? { color: day.heat >= STRONG_HEAT ? colors.onHero : signColor(day.value) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {day && day.value !== 0 ? signed(day.value) : " "}
                 </Text>
               </Pressable>
             );

@@ -3,6 +3,10 @@ import { makeStyles, ThemeTokens } from "../../theme";
 
 /** The house opacity of a pressed control (buttons, rows, chips). */
 export const PRESSED_OPACITY = 0.82;
+/** The house opacity of the unchosen options beside a chosen one (filter chips). */
+export const DIMMED_OPACITY = 0.6;
+/** How much of the text color tints a chosen segment or chip on a colored surface (the hero). */
+export const SELECTED_FILL = 0.2;
 
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {
