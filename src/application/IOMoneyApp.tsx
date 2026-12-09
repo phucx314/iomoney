@@ -116,7 +116,10 @@ import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/Qui
 import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
 import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
 import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
-import { debtRequestAmount } from "../domain/requestQr";
+import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
+import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
+import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
+import { newUniquePayCode } from "../domain/payCode";
 import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
 import { newPayCode } from "../domain/payCode";
@@ -301,6 +304,8 @@ export function IOMoneyApp() {
   const [requestQr, setRequestQr] = useState<RequestQrTarget | null>(null);
   const [pendingRequest, setPendingRequest] = useState<RequestQrTarget | null>(null);
   const [requestBackTab, setRequestBackTab] = useState<Tab>("settings");
+  // Money a bank notification showed for a request, waiting for the user to record or skip it.
+  const [requestMatches, setRequestMatches] = useState<RequestMatch[]>([]);
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
   // "What's new": the versions to show after an update (waiting until nothing else is on screen),
   // and the sheet itself (after an update, or the whole history from Settings).
@@ -1542,8 +1547,11 @@ export function IOMoneyApp() {
    * Ask to be paid back with a QR for one of my accounts. Without any account yet, My receiving
    * accounts opens to add one first; the request then opens where it was asked from.
    */
-  const openRequest = (target: RequestQrTarget) => {
-    if (target.owed <= 0) return;
+  const openRequest = async (base: Omit<RequestQrTarget, "payCode">) => {
+    if (base.owed <= 0) return;
+    // With notification reading on and allowed: a code in the transfer note, so the money coming in can be noticed.
+    const payCode = notifyPayActive && notifyPayHasAccess() ? await newRequestCode(base).catch(() => null) : null;
+    const target: RequestQrTarget = { ...base, payCode };
     if (myAccounts.length > 0) {
       setRequestQr(target);
       return;
@@ -1551,6 +1559,86 @@ export function IOMoneyApp() {
     setPendingRequest(target);
     setRequestBackTab(tab);
     setTab("myAccounts");
+  };
+
+  /** A code for a request, none of the codes kept now, saved with what is asked; the listener then looks for it. */
+  const newRequestCode = async (base: Omit<RequestQrTarget, "payCode">) => {
+    const code = newUniquePayCode(await listPayCodesInUse());
+    await saveRequestCode({ code, debtId: base.debtId, counterpartyId: base.counterpartyId, amount: base.owed, note: requestNote(base.toName) });
+    await syncPayCodes();
+    return code;
+  };
+
+  /** The open request's code now stands for this amount and note. */
+  const saveRequestCodeFor = async (amount: number, note: string) => {
+    const target = requestQr;
+    if (!target?.payCode) return;
+    try {
+      await saveRequestCode({ code: target.payCode, debtId: target.debtId, counterpartyId: target.counterpartyId, amount, note });
+    } catch {
+      // Without its record the code is only ignored when the money comes in.
+    }
+  };
+
+  const refreshRequestMatches = async () => setRequestMatches(await listRequestMatches());
+
+  /** The first money that came in for a request, as the prompt shows it. */
+  const requestPrompt = useMemo<RequestPaidPrompt | null>(() => {
+    const match = requestMatches[0];
+    if (!match) return null;
+    const person = counterparties.find((item) => item.id === match.counterpartyId);
+    return {
+      code: match.code,
+      personName: person ? personLabel(person, nameDisambiguators(counterparties)) : "",
+      amount: match.amount,
+      expected: match.expected,
+      owed: repaymentParts(debts, match.counterpartyId, match.debtId, 0).owed,
+      matchedAt: match.matchedAt
+    };
+  }, [requestMatches, counterparties, debts]);
+
+  /** Records the money that came in as payments back (oldest debt first for a request over everything owed), with Undo. */
+  const recordRequestPaid = async (amount: number) => {
+    const match = requestMatches[0];
+    const prompt = requestPrompt;
+    if (!match || !prompt) return;
+    const { parts, left } = repaymentParts(debts, match.counterpartyId, match.debtId, amount);
+    if (left > 0 || parts.length === 0) return;
+    setBusy(true);
+    const recorded: number[] = [];
+    try {
+      for (const part of parts) {
+        const debt = debts.find((item) => item.id === part.debtId);
+        if (!debt) throw new Error("debt not found");
+        recorded.push(await recordDebtPayment({ debtId: part.debtId, amount: part.amount, date: todayCsvDate(), note: match.note, account: paymentAccountFor(debt) }));
+      }
+    } catch (error) {
+      // All or nothing: what was recorded before the error is taken back.
+      if (recorded.length) await deleteDebtPayments(recorded).catch(() => undefined);
+      setBusy(false);
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+      return;
+    }
+    await dropRequestCode(match.code).catch(() => undefined);
+    await refreshRequestMatches().catch(() => undefined);
+    await refresh();
+    setBusy(false);
+    setUndoToast({
+      id: Date.now(),
+      message: t("Recorded {{amount}} from {{name}}.", { amount: formatVnd(amount), name: prompt.personName }),
+      onUndo: async () => {
+        await deleteDebtPayments(recorded);
+        await refresh();
+        notify(t("Payment undone."));
+      }
+    });
+  };
+
+  const skipRequestPaid = async () => {
+    const match = requestMatches[0];
+    if (!match) return;
+    await dropRequestCode(match.code).catch(() => undefined);
+    await refreshRequestMatches().catch(() => undefined);
   };
 
   /** Back from My receiving accounts: to where a waiting request was asked from, else Settings. */
@@ -1585,7 +1673,8 @@ export function IOMoneyApp() {
   /** The listener looks only for codes still waiting, and for none while the feature is off. */
   const syncPayCodes = async () => {
     if (!notifyPayAvailable) return;
-    setNotifyPayCodes(notifyPayEnabledRef.current ? await listPendingPayCodes() : []);
+    // Quick pays' codes (money going out) and requests' (money coming in): the listener looks for both alike.
+    setNotifyPayCodes(notifyPayEnabledRef.current ? [...(await listPendingPayCodes()), ...(await listWaitingRequestCodes())] : []);
   };
 
   const payMatchQueue = useRef<Promise<void>>(Promise.resolve());
@@ -1595,13 +1684,30 @@ export function IOMoneyApp() {
       .then(async () => {
         const matches = takeNotifyPayMatches();
         for (const match of matches) {
+          // Money coming in for a request: only remembered, the user is asked (never recorded here).
+          const incoming = await takeRequestMatch(match.text).catch(() => null);
+          if (incoming) {
+            showRequestMatch(incoming);
+            continue;
+          }
           const result = await applyPayCodeMatch(match.text).catch(() => null);
           if (result) await showPayMatch(result);
         }
         if (matches.length) await syncPayCodes();
+        // Also matches from earlier, not answered yet (the app was closed, or the notice was tapped).
+        await refreshRequestMatches();
       })
       .catch(() => undefined);
     return payMatchQueue.current;
+  };
+
+  /** A request's money came in: the request sheet closes, and outside the app a notice says so. */
+  const showRequestMatch = (match: RequestMatch) => {
+    setRequestQr((open) => (open?.payCode === match.code ? null : open));
+    if (AppState.currentState === "active") return;
+    const person = counterparties.find((item) => item.id === match.counterpartyId);
+    const name = person ? personLabel(person, nameDisambiguators(counterparties)) : "";
+    postNotifyPayNotice("IOMoney", t("{{name}} may have paid you {{amount}}. Open IOMoney to record it.", { name, amount: formatVnd(match.amount) }));
   };
 
   /** The "Transferred?" question shown for this code, closed when its notification records it first. */
@@ -2230,6 +2336,8 @@ export function IOMoneyApp() {
     refreshPaymentQr().catch(() => undefined);
     // Also after a restore or an import, which come with new people.
     refreshMyAccounts().catch(() => undefined);
+    // Money that came in for a request while the app was closed, still to be recorded or skipped.
+    listRequestMatches().then(setRequestMatches).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
@@ -2306,10 +2414,13 @@ export function IOMoneyApp() {
     requestForDebt: (debt: DebtSummary) => {
       const person = counterparties.find((item) => item.id === debt.counterpartyId);
       const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt.counterpartyName;
-      openRequest({ personName, toName: person?.name ?? debt.counterpartyName, owed: debtRequestAmount(debt) });
+      void openRequest({ personName, toName: person?.name ?? debt.counterpartyName, owed: debtRequestAmount(debt), counterpartyId: debt.counterpartyId, debtId: debt.id });
     },
     requestForPerson: (person: Counterparty, amount: number) =>
-      openRequest({ personName: personLabel(person, nameDisambiguators(counterparties)), toName: person.name, owed: amount }),
+      void openRequest({ personName: personLabel(person, nameDisambiguators(counterparties)), toName: person.name, owed: amount, counterpartyId: person.id, debtId: null }),
+    saveRequestCodeFor,
+    recordRequestPaid,
+    skipRequestPaid,
     closeRequestQr: () => setRequestQr(null),
     openMyAccounts: () => {
       setPendingRequest(null);
@@ -3077,7 +3188,15 @@ export function IOMoneyApp() {
         bankApps={entryDefaults.bankApps}
         onBankAppsChange={h.changeBankApps}
       />
-      <RequestQrSheet target={requestQr} accounts={myAccounts} myName={displayName} onClose={h.closeRequestQr} />
+      <RequestQrSheet
+        target={requestQr}
+        accounts={myAccounts}
+        myName={displayName}
+        notifyHint={notifyPayAvailable && !(notifyPayEnabled && notifyPayHasAccess())}
+        onClose={h.closeRequestQr}
+        onPayCodeChange={h.saveRequestCodeFor}
+      />
+      <RequestPaidSheet prompt={requestPrompt} busy={busy} onRecord={h.recordRequestPaid} onSkip={h.skipRequestPaid} />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}

@@ -12,6 +12,13 @@ export const PAY_CODE_PREFIX = "IOM";
 export const PAY_CODE_LENGTH = PAY_CODE_PREFIX.length + 4;
 /** A code waits this long for its bank notification, then it is forgotten. */
 export const PAY_CODE_TTL_MS = 48 * 60 * 60 * 1000;
+/**
+ * A request's code (money coming in, see requestQr.ts) waits longer: the person who owes may pay
+ * days after seeing the QR. A week, then it is forgotten.
+ */
+export const REQUEST_CODE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Tries before giving up on a code no other waiting code has (32^4 codes: never reached in practice). */
+const UNIQUE_TRIES = 50;
 /** What the notification reader looks for (the same pattern is in the Kotlin service). */
 export const PAY_CODE_PATTERN = /IOM[A-Z2-9]{4}/gi;
 
@@ -20,6 +27,16 @@ export function newPayCode(random: () => number = Math.random) {
   let code = PAY_CODE_PREFIX;
   for (let i = 0; i < 4; i += 1) code += PAY_CODE_ALPHABET[Math.min(PAY_CODE_ALPHABET.length - 1, Math.floor(random() * PAY_CODE_ALPHABET.length))];
   return code;
+}
+
+/** A new code that is none of `taken` (codes waiting or kept, either way), so one code means one transfer. */
+export function newUniquePayCode(taken: Iterable<string>, random: () => number = Math.random) {
+  const used = new Set([...taken].map((code) => code.toUpperCase()));
+  for (let i = 0; i < UNIQUE_TRIES; i += 1) {
+    const code = newPayCode(random);
+    if (!used.has(code)) return code;
+  }
+  throw new Error("no free pay code");
 }
 
 /**
@@ -37,12 +54,26 @@ export function findPayCodes(text: string) {
   return [...new Set((text.match(PAY_CODE_PATTERN) ?? []).map((code) => code.toUpperCase()))];
 }
 
-export type PendingPayCode = { code: string; expiresAt: string };
+/**
+ * "out": a quick pay (money I send, recorded when the notification comes); "in": a request (money
+ * coming to me, recorded only after the user says so). Both look alike ("IOM" and four characters:
+ * the notification reader looks for one pattern); the app knows which is which from where it saved it.
+ */
+export type PayCodeDirection = "out" | "in";
+
+export type PendingPayCode = { code: string; expiresAt: string; direction?: PayCodeDirection };
 
 /** The first code in the text that is still waiting (not expired at `now`), or null. */
 export function matchPendingCode(text: string, pending: PendingPayCode[], now: Date) {
   const waiting = new Map(pending.filter((item) => Date.parse(item.expiresAt) > now.getTime()).map((item) => [item.code.toUpperCase(), item]));
   return findPayCodes(text).find((code) => waiting.has(code)) ?? null;
+}
+
+/** The first waiting code in the text and which way its money goes ("out" when not said), or null. */
+export function findWaitingCode(text: string, pending: PendingPayCode[], now: Date): { code: string; direction: PayCodeDirection } | null {
+  const code = matchPendingCode(text, pending, now);
+  if (!code) return null;
+  return { code, direction: pending.find((item) => item.code.toUpperCase() === code)?.direction ?? "out" };
 }
 
 const CURRENCY = String.raw`(?:VND|VNĐ|đồng|dong|đ|d|₫)(?![\p{L}\p{N}])`;

@@ -539,6 +539,7 @@ export function SettingsScreen({
                   "A quick pay then adds a short code like IOM7K2Q to the transfer note. When your bank's notification shows that code, the payment is recorded for you, with Undo. IOMoney reads notifications only to look for that code: nothing is saved or sent anywhere. Needs notification access."
                 )}
               </Text>
+              <Text style={common.hint}>{t("A request QR gets a code too. When someone pays it back, IOMoney asks you before recording it.")}</Text>
               <SecondaryButton icon="settings" text={t("Open notification access")} style={styles.stackButton} onPress={openNotifyPayAccess} />
               {!notifyAccess ? (
                 <Text style={common.hint}>{t("Installed from an APK on Android 13 or later and IOMoney is greyed out there? Open App info > ⋮ > Allow restricted settings, then try again.")}</Text>

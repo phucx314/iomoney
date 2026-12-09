@@ -1538,5 +1538,22 @@ export const vi: Record<string, string> = {
   "Request with QR": "QR nhận tiền",
   "This account or QR code is already one of your receiving accounts.": "Tài khoản hoặc mã QR này đã có trong tài khoản nhận tiền của bạn.",
   "Taken from your profile, please check it.": "Lấy từ hồ sơ của bạn, hãy kiểm tra lại.",
-  "It is removed from your receiving accounts. You can undo it.": "Tài khoản sẽ bị gỡ khỏi danh sách nhận tiền. Bạn có thể hoàn tác."
+  "It is removed from your receiving accounts. You can undo it.": "Tài khoản sẽ bị gỡ khỏi danh sách nhận tiền. Bạn có thể hoàn tác.",
+  "{{code}} in the note lets IOMoney notice the money coming in. It asks you before recording it.":
+    "Mã {{code}} trong nội dung giúp IOMoney nhận ra khi tiền về. App sẽ hỏi bạn trước khi ghi nhận.",
+  "Turn on reading bank notifications in Settings, and IOMoney notices when this money comes in.":
+    "Bật đọc thông báo ngân hàng trong Cài đặt để IOMoney nhận ra khi khoản tiền này về.",
+  "{{name}} paid you back?": "{{name}} đã trả tiền?",
+  "A bank notification at {{time}} shows money with the code {{code}}.": "Thông báo ngân hàng lúc {{time}} có khoản tiền kèm mã {{code}}.",
+  "A bank notification shows money with the code {{code}}.": "Thông báo ngân hàng có khoản tiền kèm mã {{code}}.",
+  "You asked for {{amount}}.": "Bạn đã yêu cầu {{amount}}.",
+  "Amount received": "Số tiền nhận được",
+  "More than {{name}} owes you. Record it from the debt instead.": "Nhiều hơn số {{name}} đang nợ bạn. Hãy ghi nhận từ khoản nợ.",
+  "Record saves it as a payment back on the debt, with Undo. Skip records nothing.": "Ghi nhận sẽ lưu thành một lần trả nợ, có Hoàn tác. Bỏ qua thì không ghi gì.",
+  Skip: "Bỏ qua",
+  Record: "Ghi nhận",
+  "Recorded {{amount}} from {{name}}.": "Đã ghi nhận {{amount}} từ {{name}}.",
+  "{{name}} may have paid you {{amount}}. Open IOMoney to record it.": "{{name}} có thể đã trả bạn {{amount}}. Mở IOMoney để ghi nhận.",
+  "A request QR gets a code too. When someone pays it back, IOMoney asks you before recording it.":
+    "QR nhận tiền cũng có mã. Khi có người trả, IOMoney hỏi bạn trước khi ghi nhận."
 };

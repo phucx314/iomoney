@@ -51,6 +51,32 @@ export function requestQrPayload(account: Pick<MyAccount, "payload" | "bankId" |
   return target && whole > 0 ? buildVietQrWithAmount(target.bin, target.account, whole, note) : "";
 }
 
+export type RepaymentPart = { debtId: number; amount: number };
+
+/**
+ * How money that came in pays back debts the person owes me: all of it into the requested debt, or,
+ * for a request over everything they owe (`debtId` null), into their open debts oldest first (by
+ * date, then id). `owed` is the most it can pay, and `left` what does not fit: anything above 0 must
+ * be settled by the user, never guessed.
+ */
+export function repaymentParts(debts: DebtSummary[], counterpartyId: number, debtId: number | null, amount: number) {
+  const open = debts.filter(
+    (debt) => debt.counterpartyId === counterpartyId && debt.direction === "they_owe_me" && !debt.deletedAt && debt.remainingAmount > 0 && (debtId === null || debt.id === debtId)
+  );
+  const key = (date: string) => date.split("/").reverse().join("");
+  open.sort((a, b) => key(a.date).localeCompare(key(b.date)) || a.id - b.id);
+  let rest = wholeAmount(amount);
+  const parts: RepaymentPart[] = [];
+  for (const debt of open) {
+    if (rest <= 0) break;
+    const paid = Math.min(rest, wholeAmount(debt.remainingAmount));
+    if (paid > 0) parts.push({ debtId: debt.id, amount: paid });
+    rest -= paid;
+  }
+  const owed = open.reduce((sum, debt) => sum + wholeAmount(debt.remainingAmount), 0);
+  return { parts, owed, left: rest };
+}
+
 /** Who is paid, as the shared picture says it: the user's profile name, else the account holder. */
 export function requestPayee(myName: string, account: Pick<MyAccount, "accountName">) {
   return myName.trim() || account.accountName.trim();

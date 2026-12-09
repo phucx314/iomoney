@@ -5,6 +5,7 @@ import { captureQrCard, copyAccountNumber, dropQrCapture, shareQrCard } from "..
 import { findBank } from "../../../domain/banks";
 import { qrImageName } from "../../../domain/qrImageName";
 import { defaultMyAccount, myAccountAsCode, requestNote, requestPayee, requestQrPayload, wholeAmount } from "../../../domain/requestQr";
+import { withPayCode } from "../../../domain/payCode";
 import { MyAccount } from "../../../domain/types";
 import { cleanTransferNote, TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
@@ -24,6 +25,11 @@ export type RequestQrTarget = {
   toName: string;
   /** What they owe now (one debt, or the person's total): the amount the QR starts with. */
   owed: number;
+  counterpartyId: number;
+  /** The debt asked about; null for everything the person owes. */
+  debtId: number | null;
+  /** A code put in the transfer note, so the bank's notification of the money coming in can be recognised; null when that is off. */
+  payCode: string | null;
 };
 
 /** The card fills the sheet's width up to its own full size: big enough to scan from the screen. */
@@ -36,13 +42,31 @@ const SAVED_FOR = 2500;
 const COPIED_FOR = 2500;
 /** Height of the bank's mark in the account picker. */
 const MARK_HEIGHT = 28;
+/** A pause in typing before the code's amount and note are saved. */
+const SAVE_CODE_AFTER = 400;
 
 /**
  * Ask someone to pay back: one of my accounts as a QR with the amount they owe and a transfer note
  * in it, to scan from this screen or to share as a picture. The amount can be lowered for a part
  * payment. Nothing is recorded here: the payment is recorded when the money comes in.
  */
-export function RequestQrSheet({ target, accounts, myName, onClose }: { target: RequestQrTarget | null; accounts: MyAccount[]; myName: string; onClose: () => void }) {
+export function RequestQrSheet({
+  target,
+  accounts,
+  myName,
+  notifyHint,
+  onClose,
+  onPayCodeChange
+}: {
+  target: RequestQrTarget | null;
+  accounts: MyAccount[];
+  myName: string;
+  /** This build can notice money coming in, but it is off or not allowed: one line says where to turn it on. */
+  notifyHint: boolean;
+  onClose: () => void;
+  /** With a pay code: the amount and note (without the code) it stands for, whenever they change. */
+  onPayCodeChange?: (amount: number, note: string) => void;
+}) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors, space } = useTheme();
@@ -74,7 +98,16 @@ export function RequestQrSheet({ target, accounts, myName, onClose }: { target: 
   const later = (run: () => void, ms: number) => timers.current.push(setTimeout(run, ms));
 
   const account = accounts.find((item) => item.uid === accountUid) ?? defaultMyAccount(accounts);
-  const sentNote = cleanTransferNote(note);
+  const baseNote = cleanTransferNote(note);
+  const payCode = target?.payCode ?? null;
+  // The code is kept whole; the note before it is cut to make room (withPayCode).
+  const sentNote = payCode ? withPayCode(baseNote, payCode) : baseNote;
+  // The code's record follows the amount and note (after a pause in typing).
+  useEffect(() => {
+    if (!payCode || !onPayCodeChange) return;
+    const timer = setTimeout(() => onPayCodeChange(amount, baseNote), SAVE_CODE_AFTER);
+    return () => clearTimeout(timer);
+  }, [payCode, amount, baseNote]);
   const payload = useMemo(() => (account ? requestQrPayload(account, amount, sentNote) : ""), [account?.uid, account?.payload, account?.bankId, account?.accountNumber, amount, sentNote]);
   const code = account ? myAccountAsCode(account) : null;
   const bank = account ? findBank(account.bankId) : null;
@@ -206,13 +239,24 @@ export function RequestQrSheet({ target, accounts, myName, onClose }: { target: 
             onChangeText={setNote}
             hint={
               sentNote
-                ? sentNote === note.trim()
+                ? sentNote === note.trim() && !payCode
                   ? t("{{count}}/{{max}} characters", { count: sentNote.length, max: TRANSFER_NOTE_MAX })
                   : t("Sent as: {{note}} · {{count}}/{{max}}", { note: sentNote, count: sentNote.length, max: TRANSFER_NOTE_MAX })
                 : t("No transfer note")
             }
           />
 
+          {payCode ? (
+            <View style={styles.hintRow}>
+              <Icon name="bell" size={14} color={colors.muted} />
+              <Text style={styles.hintText}>{t("{{code}} in the note lets IOMoney notice the money coming in. It asks you before recording it.", { code: payCode })}</Text>
+            </View>
+          ) : notifyHint ? (
+            <View style={styles.hintRow}>
+              <Icon name="bell" size={14} color={colors.muted} />
+              <Text style={styles.hintText}>{t("Turn on reading bank notifications in Settings, and IOMoney notices when this money comes in.")}</Text>
+            </View>
+          ) : null}
           {message ? <Text style={styles.hintText}>{message}</Text> : null}
           {problem ? <Text style={styles.hintText}>{galleryProblemText(problem)}</Text> : null}
           {problem === "blocked" ? <SecondaryButton icon="settings" text={t("Open Settings")} onPress={() => void Linking.openSettings().catch(() => undefined)} /> : null}
