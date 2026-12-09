@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.24.0",
+    date: "2026-12-09",
+    items: [
+      { en: "New month calendar on the Dashboard: each day shows its net, tinted by how much you spent, with the month totals below.", vi: "Lịch tháng mới trên Tổng quan: mỗi ngày hiện số chênh lệch thu-chi, tô màu đậm nhạt theo mức chi, kèm tổng tháng bên dưới." },
+      { en: "Tap a day to see that day in the Ledger.", vi: "Bấm vào một ngày để xem các giao dịch của ngày đó trong Sổ." }
+    ]
+  },
+  {
     version: "2.23.0",
     date: "2026-12-08",
     items: [
