@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.27.2 · 2026-12-09
+
+- A roomier calendar with softer, matching corners.
+  - Lịch thoáng hơn, bo góc mềm và đồng bộ hơn.
+- Switching between Totals and Calendar now fades smoothly.
+  - Chuyển giữa Số liệu và Lịch giờ có hiệu ứng mượt.
+
 ## 2.27.1 · 2026-12-09
 
 - Calendar colors now rank days within the month, so one big day no longer makes every other day look the same.
