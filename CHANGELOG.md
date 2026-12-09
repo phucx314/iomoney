@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.27.1 · 2026-12-09
+
+- Calendar colors now rank days within the month, so one big day no longer makes every other day look the same.
+  - Màu lịch giờ xếp hạng các ngày trong tháng, một ngày tiêu lớn không còn làm mọi ngày khác cùng một màu.
+- In Net, days that ended positive are green and negative days are red; empty days get a soft background.
+  - Ở chế độ Ròng, ngày dương tô xanh, ngày âm tô đỏ; ngày không có giao dịch có nền nhạt cho dễ nhìn.
+
 ## 2.27.0 · 2026-12-09
 
 - In calendar mode, tap Income or Expense to show only that on the calendar; tap again or tap Net to show both.

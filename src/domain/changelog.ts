@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.27.1",
+    date: "2026-12-09",
+    items: [
+      { en: "Calendar colors now rank days within the month, so one big day no longer makes every other day look the same.", vi: "Màu lịch giờ xếp hạng các ngày trong tháng, một ngày tiêu lớn không còn làm mọi ngày khác cùng một màu." },
+      { en: "In Net, days that ended positive are green and negative days are red; empty days get a soft background.", vi: "Ở chế độ Ròng, ngày dương tô xanh, ngày âm tô đỏ; ngày không có giao dịch có nền nhạt cho dễ nhìn." }
+    ]
+  },
+  {
     version: "2.27.0",
     date: "2026-12-09",
     items: [
