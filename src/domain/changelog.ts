@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.27.0",
+    date: "2026-12-09",
+    items: [
+      { en: "In calendar mode, tap Income or Expense to show only that on the calendar; tap again or tap Net to show both.", vi: "Ở chế độ Lịch, bấm Thu nhập hoặc Chi tiêu để lịch chỉ hiện khoản đó; bấm lại hoặc bấm Ròng để hiện cả hai." },
+      { en: "Tapping a day opens the Ledger with the same filter; hold a chip to open that month in the Ledger.", vi: "Bấm một ngày sẽ mở Sổ với đúng bộ lọc đó; nhấn giữ ô để mở cả tháng trong Sổ." }
+    ]
+  },
+  {
     version: "2.26.0",
     date: "2026-12-09",
     items: [
