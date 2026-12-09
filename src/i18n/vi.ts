@@ -1497,7 +1497,7 @@ export const vi: Record<string, string> = {
   Fr: "T6",
   Sa: "T7",
   Su: "CN",
-  "Previous month": "Tháng trước",
-  "Next month": "Tháng sau",
+  "Show month calendar": "Xem lịch tháng",
+  "Show totals": "Xem tổng số",
   "{{date}}: income {{income}}, expense {{expense}}": "{{date}}: thu {{income}}, chi {{expense}}"
 };

@@ -127,3 +127,39 @@ const tx = (note, amount, date, extra = {}) => ({
     assert.deepEqual(await db.getDailyTotals("2027-01"), []);
   });
 })();
+
+test("the month shown follows the Dashboard's period: a month, 'all' this month, a range its end (not later than now)", () => {
+  const now = "2026-12";
+  assert.equal(c.calendarMonthFor({ mode: "month", month: "2026-03" }, now), "2026-03");
+  assert.equal(c.calendarMonthFor({ mode: "month", month: "all" }, now), "2026-12");
+  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "10/09/2026", endDate: "20/10/2026" }, now), "2026-10");
+  // Ending later than this month: this month.
+  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "01/11/2026", endDate: "15/02/2027" }, now), "2026-12");
+  // Years compare before months.
+  assert.equal(c.calendarMonthFor({ mode: "range", startDate: "01/11/2025", endDate: "05/01/2026" }, now), "2026-01");
+});
+
+test("days outside the period are dimmed: a range covering part of the month, a month, all", () => {
+  const range = { mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" };
+  assert.equal(c.dayInPeriod("05/10/2026", range), true);
+  assert.equal(c.dayInPeriod("06/10/2026", range), false);
+  assert.equal(c.dayInPeriod("30/09/2026", range), true);
+  assert.equal(c.dayInPeriod("09/09/2026", range), false);
+  // Compared as dates, not as text (dd first).
+  assert.equal(c.dayInPeriod("01/10/2026", range), true);
+  assert.equal(c.dayInPeriod("11/10/2025", range), false);
+  assert.equal(c.dayInPeriod("15/03/2026", { mode: "month", month: "2026-03" }), true);
+  assert.equal(c.dayInPeriod("15/04/2026", { mode: "month", month: "2026-03" }), false);
+  assert.equal(c.dayInPeriod("15/04/2019", { mode: "month", month: "all" }), true);
+  // A one-day range (a tapped day): only that day.
+  const day = { mode: "range", startDate: "07/12/2026", endDate: "07/12/2026" };
+  assert.equal(c.dayInPeriod("07/12/2026", day), true);
+  assert.equal(c.dayInPeriod("08/12/2026", day), false);
+});
+
+test("the calendar reads the period and never returns a new one (the Dashboard's period is shared)", () => {
+  const period = Object.freeze({ mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" });
+  c.calendarMonthFor(period, "2026-12");
+  c.dayInPeriod("01/10/2026", period);
+  assert.deepEqual(period, { mode: "range", startDate: "10/09/2026", endDate: "05/10/2026" });
+});

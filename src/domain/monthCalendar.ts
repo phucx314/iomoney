@@ -4,6 +4,11 @@
  * booked on, no time zone), so a day here is the same day the Ledger's date filter picks.
  */
 
+import { PeriodFilter } from "./types";
+
+/** What the Dashboard's hero card shows: the period's totals, or its month as this calendar. */
+export type DashboardHeroMode = "numbers" | "calendar";
+
 /** One day's income and expense, counted like the Dashboard's totals (getPeriodSummary). */
 export type DayTotals = { date: string; income: number; expense: number };
 
@@ -81,4 +86,25 @@ export function monthCalendar(totals: DayTotals[]): MonthCalendar {
     expense += day.expense;
   }
   return { days, income, expense };
+}
+
+/** yyyymmdd of a dd/MM/yyyy date, for comparing dates as strings. */
+const dateKey = (date: string) => `${date.slice(6, 10)}${date.slice(3, 5)}${date.slice(0, 2)}`;
+
+/**
+ * The month the Dashboard's calendar shows for its period (read only, the period is not changed):
+ * a month itself; "all" the current month; a range the month it ends in, or the current month when
+ * it ends later.
+ */
+export function calendarMonthFor(period: PeriodFilter, today = calendarToday().month): string {
+  if (period.mode === "month") return period.month === "all" ? today : period.month;
+  const end = `${period.endDate.slice(6, 10)}-${period.endDate.slice(3, 5)}`;
+  return end > today ? today : end;
+}
+
+/** Whether a day (dd/MM/yyyy) is in the period: days outside it are dimmed on the calendar. */
+export function dayInPeriod(date: string, period: PeriodFilter): boolean {
+  if (period.mode === "month") return period.month === "all" || `${date.slice(6, 10)}-${date.slice(3, 5)}` === period.month;
+  const key = dateKey(date);
+  return key >= dateKey(period.startDate) && key <= dateKey(period.endDate);
 }

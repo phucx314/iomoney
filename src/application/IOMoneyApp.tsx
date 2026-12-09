@@ -201,6 +201,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
+import { DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
 // re-renders what that change touches. Their function props come from useStableHandlers below.
@@ -228,6 +229,8 @@ const LEDGER_PREWARM_DELAY_MS = 1500;
 
 /** Settings key: "0" hides the debt money in / out blocks on Home and Reports; anything else shows them. */
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
+/** Settings key: "calendar" opens the Dashboard's hero card as the month calendar; anything else as its totals. */
+const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
@@ -238,6 +241,8 @@ export function IOMoneyApp() {
   const [displayName, setDisplayName] = useState("");
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
+  // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
+  const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   const [entryDefaults, setEntryDefaults] = useState<EntryDefaults>(APP_ENTRY_DEFAULTS);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
@@ -437,10 +442,11 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
+        setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
@@ -2217,6 +2223,11 @@ export function IOMoneyApp() {
     openNet: () => openLedgerWithFlow("all"),
     // A day on the Dashboard's calendar: that day's rows, the period chip shows it (and clears it).
     openDay: (date: string) => openLedgerWithFlow("all", { mode: "range", startDate: date, endDate: date }),
+    // Only the hero's look: the Dashboard's period is left as it is.
+    changeDashboardHeroMode: (mode: DashboardHeroMode) => {
+      setDashboardHeroMode(mode);
+      setSetting(DASHBOARD_HERO_MODE_SETTING, mode).catch(() => undefined);
+    },
     openDebtsWithDirection,
     openCashflowTab: () => setTab("cashflow"),
     openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
@@ -2504,6 +2515,8 @@ export function IOMoneyApp() {
           onOpenExpense={h.openExpense}
           onOpenNet={h.openNet}
           onOpenDay={h.openDay}
+          heroMode={dashboardHeroMode}
+          onHeroModeChange={h.changeDashboardHeroMode}
           onOpenDebts={h.openDebtsWithDirection}
           onOpenCashflow={h.openCashflowTab}
           onOpenCategories={h.openDashboardCategories}

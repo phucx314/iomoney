@@ -29,7 +29,8 @@ import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../
 import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
-import { MonthCalendarCard } from "../components/MonthCalendarCard";
+import { HeroCalendar } from "../components/HeroCalendar";
+import { DashboardHeroMode } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
@@ -48,6 +49,9 @@ type DashboardScreenProps = {
   onOpenNet: () => void;
   /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy). */
   onOpenDay: (date: string) => void;
+  /** What the hero card shows: the period's totals, or its month as a calendar (remembered in Settings). */
+  heroMode: DashboardHeroMode;
+  onHeroModeChange: (mode: DashboardHeroMode) => void;
   onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
@@ -81,9 +85,10 @@ const useStyles = makeStyles((t) => {
       minHeight: 32,
       paddingHorizontal: space.md,
       borderRadius: radius.round,
-      overflow: "hidden"
+      overflow: "hidden",
+      flexShrink: 1
     },
-    periodText: { color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
+    periodText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
     resetChip: { width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
     heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "84%" },
@@ -95,6 +100,11 @@ const useStyles = makeStyles((t) => {
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
+    modeChip: { marginLeft: "auto" },
+    miniFlows: { flexDirection: "row", gap: space.sm },
+    miniChip: { flex: 1, borderRadius: radius.md, overflow: "hidden", paddingHorizontal: space.sm, paddingVertical: space.xs + 2, gap: 1 },
+    miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
       minHeight: 48,
@@ -128,6 +138,8 @@ export function DashboardScreen({
   onOpenExpense,
   onOpenNet,
   onOpenDay,
+  heroMode,
+  onHeroModeChange,
   onOpenDebts,
   onOpenCashflow,
   onOpenCategories,
@@ -195,6 +207,17 @@ export function DashboardScreen({
   };
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  const calendarMode = heroMode === "calendar";
+  /** Calendar mode's small Net / Income / Expense chip: opens the Ledger like the big ones. */
+  const miniFlow = (label: string, value: number, onPress: () => void, onLongPress?: () => void) => (
+    <Pressable key={label} style={styles.miniChip} onPress={onPress} onLongPress={onLongPress}>
+      <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.md} />
+      <Text style={styles.miniLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      <FitText text={formatSignedNumber(value)} fallback={compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
+    </Pressable>
+  );
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
     setPeriod(DEFAULT_DASHBOARD_PERIOD);
@@ -230,7 +253,29 @@ export function DashboardScreen({
                 <Icon name="filter-reset" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
+            {/* Only what the hero shows: the period stays as it is. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={calendarMode ? t("Show totals") : t("Show month calendar")}
+              hitSlop={6}
+              style={[styles.resetChip, styles.modeChip]}
+              onPress={() => onHeroModeChange(calendarMode ? "numbers" : "calendar")}
+            >
+              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+              <Icon name={calendarMode ? "calculator" : "grid"} size={15} color={colors.onHero} />
+            </Pressable>
           </View>
+          {calendarMode ? (
+            <>
+              <View style={styles.miniFlows}>
+                {miniFlow(t("Net"), net, onOpenNet, () => setNetBreakdownOpen(true))}
+                {miniFlow(t("Income"), summary?.totalInflow ?? 0, onOpenIncome, () => setIncomeBreakdownOpen(true))}
+                {miniFlow(t("Expense"), summary ? -summary.expense : 0, onOpenExpense)}
+              </View>
+              <HeroCalendar period={period} refreshKey={summary} solidBase={heroSolid} onOpenDay={onOpenDay} />
+            </>
+          ) : (
+            <>
           <Text style={styles.heroLabel}>{t("Net cashflow / VND")}</Text>
           <View style={styles.heroValueRow}>
             <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
@@ -282,6 +327,8 @@ export function DashboardScreen({
               />
             </Pressable>
           </View>
+            </>
+          )}
           <Text style={styles.records}>
             {t("{{count}} records in this period", { count: summary?.count ?? 0 })}
             {summary?.uncertainCount ? ` · ${t("≈ {{count}} amounts not sure", { count: summary.uncertainCount })}` : ""}
@@ -340,8 +387,6 @@ export function DashboardScreen({
       {/* Below the fold: drawn right after the tab's first frame (see useAfterFirstFrame). */}
       {belowFoldReady ? (
         <>
-          <MonthCalendarCard refreshKey={summary} onOpenDay={onOpenDay} style={common.spacedLarge} />
-
           <DashboardGraphs
             trend={cashflowTrend}
             debts={debts}
