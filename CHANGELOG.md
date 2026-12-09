@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.24.1 · 2026-12-09
+
+- Fixed a rare database error that could make adding or editing fail; the app now quietly tries again.
+  - Sửa lỗi database hiếm gặp khiến thêm hoặc sửa thỉnh thoảng thất bại; giờ app tự thử lại.
+
 ## 2.24.0 · 2026-12-09
 
 - New month calendar on the Dashboard: each day shows its net, tinted by how much you spent, with the month totals below.

@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.24.1",
+    date: "2026-12-09",
+    items: [
+      { en: "Fixed a rare database error that could make adding or editing fail; the app now quietly tries again.", vi: "Sửa lỗi database hiếm gặp khiến thêm hoặc sửa thỉnh thoảng thất bại; giờ app tự thử lại." }
+    ]
+  },
+  {
     version: "2.24.0",
     date: "2026-12-09",
     items: [
