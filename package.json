@@ -1,6 +1,6 @@
 {
   "name": "iomoney-app",
-  "version": "2.27.2",
+  "version": "2.28.0",
   "private": true,
   "main": "index.ts",
   "scripts": {

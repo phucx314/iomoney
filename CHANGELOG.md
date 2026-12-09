@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.28.0 · 2026-12-09
+
+- Request with QR: show a QR with the amount owed so people can pay you back, or share it as an image. Add your receiving accounts in Settings.
+  - QR nhận tiền: hiện mã QR kèm số tiền để người khác trả nợ cho bạn, hoặc chia sẻ thành ảnh. Thêm tài khoản nhận tiền trong Cài đặt.
+- With bank notifications on, IOMoney notices when that money arrives and asks before recording the repayment.
+  - Khi bật đọc thông báo ngân hàng, IOMoney nhận ra khi khoản tiền đó về và hỏi bạn trước khi ghi nhận trả nợ.
+- A cleaner calendar without the panel, and the card resizes smoothly when switching to and from the calendar.
+  - Lịch gọn hơn, bỏ khung nền; card co giãn mượt khi chuyển qua lại giữa Số liệu và Lịch.
+
 ## 2.27.2 · 2026-12-09
 
 - A roomier calendar with softer, matching corners.

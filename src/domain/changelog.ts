@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.28.0",
+    date: "2026-12-09",
+    items: [
+      { en: "Request with QR: show a QR with the amount owed so people can pay you back, or share it as an image. Add your receiving accounts in Settings.", vi: "QR nhận tiền: hiện mã QR kèm số tiền để người khác trả nợ cho bạn, hoặc chia sẻ thành ảnh. Thêm tài khoản nhận tiền trong Cài đặt." },
+      { en: "With bank notifications on, IOMoney notices when that money arrives and asks before recording the repayment.", vi: "Khi bật đọc thông báo ngân hàng, IOMoney nhận ra khi khoản tiền đó về và hỏi bạn trước khi ghi nhận trả nợ." },
+      { en: "A cleaner calendar without the panel, and the card resizes smoothly when switching to and from the calendar.", vi: "Lịch gọn hơn, bỏ khung nền; card co giãn mượt khi chuyển qua lại giữa Số liệu và Lịch." }
+    ]
+  },
+  {
     version: "2.27.2",
     date: "2026-12-09",
     items: [
