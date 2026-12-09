@@ -155,6 +155,97 @@ module.exports = [
 
   // ============================ INPUTS ============================
   {
+    id: "app-launcher",
+    name: "App launcher row",
+    group: "Actions",
+    source: "src/features/**/BankAppButtons.tsx (BankAppButton, BankAppRow, BankAppPickSheet, BankAppCheckSheet), src/domain/bankApps.ts (BANK_APP_ROW_LIMIT, rememberBankApp)",
+    summary: "Buttons that hand the user over to another app on the device: the two opened last, by short name, then a compact \"Other…\" that opens a pick sheet.",
+    use: ["Finishing a task in another installed app (pay, navigate, message), where the user has a favourite among several."],
+    avoid: ["Actions inside your own app: use Button.", "A fixed list of apps that does not depend on what is installed."],
+    anatomy: [
+      "Row: one line, gap 8; at most two app buttons, then \"Other…\"",
+      "App button: min height `size.control` 48, radius `round`, 1px `border`, `surfaceRaised`, padding 0 × `space.sm` 8; logo 18 high + 14 bold `text`, gap 8 (4 when two apps share the row); app buttons share the free width",
+      "One app: \"Open <short name>\" with its logo. Two apps: short names only",
+      "\"Other…\": text only, padding 0 × `space.md` 12, as wide as its text",
+      "Nothing remembered: one \"Open app\" button with the `open` icon 17 in `accent`, which opens the pick sheet",
+      "Pick sheet: Bottom sheet \"Open with\": rows with 16 above and below, logo 24, title 14 bold, chevron 18 `muted`, 1px `divider`; a hint 12 `muted` under the list",
+      "Check sheet (long press on \"Other…\", for testing): a hint, then one block per app with 16 above and below and gap 8: head (logo 20, title 14 bold, id 12 `muted`), `label: value` lines 12/16 `muted`, and an optional switch line (12 `muted` text + Switch); dividers between blocks; a closing hint. All text selectable"
+    ],
+    variants: [["one app", "\"Open <name>\" with its logo."], ["two apps", "Short names, each as wide as its content."], ["none remembered", "\"Open app\" that opens the pick sheet."], ["check sheet", "Diagnostic list behind a long press, for testing on a device."]],
+    sizes: [["button", "48 high"], ["logo", "18 on the row, 24 in the pick sheet, 20 in the check sheet"]],
+    states: { default: "Bordered round buttons on `surfaceRaised`.", pressed: "Opacity 0.82.", focus: "Web: accent ring.", disabled: "Not applicable: the row is not shown when no known app is installed.", loading: "Not applicable.", error: "If the app cannot be opened, a Toast says so (house default).", selected: "No selected look: the app opened last moves to the front, from the row or from the sheet." },
+    props: [["apps", "App[]", "—", "Known apps installed on the device"], ["recent", "string[]", "[]", "App ids opened last, latest first"], ["limit", "number", "2", "Apps on the row"], ["onOpen", "(app) => void", "—", ""], ["onRecentChange", "(ids) => void", "—", "Called with the new order after an open"]],
+    tokens: ["surfaceRaised", "border", "text", "accent", "muted", "divider", "radius.round", "size.control", "space.sm", "space.xs", "space.md"],
+    a11y: ["Each button is named with the full app name (\"Open Trailmap\"), even when it shows a short one.", "\"Other…\" is named \"Open another app\".", "The check sheet is a test tool: never hide a user feature behind a long press."],
+    dos: ["Put the app opened last first.", "Let a long name shrink a little (to 80%) before it is cut.", "Say in the pick sheet's hint where the choice can be changed."],
+    donts: ["Show more than two apps on the row: the rest go behind \"Other…\".", "Give \"Other…\" an icon: its text needs the room less than the app names do."],
+    html: `<div class="ds-stack">
+  <div class="ds-launch-row"><button class="ds-launch" aria-label="Open Trailmap"><svg class="ds-launch__logo" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#0F766E"/><path d="M4 13l4-8 3 5 2-3 1 6z" fill="#fff"/></svg><span class="ds-launch__text">Open Trailmap</span></button></div>
+  <div class="ds-launch-row">
+    <button class="ds-launch ds-launch--named" aria-label="Open Trailmap"><svg class="ds-launch__logo" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#0F766E"/><path d="M4 13l4-8 3 5 2-3 1 6z" fill="#fff"/></svg><span class="ds-launch__text">Trailmap</span></button>
+    <button class="ds-launch ds-launch--named" aria-label="Open Notebird"><svg class="ds-launch__logo" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#7C3AED"/><circle cx="9" cy="9" r="4" fill="#fff"/></svg><span class="ds-launch__text">Notebird</span></button>
+    <button class="ds-launch ds-launch--more" aria-label="Open another app"><span class="ds-launch__text">Other…</span></button>
+  </div>
+  <div class="ds-launch-row"><button class="ds-launch">${I("open")}<span class="ds-launch__text">Open app</span></button></div>
+  <div class="ds-sheet" style="animation:none">
+    <div class="ds-sheet__handle"></div>
+    <div class="ds-sheet__header"><h3 class="ds-sheet__title">App check</h3><button class="ds-icon-btn ds-icon-btn--plain" aria-label="Close">${I("close")}</button></div>
+    <div class="ds-sheet__body">
+      <p class="ds-field__hint" style="margin:0">What each app on this device accepts. Nothing is sent anywhere.</p>
+      <div class="ds-check-list">
+        <div class="ds-check-item">
+          <div class="ds-check-item__head"><svg class="ds-launch__logo" style="height:20px" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#0F766E"/><path d="M4 13l4-8 3 5 2-3 1 6z" fill="#fff"/></svg><span class="ds-row__body"><span class="ds-row__title">Trailmap</span><span class="ds-row__subtitle">com.example.trailmap</span></span></div>
+          <p class="ds-check-item__lines">Start screen: ui.MainActivity
+Takes a shared picture: share.ImportActivity
+Takes shared text: no</p>
+          <label class="ds-check-item__switch"><span>Send the picture to it when opening</span><span class="ds-switch"><input class="ds-switch__input" type="checkbox" checked><span class="ds-switch__track"></span></span></label>
+        </div>
+        <div class="ds-check-item">
+          <div class="ds-check-item__head"><svg class="ds-launch__logo" style="height:20px" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="4" fill="#7C3AED"/><circle cx="9" cy="9" r="4" fill="#fff"/></svg><span class="ds-row__body"><span class="ds-row__title">Notebird</span><span class="ds-row__subtitle">com.example.notebird</span></span></div>
+          <p class="ds-check-item__lines">Start screen: MainActivity
+Takes a shared picture: no
+Takes shared text: ShareActivity</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>`,
+    statesDemo: [["Default", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch"><span class="ds-launch__text">Trailmap</span></button></div>`], ["Pressed", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch is-pressed"><span class="ds-launch__text">Trailmap</span></button></div>`], ["Focus", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch is-focused"><span class="ds-launch__text">Trailmap</span></button></div>`]],
+    rn: `<AppLauncherRow apps={installedApps} recent={recentIds} onRecentChange={saveRecent} onOpen={(app) => openApp(app)} />`,
+    invented: ["Pressed opacity 0.82 (the app uses 0.6).", "Focus ring and the error toast."]
+  },
+  {
+    id: "copy-button",
+    name: "Copy button",
+    group: "Actions",
+    source: "src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied)",
+    summary: "A small round button right after a value people paste elsewhere (a code, an ID); it shows a check for 2.5 s after copying.",
+    use: ["A copyable value on a card, including cards that are also shared as an image."],
+    avoid: ["Copy as the main action of a screen: use Pill button or Button with the text \"Copy ...\".", "Copying something the user cannot see."],
+    anatomy: [
+      "Line: the value, then the button, gap 8, centered vertically",
+      "Button: 30 round, filled with the card's ink color at 20% over the card, icon `copy` 16 in the ink; 46 to tap (8 around it)",
+      "After copying: icon `check` for 2.5 s, then `copy` again",
+      "On a card captured as an image: hidden while capturing, keeping its place so nothing moves"
+    ],
+    variants: [["inline", "Round icon button after the value."], ["with text", "Pill button: `copy` \"Copy ID\", then `check` \"Copied\" for 2.5 s."]],
+    sizes: [["default", "30 drawn, 46 to tap"]],
+    states: { default: "Ink at 20% with the copy icon.", pressed: "Opacity 0.82.", focus: "Web: 2px outline in the ink color.", disabled: "While the card is captured: invisible, place kept, not tappable.", loading: "Not applicable.", error: "If copying fails, a Toast says so (house default).", selected: "Copied: check icon for 2.5 s." },
+    props: [["onCopy", "() => void", "—", "Copies and starts the 2.5 s check"], ["copied", "boolean", "false", ""], ["hidden", "boolean", "false", "While the surface is captured"], ["ink", "color", "`text`", "The card's text color"]],
+    tokens: ["text", "radius.round", "space.sm"],
+    a11y: ["Named after what it copies (\"Copy ID\"), and the copy is announced (\"Copied\").", "On a card that is read as one image, offer the copy as an action on the card instead of a separate stop."],
+    dos: ["Hide it while the card is captured, so a shared image shows no button."],
+    donts: ["Put it on a card that is only drawn to be captured.", "Remove it from the layout when hiding it: the value would jump."],
+    html: `<div class="ds-card">
+  <span class="ds-field__label">Member ID</span>
+  <div class="ds-copy-line"><span class="ds-figure" style="font:700 21px/28px var(--ds-font-mono, ui-monospace, monospace);letter-spacing:.4px">4821 0937 6612</span><button class="ds-copy" aria-label="Copy member ID">${I("copy")}</button></div>
+  <div class="ds-copy-line"><span class="ds-figure" style="font:700 21px/28px var(--ds-font-mono, ui-monospace, monospace);letter-spacing:.4px">4821 0937 6612</span><button class="ds-copy" aria-label="Copied">${I("check")}</button></div>
+</div>`,
+    statesDemo: [["Default", `<button class="ds-copy" aria-label="Copy">${I("copy")}</button>`], ["Pressed", `<button class="ds-copy is-pressed" aria-label="Copy">${I("copy")}</button>`], ["Focus", `<button class="ds-copy is-focused" aria-label="Copy">${I("copy")}</button>`], ["Copied", `<button class="ds-copy" aria-label="Copied">${I("check")}</button>`], ["Hidden (capturing)", `<span class="ds-copy-line">ID<button class="ds-copy is-hidden" aria-hidden="true" tabindex="-1">${I("copy")}</button>|</span>`]],
+    rn: `<CopyButton onCopy={() => copy(memberId)} copied={copied} hidden={capturing} ink={card.ink} />`,
+    invented: ["Pressed opacity 0.82 (the app uses 0.7).", "Focus outline, error toast and the \"Copied\" announcement."]
+  },
+  {
     id: "text-field",
     name: "Text field",
     group: "Inputs",
@@ -223,19 +314,19 @@ module.exports = [
     id: "select",
     name: "Select",
     group: "Inputs",
-    source: "src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows)",
+    source: "src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group)",
     summary: "A field-shaped button showing the current choice; tapping it opens a centered dropdown sheet of options.",
     use: ["One choice from 5+ options, or options with long labels or icons."],
     avoid: ["2-4 short options: use Segmented control.", "Several choices at once: use Chips."],
-    anatomy: ["Label above (`space.label`, 6)", "Button: field box, padding 0 x `space.inset` (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`", "Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`", "Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider", "Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20"],
-    variants: [["plain", "Value only."], ["with leading", "Icon tile or avatar in front of the value."]],
+    anatomy: ["Label above (`space.label`, 6)", "Button: field box, padding 0 x `space.inset` (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`", "Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`", "Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider", "Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20", "Recent group (long lists): label \"Recent\" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label \"All\" and the full list"],
+    variants: [["plain", "Value only."], ["with leading", "Icon tile or avatar in front of the value."], ["with recent", "7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too."]],
     sizes: [["default", "48 button, 50 options"]],
     states: { default: "Field box with value.", pressed: "Box darkens slightly (4% text mix).", focus: "As Text field while the dropdown is open.", disabled: "Opacity 0.45.", loading: "Chevron replaced by a 16 spinner while options load.", error: "As Text field.", selected: "Option row: `selection` background, `accent` bold, check icon." },
     props: [["label", "string", "—", ""], ["options", "T[]", "—", ""], ["value", "T", "—", ""], ["onChange", "(value: T) => void", "—", ""], ["getLabel", "(value: T) => string", "String", ""], ["leading", "(value: T) => ReactNode", "—", ""], ["placeholder", "string", "—", "Shown when nothing is chosen"], ["emptyText", "string", "'No options.'", ""]],
     tokens: ["surfaceSoft", "border", "muted", "overlay", "surface", "selection", "accent", "divider", "radius.lg", "radius.xl", "size.sheetHeader", "shadow.floating"],
     a11y: ["Button: `aria-haspopup=\"listbox\"`, `aria-expanded`; dropdown: role `listbox`, options `option` with `aria-selected`.", "Return focus to the button on close."],
-    dos: ["Keep the dropdown title the same as the field label."],
-    donts: ["Use a native select styled differently from the field."],
+    dos: ["Keep the dropdown title the same as the field label.", "Show Recent only when the list is long (7+) and there is history; order it by when an option was last used, not by the item's date."],
+    donts: ["Use a native select styled differently from the field.", "Give recent options their own look: same option rows, only the group label tells them apart."],
     html: `<div class="ds-field">
   <span class="ds-field__label" id="l-list">List</span>
   <button class="ds-select" aria-haspopup="listbox" aria-labelledby="l-list">
@@ -250,11 +341,23 @@ module.exports = [
     <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-option__label">Work</span>${I("check")}</button></li>
     <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-option__label">Errands</span>${I("check")}</button></li>
   </ul>
+</div>
+<div class="ds-dropdown" role="listbox" aria-label="Label">
+  <div class="ds-dropdown__header"><h3 class="ds-dropdown__title">Label</h3><button class="ds-icon-btn ds-icon-btn--plain" aria-label="Close">${I("close")}</button></div>
+  <ul class="ds-dropdown__list">
+    <li class="ds-dropdown__group" role="presentation">Recent</li>
+    <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)">${I("book")}</span><span class="ds-option__label">Reading</span>${I("check")}</button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-1)">${I("sprout")}</span><span class="ds-option__label">Garden</span>${I("check")}</button></li>
+    <li class="ds-dropdown__group" role="presentation">All</li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-2)">${I("basket")}</span><span class="ds-option__label">Errands</span>${I("check")}</button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-1)">${I("sprout")}</span><span class="ds-option__label">Garden</span>${I("check")}</button></li>
+    <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)">${I("book")}</span><span class="ds-option__label">Reading</span>${I("check")}</button></li>
+  </ul>
 </div>`,
     statesDemo: [["Default", `<button class="ds-select"><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`], ["Placeholder", `<button class="ds-select"><span class="ds-select__value is-placeholder">Choose a list</span>${I("chevron-down")}</button>`], ["Focus", `<button class="ds-select is-focused"><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`], ["Loading", `<button class="ds-select" aria-busy="true"><span class="ds-select__value">Home</span><span class="ds-spinner ds-spinner--sm"></span></button>`], ["Disabled", `<button class="ds-select" disabled><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`]],
     rn: `<Select label="List" options={lists} value={list} onChange={setList}
   getLabel={(l) => l.name} leading={(l) => <IconTile icon={l.icon} color={l.color} size={28} />} />`,
-    invented: ["Loading state; placeholder style for an empty choice."]
+    invented: ["Loading state; placeholder style for an empty choice.", "The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12)."]
   },
   {
     id: "date-field",

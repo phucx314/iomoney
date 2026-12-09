@@ -80,6 +80,8 @@ for (const [k, v] of Object.entries(baseSpace)) {
   if (k === "xs") space.label = baseSpace.xs + 2;
   if (k === "md") space.inset = baseSpace.md + 2;
 }
+// House sizes the reference app writes as literals: calendarCell = a Month calendar day (HeroCalendar).
+const sizing = { ...baseSizing, calendarCell: 40 };
 const shadowSpecs = {};
 for (const m of baseSrc.matchAll(/(card|raised|floating): make\((\d+), (\d+), ([\d.]+), (\d+)\)/g)) {
   shadowSpecs[m[1]] = { y: +m[2], blur: +m[3], opacity: +m[4], androidElevation: +m[5] };
@@ -149,7 +151,7 @@ const json = {
   },
   space,
   radius: baseRadius,
-  sizing: baseSizing,
+  sizing,
   shadow: {
     _note: "Color is colors.shadow at `opacity`; dark scheme multiplies opacity by 1.6 (max 1). CSS: 0 {y}px {blur}px.",
     ...shadowSpecs
@@ -220,7 +222,7 @@ for (const [k, v] of Object.entries(baseTypography.size)) css += `  --ds-text-${
 for (const [k, v] of Object.entries(baseTypography.letterSpacing)) css += `  --ds-tracking-${kebab(k)}: ${v}px;\n`;
 for (const [k, v] of Object.entries(space)) css += `  --ds-space-${kebab(k)}: ${v}px;\n`;
 for (const [k, v] of Object.entries(baseRadius)) css += `  --ds-radius-${kebab(k)}: ${v}px;\n`;
-for (const [k, v] of Object.entries(baseSizing)) css += `  --ds-size-${kebab(k)}: ${v}px;\n`;
+for (const [k, v] of Object.entries(sizing)) css += `  --ds-size-${kebab(k)}: ${v}px;\n`;
 css += `  --ds-border-hairline: 1px; /* 1 physical pixel on native; 0.5px matches it on 2x screens */\n`;
 css += `  --ds-focus-ring: 3px;\n`;
 css += `  --ds-icon-stroke: ${def.iconStroke};\n`;

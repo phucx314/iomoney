@@ -20,6 +20,7 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 - Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`
 - Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider
 - Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20
+- Recent group (long lists): label "Recent" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label "All" and the full list
 
 ## Variants
 
@@ -27,6 +28,7 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 |---|---|
 | plain | Value only. |
 | with leading | Icon tile or avatar in front of the value. |
+| with recent | 7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too. |
 
 ## Sizes
 
@@ -73,7 +75,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Keep the dropdown title the same as the field label.
+- **Do:** Show Recent only when the list is long (7+) and there is history; order it by when an option was last used, not by the item's date.
 - **Don't:** Use a native select styled differently from the field.
+- **Don't:** Give recent options their own look: same option rows, only the group label tells them apart.
 
 ## Web
 
@@ -95,6 +99,18 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-option__label">Errands</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
   </ul>
 </div>
+<div class="ds-dropdown" role="listbox" aria-label="Label">
+  <div class="ds-dropdown__header"><h3 class="ds-dropdown__title">Label</h3><button class="ds-icon-btn ds-icon-btn--plain" aria-label="Close"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-close"/></svg></button></div>
+  <ul class="ds-dropdown__list">
+    <li class="ds-dropdown__group" role="presentation">Recent</li>
+    <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-option__label">Reading</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-1)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><span class="ds-option__label">Garden</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li class="ds-dropdown__group" role="presentation">All</li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-basket"/></svg></span><span class="ds-option__label">Errands</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-1)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><span class="ds-option__label">Garden</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-option__label">Reading</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+  </ul>
+</div>
 ```
 
 ## React Native
@@ -109,5 +125,6 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 House defaults added here; the reference implementation has no such value:
 
 - Loading state; placeholder style for an empty choice.
+- The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
 
-Reference: IOMoney src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows).
+Reference: IOMoney src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group).

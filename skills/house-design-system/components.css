@@ -397,6 +397,107 @@
 .ds-feature__stat-label { flex: 1; min-width: 0; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__stat-value { font-size: var(--ds-text-body-large); }
 .ds-feature__foot { font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-on-hero-muted); }
+/* Top row: filter chip, then the round mode button pushed to the end. */
+.ds-feature__top { display: flex; align-items: center; gap: var(--ds-space-sm); }
+.ds-feature__top .ds-feature__chip { align-self: auto; flex-shrink: 1; min-width: 0; }
+.ds-feature__mode {
+  width: 32px; height: 32px; margin-left: auto; flex-shrink: 0; padding: 0; border: 0;
+  display: inline-flex; align-items: center; justify-content: center; position: relative;
+  border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); cursor: pointer;
+}
+.ds-feature__mode::before { content: ""; position: absolute; inset: -6px; } /* 44 to tap */
+.ds-feature__mode .ds-icon { width: 15px; height: 15px; }
+/* Calendar mode: three mini stats replace the headline figure and the two stat chips. */
+.ds-feature__minis { display: flex; gap: var(--ds-space-sm); }
+.ds-feature__mini {
+  flex: 1; min-width: 0; padding: var(--ds-space-label) var(--ds-space-sm); display: flex; flex-direction: column; gap: 1px;
+  border: 0; text-align: left; color: var(--ds-on-hero); cursor: pointer;
+  border-radius: var(--ds-radius-md); background: var(--ds-hero-frosted);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.ds-feature__mini-label { font: 700 var(--ds-text-micro)/13px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-feature__mini-value { font-size: var(--ds-text-body); line-height: 19px; white-space: nowrap; overflow: hidden; }
+.ds-feature__chip:active, .ds-feature__mode:active, .ds-feature__stat:active, .ds-feature__mini:active,
+.ds-feature__mode.is-pressed, .ds-feature__mini.is-pressed { opacity: .82; }
+
+/* ---------- Month calendar (heat cells) ---------- */
+/* Default: inside the feature card on a frosted panel. --ds-heat-color is the tone of the measure. */
+.ds-cal {
+  --ds-heat-color: var(--ds-on-hero-negative);
+  --ds-cal-text: var(--ds-on-hero); --ds-cal-muted: var(--ds-on-hero-muted);
+  --ds-cal-positive: var(--ds-on-hero-positive); --ds-cal-negative: var(--ds-on-hero-negative);
+  padding: var(--ds-space-xs) var(--ds-space-xs) var(--ds-space-label);
+  border-radius: var(--ds-radius-lg); background: var(--ds-hero-frosted);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.ds-cal__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-xxs); margin-top: var(--ds-space-xxs); }
+.ds-cal__weekday { padding: var(--ds-space-xxs) 0; text-align: center; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
+.ds-cal__day, .ds-cal__blank { height: var(--ds-size-calendar-cell); }
+.ds-cal__day {
+  min-width: 0; padding: 0 1px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: var(--ds-radius-xs); background: transparent; color: var(--ds-cal-text); cursor: pointer;
+}
+.ds-cal__num { font: 700 var(--ds-text-label)/14px var(--ds-font-sans); color: var(--ds-cal-text); }
+.ds-cal__net { max-width: 100%; font: 700 var(--ds-text-micro)/12px var(--ds-font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
+.ds-cal__net--positive { color: var(--ds-cal-positive); }
+.ds-cal__net--negative { color: var(--ds-cal-negative); }
+.ds-cal__day[data-heat="1"] { background: color-mix(in srgb, var(--ds-heat-color) 16%, transparent); }
+.ds-cal__day[data-heat="2"] { background: color-mix(in srgb, var(--ds-heat-color) 28%, transparent); }
+.ds-cal__day[data-heat="3"] { background: color-mix(in srgb, var(--ds-heat-color) 42%, transparent); }
+.ds-cal__day[data-heat="4"] { background: color-mix(in srgb, var(--ds-heat-color) 58%, transparent); }
+/* Strong heat: the +/- colors fade into the tint, so the net takes the text color. */
+.ds-cal__day[data-heat="3"] .ds-cal__net, .ds-cal__day[data-heat="4"] .ds-cal__net { color: var(--ds-cal-text); }
+.ds-cal__day.is-today { box-shadow: inset 0 0 0 1.5px var(--ds-cal-text); }
+.ds-cal__day.is-outside, .ds-cal__day:disabled { opacity: .32; pointer-events: none; }
+.ds-cal__day:active, .ds-cal__day.is-pressed { opacity: .82; }
+.ds-cal__day:focus-visible, .ds-cal__day.is-focused { outline: 2px solid var(--ds-cal-text); outline-offset: -2px; }
+/* House default: the same grid on a card instead of the feature card. */
+.ds-cal--card {
+  --ds-heat-color: var(--ds-negative);
+  --ds-cal-text: var(--ds-text); --ds-cal-muted: var(--ds-muted);
+  --ds-cal-positive: var(--ds-positive); --ds-cal-negative: var(--ds-negative);
+  background: var(--ds-surface-soft); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* ---------- App launcher row (open with another app) ---------- */
+.ds-launch-row { display: flex; gap: var(--ds-space-sm); }
+.ds-launch {
+  flex: 1 1 auto; min-width: 0; min-height: var(--ds-size-control); padding: 0 var(--ds-space-sm);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-sm);
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-round); background: var(--ds-surface-raised);
+  color: var(--ds-text); font: 700 var(--ds-text-body)/18px var(--ds-font-sans); cursor: pointer;
+}
+.ds-launch__logo { height: 18px; width: auto; flex-shrink: 0; border-radius: 4px; }
+.ds-launch .ds-icon { width: 17px; height: 17px; color: var(--ds-accent); flex-shrink: 0; }
+.ds-launch__text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-launch--named { gap: var(--ds-space-xs); }
+.ds-launch--more { flex: 0 0 auto; padding: 0 var(--ds-space-md); }
+.ds-launch:active, .ds-launch.is-pressed { opacity: .82; }
+.ds-launch:focus-visible, .ds-launch.is-focused { box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); outline: none; }
+/* Diagnostic list (check sheet): one block per item with label: value lines and an optional switch line. */
+.ds-check-list { display: flex; flex-direction: column; }
+.ds-check-item { padding: var(--ds-space-lg) 0; display: flex; flex-direction: column; gap: var(--ds-space-sm); border-bottom: 1px solid var(--ds-divider); }
+.ds-check-item:last-child { border-bottom: 0; }
+.ds-check-item__head { display: flex; align-items: flex-start; gap: var(--ds-space-md); }
+.ds-check-item__lines { margin: 0; white-space: pre-line; font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-muted); user-select: text; }
+.ds-check-item__switch { display: flex; align-items: center; gap: var(--ds-space-md); font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-muted); }
+.ds-check-item__switch > span:first-child { flex: 1; min-width: 0; }
+
+/* ---------- Copy button (inline, after a copyable value) ---------- */
+.ds-copy-line { display: flex; align-items: center; gap: var(--ds-space-sm); min-width: 0; }
+.ds-copy {
+  --ds-copy-ink: var(--ds-text);
+  width: 30px; height: 30px; flex-shrink: 0; padding: 0; border: 0; position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--ds-radius-round); background: color-mix(in srgb, var(--ds-copy-ink) 20%, transparent); color: var(--ds-copy-ink); cursor: pointer;
+}
+.ds-copy::before { content: ""; position: absolute; inset: -8px; } /* 46 to tap */
+.ds-copy .ds-icon { width: 16px; height: 16px; }
+.ds-copy:active, .ds-copy.is-pressed { opacity: .82; }
+.ds-copy:focus-visible, .ds-copy.is-focused { outline: 2px solid var(--ds-copy-ink); outline-offset: 2px; }
+/* While the surface is captured as an image: keep the place, draw nothing. */
+.ds-copy.is-hidden { visibility: hidden; }
 
 /* ---------- Tiles ---------- */
 .ds-tile-grid { display: flex; flex-wrap: wrap; gap: var(--ds-space-md); }
@@ -668,6 +769,8 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 .ds-option[aria-selected="true"] > .ds-icon:last-child, .ds-option.is-selected > .ds-icon:last-child { visibility: visible; }
 .ds-option:active, .ds-option.is-pressed { background: var(--ds-surface-soft); }
 .ds-option:disabled, .ds-option.is-disabled { opacity: .45; pointer-events: none; }
+/* Group label inside a long option list ("Recent" above "All"). */
+.ds-dropdown__group { padding: var(--ds-space-md) var(--ds-space-lg) var(--ds-space-xs); font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-muted); list-style: none; }
 .ds-dropdown__empty { padding: var(--ds-space-lg); color: var(--ds-muted); font-weight: 500; }
 
 /* ---------- Layout ---------- */

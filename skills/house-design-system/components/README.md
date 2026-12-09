@@ -1,6 +1,6 @@
 # Components
 
-41 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
+44 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
 
 Web: include `tokens.css`, `components.css` and the icon sprite. A browsable version with live demos is `docs/index.html`.
 
@@ -15,6 +15,8 @@ Things the user taps to act.
 | [Pill button](pill-button.md) | A small rounded action, usually beside a section title ("+ Add", "All"). |
 | [FAB (main action)](fab.md) | The 64px round accent button at the end of the tab bar. Creates the app's main object or opens the Action menu. |
 | [Action menu](action-menu.md) | A compact frosted panel that grows out of the FAB's corner, one row per kind of thing to create. |
+| [App launcher row](app-launcher.md) | Buttons that hand the user over to another app on the device: the two opened last, by short name, then a compact "Other…" that opens a pick sheet. |
+| [Copy button](copy-button.md) | A small round button right after a value people paste elsewhere (a code, an ID); it shows a check for 2.5 s after copying. |
 
 ## Inputs
 
@@ -41,7 +43,8 @@ Surfaces and pieces that show content.
 | Component | What it is |
 |---|---|
 | [Card](card.md) | The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content. |
-| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen, with a filter chip, two sub-figures and a footnote. |
+| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, three mini stats over a month calendar. |
+| [Month calendar](month-calendar.md) | A month as a Monday-first grid: each day shows its number and a compact signed net, tinted in four heat levels by how much of the watched measure it holds. |
 | [Tile](tile.md) | Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per row, on `surfaceSoft`). |
 | [List row](list-row.md) | The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron. |
 | [Icon tile](icon-tile.md) | A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge. |
@@ -102,8 +105,10 @@ Each page lists these under "Not from the reference app". In short:
 - **Icon button:** Plain and small variants (the app draws 28px helper buttons inline, not as this component). Selected (toggle) look.
 - **FAB (main action):** The 45° rotation as a CSS transition (the app animates the plus into an X its own way).
 - **Action menu:** Menu/menuitem roles and keyboard behaviour (the app is touch-only).
+- **App launcher row:** Pressed opacity 0.82 (the app uses 0.6). Focus ring and the error toast.
+- **Copy button:** Pressed opacity 0.82 (the app uses 0.7). Focus outline, error toast and the "Copied" announcement.
 - **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
-- **Select:** Loading state; placeholder style for an empty choice.
+- **Select:** Loading state; placeholder style for an empty choice. The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
 - **Date field:** Time and datetime modes (the app only picks dates).
 - **Search field:** Loading spinner in place of the icon.
 - **Checkbox:** Error look; keyboard focus ring.
@@ -111,7 +116,8 @@ Each page lists these under "Not from the reference app". In short:
 - **Chip:** Multi-select mode (the app's choice chips pick one).
 - **Keypad:** Exact key layout above (the app's order may differ).
 - **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
-- **Feature card:** Focus and loading looks.
+- **Feature card:** Focus and loading looks. The 44 tap area of the mode button (the app gives its 32 button a 6 hit slop, which comes to the same).
+- **Month calendar:** The card variant. Pressed opacity 0.82 (the app uses 0.6). The `size.calendarCell` token (the app hard-codes 40) and `space.label` for the bottom padding (the app writes `space.xs + 2`). Focus outline, loading and error behaviour.
 - **Tile:** Loading and selected looks.
 - **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 - **Avatar:** The 96 profile size.

@@ -20,7 +20,7 @@ from the product you are building; take the tokens, components, spacing and rule
 | `scripts/make-palette.js <#hex> --name app` | **Starting any new app**: makes the full light/dark palette from the app's brand color, checks contrast, writes CSS + JSON |
 | `tokens.css` + `components.css` | Building for the web: include both (+ your palette CSS); every component has `.ds-*` classes. `data-palette` / `data-scheme` on `<html>` |
 | `tokens.json` | Any other stack (React Native, Flutter, SwiftUI, Tailwind config) |
-| `components/README.md` → `components/<name>.md` | Building any component: 41 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
+| `components/README.md` → `components/<name>.md` | Building any component: 44 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
 | `icons/` (`sprite.svg`, `svg/*.svg`, `icons.json`, `README.md`) | You need an icon (136, searchable by tag) or must draw a new one in the same style |
 | `docs/index.html` | Browsing everything with live demos; pick any brand color and dark mode to preview, copy the palette CSS (open the file directly) |
 | `references/tokens.md` | You need a value: type scale, spacing, radii, sizes, shadows, icons, color roles |
@@ -125,7 +125,7 @@ from the product you are building; take the tokens, components, spacing and rule
 | Type scale | micro 10, caption 11, label 12, body 14, bodyLarge 15, title 17, heading 20, display 26, hero 32 |
 | Space | xxs 2, xs 4, label 6, sm 8, md 12, inset 14, lg 16, xl 20, xxl 24, xxxl 32; page bottom 112 |
 | Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
-| Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58 |
+| Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58, calendar day 40 |
 | Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |
 | Slate light | bg `#F8FAFC`, surface `#FFFFFF`, text `#0F172A`, accent `#0F766E` |
 | Slate dark | bg `#0B1120`, surface `#111827`, text `#F8FAFC`, accent `#2DD4BF` |
@@ -139,10 +139,12 @@ from the product you are building; take the tokens, components, spacing and rule
   transparency.
 - Do keep a trailing figure on one line in rows; let the title wrap.
 - Don't use pure black shadows in light mode (dark mode uses black), or more than one accent.
-  The only gradient is the feature card; ordinary surfaces are flat.
-- Don't uppercase anything but short 11px caption labels.
+  The only gradient is the feature card; ordinary surfaces are flat. Nothing list-like goes on
+  the gradient, except the month calendar of its calendar mode, on a frosted panel.
+- Don't uppercase anything but short caption labels (11, or 10 in the feature card's mini stats).
 - Don't put a field label right under the control above it (keep the 12 gap), and don't give
-  fixed heights to anything holding text.
+  fixed heights to anything holding text (calendar days, 40, are the one exception: their text
+  shrinks to fit).
 - Don't invent new sizes: if a value is missing, take the nearest token.
 - Don't copy another product's content, icons or motifs into a new one; only the style travels.
 
