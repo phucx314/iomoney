@@ -43,8 +43,8 @@ Surfaces and pieces that show content.
 | Component | What it is |
 |---|---|
 | [Card](card.md) | The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content. |
-| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three mini stats over a month calendar. |
-| [Month calendar](month-calendar.md) | A month as a Monday-first grid: each day shows its number and a compact signed net, tinted in four heat levels by how much of the watched measure it holds. |
+| [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three filter chips over a month calendar. |
+| [Month calendar](month-calendar.md) | A month as a Monday-first grid: each day shows its number and a compact signed amount, tinted green when it gained and red when it lost, stronger by its rank among the month's days of that sign. |
 | [Tile](tile.md) | Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per row, on `surfaceSoft`). |
 | [List row](list-row.md) | The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron. |
 | [Icon tile](icon-tile.md) | A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge. |
@@ -105,8 +105,8 @@ Each page lists these under "Not from the reference app". In short:
 - **Icon button:** Plain and small variants (the app draws 28px helper buttons inline, not as this component). Selected (toggle) look.
 - **FAB (main action):** The 45° rotation as a CSS transition (the app animates the plus into an X its own way).
 - **Action menu:** Menu/menuitem roles and keyboard behaviour (the app is touch-only).
-- **App launcher row:** Pressed opacity 0.82 (the app uses 0.6). Focus ring and the error toast.
-- **Copy button:** Pressed opacity 0.82 (the app uses 0.7). Focus outline, error toast and the "Copied" announcement.
+- **App launcher row:** Focus ring and the error toast.
+- **Copy button:** Focus outline, error toast and the "Copied" announcement.
 - **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
 - **Select:** Loading state; placeholder style for an empty choice. The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
 - **Date field:** Time and datetime modes (the app only picks dates).
@@ -116,8 +116,8 @@ Each page lists these under "Not from the reference app". In short:
 - **Chip:** Multi-select mode (the app's choice chips pick one).
 - **Keypad:** Exact key layout above (the app's order may differ).
 - **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
-- **Feature card:** Focus and loading looks. 44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows. Pressed opacity 0.82 on the month arrows (the app uses 0.6).
-- **Month calendar:** The card variant. Pressed opacity 0.82 (the app uses 0.6). The `size.calendarCell` token (the app hard-codes 40) and `space.label` for the bottom padding (the app writes `space.xs + 2`). Focus outline, loading and error behaviour.
+- **Feature card:** Focus and loading looks. 44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows (32 + 4 on each side, 40).
+- **Month calendar:** The card variant. Focus outline, loading and error behaviour.
 - **Tile:** Loading and selected looks.
 - **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 - **Avatar:** The 96 profile size.

@@ -129,7 +129,6 @@ Takes shared text: ShareActivity</p>
 
 House defaults added here; the reference implementation has no such value:
 
-- Pressed opacity 0.82 (the app uses 0.6).
 - Focus ring and the error toast.
 
 Reference: IOMoney src/features/**/BankAppButtons.tsx (BankAppButton, BankAppRow, BankAppPickSheet, BankAppCheckSheet), src/domain/bankApps.ts (BANK_APP_ROW_LIMIT, rememberBankApp).

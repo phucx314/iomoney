@@ -54,7 +54,12 @@
   --ds-size-app-header: 64px;
   --ds-size-secondary-header: 60px;
   --ds-size-sheet-header: 58px;
-  --ds-size-calendar-cell: 40px;
+  --ds-size-calendar-cell: 44px;
+  --ds-opacity-pressed: 0.82;
+  --ds-opacity-dimmed: 0.6;
+  --ds-fill-selected: 20%;
+  --ds-fill-quiet: 7%;
+  --ds-motion-switch: 200ms;
   --ds-border-hairline: 1px; /* 1 physical pixel on native; 0.5px matches it on 2x screens */
   --ds-focus-ring: 3px;
   --ds-icon-stroke: 1.8;

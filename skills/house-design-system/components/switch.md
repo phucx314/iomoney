@@ -97,4 +97,4 @@ House defaults added here; the reference implementation has no such value:
 
 - The web switch size (44 x 26 track, 20 thumb) and thumb shadow; the app uses the platform switch.
 
-Reference: IOMoney src/features/**/SettingsScreen.tsx (platform Switch with theme colors).
+Reference: IOMoney src/shared/ui/inputs.tsx (ToggleSwitch: the platform Switch in theme colors; Settings and the open-with-app check sheet).

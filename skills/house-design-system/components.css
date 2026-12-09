@@ -83,7 +83,7 @@
 .ds-btn--compact { flex: 0 0 auto; align-self: center; min-height: 38px; padding: 0 var(--ds-space-md); }
 .ds-btn--compact .ds-btn__label { -webkit-line-clamp: 1; white-space: nowrap; }
 .ds-btn--inline { flex: 0 0 auto; }
-.ds-btn:active, .ds-btn.is-pressed { opacity: .82; }
+.ds-btn:active, .ds-btn.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-btn:disabled, .ds-btn[aria-disabled="true"], .ds-btn.is-disabled { opacity: .45; cursor: default; pointer-events: none; }
 .ds-btn.is-loading { pointer-events: none; }
 .ds-btn-row { display: flex; gap: var(--ds-space-md); }
@@ -128,7 +128,7 @@
 }
 .ds-fab .ds-icon { width: 28px; height: 28px; stroke-width: 2.4; transition: transform .18s ease; }
 .ds-fab[aria-expanded="true"] .ds-icon, .ds-fab.is-selected .ds-icon { transform: rotate(45deg); }
-.ds-fab:active, .ds-fab.is-pressed { opacity: .82; }
+.ds-fab:active, .ds-fab.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-fab:disabled, .ds-fab.is-disabled { opacity: .45; pointer-events: none; }
 
 /* ---------- Action menu (opens from the FAB) ---------- */
@@ -252,7 +252,7 @@
 .ds-check__label { display: block; font: 700 var(--ds-text-body)/19px var(--ds-font-sans); color: var(--ds-text); }
 .ds-check__hint { display: block; margin-top: var(--ds-space-xs); font: 400 var(--ds-text-label)/17px var(--ds-font-sans); color: var(--ds-muted); }
 .ds-check__input:focus-visible + .ds-check__box, .ds-check.is-focused .ds-check__box { box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); }
-.ds-check:active .ds-check__box, .ds-check.is-pressed .ds-check__box { opacity: .82; }
+.ds-check:active .ds-check__box, .ds-check.is-pressed .ds-check__box { opacity: var(--ds-opacity-pressed); }
 .ds-check.is-disabled, .ds-check__input:disabled ~ * { opacity: .45; pointer-events: none; }
 .ds-check.is-error .ds-check__box { border-color: var(--ds-danger); }
 .ds-radio__mark { width: 22px; height: 22px; flex-shrink: 0; position: relative; display: inline-block; border-radius: 999px; border: 2px solid var(--ds-border-strong); }
@@ -274,7 +274,7 @@
 .ds-switch__input:checked + .ds-switch__track, .ds-switch.is-selected .ds-switch__track { background: var(--ds-accent); }
 .ds-switch__input:checked + .ds-switch__track::after, .ds-switch.is-selected .ds-switch__track::after { transform: translateX(18px); }
 .ds-switch__input:focus-visible + .ds-switch__track, .ds-switch.is-focused .ds-switch__track { box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); }
-.ds-switch:active .ds-switch__track, .ds-switch.is-pressed .ds-switch__track { opacity: .82; }
+.ds-switch:active .ds-switch__track, .ds-switch.is-pressed .ds-switch__track { opacity: var(--ds-opacity-pressed); }
 .ds-switch.is-disabled, .ds-switch__input:disabled + .ds-switch__track { opacity: .45; pointer-events: none; }
 
 /* ---------- Segmented control ---------- */
@@ -288,7 +288,7 @@
 .ds-segmented__item[aria-checked="true"], .ds-segmented__item[aria-pressed="true"], .ds-segmented__item[aria-selected="true"], .ds-segmented__item.is-selected {
   background: var(--ds-segment-active); color: var(--ds-on-segment-active); box-shadow: var(--ds-shadow-card);
 }
-.ds-segmented__item:active, .ds-segmented__item.is-pressed { opacity: .82; }
+.ds-segmented__item:active, .ds-segmented__item.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-segmented__item:disabled, .ds-segmented__item.is-disabled, .ds-segmented.is-disabled { opacity: .45; pointer-events: none; }
 
 /* ---------- Chips ---------- */
@@ -322,7 +322,7 @@
 .ds-filter-btn > .ds-icon { width: 18px; height: 18px; color: var(--ds-muted); }
 .ds-filter__reset { width: 54px; min-height: 54px; flex-shrink: 0; border: 0; border-radius: var(--ds-radius-lg); background: var(--ds-accent-soft); color: var(--ds-accent); display: grid; place-items: center; cursor: pointer; }
 .ds-filter__reset .ds-icon { width: 20px; height: 20px; }
-.ds-filter-btn:active, .ds-filter-btn.is-pressed, .ds-filter__reset:active { opacity: .82; }
+.ds-filter-btn:active, .ds-filter-btn.is-pressed, .ds-filter__reset:active { opacity: var(--ds-opacity-pressed); }
 
 /* ---------- Keypad (calculator-style number pad) ---------- */
 .ds-keypad { display: flex; flex-direction: column; gap: var(--ds-space-md); }
@@ -342,7 +342,7 @@
 .ds-key--operator { background: var(--ds-accent-soft); color: var(--ds-accent); }
 .ds-key--clear { background: var(--ds-highlight-soft); color: var(--ds-highlight); }
 .ds-key--primary { background: var(--ds-accent); color: var(--ds-on-accent); }
-.ds-key:active, .ds-key.is-pressed { opacity: .82; }
+.ds-key:active, .ds-key.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-key:disabled, .ds-key.is-disabled { opacity: .45; pointer-events: none; }
 
 /* ---------- Card ---------- */
@@ -375,8 +375,8 @@
 }
 .ds-feature__decor { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--ds-decor-hero-opacity); }
 .ds-feature__chip {
-  align-self: flex-start; min-height: 32px; padding: 0 var(--ds-space-md); border: 0;
-  display: inline-flex; align-items: center; gap: var(--ds-space-label);
+  align-self: flex-start; min-height: 32px; padding: 0 var(--ds-space-sm); border: 0;
+  display: inline-flex; align-items: center; gap: var(--ds-space-xs);
   border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   font: 700 calc(var(--ds-text-label) + 1px)/16px var(--ds-font-sans); cursor: pointer;
@@ -397,11 +397,12 @@
 .ds-feature__stat-label { flex: 1; min-width: 0; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__stat-value { font-size: var(--ds-text-body-large); }
 .ds-feature__foot { font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-on-hero-muted); }
-/* Top row: filter chip (or the month navigator), then the view switch pushed to the end. Wraps
-   when the chip is long: the switch then takes its own line, nothing is cut. */
-.ds-feature__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-sm); }
+/* Top row: filter chip (or the month navigator), then the view switch pushed to the end. Always
+   one line: the switch and the reset chip keep their size, the chip (in a short form) gives way. */
+.ds-feature__top { display: flex; align-items: center; gap: var(--ds-space-label); }
 .ds-feature__top .ds-feature__chip { align-self: auto; flex-shrink: 1; min-width: 0; max-width: 100%; }
-.ds-feature__chip > span, .ds-feature__chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-feature__chip { white-space: nowrap; overflow: hidden; }
+.ds-feature__chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__chip .ds-icon { flex-shrink: 0; }
 .ds-feature__reset {
   width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; position: relative;
@@ -417,12 +418,12 @@
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .ds-feature__segment {
-  min-height: 28px; padding: 0 10px; border: 0; position: relative; border-radius: var(--ds-radius-round);
+  min-height: 28px; padding: 0 var(--ds-space-sm); border: 0; position: relative; border-radius: var(--ds-radius-round);
   background: transparent; color: var(--ds-on-hero-muted); cursor: pointer; white-space: nowrap;
   font: 700 var(--ds-text-label)/16px var(--ds-font-sans);
 }
 .ds-feature__segment::before { content: ""; position: absolute; inset: -8px 0; } /* 44 to tap */
-.ds-feature__segment[aria-pressed="true"], .ds-feature__segment.is-selected { background: color-mix(in srgb, var(--ds-on-hero) 20%, transparent); color: var(--ds-on-hero); }
+.ds-feature__segment[aria-pressed="true"], .ds-feature__segment.is-selected { background: color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-selected), transparent); color: var(--ds-on-hero); }
 /* Month navigator (calendar mode): ‹ month ›, the label returns to this month. */
 .ds-feature__month {
   min-height: 32px; min-width: 0; flex-shrink: 1; display: flex; align-items: center;
@@ -440,7 +441,13 @@
   font: 700 calc(var(--ds-text-label) + 1px)/16px var(--ds-font-sans); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ds-feature__month-label:disabled { cursor: default; }
-/* Calendar mode: three mini stats replace the headline figure and the two stat chips. */
+/* Calendar mode: the filter chips and the month sit 12 from the card's edge (not 20) for wider
+   days; their radius md nests in the card's xl (24 - 12). */
+.ds-feature__calendar { margin: 0 calc(var(--ds-space-md) - var(--ds-space-xl)); display: flex; flex-direction: column; gap: var(--ds-space-md); }
+/* Switching views: the new content fades in (the height follows on native). Add .is-switched
+   only after a switch, never on the first render; nothing moves with reduced motion. */
+.ds-feature__view.is-switched { animation: ds-fade-in var(--ds-motion-switch) ease-in-out; }
+/* Three filter chips with the month's totals: one is chosen (selected fill), the others dimmed. */
 .ds-feature__minis { display: flex; gap: var(--ds-space-sm); }
 .ds-feature__mini {
   flex: 1; min-width: 0; padding: var(--ds-space-label) var(--ds-space-sm); display: flex; flex-direction: column; gap: 1px;
@@ -448,48 +455,61 @@
   border-radius: var(--ds-radius-md); background: var(--ds-hero-frosted);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
+.ds-feature__mini[aria-pressed="true"] { background-image: linear-gradient(color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-selected), transparent), color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-selected), transparent)); }
+.ds-feature__mini[aria-pressed="false"] { opacity: var(--ds-opacity-dimmed); }
+.ds-feature__mini[aria-pressed="false"]:active, .ds-feature__mini[aria-pressed="false"].is-pressed { opacity: calc(var(--ds-opacity-dimmed) * var(--ds-opacity-pressed)); }
 .ds-feature__mini-label { font: 700 var(--ds-text-micro)/13px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__mini-value { font-size: var(--ds-text-body); line-height: 19px; white-space: nowrap; overflow: hidden; }
 .ds-feature__chip:active, .ds-feature__reset:active, .ds-feature__stat:active, .ds-feature__mini:active,
 .ds-feature__segment:active, .ds-feature__month-arrow:active, .ds-feature__month-label:not(:disabled):active,
-.ds-feature__mini.is-pressed, .ds-feature__segment.is-pressed, .ds-feature__month-arrow.is-pressed { opacity: .82; }
+.ds-feature__mini.is-pressed, .ds-feature__segment.is-pressed, .ds-feature__month-arrow.is-pressed { opacity: var(--ds-opacity-pressed); }
 
 /* ---------- Month calendar (heat cells) ---------- */
-/* Default: inside the feature card on a frosted panel. --ds-heat-color is the tone of the measure. */
+/* Default: inside the feature card on a frosted panel (radius md: 12 in from the card's xl 24).
+   A tinted day takes its tone (data-tone: the palette's positive / negative, not the on-hero
+   text colors), deepened 15% toward the dark end
+   of the surface, mixed over the panel at 55 / 70 / 85 / 100% for heat 1 to 4. Its text color
+   is picked by contrast (light or dark, the one that reads better: readableOn). */
 .ds-cal {
-  --ds-heat-color: var(--ds-on-hero-negative);
   --ds-cal-text: var(--ds-on-hero); --ds-cal-muted: var(--ds-on-hero-muted);
   --ds-cal-positive: var(--ds-on-hero-positive); --ds-cal-negative: var(--ds-on-hero-negative);
-  padding: var(--ds-space-xs) var(--ds-space-xs) var(--ds-space-label);
-  border-radius: var(--ds-radius-lg); background: var(--ds-hero-frosted);
+  --ds-cal-tone-positive: var(--ds-positive); --ds-cal-tone-negative: var(--ds-negative);
+  --ds-cal-deep: var(--ds-hero-start); --ds-cal-ink: var(--ds-on-hero);
+  --ds-cal-quiet: color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-quiet), transparent);
+  padding: var(--ds-space-xs); display: flex; flex-direction: column; gap: var(--ds-space-xs);
+  border-radius: var(--ds-radius-md); background: var(--ds-hero-frosted);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
-.ds-cal__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-xxs); margin-top: var(--ds-space-xxs); }
+.ds-cal__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-xs); }
 .ds-cal__weekday { padding: var(--ds-space-xxs) 0; text-align: center; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
 .ds-cal__day, .ds-cal__blank { height: var(--ds-size-calendar-cell); }
 .ds-cal__day {
-  min-width: 0; padding: 0 1px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  border-radius: var(--ds-radius-xs); background: transparent; color: var(--ds-cal-text); cursor: pointer;
+  --ds-cal-tone: var(--ds-cal-tone-positive);
+  min-width: 0; padding: 0 1px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ds-space-xxs);
+  border-radius: var(--ds-radius-xs); background: var(--ds-cal-quiet); color: var(--ds-cal-text); cursor: pointer;
 }
 .ds-cal__num { font: 700 var(--ds-text-label)/14px var(--ds-font-sans); color: var(--ds-cal-text); }
 .ds-cal__net { max-width: 100%; font: 700 var(--ds-text-micro)/12px var(--ds-font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
 .ds-cal__net--positive { color: var(--ds-cal-positive); }
 .ds-cal__net--negative { color: var(--ds-cal-negative); }
-.ds-cal__day[data-heat="1"] { background: color-mix(in srgb, var(--ds-heat-color) 16%, transparent); }
-.ds-cal__day[data-heat="2"] { background: color-mix(in srgb, var(--ds-heat-color) 28%, transparent); }
-.ds-cal__day[data-heat="3"] { background: color-mix(in srgb, var(--ds-heat-color) 42%, transparent); }
-.ds-cal__day[data-heat="4"] { background: color-mix(in srgb, var(--ds-heat-color) 58%, transparent); }
-/* Strong heat: the +/- colors fade into the tint, so the net takes the text color. */
-.ds-cal__day[data-heat="3"] .ds-cal__net, .ds-cal__day[data-heat="4"] .ds-cal__net { color: var(--ds-cal-text); }
+.ds-cal__day[data-tone="negative"] { --ds-cal-tone: var(--ds-cal-tone-negative); }
+.ds-cal__day[data-heat] { --ds-cal-deep-tone: color-mix(in srgb, var(--ds-cal-tone) 85%, var(--ds-cal-deep)); }
+.ds-cal__day[data-heat="1"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 55%, transparent); }
+.ds-cal__day[data-heat="2"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 70%, transparent); }
+.ds-cal__day[data-heat="3"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 85%, transparent); }
+.ds-cal__day[data-heat="4"] { background: var(--ds-cal-deep-tone); }
+/* On a tint the number and the amount both take the contrast-picked text color. */
+.ds-cal__day[data-heat] .ds-cal__num, .ds-cal__day[data-heat] .ds-cal__net { color: var(--ds-cal-ink); }
 .ds-cal__day.is-today { box-shadow: inset 0 0 0 1.5px var(--ds-cal-text); }
-.ds-cal__day:active, .ds-cal__day.is-pressed { opacity: .82; }
+.ds-cal__day:active, .ds-cal__day.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-cal__day:focus-visible, .ds-cal__day.is-focused { outline: 2px solid var(--ds-cal-text); outline-offset: -2px; }
 /* House default: the same grid on a card instead of the feature card. */
 .ds-cal--card {
-  --ds-heat-color: var(--ds-negative);
   --ds-cal-text: var(--ds-text); --ds-cal-muted: var(--ds-muted);
   --ds-cal-positive: var(--ds-positive); --ds-cal-negative: var(--ds-negative);
-  background: var(--ds-surface-soft); -webkit-backdrop-filter: none; backdrop-filter: none;
+  --ds-cal-deep: var(--ds-text); --ds-cal-ink: var(--ds-on-accent);
+  --ds-cal-quiet: color-mix(in srgb, var(--ds-text) var(--ds-fill-quiet), transparent);
+  border-radius: var(--ds-radius-lg); background: var(--ds-surface-soft); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 
 /* ---------- App launcher row (open with another app) ---------- */
@@ -505,7 +525,7 @@
 .ds-launch__text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-launch--named { gap: var(--ds-space-xs); }
 .ds-launch--more { flex: 0 0 auto; padding: 0 var(--ds-space-md); }
-.ds-launch:active, .ds-launch.is-pressed { opacity: .82; }
+.ds-launch:active, .ds-launch.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-launch:focus-visible, .ds-launch.is-focused { box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); outline: none; }
 /* Diagnostic list (check sheet): one block per item with label: value lines and an optional switch line. */
 .ds-check-list { display: flex; flex-direction: column; }
@@ -526,7 +546,7 @@
 }
 .ds-copy::before { content: ""; position: absolute; inset: -8px; } /* 46 to tap */
 .ds-copy .ds-icon { width: 16px; height: 16px; }
-.ds-copy:active, .ds-copy.is-pressed { opacity: .82; }
+.ds-copy:active, .ds-copy.is-pressed { opacity: var(--ds-opacity-pressed); }
 .ds-copy:focus-visible, .ds-copy.is-focused { outline: 2px solid var(--ds-copy-ink); outline-offset: 2px; }
 /* While the surface is captured as an image: keep the place, draw nothing. */
 .ds-copy.is-hidden { visibility: hidden; }
@@ -819,6 +839,6 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 
 @media (prefers-reduced-motion: reduce) {
   .ds-spinner { animation-duration: 2.4s; }
-  .ds-menu, .ds-sheet, .ds-page-modal, .ds-toast, .ds-scrim, .ds-progress.is-indeterminate .ds-progress__bar { animation: none; }
+  .ds-menu, .ds-sheet, .ds-page-modal, .ds-toast, .ds-scrim, .ds-feature__view, .ds-progress.is-indeterminate .ds-progress__bar { animation: none; }
   .ds-fab .ds-icon, .ds-switch__track, .ds-switch__track::after, .ds-progress__bar { transition: none; }
 }

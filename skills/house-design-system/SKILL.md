@@ -125,7 +125,8 @@ from the product you are building; take the tokens, components, spacing and rule
 | Type scale | micro 10, caption 11, label 12, body 14, bodyLarge 15, title 17, heading 20, display 26, hero 32 |
 | Space | xxs 2, xs 4, label 6, sm 8, md 12, inset 14, lg 16, xl 20, xxl 24, xxxl 32; page bottom 112 |
 | Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
-| Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58, calendar day 40 |
+| Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58, calendar day 44 |
+| Opacity and motion | pressed 0.82, dimmed (unchosen beside a chosen) 0.6; on a colored surface the text color at 20% marks the chosen, 7% a quiet cell; a view switch 200ms |
 | Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |
 | Slate light | bg `#F8FAFC`, surface `#FFFFFF`, text `#0F172A`, accent `#0F766E` |
 | Slate dark | bg `#0B1120`, surface `#111827`, text `#F8FAFC`, accent `#2DD4BF` |
@@ -143,7 +144,7 @@ from the product you are building; take the tokens, components, spacing and rule
   the gradient, except the month calendar of its calendar mode, on a frosted panel.
 - Don't uppercase anything but short caption labels (11, or 10 in the feature card's mini stats).
 - Don't put a field label right under the control above it (keep the 12 gap), and don't give
-  fixed heights to anything holding text (calendar days, 40, are the one exception: their text
+  fixed heights to anything holding text (calendar days, 44, are the one exception: their text
   shrinks to fit).
 - Don't invent new sizes: if a value is missing, take the nearest token.
 - Don't copy another product's content, icons or motifs into a new one; only the style travels.

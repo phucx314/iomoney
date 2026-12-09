@@ -93,7 +93,6 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 
 House defaults added here; the reference implementation has no such value:
 
-- Pressed opacity 0.82 (the app uses 0.7).
 - Focus outline, error toast and the "Copied" announcement.
 
 Reference: IOMoney src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied).

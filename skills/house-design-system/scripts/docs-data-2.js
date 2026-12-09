@@ -25,27 +25,47 @@ const ROWS = `<div class="ds-card ds-card--list">
   </div>
 </div>`;
 
-// A month calendar demo (December 2026, Monday first): [done, missed] per day; heat by missed.
+// A month calendar demo (December 2026, Monday first): [done, missed] per day.
 const CAL_DATA = { 1: [5, 1], 2: [7, 0], 3: [4, 3], 4: [6, 2], 5: [2, 6], 6: [3, 0], 7: [8, 1], 8: [5, 4], 9: [4, 1] };
-const CAL = ({ card = false, today = 9 } = {}) => {
-  const max = Math.max(...Object.values(CAL_DATA).map(([, m]) => m));
+// Heat by rank (rankHeat): sorted smallest first and cut into 4 equal shares; equal amounts share
+// the level of the group's highest rank; a single day is the strongest.
+const rankHeat = (amounts) => {
+  const sorted = [...amounts].sort((a, b) => a - b);
+  const top = new Map();
+  sorted.forEach((a, i) => top.set(a, i + 1));
+  return amounts.map((a) => Math.min(4, Math.max(1, Math.ceil((top.get(a) / amounts.length) * 4))));
+};
+// flow: "all" (net, green when it gained, red when it lost), "done" or "missed" (only that, in its color).
+const CAL = ({ card = false, today = 9, flow = "all" } = {}) => {
+  const days = {};
+  for (const [d, [done, missed]] of Object.entries(CAL_DATA)) {
+    if (flow === "done" && !done) continue;
+    if (flow === "missed" && !missed) continue;
+    const value = flow === "done" ? done : flow === "missed" ? -missed : done - missed;
+    days[d] = { done, missed, value, tone: value > 0 ? "positive" : value < 0 ? "negative" : "", heat: 0 };
+  }
+  for (const tone of ["positive", "negative"]) {
+    const ranked = Object.values(days).filter((x) => x.tone === tone);
+    rankHeat(ranked.map((x) => Math.abs(x.value))).forEach((h, i) => (ranked[i].heat = h));
+  }
   const cells = [null, ...Array.from({ length: 31 }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const day = (d) => {
     if (!d) return `<span class="ds-cal__blank"></span>`;
-    const v = CAL_DATA[d];
-    const net = v ? v[0] - v[1] : 0;
-    const heat = v && v[1] ? Math.min(4, Math.ceil((v[1] / max) * 4)) : 0;
-    const tone = net > 0 ? " ds-cal__net--positive" : net < 0 ? " ds-cal__net--negative" : "";
-    const text = v && net ? (net > 0 ? `+${net}` : `−${-net}`) : "&nbsp;";
-    const label = v ? `${d} Dec: done ${v[0]}, missed ${v[1]}` : `${d} Dec`;
-    return `<button class="ds-cal__day${d === today ? " is-today" : ""}"${heat ? ` data-heat="${heat}"` : ""} aria-label="${label}"><span class="ds-cal__num">${d}</span><span class="ds-cal__net${tone}">${text}</span></button>`;
+    const v = days[d];
+    const tone = v && v.tone ? ` ds-cal__net--${v.tone}` : "";
+    const text = v ? (v.value > 0 ? `+${v.value}` : v.value < 0 ? `−${-v.value}` : "0") : "&nbsp;";
+    const label = v ? (flow === "done" ? `${d} Dec: done ${v.done}` : flow === "missed" ? `${d} Dec: missed ${v.missed}` : `${d} Dec: done ${v.done}, missed ${v.missed}`) : `${d} Dec`;
+    const heat = v && v.tone ? ` data-tone="${v.tone}" data-heat="${v.heat}"` : "";
+    return `<button class="ds-cal__day${d === today ? " is-today" : ""}"${heat} aria-label="${label}"><span class="ds-cal__num">${d}</span><span class="ds-cal__net${tone}">${text}</span></button>`;
   };
   const weeks = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(`<div class="ds-cal__week">${cells.slice(i, i + 7).map(day).join("")}</div>`);
   const head = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => `<span class="ds-cal__weekday">${w}</span>`).join("");
   return `<div class="ds-cal${card ? " ds-cal--card" : ""}"><div class="ds-cal__week" aria-hidden="true">${head}</div>${weeks.join("")}</div>`;
 };
+// The feature card's three filter chips (Net / Done / Missed) for the calendar month; one is chosen.
+const MINIS = (flow = "all", pressed = "") => `<div class="ds-feature__minis">${[["all", "Net", "+26", "positive"], ["done", "Done", "+44", "positive"], ["missed", "Missed", "−18", "negative"]].map(([f, label, value, tone]) => `<button class="ds-feature__mini${f === pressed ? " is-pressed" : ""}" aria-pressed="${f === flow}" aria-description="Long press to open this month in the list"><span class="ds-feature__mini-label">${label}</span><span class="ds-figure ds-feature__mini-value ds-feature__value--${tone}">${value}</span></button>`).join("")}</div>`;
 // The feature card's view switch (Totals | Calendar).
 const SWITCH = (mode) => `<div class="ds-feature__switch">${[["numbers", "Totals", "Show totals"], ["calendar", "Calendar", "Show month calendar"]].map(([m, text, name]) => `<button class="ds-feature__segment" aria-pressed="${m === mode}" aria-label="${name}">${text}</button>`).join("")}</div>`;
 
@@ -82,52 +102,57 @@ module.exports = [
     id: "feature-card",
     name: "Feature card",
     group: "Display",
-    source: "src/features/**/DashboardScreen.tsx (hero, heroTop, modeSwitch, monthChip, miniFlows / miniChip), src/features/**/HeroCalendar.tsx (useMonthCalendar), src/domain/monthCalendar.ts (DashboardHeroMode, shiftMonth)",
-    summary: "The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three mini stats over a month calendar.",
+    source: "src/features/**/DashboardScreen.tsx (hero, heroTop, periodChip, modeSwitch, monthChip, calendarBlock, miniFlows / miniChip, switchHeroMode), src/features/**/HeroCalendar.tsx (useMonthCalendar), src/domain/monthCalendar.ts (DashboardHeroMode, CalendarFlow, shiftMonth), src/shared/format.ts (periodChipLabel), src/shared/ui/common.ts (PRESSED_OPACITY, DIMMED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS)",
+    summary: "The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three filter chips over a month calendar.",
     use: ["Top of a main screen, once: the number the user opens the app for.", "Calendar mode: when the days of a month matter as much as the total."],
     avoid: ["More than one per screen.", "Content that is not a summary."],
     anatomy: [
       "Surface: radius `xl` 24, `shadow.raised`, min height 210, padding 20, gap 12, gradient `heroStart` → `heroEnd` (top-left to bottom-right)",
       "Decoration (optional) along the right or bottom edge at the hero decor opacity",
-      "Top row: gap 8, wraps. Numbers mode: filter chip (+ reset chip when filtered). Calendar mode: month navigator. Then the view switch, pushed to the end; when the chip is long the row wraps and the switch sits on its own line, nothing is cut",
-      "Filter chip (numbers mode): min 32, frosted `heroFrosted`, icon 15 + 13 bold `onHero` + chevron 14. Reset chip: 32 round, frosted, icon 15",
-      "Month navigator (calendar mode): one frosted chip, min 32, round: ‹ arrow (32 × 32, chevron 16 `onHero`), month label 13 bold `onHero` centered (min width 64), › arrow. Tapping the label returns to this month (inactive when already there)",
-      "View switch: labeled two-segment switch \"Totals | Calendar\" on a frosted track, radius `round`, padding 2. Segments: min 28 high, padding 0 × 10, 12 bold; the other segment `onHeroMuted`, the selected one `onHero` text on `onHero` at 20%",
+      "Top row: one line, gap `space.label` 6. Numbers mode: filter chip (+ reset chip when filtered). Calendar mode: month navigator. Then the view switch, pushed to the end. The switch and the reset chip keep their size; the chip gives way (short label, then an ellipsis)",
+      "Filter chip (numbers mode): min 32, padding 0 × `space.sm` 8, gap `space.xs` 4, frosted `heroFrosted`, icon 15 + 13 bold `onHero` + chevron 14. Its label is short: a month (\"Dec 2026\"), whole months (\"Nov – Dec\"), or dates without the current year (\"01/11 – 09/12\"); the filter sheet keeps the full dates. Reset chip: 32 round, frosted, icon 15",
+      "Month navigator (calendar mode): one frosted chip, min 32, round: ‹ arrow (32 × 32, chevron 16 `onHero`), short month label (\"Dec 2026\") 13 bold `onHero` centered (min width 64), › arrow. Tapping the label returns to this month (inactive when already there)",
+      "View switch: labeled two-segment switch \"Totals | Calendar\" on a frosted track, radius `round`, padding 2. Segments: min 28 high, padding 0 × `space.sm` 8, 12 bold; the other segment `onHeroMuted`, the selected one `onHero` text on `onHero` at `fill.selected` 20%",
       "Numbers mode: label 13 semiBold `onHeroMuted`; headline figure 32, max 84% width, one line; two sub-figure chips (gap 8, max 88%): radius `lg`, frosted, padding 12, UPPERCASE caption + figure 15",
-      "Calendar mode: three mini stats (gap 8) for the shown month: radius `md`, frosted, padding `space.label` 6 × `space.sm` 8, gap 1; caption `micro` 10 bold UPPERCASE `onHeroMuted`; figure `body` 14 in the sign color, one line. Then a Month calendar on its frosted panel",
-      "Footnote 12 medium `onHeroMuted`, both modes: the count for what is shown (\"18 items in this period\" / \"18 items in this month\")"
+      "Calendar mode block: 12 (`space.md`) from the card's edge instead of 20, for wider days; gap 12. Three filter chips (gap 8) with the shown month's totals: radius `md` (24 − 12, nested in the card's `xl`), frosted, padding `space.label` 6 × `space.sm` 8, gap 1; caption `micro` 10 bold UPPERCASE `onHeroMuted`; figure `body` 14 in the sign color, one line. Then a Month calendar on its frosted panel",
+      "Filter chips: one is always chosen (Net by default): `onHero` at `fill.selected` 20% over the frost; the others at `opacity.dimmed` 0.6. Tap a chip to show only that on the calendar, tap the chosen one again to go back to Net; long press opens the list on that month and filter",
+      "Footnote 12 medium `onHeroMuted`, both modes: the count for what is shown (\"18 items in this period\" / \"18 items in this month\")",
+      "Switching views: the new content fades in and the card's height follows, `motion.switchMs` 200, ease-in-out. Not on the first render, not with reduced motion"
     ],
     variants: [
       ["numbers mode", "Filter chip, headline figure and two sub-figures (the default)."],
-      ["calendar mode", "Month navigator, three mini stats and a Month calendar for a month of its own. The filter is hidden, not changed."],
+      ["calendar mode", "Month navigator, three filter chips and a Month calendar for a month and a filter of its own. The screen's filter is hidden, not changed."],
       ["plain figure", "`onHero`."],
       ["directional figure", "`onHeroPositive` / `onHeroNegative` with a sign."]
     ],
-    sizes: [["numbers", "min height 210"], ["calendar", "about 410 at 360 wide (top row, mini stats, a 5-week month, footnote); about 450 when the top row wraps, as it does at 360 with a long month name such as \"December 2026\""]],
-    states: { default: "As described.", pressed: "Chips, mini stats, arrows and segments: opacity 0.82; tapping the figure may open details.", focus: "Web: ring in `onHero` at 40% (house default).", disabled: "Month label when the shown month is this month (nothing to return to).", loading: "Figure replaced by a Spinner in `onHero` (house default); in calendar mode the grid shows with empty nets, and the previous month's figures are not shown while the next one loads.", error: "Not applicable.", selected: "View switch: the selected segment has the 20% `onHero` fill and `onHero` text." },
+    sizes: [["numbers", "min height 210"], ["calendar", "about 430 at 360 wide (top row, filter chips, a 5-week month of 44 days, footnote); about 480 for a 6-week month"]],
+    states: { default: "As described.", pressed: "Chips, arrows and segments: `opacity.pressed` 0.82. A dimmed filter chip multiplies both (0.6 × 0.82): it gets dimmer, never lights up. Tapping the figure may open details.", focus: "Web: ring in `onHero` at 40% (house default).", disabled: "Month label when the shown month is this month (nothing to return to).", loading: "Figure replaced by a Spinner in `onHero` (house default); in calendar mode the grid shows with empty amounts, and the previous month's figures are not shown while the next one loads.", error: "Not applicable.", selected: "View switch and filter chips: `onHero` at `fill.selected` 20%; the view switch also turns the text `onHero`, the other filter chips are dimmed." },
     props: [
       ["mode", "'numbers' | 'calendar'", "'numbers'", "Remembered as a setting"],
       ["onModeChange", "(mode) => void", "—", "Without it there is no view switch"],
       ["label", "string", "—", ""],
       ["value", "string", "—", "Formatted figure"],
       ["tone", "'plain' | 'positive' | 'negative'", "'plain'", ""],
-      ["filter", "{ icon, label, onPress, onReset? }", "—", "Numbers mode"],
+      ["filter", "{ icon, label, onPress, onReset? }", "—", "Numbers mode; label in its short form"],
       ["stats", "{ icon, label, value, tone? }[2]", "—", "Numbers mode"],
       ["month", "string ('yyyy-mm')", "this month", "Calendar mode; back to this month on each start"],
       ["onMonthChange", "(month) => void", "—", "Arrows and the label"],
-      ["miniStats", "{ label, value, tone?, onPress }[3]", "—", "Calendar mode: the shown month's totals"],
+      ["miniStats", "{ key, label, value, tone? }[3]", "—", "Calendar mode: the shown month's totals"],
+      ["calendarFilter", "string", "the first chip's key", "Calendar mode: the chosen chip (its own, like the month)"],
+      ["onCalendarFilterChange", "(key) => void", "—", "Tap: that key, or the first again when tapping the chosen one"],
+      ["onOpenMonth", "(key, month) => void", "—", "Long press on a chip"],
       ["calendar", "MonthCalendar props", "—", "Calendar mode"],
       ["footnote", "string", "—", ""],
       ["decor", "ReactNode", "—", ""]
     ],
-    tokens: ["heroStart", "heroEnd", "onHero", "onHeroMuted", "heroFrosted", "onHeroPositive", "onHeroNegative", "radius.xl", "radius.lg", "radius.md", "radius.round", "space.label", "text.micro", "shadow.raised", "text.hero"],
-    a11y: ["Read as one summary: label, figure, then the stats; decoration hidden from assistive tech.", "View switch: two buttons named \"Show totals\" / \"Show month calendar\", the current one marked selected.", "Month navigator: \"Previous month\", \"This month\" (the label), \"Next month\"."],
-    dos: ["Shrink the figure to fit one line, then switch to a compact form.", "Remember the mode. Switching it changes only what the card shows: the filter is hidden in calendar mode, never reset.", "Give the calendar its own month, starting on this month each time the app starts; its mini stats and footnote count that month.", "Let the top row wrap rather than cut the filter chip."],
-    donts: ["Put body text or lists on the gradient. The only exception is the Month calendar in calendar mode, on its frosted panel.", "Use three stat chips in numbers mode: three is for calendar mode only, where they are smaller.", "Show the filter chip and the month navigator together: one period control at a time.", "Use an unlabeled icon to switch modes: the switch says both modes in words."],
+    tokens: ["heroStart", "heroEnd", "onHero", "onHeroMuted", "heroFrosted", "onHeroPositive", "onHeroNegative", "radius.xl", "radius.lg", "radius.md", "radius.round", "space.label", "space.sm", "space.xs", "space.md", "text.micro", "shadow.raised", "text.hero", "opacity.pressed", "opacity.dimmed", "fill.selected", "motion.switchMs"],
+    a11y: ["Read as one summary: label, figure, then the stats; decoration hidden from assistive tech.", "View switch: two buttons named \"Show totals\" / \"Show month calendar\", the current one marked selected.", "Month navigator: \"Previous month\", \"This month\" (the label), \"Next month\".", "Filter chips: buttons marked selected, with the hint \"Long press to open this month in the list\".", "No fade or height animation with reduced motion."],
+    dos: ["Shrink the figure to fit one line, then switch to a compact form.", "Remember the mode. Switching it changes only what the card shows: the filter is hidden in calendar mode, never reset.", "Give the calendar its own month and filter, starting on this month each time the app starts; its chips and footnote count that month.", "Keep the top row on one line with short labels; let the chip give way, never the switch.", "Nest radii: an inner block's radius is the outer radius minus its inset (24 − 12 = 12; 12 − 4 ≈ 6)."],
+    donts: ["Put body text or lists on the gradient. The only exception is the Month calendar in calendar mode, on its frosted panel.", "Use three stat chips in numbers mode: three is for calendar mode only, where they are smaller.", "Show the filter chip and the month navigator together: one period control at a time.", "Use an unlabeled icon to switch modes: the switch says both modes in words.", "Light up a dimmed chip when pressed: press dims further.", "Animate the first render or anything beyond the fade and the height."],
     html: `<div class="ds-stack">
 <section class="ds-feature">
   <svg class="ds-feature__decor" viewBox="0 0 328 230" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="318" cy="236" r="40"/><circle cx="318" cy="236" r="72"/><circle cx="318" cy="236" r="104"/><circle cx="318" cy="236" r="136"/></g><circle cx="236" cy="96" r="8" fill="currentColor" opacity=".5"/></svg>
-  <div class="ds-feature__top"><button class="ds-feature__chip">${I("calendar")}This week${I("chevron-down", 14)}</button>${SWITCH("numbers")}</div>
+  <div class="ds-feature__top"><button class="ds-feature__chip">${I("calendar")}<span>This week</span>${I("chevron-down", 14)}</button>${SWITCH("numbers")}</div>
   <div class="ds-feature__label">Tasks done</div>
   <div class="ds-figure ds-feature__value">12 / 18</div>
   <div class="ds-feature__stats">
@@ -137,59 +162,62 @@ module.exports = [
   <div class="ds-feature__foot">18 tasks in this period</div>
 </section>
 <section class="ds-feature">
-  <div class="ds-feature__top"><div class="ds-feature__month"><button class="ds-feature__month-arrow" aria-label="Previous month">${I("chevron-left", 16)}</button><button class="ds-feature__month-label" aria-label="This month" disabled>December 2026</button><button class="ds-feature__month-arrow" aria-label="Next month">${I("chevron-right", 16)}</button></div>${SWITCH("calendar")}</div>
-  <div class="ds-feature__minis">
-    <button class="ds-feature__mini"><span class="ds-feature__mini-label">Net</span><span class="ds-figure ds-feature__mini-value ds-feature__value--positive">+26</span></button>
-    <button class="ds-feature__mini"><span class="ds-feature__mini-label">Done</span><span class="ds-figure ds-feature__mini-value ds-feature__value--positive">+44</span></button>
-    <button class="ds-feature__mini"><span class="ds-feature__mini-label">Missed</span><span class="ds-figure ds-feature__mini-value ds-feature__value--negative">−18</span></button>
+  <div class="ds-feature__top"><div class="ds-feature__month"><button class="ds-feature__month-arrow" aria-label="Previous month">${I("chevron-left", 16)}</button><button class="ds-feature__month-label" aria-label="This month" disabled>Dec 2026</button><button class="ds-feature__month-arrow" aria-label="Next month">${I("chevron-right", 16)}</button></div>${SWITCH("calendar")}</div>
+  <div class="ds-feature__calendar">
+    ${MINIS("all")}
+    ${CAL()}
   </div>
-  ${CAL()}
   <div class="ds-feature__foot">62 tasks in this month</div>
 </section>
 <section class="ds-feature" style="min-height:0">
-  <div class="ds-feature__top"><button class="ds-feature__chip">${I("calendar")}01/11/2026 – 09/12/2026${I("chevron-down", 14)}</button><button class="ds-feature__reset" aria-label="Reset period">${I("filter-reset")}</button>${SWITCH("numbers")}</div>
-  <div class="ds-feature__foot">A long filter: the top row wraps and the switch takes its own line.</div>
+  <div class="ds-feature__top"><button class="ds-feature__chip">${I("calendar")}<span>01/11 – 09/12</span>${I("chevron-down", 14)}</button><button class="ds-feature__reset" aria-label="Reset period">${I("filter-reset")}</button>${SWITCH("numbers")}</div>
+  <div class="ds-feature__foot">A range: short dates, one line; the chip gives way, never the switch.</div>
 </section>
 </div>`,
+    statesDemo: [["Filter chips: Missed chosen, Done pressed", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__calendar" style="margin-top:0">${MINIS("missed", "done")}</div></section>`]],
     rn: `<FeatureCard mode={mode} onModeChange={setMode} filter={{ icon: "calendar", label: "This week", onPress: pickPeriod }}
   label="Tasks done" value="12 / 18" stats={stats}
   month={calendarMonth} onMonthChange={setCalendarMonth}
-  miniStats={[{ label: "Net", value: "+26", tone: "positive", onPress: () => openMonth("all") }, { label: "Done", value: "+44", tone: "positive", onPress: () => openMonth("done") }, { label: "Missed", value: "−18", tone: "negative", onPress: () => openMonth("missed") }]}
+  miniStats={[{ key: "all", label: "Net", value: "+26", tone: "positive" }, { key: "done", label: "Done", value: "+44", tone: "positive" }, { key: "missed", label: "Missed", value: "−18", tone: "negative" }]}
+  calendarFilter={calendarFilter} onCalendarFilterChange={setCalendarFilter} onOpenMonth={openMonth}
   calendar={{ days, onOpenDay }} footnote={mode === "calendar" ? "62 tasks in this month" : "18 tasks in this period"} />`,
-    invented: ["Focus and loading looks.", "44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows.", "Pressed opacity 0.82 on the month arrows (the app uses 0.6)."]
+    invented: ["Focus and loading looks.", "44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows (32 + 4 on each side, 40)."]
   },
   {
     id: "month-calendar",
     name: "Month calendar",
     group: "Display",
-    source: "src/features/**/HeroCalendar.tsx (HeroCalendar, useMonthCalendar), src/domain/monthCalendar.ts (monthGrid, heatLevel, monthCalendar, shiftMonth)",
-    summary: "A month as a Monday-first grid: each day shows its number and a compact signed net, tinted in four heat levels by how much of the watched measure it holds.",
-    use: ["A month at a glance, where the heavy days should stand out (the biggest day is always the darkest).", "Jumping to one day: tapping a day opens that day's items."],
-    avoid: ["Picking a date for a field: use Date field.", "Several months, or a scrolling calendar.", "A measure where more is better: the heat color is the warning tone."],
+    source: "src/features/**/HeroCalendar.tsx (HeroCalendar, HEAT_MIX, TONE_DEPTH, useMonthCalendar), src/domain/monthCalendar.ts (monthGrid, rankHeat, monthCalendar, CalendarFlow), src/theme/color.ts (mixColor, contrastRatio, readableOn), src/shared/ui/common.ts (QUIET_FILL, PRESSED_OPACITY)",
+    summary: "A month as a Monday-first grid: each day shows its number and a compact signed amount, tinted green when it gained and red when it lost, stronger by its rank among the month's days of that sign.",
+    use: ["A month at a glance, where the big days should stand out on both sides.", "Jumping to one day: tapping a day opens that day's items with the calendar's filter."],
+    avoid: ["Picking a date for a field: use Date field.", "Several months, or a scrolling calendar."],
     anatomy: [
-      "Panel: frosted `heroFrosted` inside the Feature card, radius `lg`, padding `space.xs` 4 (bottom `space.label` 6)",
-      "Month: its own, chosen with the Feature card's month navigator (not the screen's filter); this month at each start",
+      "Panel: frosted `heroFrosted` inside the Feature card, radius `md` 12 (the block sits 12 inside the card's radius 24), padding `space.xs` 4, gap `space.xs` 4",
+      "Month: its own, chosen with the Feature card's month navigator (not the screen's filter); this month at each start. Filter: the Feature card's chosen chip (Net shows both)",
       "Weekday row: 7 columns, Monday to Sunday, caption 11 bold `onHeroMuted`, `space.xxs` 2 above and below",
-      "Weeks: 4 to 6 rows of 7 cells, `space.xxs` 2 between cells and between rows; blank cells before the 1st and after the last day",
-      "Day cell: height `size.calendarCell` 40 (about 38 wide at 360), radius `xs`; centered, gap 1: day number `label` 12 bold `onHero`, then the net. Every day is tappable",
-      "Net: `micro` 10 bold, lining figures, signed and compact (\"+3\", \"−1.2k\"): `onHeroPositive` / `onHeroNegative` by sign, `onHeroMuted` at zero. A blank line when there is no net, so every day number sits at the same height. Shrinks to fit (down to 70%), never wraps",
-      "Heat: the heat color (`onHeroNegative`) at 16 / 28 / 42 / 58% for levels 1 to 4. Level = ceil(value ÷ the month's biggest value × 4); 0 = no tint",
-      "Strong heat (levels 3 and 4): the net turns `onHero`, since the sign colors fade into the tint",
+      "Weeks: 4 to 6 rows of 7 cells, `space.xs` 4 between cells and between rows (the same as the padding, so the grid reads even); bare blank cells before the 1st and after the last day",
+      "Day cell: height `size.calendarCell` 44 (about 39 wide at 360), radius `xs` 6 (about 12 − 4: radii nest); a quiet fill (`onHero` at `fill.quiet` 7%) even without data, so the grid reads as days. Centered, gap 2: day number `label` 12 bold `onHero`, then the amount. Every day is tappable",
+      "Amount: `micro` 10 bold, lining figures, signed and compact (\"+3\", \"−1.2k\"): `onHeroPositive` / `onHeroNegative` by sign, `onHeroMuted` at zero (\"0\"). A blank line when there is nothing, so every day number sits at the same height. Shrinks to fit (down to 80%), never wraps",
+      "Tone: Net mode by the sign of the day's net (gained green, lost red); a single-measure filter shows only its days, in its color",
+      "Heat: each tone ranked on its own (rankHeat): its days sorted by amount, smallest first, cut into four equal shares (level = ceil(rank ÷ n × 4)); equal amounts share the level of the group's highest rank; a lone day is the strongest. So one huge day does not leave every other day pale",
+      "Tint: the tone color deepened 15% toward `heroStart`, laid over the panel at 55 / 70 / 85 / 100% for levels 1 to 4 (never fainter than 55%: a faint red over a teal or green surface reads grey-brown)",
+      "Text on a tint: the number and the amount both take `onHero` or `heroStart`, whichever has the higher contrast on that tint (readableOn; 3.4:1 or more in every reference palette)",
       "Today: 1.5 `onHero` outline inside the cell"
     ],
-    variants: [["on the feature card", "Frosted panel and on-hero roles (the reference app)."], ["on a card", "`ds-cal--card`: `surfaceSoft` panel, `text` / `muted`, sign colors `positive` / `negative`, heat in `negative`."]],
-    sizes: [["cell", "40 high, a seventh of the width"], ["panel", "about 200 / 240 / 280 high for 4 / 5 / 6 weeks"]],
-    states: { default: "As described.", pressed: "Day: opacity 0.82.", focus: "Web: 2px outline in the text color, inside the cell.", disabled: "Not applicable: every day can be opened.", loading: "Draw the grid at once with blank nets; fill them when the totals arrive. Never show the previous month's figures on the new month's days.", error: "Blank nets (the grid still works as a date jump).", selected: "No selected day: today has the outline, and tapping a day opens it." },
-    props: [["month", "string ('yyyy-mm')", "this month", "Its own month"], ["days", "Record<date, { net, value }>", "—", "value drives the heat"], ["today", "string", "the device's date", ""], ["onOpenDay", "(date) => void", "—", ""], ["formatNet", "(n) => string", "compact signed", ""]],
-    tokens: ["heroFrosted", "onHero", "onHeroMuted", "onHeroPositive", "onHeroNegative", "radius.lg", "radius.xs", "space.xxs", "space.xs", "space.label", "text.label", "text.micro", "text.caption", "size.calendarCell"],
-    a11y: ["Each day is a button named with its full date and its figures (\"9 Dec: done 4, missed 1\"), not the short net.", "The heat is never the only signal: the net shows the figure as text."],
-    dos: ["Keep the net line even when it is empty, so the day numbers line up.", "Start the week on Monday unless the audience's week starts on Sunday.", "Read the month only while it is shown."],
-    donts: ["Use more than four heat levels or a second heat color.", "Keep the sign colors on strong heat: they vanish into the tint.", "Wrap or cut the net: shrink it, then use a shorter form.", "Tie the calendar to the screen's filter: it has its own month."],
+    variants: [["on the feature card", "Frosted panel and on-hero roles (the reference app)."], ["on a card", "`ds-cal--card`: `surfaceSoft` panel, radius `lg`, `text` / `muted`, tones `positive` / `negative` deepened toward `text`, quiet fill `text` at 7%; tinted text picked by contrast (the demo uses `onAccent`)."]],
+    sizes: [["cell", "44 high, a seventh of the width"], ["panel", "about 236 / 284 / 332 high for 4 / 5 / 6 weeks"]],
+    states: { default: "As described.", pressed: "Day: `opacity.pressed` 0.82.", focus: "Web: 2px outline in the text color, inside the cell.", disabled: "Not applicable: every day can be opened.", loading: "Draw the grid at once with blank amounts; fill them when the totals arrive. Never show the previous month's figures on the new month's days. Changing the filter reads nothing again.", error: "Blank amounts (the grid still works as a date jump).", selected: "No selected day: today has the outline, and tapping a day opens it." },
+    props: [["month", "string ('yyyy-mm')", "this month", "Its own month"], ["days", "Record<date, { value, tone, heat }>", "—", "Built for the filter: value signed, tone by sign, heat by rank"], ["filter", "string", "'all'", "What the days show"], ["today", "string", "the device's date", ""], ["onOpenDay", "(date, filter) => void", "—", "Opens that day with the same filter"], ["formatAmount", "(n) => string", "compact signed", ""]],
+    tokens: ["heroFrosted", "heroStart", "onHero", "onHeroMuted", "onHeroPositive", "onHeroNegative", "radius.md", "radius.xs", "space.xxs", "space.xs", "text.label", "text.micro", "text.caption", "size.calendarCell", "fill.quiet", "opacity.pressed"],
+    a11y: ["Each day is a button named with its full date and its figures for the filter (\"9 Dec: done 4, missed 1\"; \"9 Dec: missed 1\"), not the short amount.", "Color is never the only signal: the amount shows the sign and figure as text.", "Text on a tint is picked by contrast, at least 3:1."],
+    dos: ["Keep the amount line even when it is empty, so the day numbers line up.", "Start the week on Monday unless the audience's week starts on Sunday.", "Read the month only while it is shown.", "Rank each tone on its own."],
+    donts: ["Use more than four heat levels, or tints fainter than 55%.", "Scale the heat by the month's biggest day: one outlier leaves the rest pale.", "Pick the text color on a tint by eye: compare contrast.", "Wrap or cut the amount: shrink it, then use a shorter form.", "Tie the calendar to the screen's filter: it has its own month and filter."],
     html: `<section class="ds-feature" style="min-height:0">${CAL()}</section>
+<section class="ds-feature" style="min-height:0">${CAL({ flow: "missed" })}</section>
 <div class="ds-card">${CAL({ card: true })}</div>`,
-    statesDemo: [["Heat 1–4, today, pressed", `<div class="ds-cal ds-cal--card" style="width:100%"><div class="ds-cal__week">${[1, 2, 3, 4].map((h) => `<button class="ds-cal__day" data-heat="${h}"><span class="ds-cal__num">${h + 7}</span><span class="ds-cal__net ds-cal__net--negative">−${h * 3}</span></button>`).join("")}<button class="ds-cal__day is-today"><span class="ds-cal__num">12</span><span class="ds-cal__net ds-cal__net--positive">+2</span></button><button class="ds-cal__day is-pressed"><span class="ds-cal__num">13</span><span class="ds-cal__net">&nbsp;</span></button><button class="ds-cal__day is-focused"><span class="ds-cal__num">14</span><span class="ds-cal__net">&nbsp;</span></button></div></div>`]],
-    rn: `<MonthCalendar month={calendarMonth} days={days} onOpenDay={openDay} />`,
-    invented: ["The card variant.", "Pressed opacity 0.82 (the app uses 0.6).", "The `size.calendarCell` token (the app hard-codes 40) and `space.label` for the bottom padding (the app writes `space.xs + 2`).", "Focus outline, loading and error behaviour."]
+    statesDemo: [["Heat 1–4 by tone, quiet, today, pressed", `<div class="ds-cal ds-cal--card" style="width:100%"><div class="ds-cal__week">${[1, 2, 3, 4].map((h) => `<button class="ds-cal__day" data-tone="positive" data-heat="${h}"><span class="ds-cal__num">${h}</span><span class="ds-cal__net">+${h * 2}</span></button>`).join("")}<button class="ds-cal__day"><span class="ds-cal__num">5</span><span class="ds-cal__net">&nbsp;</span></button><button class="ds-cal__day is-today"><span class="ds-cal__num">6</span><span class="ds-cal__net">&nbsp;</span></button><button class="ds-cal__day is-pressed"><span class="ds-cal__num">7</span><span class="ds-cal__net">&nbsp;</span></button></div><div class="ds-cal__week">${[1, 2, 3, 4].map((h) => `<button class="ds-cal__day" data-tone="negative" data-heat="${h}"><span class="ds-cal__num">${h + 7}</span><span class="ds-cal__net">−${h * 2}</span></button>`).join("")}<button class="ds-cal__day is-focused"><span class="ds-cal__num">12</span><span class="ds-cal__net">&nbsp;</span></button><span class="ds-cal__blank"></span><span class="ds-cal__blank"></span></div></div>`]],
+    rn: `<MonthCalendar month={calendarMonth} days={days} filter={calendarFilter} onOpenDay={openDay} />`,
+    invented: ["The card variant.", "Focus outline, loading and error behaviour."]
   },
   {
     id: "tile",

@@ -78,6 +78,8 @@ center; on the web this is the default.
 | sheet | 28 | 18 | Bottom-sheet top corners |
 | round | 999 | 999 | Buttons, chips, pills, search, segment track, tab bar, icon buttons |
 
+Nested corners: an inner block takes the outer radius minus its inset, rounded to the scale. The feature card (xl 24) holds its calendar block 12 in, so the block takes md 12; the calendar days sit 4 inside that panel and take xs 6 (about 12 − 4).
+
 Buttons are always fully rounded (pill). Text inputs are not: they use `lg`. (In the reference
 app the slate theme also tightens corners to card 14 / lg 12 / xl 18 / sheet 24; the house
 default keeps the base scale.)
@@ -94,11 +96,30 @@ default keeps the base scale.)
 | appHeader | 64 | Main-tab header (avatar, greeting, actions) |
 | secondaryHeader | 60 | Sub-page header with back button; page-modal header is 64 |
 | sheetHeader | 58 | Bottom sheet / dropdown header |
+| calendarCell | 44 | Month calendar day (about 39 wide at 360); holds a number and a short amount |
 
 Other fixed sizes: compact button 38, pill button 32, chip 36, suggestion chip 34, segment 38,
 status pill 24, checkbox 24, selection mark 22, avatar 46, item icon tile 40 (42 in rows and
 forms), tile icon 34, signal icon 38, dialog icon 48, sheet handle 44 x 5, progress bar 8,
 badge 18, empty-state art 120.
+
+## Opacity, fills and motion
+
+Named constants in the reference app's `src/shared/ui/common.ts`; CSS `--ds-opacity-*`,
+`--ds-fill-*` (percentages, for `color-mix()`) and `--ds-motion-switch`.
+
+| Token | Value | What |
+|---|---|---|
+| opacity.pressed | 0.82 | Any pressed control: buttons, rows, chips, segments, calendar days |
+| opacity.dimmed | 0.6 | The unchosen options beside a chosen one (the feature card's filter chips). Pressed, it multiplies: 0.6 x 0.82, dimmer, never lit |
+| fill.selected | 0.2 | The text color (`onHero`) over a chosen segment or chip on a colored surface: the feature card's view switch and filter chips |
+| fill.quiet | 0.07 | The text color over a cell without data, so a grid still reads as cells (Month calendar days) |
+| motion.switchMs | 200 | A view switch inside a card: the new content fades in and the height follows, ease-in-out. Skipped on the first render and with reduced motion |
+
+Disabled stays 0.45 (buttons). On a colored tint, pick the text color by contrast, not by eye:
+of the light and the dark text, the one with the higher WCAG contrast ratio on that color
+(`readableOn` / `contrastRatio` in `src/theme/color.ts`); aim for 3:1 at least on
+short bold figures, 4.5:1 for body text.
 
 ## Borders and elevation
 

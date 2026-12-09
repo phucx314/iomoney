@@ -80,8 +80,17 @@ for (const [k, v] of Object.entries(baseSpace)) {
   if (k === "xs") space.label = baseSpace.xs + 2;
   if (k === "md") space.inset = baseSpace.md + 2;
 }
-// House sizes the reference app writes as literals: calendarCell = a Month calendar day (HeroCalendar).
-const sizing = { ...baseSizing, calendarCell: 40 };
+const sizing = { ...baseSizing };
+// House opacities, fills and durations: named constants in src/shared/ui/common.ts.
+const commonSrc = fs.readFileSync(path.join(repo, "src/shared/ui/common.ts"), "utf8");
+const constant = (name) => {
+  const m = commonSrc.match(new RegExp("export const " + name + " = ([\\d.]+);"));
+  if (!m) throw new Error("No " + name + " in src/shared/ui/common.ts");
+  return +m[1];
+};
+const opacity = { pressed: constant("PRESSED_OPACITY"), dimmed: constant("DIMMED_OPACITY") };
+const fill = { selected: constant("SELECTED_FILL"), quiet: constant("QUIET_FILL") };
+const motion = { switchMs: constant("SWITCH_DURATION_MS") };
 const shadowSpecs = {};
 for (const m of baseSrc.matchAll(/(card|raised|floating): make\((\d+), (\d+), ([\d.]+), (\d+)\)/g)) {
   shadowSpecs[m[1]] = { y: +m[2], blur: +m[3], opacity: +m[4], androidElevation: +m[5] };
@@ -152,6 +161,18 @@ const json = {
   space,
   radius: baseRadius,
   sizing,
+  opacity: {
+    _note: "Whole-control opacity. pressed: any pressed control. dimmed: the unchosen options beside a chosen one (filter chips); a pressed dimmed option multiplies both.",
+    ...opacity
+  },
+  fill: {
+    _note: "How much of the text color (onHero on the feature card) tints the surface under it. selected: a chosen segment or chip on a colored surface. quiet: a cell without data (Month calendar days). CSS: percentages for color-mix().",
+    ...fill
+  },
+  motion: {
+    _note: "Durations in ms. switchMs: a view switch inside a card (the new content fades in, the height follows, ease-in-out). Not played with reduced motion or on the first render.",
+    ...motion
+  },
   shadow: {
     _note: "Color is colors.shadow at `opacity`; dark scheme multiplies opacity by 1.6 (max 1). CSS: 0 {y}px {blur}px.",
     ...shadowSpecs
@@ -223,6 +244,9 @@ for (const [k, v] of Object.entries(baseTypography.letterSpacing)) css += `  --d
 for (const [k, v] of Object.entries(space)) css += `  --ds-space-${kebab(k)}: ${v}px;\n`;
 for (const [k, v] of Object.entries(baseRadius)) css += `  --ds-radius-${kebab(k)}: ${v}px;\n`;
 for (const [k, v] of Object.entries(sizing)) css += `  --ds-size-${kebab(k)}: ${v}px;\n`;
+for (const [k, v] of Object.entries(opacity)) css += `  --ds-opacity-${k}: ${v};\n`;
+for (const [k, v] of Object.entries(fill)) css += `  --ds-fill-${k}: ${+(v * 100).toFixed(2)}%;\n`;
+css += `  --ds-motion-switch: ${motion.switchMs}ms;\n`;
 css += `  --ds-border-hairline: 1px; /* 1 physical pixel on native; 0.5px matches it on 2x screens */\n`;
 css += `  --ds-focus-ring: 3px;\n`;
 css += `  --ds-icon-stroke: ${def.iconStroke};\n`;

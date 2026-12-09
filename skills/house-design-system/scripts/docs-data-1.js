@@ -212,7 +212,7 @@ Takes shared text: ShareActivity</p>
 </div>`,
     statesDemo: [["Default", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch"><span class="ds-launch__text">Trailmap</span></button></div>`], ["Pressed", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch is-pressed"><span class="ds-launch__text">Trailmap</span></button></div>`], ["Focus", `<div class="ds-launch-row" style="width:100%"><button class="ds-launch is-focused"><span class="ds-launch__text">Trailmap</span></button></div>`]],
     rn: `<AppLauncherRow apps={installedApps} recent={recentIds} onRecentChange={saveRecent} onOpen={(app) => openApp(app)} />`,
-    invented: ["Pressed opacity 0.82 (the app uses 0.6).", "Focus ring and the error toast."]
+    invented: ["Focus ring and the error toast."]
   },
   {
     id: "copy-button",
@@ -243,7 +243,7 @@ Takes shared text: ShareActivity</p>
 </div>`,
     statesDemo: [["Default", `<button class="ds-copy" aria-label="Copy">${I("copy")}</button>`], ["Pressed", `<button class="ds-copy is-pressed" aria-label="Copy">${I("copy")}</button>`], ["Focus", `<button class="ds-copy is-focused" aria-label="Copy">${I("copy")}</button>`], ["Copied", `<button class="ds-copy" aria-label="Copied">${I("check")}</button>`], ["Hidden (capturing)", `<span class="ds-copy-line">ID<button class="ds-copy is-hidden" aria-hidden="true" tabindex="-1">${I("copy")}</button>|</span>`]],
     rn: `<CopyButton onCopy={() => copy(memberId)} copied={copied} hidden={capturing} ink={card.ink} />`,
-    invented: ["Pressed opacity 0.82 (the app uses 0.7).", "Focus outline, error toast and the \"Copied\" announcement."]
+    invented: ["Focus outline, error toast and the \"Copied\" announcement."]
   },
   {
     id: "text-field",
@@ -444,7 +444,7 @@ Takes shared text: ShareActivity</p>
     id: "switch",
     name: "Switch",
     group: "Inputs",
-    source: "src/features/**/SettingsScreen.tsx (platform Switch with theme colors)",
+    source: "src/shared/ui/inputs.tsx (ToggleSwitch: the platform Switch in theme colors; Settings and the open-with-app check sheet)",
     summary: "An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform.",
     use: ["Settings rows (Dark mode, Notifications)."],
     avoid: ["Form options saved with a Save button: use Checkbox."],
