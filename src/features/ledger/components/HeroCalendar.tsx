@@ -73,6 +73,8 @@ export function HeroCalendar({
   // Each tone's tints, and the text that reads best on each (the hero's light text, or its dark end).
   // The heat levels start from the hero's frosted tone (the grid once sat on a frosted panel): the tints keep their colors.
   const base = opaqueColor(colors.heroFrosted, solidBase);
+  // A day without a tint: the same faint shade as before, but solid, so the hero's art never shows through a day.
+  const quiet = opaqueColor(withAlpha(colors.onHero, QUIET_FILL), solidBase);
   const tints = useMemo(() => {
     const levels = (color: string) =>
       HEAT_MIX.map((amount) => {
@@ -113,7 +115,7 @@ export function HeroCalendar({
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
-                  tint ? { backgroundColor: tint.background } : null,
+                  { backgroundColor: tint ? tint.background : quiet },
                   isToday && styles.today,
                   pressed && styles.pressed
                 ]}
@@ -146,10 +148,10 @@ const useStyles = makeStyles((t) => {
     weekday: { flex: 1, textAlign: "center", color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, paddingVertical: space.xxs },
     // About 40 x 44dp on a 360dp phone: the day number, and the net under it.
     cell: { flex: 1, height: t.sizing.calendarCell },
-    // A day of the month: a faint neutral fill even without money, so the grid reads as days (the cells around the month stay bare).
+    // A day of the month: a faint solid fill even without money (set above), so the grid reads as days (the cells around the month stay bare).
     // radius.sm: a day sits space.md in from the hero's edge (radius.xl), so radius.md would nest
     // exactly; one step smaller keeps a 40dp day reading as a square, not a pebble.
-    day: { alignItems: "center", justifyContent: "center", gap: space.xxs, borderRadius: radius.sm, backgroundColor: withAlpha(c.onHero, QUIET_FILL) },
+    day: { alignItems: "center", justifyContent: "center", gap: space.xxs, borderRadius: radius.sm },
     today: { borderWidth: 1.5, borderColor: c.onHero },
     dayNumber: { color: c.onHero, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     net: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, fontVariant: ["lining-nums" as const], includeFontPadding: false },

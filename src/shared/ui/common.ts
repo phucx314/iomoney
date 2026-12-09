@@ -11,9 +11,10 @@ export const SELECTED_FILL = 0.2;
 export const QUIET_FILL = 0.07;
 /**
  * How long a view switch inside a card takes (the Dashboard hero's Totals | Calendar): the new
- * content fades in and the card's height follows. Not played when the phone asks to reduce motion.
+ * card's height eases to the new content's (Easing.out cubic) and the content fades in. Not played
+ * when the phone asks to reduce motion.
  */
-export const SWITCH_DURATION_MS = 200;
+export const SWITCH_DURATION_MS = 250;
 
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {

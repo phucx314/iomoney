@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useMemo, useRef, useState } from "react";
-import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
@@ -246,18 +246,55 @@ export function DashboardScreen({
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
   const calendarMode = heroMode === "calendar";
-  // Totals <-> Calendar: the hero's height follows and the new content fades in, unless the phone
-  // asks to reduce motion. Nothing animates when the Dashboard first opens.
+  /**
+   * Totals <-> Calendar: the card eases from its old height to the new one, and what sits under it
+   * follows; the new content fades in inside it. How: the card's height is pinned at the old height
+   * before the switch, the content (not limited by the card) reports its new height, and the pinned
+   * height runs to it on the UI thread, then lets go (back to "as tall as the content"). Not played
+   * when the phone asks to reduce motion, nor when the Dashboard first opens.
+   */
   const reduceMotion = useReducedMotion();
   const switched = useRef(false);
+  const contentHeight = useRef(0);
+  const resizing = useRef(false);
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** -1: as tall as the content. */
+  const heroHeight = useSharedValue(-1);
+  const heroHeightStyle = useAnimatedStyle(() => (heroHeight.value < 0 ? {} : { height: heroHeight.value }));
+  useEffect(() => () => {
+    if (releaseTimer.current) clearTimeout(releaseTimer.current);
+  }, []);
   const switchHeroMode = (mode: DashboardHeroMode) => {
-    if (!reduceMotion) {
+    if (!reduceMotion && contentHeight.current > 0) {
       switched.current = true;
-      LayoutAnimation.configureNext({ duration: SWITCH_DURATION_MS, update: { type: LayoutAnimation.Types.easeInEaseOut } });
+      resizing.current = true;
+      heroHeight.value = contentHeight.current;
+      // If the new content happens to be just as tall, no layout comes: let go anyway.
+      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+      releaseTimer.current = setTimeout(() => {
+        if (!resizing.current) return;
+        resizing.current = false;
+        heroHeight.value = -1;
+      }, SWITCH_DURATION_MS * 2);
     }
     onHeroModeChange(mode);
   };
-  const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS) : undefined;
+  const onHeroContentLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setHeroSize({ width, height });
+    const from = contentHeight.current;
+    contentHeight.current = height;
+    if (!resizing.current) return;
+    resizing.current = false;
+    if (Math.abs(height - from) < 1) {
+      heroHeight.value = -1;
+      return;
+    }
+    heroHeight.value = withTiming(height, { duration: SWITCH_DURATION_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
+      if (finished) heroHeight.value = -1;
+    });
+  };
+  const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS).delay(SWITCH_DURATION_MS / 5) : undefined;
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
   const thisMonth = calendarToday().month;
@@ -294,19 +331,15 @@ export function DashboardScreen({
 
   return (
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-      <View style={styles.hero}>
-        <LinearGradient
-          colors={[colors.heroStart, colors.heroEnd]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroGradient}
-          onLayout={(event) => setHeroSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-        >
-          {heroSize.width > 0 ? (
-            <View style={styles.heroArt} pointerEvents="none">
-              <art.HeroArt width={heroSize.width} height={heroSize.height} />
-            </View>
-          ) : null}
+      {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
+      <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
+        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        {heroSize.width > 0 ? (
+          <View style={styles.heroArt} pointerEvents="none">
+            <art.HeroArt width={heroSize.width} height={heroSize.height} />
+          </View>
+        ) : null}
+        <View style={styles.heroGradient} onLayout={onHeroContentLayout}>
           <View style={styles.heroTop}>
             {calendarMode ? (
               <View style={styles.monthChip}>
@@ -443,8 +476,8 @@ export function DashboardScreen({
               ? ` · ${t("≈ {{count}} amounts not sure", { count: calendarMode ? calendar.uncertain : summary?.uncertainCount ?? 0 })}`
               : ""}
           </Text>
-        </LinearGradient>
-      </View>
+        </View>
+      </Animated.View>
 
       {backupUnhealthy ? (
         <Pressable onPress={onOpenBackup} accessibilityLabel={t("Open Backup")}>
