@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.26.0 · 2026-12-09
+
+- New Month range period: pick From month and To month to see income and spending across several months.
+  - Kiểu kỳ mới Nhiều tháng: chọn Từ tháng và Đến tháng để xem thu chi qua nhiều tháng.
+- The calendar has its own month arrows and no longer follows the period; switch with the clearer Totals | Calendar control.
+  - Lịch có nút chuyển tháng riêng, không còn đi theo kỳ; chuyển chế độ bằng công tắc Số liệu | Lịch rõ ràng hơn.
+- Tidier details: the top row stays on one line, warmer calendar colors, and consistent switches and buttons.
+  - Chỉnh chi tiết: hàng trên cùng luôn một dòng, màu lịch rõ hơn, công tắc và nút bấm đồng bộ hơn.
+
 ## 2.25.0 · 2026-12-09
 
 - The month calendar now lives in the top card: tap the button next to the period to switch between totals and calendar. Your choice is remembered.

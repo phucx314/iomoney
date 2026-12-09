@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.26.0",
+    date: "2026-12-09",
+    items: [
+      { en: "New Month range period: pick From month and To month to see income and spending across several months.", vi: "Kiểu kỳ mới Nhiều tháng: chọn Từ tháng và Đến tháng để xem thu chi qua nhiều tháng." },
+      { en: "The calendar has its own month arrows and no longer follows the period; switch with the clearer Totals | Calendar control.", vi: "Lịch có nút chuyển tháng riêng, không còn đi theo kỳ; chuyển chế độ bằng công tắc Số liệu | Lịch rõ ràng hơn." },
+      { en: "Tidier details: the top row stays on one line, warmer calendar colors, and consistent switches and buttons.", vi: "Chỉnh chi tiết: hàng trên cùng luôn một dòng, màu lịch rõ hơn, công tắc và nút bấm đồng bộ hơn." }
+    ]
+  },
+  {
     version: "2.25.0",
     date: "2026-12-09",
     items: [
