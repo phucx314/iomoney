@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { AppProbe, probeApp, setShareQrApp, shareQrChoices } from "../../../application/appLauncher";
 import { BANK_APP_ROW_LIMIT, BankApp, chosenBankApps, rememberBankApp, ShareQrChoices, sharesQr } from "../../../domain/bankApps";
 import { t } from "../../../i18n";
-import { BottomSheetModal, Icon, useCommonStyles } from "../../../shared/components";
+import { BottomSheetModal, Icon, ToggleSwitch, useCommonStyles } from "../../../shared/components";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { BankMark } from "./BankMark";
 
@@ -139,7 +140,6 @@ function BankAppCheckSheet({ visible, apps, onClose }: { visible: boolean; apps:
     void setShareQrApp(app.id, on);
   };
   const line = (label: string, value: string | null) => `${label}: ${value ?? t("no")}`;
-  const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
   return (
     <BottomSheetModal visible={visible} title={t("Bank app check")} onClose={onClose}>
       <Text style={common.hint}>{t("What each banking app on this phone accepts, as Android reports it. Nothing is sent anywhere.")}</Text>
@@ -174,7 +174,7 @@ function BankAppCheckSheet({ visible, apps, onClose }: { visible: boolean; apps:
               {probe?.sendImage ? (
                 <View style={styles.row}>
                   <Text style={[common.rowMeta, common.flex]}>{t("Send the QR picture to it when opening")}</Text>
-                  <Switch value={sharesQr(app, choices)} onValueChange={(on) => toggle(app, on)} {...switchColors} />
+                  <ToggleSwitch value={sharesQr(app, choices)} onValueChange={(on) => toggle(app, on)} />
                 </View>
               ) : null}
             </View>
@@ -256,6 +256,6 @@ const useStyles = makeStyles((t) => {
     // One row: at most two apps and "Other…" (short names fit a 360dp phone).
     apps: { flexDirection: "row", gap: space.sm },
     check: { gap: space.sm },
-    pressed: { opacity: 0.6 }
+    pressed: { opacity: PRESSED_OPACITY }
   };
 });

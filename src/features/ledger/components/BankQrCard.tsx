@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Bank } from "../../../domain/banks";
 import { t } from "../../../i18n";
 import { Icon } from "../../../shared/icons/Icon";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
 import { BankArt } from "./bankArt";
 import { brandCardColors, readableUnder } from "./bankColors";
@@ -165,7 +166,7 @@ export const BankQrCard = memo(
                     style={({ pressed }) => [
                       styles.copy,
                       { width: copySize, height: copySize, backgroundColor: mixColor(brand.ink, brand.start, 0.2) },
-                      pressed && { opacity: 0.7 },
+                      pressed && { opacity: PRESSED_OPACITY },
                       copyHidden && { opacity: 0 }
                     ]}
                   >
@@ -194,6 +195,6 @@ const useStyles = makeStyles((tokens) => {
     accountName: { fontFamily: f.bold, includeFontPadding: false },
     numberRow: { flexDirection: "row", alignItems: "center" },
     number: { flexShrink: 1, fontFamily: MONO, fontWeight: "700", includeFontPadding: false },
-    copy: { borderRadius: 999, alignItems: "center", justifyContent: "center" }
+    copy: { borderRadius: tokens.radius.round, alignItems: "center", justifyContent: "center" }
   };
 });

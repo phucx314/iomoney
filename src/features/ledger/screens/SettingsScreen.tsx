@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
-import { Pressable, StyleProp, Switch, Text, View, ViewStyle } from "react-native";
+import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import {
   BottomSheetModal,
   Card,
@@ -19,6 +19,7 @@ import {
   SelectButton,
   StatRow,
   StatTile,
+  ToggleSwitch,
   useCommonStyles
 } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
@@ -234,7 +235,6 @@ export function SettingsScreen({
   const chosenBankAppIds = entryDefaults.bankApps.filter((id) => bankAppChoices.includes(id));
   const transferNotePreview = fillTransferNote(entryDefaults.transferNote, { name: displayName, to: "Minh" });
   const defaultsSummary = [categoryChoiceLabel(shownCategory), shownTransactionAccount, directionLabel(entryDefaults.debtDirection)].join(" · ");
-  const switchColors = { trackColor: { false: colors.controlStrong, true: colors.accent }, thumbColor: colors.surfaceRaised, ios_backgroundColor: colors.controlStrong };
 
   return (
     <View style={common.content}>
@@ -286,7 +286,7 @@ export function SettingsScreen({
               {showDebtCashflow ? t("Debt money in and out on Home and Reports") : t("Off: Home and Reports only show who owes whom")}
             </Text>
           </View>
-          <Switch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} {...switchColors} />
+          <ToggleSwitch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} />
         </View>
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>
@@ -369,12 +369,11 @@ export function SettingsScreen({
                 <Text style={common.rowTitle}>{t("Frosted blur")}</Text>
                 <Text style={common.rowMeta}>{blurEnabled ? t("Glass effect on bars, chips and dialogs") : t("Off: solid surfaces, lighter on slow phones")}</Text>
               </View>
-              <Switch
+              <ToggleSwitch
                 value={blurEnabled}
                 onValueChange={(enabled) => {
                   setBlurEnabled(enabled).catch(() => undefined);
                 }}
-                {...switchColors}
               />
             </View>
             <View style={styles.appearanceRow}>
@@ -388,12 +387,11 @@ export function SettingsScreen({
                       : t("Paused while your phone's reduce motion setting is on")}
                 </Text>
               </View>
-              <Switch
+              <ToggleSwitch
                 value={animationsEnabled}
                 onValueChange={(enabled) => {
                   setAnimationsEnabled(enabled).catch(() => undefined);
                 }}
-                {...switchColors}
               />
             </View>
           </View>
@@ -520,7 +518,7 @@ export function SettingsScreen({
                     {notifyAccess ? t("Notification access: allowed") : t("Notification access: not allowed")}
                   </Text>
                 </View>
-                <Switch value={notifyPayEnabled} onValueChange={onNotifyPayChange} {...switchColors} />
+                <ToggleSwitch value={notifyPayEnabled} onValueChange={onNotifyPayChange} />
               </View>
               <Text style={common.hint}>
                 {t(

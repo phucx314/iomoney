@@ -1,6 +1,6 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { memo, ReactNode, useCallback, useRef, useState } from "react";
-import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
+import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
 import { Icon, IconName } from "../icons/Icon";
@@ -702,5 +702,31 @@ export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPi
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** The house on/off switch: the theme's accent when on (Settings, the bank app check). */
+export function ToggleSwitch({
+  value,
+  onValueChange,
+  disabled,
+  accessibilityLabel
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+      trackColor={{ false: colors.controlStrong, true: colors.accent }}
+      thumbColor={colors.surfaceRaised}
+      ios_backgroundColor={colors.controlStrong}
+    />
   );
 }

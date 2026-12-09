@@ -20,6 +20,7 @@ import {
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
@@ -121,7 +122,7 @@ const useStyles = makeStyles((t) => {
     miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
     flexShrink: { flexShrink: 1 },
-    pressed: { opacity: 0.6 },
+    pressed: { opacity: PRESSED_OPACITY },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
       minHeight: 48,

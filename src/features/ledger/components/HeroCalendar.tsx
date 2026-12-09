@@ -5,12 +5,16 @@ import { calendarToday, DayTotals, MonthCalendar, monthCalendar, monthGrid } fro
 import { t } from "../../../i18n";
 import { compactVnd } from "../../../shared/format";
 import { FrostedFill } from "../../../shared/ui/frosted";
-import { makeStyles, useTheme, withAlpha } from "../../../theme";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
 
-/** The strength of the hero's negative color under a day, for heat levels 0..4 (0: no tint). */
-const HEAT_ALPHA = [0, 0.16, 0.28, 0.42, 0.58];
+/**
+ * How far a day moves from the panel toward the spending red, for heat levels 0..4 (0: no tint).
+ * Strong from the first level: a faint red over a teal or blue hero only looks grey-brown.
+ */
+const HEAT_MIX = [0, 0.55, 0.68, 0.8, 0.9];
 /** From this level the net is drawn in the hero's text color: the +/- colors fade into the tint. */
-const STRONG_HEAT = 3;
+const STRONG_HEAT = 1;
 
 /**
  * The month's days and totals for the hero's calendar mode, read again whenever `refreshKey`
@@ -58,6 +62,10 @@ export function HeroCalendar({
   const weekdays = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")];
   const weeks = useMemo(() => monthGrid(month), [month]);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHeroMuted);
+  // The spending red: the theme's expense color, lightened toward its hero tone so it glows on the gradient.
+  const panel = opaqueColor(colors.heroFrosted, solidBase);
+  const spend = mixColor(colors.onHeroNegative, colors.expense, 0.2);
+  const heatColors = useMemo(() => HEAT_MIX.map((amount) => mixColor(spend, panel, amount)), [panel, spend]);
   const signed = (value: number) => (value > 0 ? `+${compactVnd(value)}` : compactVnd(value));
 
   return (
@@ -88,7 +96,7 @@ export function HeroCalendar({
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
-                  day?.heat ? { backgroundColor: withAlpha(colors.onHeroNegative, HEAT_ALPHA[day.heat]) } : null,
+                  day?.heat ? { backgroundColor: heatColors[day.heat] } : null,
                   isToday && styles.today,
                   pressed && styles.pressed
                 ]}
@@ -96,7 +104,7 @@ export function HeroCalendar({
               >
                 <Text style={styles.dayNumber}>{cell.day}</Text>
                 {/* Always there (a no-break space without a net), so every day number sits at the same height. */}
-                <Text style={[styles.net, day ? { color: day.heat >= STRONG_HEAT ? colors.onHero : signColor(day.net) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                <Text style={[styles.net, day ? { color: day.heat >= STRONG_HEAT ? colors.onHero : signColor(day.net) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {day && day.net !== 0 ? signed(day.net) : " "}
                 </Text>
               </Pressable>
@@ -113,14 +121,14 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     panel: { borderRadius: radius.lg, overflow: "hidden", paddingHorizontal: space.xs, paddingTop: space.xs, paddingBottom: space.xs + 2 },
-    week: { flexDirection: "row", gap: 2, marginTop: 2 },
+    week: { flexDirection: "row", gap: space.xxs, marginTop: space.xxs },
     weekday: { flex: 1, textAlign: "center", color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, paddingVertical: space.xxs },
     // About 38dp wide on a 360dp phone: the day number, and the net under it.
-    cell: { flex: 1, height: 40 },
+    cell: { flex: 1, height: t.sizing.calendarCell },
     day: { alignItems: "center", justifyContent: "center", gap: 1, borderRadius: radius.xs },
     today: { borderWidth: 1.5, borderColor: c.onHero },
     dayNumber: { color: c.onHero, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     net: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, fontVariant: ["lining-nums" as const], includeFontPadding: false, paddingHorizontal: 1 },
-    pressed: { opacity: 0.6 }
+    pressed: { opacity: PRESSED_OPACITY }
   };
 });

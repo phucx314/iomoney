@@ -411,7 +411,8 @@ const useStyles = makeStyles((t) => {
       letterSpacing: type.letterSpacing.wide
     },
     // "Recent" / "All" in the category sheet, lined up with the rows' text.
-    categoryGroup: { paddingHorizontal: space.md, marginTop: space.sm },
+    // "Recent" / "All": in line with the options below (16), 12 above.
+    categoryGroup: { paddingHorizontal: space.lg, marginTop: space.md },
     iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     iconChoice: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     iconChoiceActive: { backgroundColor: c.accent, borderColor: c.accent }

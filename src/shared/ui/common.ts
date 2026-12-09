@@ -1,6 +1,9 @@
 import { StyleSheet } from "react-native";
 import { makeStyles, ThemeTokens } from "../../theme";
 
+/** The house opacity of a pressed control (buttons, rows, chips). */
+export const PRESSED_OPACITY = 0.82;
+
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {
   const { colors: c, typography: type, space, radius } = t;
@@ -17,6 +20,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
   });
   return {
     flex: { flex: 1 },
+    pressed: { opacity: PRESSED_OPACITY },
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
     content: { flex: 1 },
     contentPad: { paddingHorizontal: space.lg, paddingTop: space.md },
