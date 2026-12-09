@@ -1,5 +1,6 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
+import { markDatabaseActivity } from "../data/database";
 import { initDb } from "../data/db";
 import { runAutoBackupIfDue } from "../data/autoBackup";
 import { loadSavedLanguage } from "../i18n";
@@ -13,7 +14,10 @@ import { loadSavedLanguage } from "../i18n";
 export const AUTO_BACKUP_TASK = "iomoney-auto-backup";
 
 // Must run at module load (imported from index.ts) so the task exists in a headless start.
+// It shares the app's one database connection (database()): nothing here opens or closes another.
 TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
+  // Logged with a database call that fails while it runs (see data/releasedObject.ts).
+  markDatabaseActivity("backgroundTask", true);
   try {
     await initDb();
     await loadSavedLanguage();
@@ -21,6 +25,8 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
+  } finally {
+    markDatabaseActivity("backgroundTask", false);
   }
 });
 

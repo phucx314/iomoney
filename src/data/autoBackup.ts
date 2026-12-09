@@ -3,7 +3,7 @@ import { BackupSnapshot } from "../domain/types";
 import { localDateKey } from "../shared/date";
 import { upsertCategoryMetadataInside } from "./categoryRepository";
 import { iomoneyCsvVersion, parseIOMoneyCsv } from "./csv";
-import { database } from "./database";
+import { database, markDatabaseActivity } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
 import { importPaymentQrInside } from "./paymentQrRepository";
@@ -176,6 +176,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
     return { at: now.toISOString(), status: "skipped", message: t("Another backup is running."), recordCount: 0 };
   }
   await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, now.toISOString());
+  markDatabaseActivity("backup", true);
   try {
     const stamp = await dataStamp(db);
     if (kind === "auto" && stamp === (await getSettingInside(db, AUTO_BACKUP_SETTINGS.lastStamp))) {
@@ -197,6 +198,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
   } catch (error) {
     return recordFailure(db, kind, error instanceof Error ? error.message : t("Backup failed."), now);
   } finally {
+    markDatabaseActivity("backup", false);
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, "");
   }
 }
