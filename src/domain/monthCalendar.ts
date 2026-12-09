@@ -1,6 +1,6 @@
 /**
- * The Dashboard's month calendar: a grid of the month's days, each tinted by how much was spent
- * that day and showing its net. Dates are the ledger's own dd/MM/yyyy strings (the day the row is
+ * The Dashboard's month calendar: a grid of the month's days, each showing its net (or income, or
+ * expense) and tinted green or red by how big that is among the month's days. Dates are the ledger's own dd/MM/yyyy strings (the day the row is
  * booked on, no time zone), so a day here is the same day the Ledger's date filter picks.
  */
 
@@ -16,7 +16,7 @@ export type DayTotals = { date: string; income: number; expense: number; count?:
 /** A place in the grid: a day of the month, or null before its first and after its last day. */
 export type CalendarCell = { date: string; day: number } | null;
 
-/** How many tints a spending day can have (1 = the least, HEAT_LEVELS = the month's biggest days). */
+/** How many tints a day can have (1 = the month's smallest days of its tone, HEAT_LEVELS = the biggest). */
 export const HEAT_LEVELS = 4;
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -44,12 +44,19 @@ export function monthGrid(month: string): CalendarCell[][] {
 }
 
 /**
- * How dark a day's tint is: 0 for no spending, else 1..HEAT_LEVELS by its share of the month's
- * biggest spending day (that day is always the darkest).
+ * How strong each day's tint is (1..HEAT_LEVELS), by its rank among the month's days of that money:
+ * the days sorted by amount and cut into HEAT_LEVELS equal shares (level = ceil(rank / n * HEAT_LEVELS),
+ * rank 1 the smallest). So one huge day does not leave every other day on the first level. Days with
+ * the same amount share the level of the group's highest rank; a single day is the strongest.
+ * `amounts` are positive; the levels come back in the same order.
  */
-export function heatLevel(expense: number, monthMax: number): number {
-  if (expense <= 0 || monthMax <= 0) return 0;
-  return Math.min(HEAT_LEVELS, Math.max(1, Math.ceil((expense / monthMax) * HEAT_LEVELS)));
+export function rankHeat(amounts: number[]): number[] {
+  const n = amounts.length;
+  const sorted = [...amounts].sort((a, b) => a - b);
+  // The highest rank (1-based) of each amount: its last place in the sorted list.
+  const topRank = new Map<number, number>();
+  sorted.forEach((amount, index) => topRank.set(amount, index + 1));
+  return amounts.map((amount) => Math.min(HEAT_LEVELS, Math.max(1, Math.ceil(((topRank.get(amount) ?? n) / n) * HEAT_LEVELS))));
 }
 
 /** "yyyy-mm" moved by `delta` months (-1: the month before). */
@@ -74,11 +81,16 @@ export function calendarToday(now = new Date()): { month: string; date: string }
  */
 export type CalendarFlow = "all" | "income" | "expense";
 
+/** A day's tint color: money in (green), money out (red), or neither (a net of 0: the empty-day fill). */
+export type HeatTone = "positive" | "negative" | "neutral";
+
 export type CalendarDay = DayTotals & {
   net: number;
   /** What the day shows for the calendar's flow: the net, the income, or the expense as a negative. */
   value: number;
-  /** 0..HEAT_LEVELS, by the flow's money (all: spending) against the month's biggest day of it. */
+  /** The sign of `value`: income green, expense red; Net by the sign of the day's net. */
+  tone: HeatTone;
+  /** 0 (neutral) or 1..HEAT_LEVELS: the day's rank among the month's days of the same tone (rankHeat). */
   heat: number;
 };
 
@@ -92,16 +104,17 @@ export type MonthCalendar = {
   uncertain: number;
 };
 
-/** The money a day is tinted by and shown with, for a flow. */
-function flowMoney(day: DayTotals, flow: CalendarFlow): { tint: number; value: number } {
-  if (flow === "income") return { tint: day.income, value: day.income };
-  if (flow === "expense") return { tint: day.expense, value: -day.expense };
-  return { tint: day.expense, value: day.income - day.expense };
+/** What a day shows for a flow: the income, the expense as a negative, or the net. */
+function flowValue(day: DayTotals, flow: CalendarFlow): number {
+  if (flow === "income") return day.income;
+  if (flow === "expense") return -day.expense;
+  return day.income - day.expense;
 }
 
 /**
- * The month's days with what they show and their tint, for `flow` (the tint scaled to the month's
- * biggest day of that money), and the month's totals (the hero's chips, the same for every flow).
+ * The month's days with what they show and their tint, for `flow`, and the month's totals (the
+ * hero's chips, the same for every flow). Each tone is ranked on its own (rankHeat by the amount,
+ * sign aside): in Net a +21tr day does not make the spending days pale, nor a 11tr day the others.
  */
 export function monthCalendar(totals: DayTotals[], flow: CalendarFlow = "all"): MonthCalendar {
   const count = totals.reduce((sum, day) => sum + (day.count ?? 0), 0);
@@ -110,11 +123,17 @@ export function monthCalendar(totals: DayTotals[], flow: CalendarFlow = "all"): 
   const income = moved.reduce((sum, day) => sum + day.income, 0);
   const expense = moved.reduce((sum, day) => sum + day.expense, 0);
   const kept = moved.filter((day) => (flow === "income" ? day.income > 0 : flow === "expense" ? day.expense > 0 : true));
-  const max = kept.reduce((most, day) => Math.max(most, flowMoney(day, flow).tint), 0);
   const days: MonthCalendar["days"] = {};
   for (const day of kept) {
-    const money = flowMoney(day, flow);
-    days[day.date] = { ...day, net: day.income - day.expense, value: money.value, heat: heatLevel(money.tint, max) };
+    const value = flowValue(day, flow);
+    days[day.date] = { ...day, net: day.income - day.expense, value, tone: value > 0 ? "positive" : value < 0 ? "negative" : "neutral", heat: 0 };
+  }
+  for (const tone of ["positive", "negative"] as const) {
+    const ranked = Object.values(days).filter((day) => day.tone === tone);
+    const levels = rankHeat(ranked.map((day) => Math.abs(day.value)));
+    ranked.forEach((day, index) => {
+      day.heat = levels[index];
+    });
   }
   return { days, income, expense, count, uncertain };
 }

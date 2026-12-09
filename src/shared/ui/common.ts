@@ -7,6 +7,8 @@ export const PRESSED_OPACITY = 0.82;
 export const DIMMED_OPACITY = 0.6;
 /** How much of the text color tints a chosen segment or chip on a colored surface (the hero). */
 export const SELECTED_FILL = 0.2;
+/** How much of the text color tints a quiet cell on a colored surface (the hero calendar's days without a tint). */
+export const QUIET_FILL = 0.07;
 
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {

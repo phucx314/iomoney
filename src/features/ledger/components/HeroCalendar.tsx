@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { getDailyTotals } from "../../../data/db";
-import { CalendarDay, CalendarFlow, calendarToday, DayTotals, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
+import { CalendarDay, CalendarFlow, calendarToday, DayTotals, HeatTone, MonthCalendar, monthCalendar, monthGrid } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 import { compactVnd } from "../../../shared/format";
 import { FrostedFill } from "../../../shared/ui/frosted";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
-import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
+import { PRESSED_OPACITY, QUIET_FILL } from "../../../shared/ui/common";
+import { makeStyles, mixColor, opaqueColor, readableOn, useTheme, withAlpha } from "../../../theme";
 
 /**
- * How far a day moves from the panel toward the flow's color (spending red, or income green), for
- * heat levels 0..4 (0: no tint). Strong from the first level: a faint red over a teal or blue hero
- * only looks grey-brown.
+ * How far a day moves from the panel toward its tone's color (income green, spending red), for heat
+ * levels 0..4 (0: no tint, the empty-day fill). Not fainter than 0.55: a faint red over a teal or
+ * green hero only looks grey-brown.
  */
-const HEAT_MIX = [0, 0.55, 0.68, 0.8, 0.9];
-/** From this level the day's amount is drawn in the hero's text color: the +/- colors fade into the tint. */
-const STRONG_HEAT = 1;
+const HEAT_MIX = [0, 0.55, 0.7, 0.85, 1];
+/**
+ * The tones' colors: the theme's income and expense color, deepened a little toward the hero's dark
+ * end so a day's text stays readable on every level (with readableOn: 3.4:1 or more in every theme).
+ */
+const TONE_DEPTH = 0.85;
 
 /**
  * The month's days (as `flow` shows them) and totals for the hero's calendar mode, read again
@@ -40,9 +43,10 @@ export function useMonthCalendar(month: string, active: boolean, refreshKey: unk
 
 /**
  * The Dashboard hero's calendar: the month (its own, chosen with the hero's arrows; the Dashboard's
- * period is not used), as the hero's Net / Income / Expense chip picks (`flow`). Net: each day tinted
- * by what was spent (the biggest day the darkest) with its net below the day number. Income or
- * Expense: only that money, tinted in its color. Tapping a day opens the Ledger on that day and flow.
+ * period is not used), as the hero's Net / Income / Expense chip picks (`flow`). Net: each day's net
+ * below its number, the day green when it gained and red when it lost, stronger by its rank among
+ * the month's days of that sign. Income or Expense: only that money, in its color. Tapping a day
+ * opens the Ledger on that day and flow.
  */
 export function HeroCalendar({
   month,
@@ -68,10 +72,16 @@ export function HeroCalendar({
   const weekdays = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")];
   const weeks = useMemo(() => monthGrid(month), [month]);
   const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHeroMuted);
-  // The spending red (or income green): the theme's color, lightened toward its hero tone so it glows on the gradient.
+  // Each tone's tints, and the text that reads best on each (the hero's light text, or its dark end).
   const panel = opaqueColor(colors.heroFrosted, solidBase);
-  const heat = flow === "income" ? mixColor(colors.onHeroPositive, colors.income, 0.2) : mixColor(colors.onHeroNegative, colors.expense, 0.2);
-  const heatColors = useMemo(() => HEAT_MIX.map((amount) => mixColor(heat, panel, amount)), [panel, heat]);
+  const tints = useMemo(() => {
+    const levels = (color: string) =>
+      HEAT_MIX.map((amount) => {
+        const background = mixColor(mixColor(color, colors.heroStart, TONE_DEPTH), panel, amount);
+        return { background, ink: readableOn(background, colors.onHero, colors.heroStart) };
+      });
+    return { positive: levels(colors.income), negative: levels(colors.expense) } as Record<Exclude<HeatTone, "neutral">, { background: string; ink: string }[]>;
+  }, [colors.income, colors.expense, colors.heroStart, colors.onHero, panel]);
   const dayLabel = (date: string, day: CalendarDay) =>
     flow === "income"
       ? t("{{date}}: income {{amount}}", { date, amount: compactVnd(day.income) })
@@ -96,6 +106,7 @@ export function HeroCalendar({
             if (!cell) return <View key={column} style={styles.cell} />;
             const day = calendar.days[cell.date];
             const isToday = cell.date === today.date;
+            const tint = day && day.tone !== "neutral" && day.heat > 0 ? tints[day.tone][day.heat] : null;
             return (
               <Pressable
                 key={column}
@@ -104,16 +115,16 @@ export function HeroCalendar({
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
-                  day?.heat ? { backgroundColor: heatColors[day.heat] } : null,
+                  tint ? { backgroundColor: tint.background } : null,
                   isToday && styles.today,
                   pressed && styles.pressed
                 ]}
                 onPress={() => onOpenDay(cell.date, flow)}
               >
-                <Text style={styles.dayNumber}>{cell.day}</Text>
-                {/* Always there (a no-break space without an amount), so every day number sits at the same height. */}
-                <Text style={[styles.net, day ? { color: day.heat >= STRONG_HEAT ? colors.onHero : signColor(day.value) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {day && day.value !== 0 ? signed(day.value) : " "}
+                <Text style={[styles.dayNumber, tint ? { color: tint.ink } : null]}>{cell.day}</Text>
+                {/* Always there (a no-break space without an amount), so every day number sits at the same height. A net of 0 shows "0". */}
+                <Text style={[styles.net, day ? { color: tint ? tint.ink : signColor(day.value) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {day ? signed(day.value) : " "}
                 </Text>
               </Pressable>
             );
@@ -133,7 +144,8 @@ const useStyles = makeStyles((t) => {
     weekday: { flex: 1, textAlign: "center", color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, paddingVertical: space.xxs },
     // About 38dp wide on a 360dp phone: the day number, and the net under it.
     cell: { flex: 1, height: t.sizing.calendarCell },
-    day: { alignItems: "center", justifyContent: "center", gap: 1, borderRadius: radius.xs },
+    // A day of the month: a faint neutral fill even without money, so the grid reads as days (the cells around the month stay bare).
+    day: { alignItems: "center", justifyContent: "center", gap: 1, borderRadius: radius.xs, backgroundColor: withAlpha(c.onHero, QUIET_FILL) },
     today: { borderWidth: 1.5, borderColor: c.onHero },
     dayNumber: { color: c.onHero, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     net: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, fontVariant: ["lining-nums" as const], includeFontPadding: false, paddingHorizontal: 1 },
