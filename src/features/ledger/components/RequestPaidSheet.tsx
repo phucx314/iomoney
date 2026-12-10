@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { wholeAmount } from "../../../domain/requestQr";
+import { owedAfter, wholeAmount } from "../../../domain/requestQr";
 import { t } from "../../../i18n";
 import { AmountField, BottomSheetModal, Icon, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
@@ -50,7 +50,9 @@ export function RequestPaidSheet({
     setAmountText(start > 0 ? formatMoneyInput(start) : "");
   }, [prompt?.code]);
 
-  const tooMuch = prompt ? amount > prompt.owed : false;
+  // What is still owed once this amount is recorded, as it is typed.
+  const after = owedAfter(prompt?.owed ?? 0, amount);
+  const tooMuch = after.kind === "over";
   const time = prompt?.matchedAt ? new Date(prompt.matchedAt) : null;
   const clock = time ? `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}` : "";
 
@@ -87,7 +89,7 @@ export function RequestPaidSheet({
           <AmountField
             label={t("Amount received")}
             value={amountText}
-            hint={t("Left to pay: {{amount}}", { amount: formatVnd(prompt.owed) })}
+            hint={after.kind === "left" ? (after.amount === 0 ? t("Pays it off in full") : t("Left after this: {{amount}}", { amount: formatVnd(after.amount) })) : undefined}
             error={tooMuch ? t("More than {{name}} owes you. Record it from the debt instead.", { name: prompt.personName }) : undefined}
             onChangeText={(value) => {
               setAmountText(value);

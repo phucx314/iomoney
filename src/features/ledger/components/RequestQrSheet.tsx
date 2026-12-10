@@ -4,7 +4,7 @@ import { askToSaveToGallery, canSaveToGallery, GalleryError, GalleryProblem, sav
 import { captureQrCard, copyAccountNumber, dropQrCapture, shareQrCard } from "../../../application/paymentQr";
 import { findBank } from "../../../domain/banks";
 import { qrImageName } from "../../../domain/qrImageName";
-import { defaultMyAccount, myAccountAsCode, requestNote, requestPayee, requestQrPayload, wholeAmount } from "../../../domain/requestQr";
+import { defaultMyAccount, myAccountAsCode, owedAfter, requestNote, requestPayee, requestQrPayload, wholeAmount } from "../../../domain/requestQr";
 import { withPayCode } from "../../../domain/payCode";
 import { MyAccount } from "../../../domain/types";
 import { cleanTransferNote, TRANSFER_NOTE_MAX } from "../../../domain/vietqr";
@@ -112,6 +112,8 @@ export function RequestQrSheet({
   const code = account ? myAccountAsCode(account) : null;
   const bank = account ? findBank(account.bankId) : null;
   const shown = formatVnd(amount);
+  // What they still owe once they pay this QR, as the amount is typed.
+  const after = owedAfter(target?.owed ?? 0, amount);
   // Under the code on the card (and in the picture): what is asked for, and what the transfer says.
   const cardLabel = [amount > 0 ? shown : "", sentNote].filter(Boolean).join(" · ");
   const payee = account ? requestPayee(myName, account) : "";
@@ -220,7 +222,13 @@ export function RequestQrSheet({
           <AmountField
             label={t("Amount")}
             value={amountText}
-            hint={t("Left to pay: {{amount}}", { amount: formatVnd(wholeAmount(target.owed)) })}
+            hint={
+              after.kind === "over"
+                ? t("More than {{name}} owes you ({{amount}}).", { name: target.personName, amount: formatVnd(wholeAmount(target.owed)) })
+                : after.amount === 0
+                  ? t("Pays it off in full")
+                  : t("Left after this: {{amount}}", { amount: formatVnd(after.amount) })
+            }
             onChangeText={(value) => {
               setAmountText(value);
               setAmount(wholeAmount(Math.abs(parseMoneyInput(value))));

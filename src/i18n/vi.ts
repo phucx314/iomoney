@@ -1552,6 +1552,9 @@ export const vi: Record<string, string> = {
   "Record saves it as a payment back on the debt, with Undo. Skip records nothing.": "Ghi nhận sẽ lưu thành một lần trả nợ, có Hoàn tác. Bỏ qua thì không ghi gì.",
   Skip: "Bỏ qua",
   Record: "Ghi nhận",
+  "Left after this: {{amount}}": "Còn lại sau lần này: {{amount}}",
+  "Pays it off in full": "Trả đủ khoản nợ",
+  "More than {{name}} owes you ({{amount}}).": "Nhiều hơn số {{name}} đang nợ bạn ({{amount}}).",
   "Recorded {{amount}} from {{name}}.": "Đã ghi nhận {{amount}} từ {{name}}.",
   "{{name}} may have paid you {{amount}}. Open IOMoney to record it.": "{{name}} có thể đã trả bạn {{amount}}. Mở IOMoney để ghi nhận.",
   "A request QR gets a code too. When someone pays it back, IOMoney asks you before recording it.":

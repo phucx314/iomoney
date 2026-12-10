@@ -51,6 +51,15 @@ export function requestQrPayload(account: Pick<MyAccount, "payload" | "bankId" |
   return target && whole > 0 ? buildVietQrWithAmount(target.bin, target.account, whole, note) : "";
 }
 
+/**
+ * What is still owed once this amount is paid: "left" (0 = paid off), or "over" by how much it
+ * passes what is owed. Shown under an amount, so "1.500.000 owed" is never read as what remains.
+ */
+export function owedAfter(owed: number, amount: number): { kind: "left"; amount: number } | { kind: "over"; amount: number } {
+  const rest = wholeAmount(owed) - wholeAmount(amount);
+  return rest >= 0 ? { kind: "left", amount: rest } : { kind: "over", amount: -rest };
+}
+
 export type RepaymentPart = { debtId: number; amount: number };
 
 /**

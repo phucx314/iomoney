@@ -90,6 +90,19 @@ const DAY = 24 * 60 * 60 * 1000;
     assert.equal(r.repaymentParts(debts, 7, 99, 1000).owed, 0);
   });
 
+  await test("what is left after this payment: the rest, paid off, or how much it passes what is owed", () => {
+    // Lan owes 1.500.000 and pays 1.000.000: 500.000 left, not 1.500.000.
+    assert.deepEqual(r.owedAfter(1500000, 1000000), { kind: "left", amount: 500000 });
+    assert.deepEqual(r.owedAfter(1500000, 1500000), { kind: "left", amount: 0 });
+    assert.deepEqual(r.owedAfter(1500000, 1600000), { kind: "over", amount: 100000 });
+    assert.deepEqual(r.owedAfter(1500000, 0), { kind: "left", amount: 1500000 });
+    // Whole dong, as the amount is recorded.
+    assert.deepEqual(r.owedAfter(1500000.4, 999999.6), { kind: "left", amount: 500000 });
+    // A request over everything the person owes: their debts to me together.
+    const debts = [debt({ id: 2, remainingAmount: 1000000 }), debt({ id: 3, remainingAmount: 500000 }), debt({ id: 4, direction: "i_owe_them", remainingAmount: 300000 })];
+    assert.deepEqual(r.owedAfter(r.repaymentParts(debts, 7, null, 0).owed, 1000000), { kind: "left", amount: 500000 });
+  });
+
   // ---------------------------------------------------------------------------
   // Repository
   // ---------------------------------------------------------------------------
