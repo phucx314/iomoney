@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.28.1",
+    date: "2026-12-10",
+    items: [
+      { en: "Request with QR now shows what is left after this payment, or that it pays the debt off in full.", vi: "QR nhận tiền giờ hiện số còn lại sau lần trả này, hoặc báo trả đủ khoản nợ." }
+    ]
+  },
+  {
     version: "2.28.0",
     date: "2026-12-09",
     items: [

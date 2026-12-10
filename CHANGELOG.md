@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.28.1 · 2026-12-10
+
+- Request with QR now shows what is left after this payment, or that it pays the debt off in full.
+  - QR nhận tiền giờ hiện số còn lại sau lần trả này, hoặc báo trả đủ khoản nợ.
+
 ## 2.28.0 · 2026-12-09
 
 - Request with QR: show a QR with the amount owed so people can pay you back, or share it as an image. Add your receiving accounts in Settings.
