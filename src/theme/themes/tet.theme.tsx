@@ -55,7 +55,7 @@ const tetTheme: ThemeDefinition = {
         expenseSoft: "#FBDDE0",
         neutral: "#62362C",
         neutralSoft: "#F6E6D0",
-        warning: "#B7770F",
+        warning: "#915E0C",
         warningSoft: "#FAEACB",
         debtReceivable: "#B7770F",
         debtReceivableSoft: "#FAEACB",

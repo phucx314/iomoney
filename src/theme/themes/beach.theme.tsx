@@ -54,7 +54,7 @@ const beachTheme: ThemeDefinition = {
         expenseSoft: "#FBE0DC",
         neutral: "#2F5258",
         neutralSoft: "#E6EEEC",
-        warning: "#C2800F",
+        warning: "#905F0B",
         warningSoft: "#FBEDCF",
         debtReceivable: "#C2800F",
         debtReceivableSoft: "#FBEDCF",

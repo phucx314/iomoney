@@ -54,7 +54,7 @@ const jungleTheme: ThemeDefinition = {
         expenseSoft: "#FBE3E7",
         neutral: "#3D5546",
         neutralSoft: "#E3EBD8",
-        warning: "#B26B0B",
+        warning: "#985B09",
         warningSoft: "#FBEBCD",
         debtReceivable: "#B26B0B",
         debtReceivableSoft: "#FBEBCD",

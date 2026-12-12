@@ -51,7 +51,7 @@ const cosmosTheme: ThemeDefinition = {
         expenseSoft: "#FADDE2",
         neutral: "#3A3566",
         neutralSoft: "#EAE7F7",
-        warning: "#B8760F",
+        warning: "#925E0C",
         warningSoft: "#FAEBCF",
         debtReceivable: "#B8760F",
         debtReceivableSoft: "#FAEBCF",

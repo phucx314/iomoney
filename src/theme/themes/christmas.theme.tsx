@@ -51,7 +51,7 @@ const christmasTheme: ThemeDefinition = {
         expenseSoft: "#FADDE1",
         neutral: "#3B5045",
         neutralSoft: "#E4EBE5",
-        warning: "#B7800F",
+        warning: "#8D620C",
         warningSoft: "#FBEECD",
         debtReceivable: "#B7800F",
         debtReceivableSoft: "#FBEECD",

@@ -51,7 +51,7 @@ const desertTheme: ThemeDefinition = {
         expenseSoft: "#F8DFD9",
         neutral: "#5E4433",
         neutralSoft: "#EEDFCB",
-        warning: "#B7770F",
+        warning: "#915E0C",
         warningSoft: "#FAEACB",
         debtReceivable: "#B7770F",
         debtReceivableSoft: "#FAEACB",
