@@ -1,7 +1,7 @@
 import { isReportGroup, normalizeReportGroup } from "../domain/reportGroup";
 import { readPaymentQrUsage } from "../domain/paymentQrUsage";
 import type { MyAccountRecord } from "./myAccountsRepository";
-import type { SubscriptionPaymentRecord, SubscriptionRecord } from "./subscriptionRepository";
+import type { ShareDebtRecord, SubscriptionMemberRecord, SubscriptionPaymentRecord, SubscriptionRecord } from "./subscriptionRepository";
 import type { PaymentQrRecord } from "./paymentQrRepository";
 import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtKind, DebtPayment, NativeCsvTransaction, Transaction } from "../domain/types";
 
@@ -293,11 +293,13 @@ export function parseIOMoneyCsv(text: string): {
   myAccounts: MyAccountRecord[];
   subscriptions: SubscriptionRecord[];
   subscriptionPayments: SubscriptionPaymentRecord[];
+  subscriptionMembers: SubscriptionMemberRecord[];
+  subscriptionShares: ShareDebtRecord[];
   invalidRows: Array<{ row: number; reason: string }>;
 } {
   const rows = parseCsv(text);
   const invalidRows: Array<{ row: number; reason: string }> = [];
-  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], subscriptions: [], subscriptionPayments: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
+  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], subscriptions: [], subscriptionPayments: [], subscriptionMembers: [], subscriptionShares: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
   const validV10Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
@@ -321,6 +323,8 @@ export function parseIOMoneyCsv(text: string): {
       myAccounts: [],
       subscriptions: [],
       subscriptionPayments: [],
+      subscriptionMembers: [],
+      subscriptionShares: [],
       invalidRows: [{ row: 1, reason: `expected IOMoney header: ${IOMONEY_HEADER.join(",")}` }]
     };
   }
@@ -334,11 +338,16 @@ export function parseIOMoneyCsv(text: string): {
   const myAccounts: MyAccountRecord[] = [];
   const subscriptions: SubscriptionRecord[] = [];
   const subscriptionPayments: SubscriptionPaymentRecord[] = [];
+  const subscriptionMembers: SubscriptionMemberRecord[] = [];
+  const subscriptionShares: ShareDebtRecord[] = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV10Header && (cells[1] === "subscription" || cells[1] === "subscription_payment") && cells.length === IOMONEY_HEADER.length && cells[0] === "10") {
+    if (validV10Header && cells[1].startsWith("subscription") && cells.length === IOMONEY_HEADER.length && cells[0] === "10") {
       if (cells[1] === "subscription") parseJsonRecordRow(cells, rowNo, subscriptions, invalidRows);
-      else parseJsonRecordRow(cells, rowNo, subscriptionPayments, invalidRows);
+      else if (cells[1] === "subscription_payment") parseJsonRecordRow(cells, rowNo, subscriptionPayments, invalidRows);
+      else if (cells[1] === "subscription_member") parseJsonRecordRow(cells, rowNo, subscriptionMembers, invalidRows);
+      else if (cells[1] === "subscription_share") parseJsonRecordRow(cells, rowNo, subscriptionShares, invalidRows);
+      else invalidRows.push({ row: rowNo, reason: `unsupported record_type ${cells[1]}` });
       return;
     }
     if (validV10Header && cells[1] === "my_payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseMyAccountRow(cells, rowNo, myAccounts, invalidRows);
@@ -357,7 +366,7 @@ export function parseIOMoneyCsv(text: string): {
     else parseIOMoneyTransactionRow(cells, rowNo, 0, "1", parsed, invalidRows);
   });
 
-  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, invalidRows };
+  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, subscriptionMembers, subscriptionShares, invalidRows };
 }
 
 export function toIOMoneyCsv(
@@ -368,7 +377,7 @@ export function toIOMoneyCsv(
   debtPayments: DebtPayment[] = [],
   paymentQr: PaymentQrRecord[] = [],
   myAccounts: MyAccountRecord[] = [],
-  subscriptionData: { subscriptions: SubscriptionRecord[]; payments: SubscriptionPaymentRecord[] } = { subscriptions: [], payments: [] }
+  subscriptionData: { subscriptions: SubscriptionRecord[]; payments: SubscriptionPaymentRecord[]; members?: SubscriptionMemberRecord[]; shares?: ShareDebtRecord[] } = { subscriptions: [], payments: [] }
 ): string {
   const rows: string[][] = [
     IOMONEY_HEADER,
@@ -535,7 +544,9 @@ export function toIOMoneyCsv(
       account.isDefault ? MY_DEFAULT_USAGE : "normal"
     ]),
     ...subscriptionData.subscriptions.map((item) => jsonRecordRow("subscription", item.uid, item)),
-    ...subscriptionData.payments.map((item) => jsonRecordRow("subscription_payment", item.uid, item))
+    ...subscriptionData.payments.map((item) => jsonRecordRow("subscription_payment", item.uid, item)),
+    ...(subscriptionData.members ?? []).map((item) => jsonRecordRow("subscription_member", item.uid, item)),
+    ...(subscriptionData.shares ?? []).map((item) => jsonRecordRow("subscription_share", item.uid, item))
     // Every record row has as many cells as the header.
   ].map((row) => [...row, ...emptyCells(IOMONEY_HEADER.length - row.length)]);
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;

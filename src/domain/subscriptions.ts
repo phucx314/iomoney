@@ -38,6 +38,8 @@ export type Subscription = {
   status: SubscriptionStatus;
   trialEnd: string;
   endDate: string;
+  /** When a renewal is paid, each member's part becomes a debt they owe me (on by default). */
+  autoDebts: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -299,4 +301,65 @@ export function paymentHistory(payments: SubscriptionPayment[]) {
   const [latest, previous] = sorted;
   const rise = latest && previous && latest.amount > previous.amount ? { from: previous.amount, to: latest.amount } : null;
   return { payments: sorted, total, rise };
+}
+
+// ---------------------------------------------------------------------------
+// Sharing a subscription
+// ---------------------------------------------------------------------------
+
+/** Someone who shares a subscription: their part is split evenly (`share` null) or a set amount. */
+export type SubscriptionMember = {
+  id: number;
+  uid: string;
+  subscriptionUid: string;
+  /** The person in the contact book. */
+  counterpartyUid: string;
+  /** A set amount per renewal, whole VND; null: an even split with the others and me. */
+  share: number | null;
+  createdAt: string;
+};
+
+export type MemberShare = { memberUid: string; counterpartyUid: string; amount: number };
+
+/**
+ * Who pays what of one renewal of `amount`: members with a set amount pay it; the rest is split
+ * evenly between the other members and me, in whole dong, any odd dong left to me. `mine` is what
+ * is left for me; `valid` is false when the set amounts are more than the renewal.
+ */
+export function splitShares(amount: number, members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[]) {
+  const total = Math.max(0, Math.round(amount));
+  const fixed = members.filter((member) => member.share !== null && member.share !== undefined);
+  const even = members.filter((member) => member.share === null || member.share === undefined);
+  const fixedSum = fixed.reduce((sum, member) => sum + Math.max(0, Math.round(member.share ?? 0)), 0);
+  const rest = Math.max(0, total - fixedSum);
+  const each = Math.floor(rest / (even.length + 1));
+  const shares: MemberShare[] = members.map((member) => ({
+    memberUid: member.uid,
+    counterpartyUid: member.counterpartyUid,
+    amount: member.share === null || member.share === undefined ? each : Math.max(0, Math.round(member.share))
+  }));
+  const mine = total - shares.reduce((sum, share) => sum + share.amount, 0);
+  return { shares, mine, valid: fixedSum <= total };
+}
+
+/** My part of a month: the monthly price less what members pay of it (their even parts follow the price). */
+export function myMonthlyAmount(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit">, members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[]) {
+  if (members.length === 0) return monthlyAmount(subscription);
+  const { mine } = splitShares(subscription.amount, members);
+  return monthlyAmount({ ...subscription, amount: Math.max(0, mine) });
+}
+
+/** What the counted subscriptions cost me, a month and a year, once members pay their parts. */
+export function myFixedCosts(subscriptions: Subscription[], members: SubscriptionMember[]) {
+  const monthly = subscriptions
+    .filter(isCounted)
+    .reduce((sum, item) => sum + myMonthlyAmount(item, members.filter((member) => member.subscriptionUid === item.uid)), 0);
+  return { monthly: Math.round(monthly), yearly: Math.round(monthly * MONTHS_PER_YEAR) };
+}
+
+/** Which renewal a share debt is for: "12/2026" for months, "2026" for years, the date for weeks. */
+export function periodOf(subscription: Pick<Subscription, "cycleUnit">, dueDate: string): { kind: "month" | "year" | "date"; text: string } {
+  if (subscription.cycleUnit === "year") return { kind: "year", text: dueDate.slice(6) };
+  if (subscription.cycleUnit === "month") return { kind: "month", text: dueDate.slice(3) };
+  return { kind: "date", text: dueDate };
 }

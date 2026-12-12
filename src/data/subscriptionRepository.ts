@@ -9,8 +9,11 @@ import {
   MATCH_DAYS,
   renewalAfter,
   rolledRenewal,
+  periodOf,
+  splitShares,
   statusOn,
   Subscription,
+  SubscriptionMember,
   SubscriptionCycleUnit,
   SubscriptionPayment,
   SubscriptionStatus,
@@ -19,6 +22,7 @@ import {
 import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
 import { database } from "./database";
+import { insertDebtInside } from "./debtRepository";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -65,7 +69,25 @@ export const SUBSCRIPTIONS_TABLE_SQL = `
     updated_at TEXT NOT NULL,
     deleted_at TEXT
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_subscription_payments_due ON subscription_payments(subscription_uid, due_date) WHERE deleted_at IS NULL;`;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_subscription_payments_due ON subscription_payments(subscription_uid, due_date) WHERE deleted_at IS NULL;
+  CREATE TABLE IF NOT EXISTS subscription_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    subscription_uid TEXT NOT NULL,
+    counterparty_uid TEXT NOT NULL,
+    share REAL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS subscription_share_debts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_uid TEXT NOT NULL,
+    member_uid TEXT NOT NULL,
+    debt_uid TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_subscription_share_debts ON subscription_share_debts(payment_uid, member_uid);`;
 
 type DbSubscription = {
   id: number;
@@ -85,6 +107,7 @@ type DbSubscription = {
   end_date: string;
   notified_due: string;
   notified_trial: string;
+  auto_debts: number;
   created_at: string;
   updated_at: string;
 };
@@ -121,6 +144,7 @@ function fromDb(row: DbSubscription): Subscription {
     status: STATUSES.includes(row.status as SubscriptionStatus) ? (row.status as SubscriptionStatus) : "active",
     trialEnd: row.trial_end,
     endDate: row.end_date,
+    autoDebts: row.auto_debts !== 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -335,8 +359,8 @@ export async function restoreSubscription(id: number) {
 // Settling a renewal
 // ---------------------------------------------------------------------------
 
-/** What recording a renewal did, for Undo. */
-export type RenewalRecord = { before: SubscriptionState; paymentId: number; transactionId: number };
+/** What recording a renewal did, for Undo (`debtIds`: members' parts made into debts). */
+export type RenewalRecord = { before: SubscriptionState; paymentId: number; transactionId: number; debtIds: number[] };
 
 /**
  * The user says the renewal was charged: an expense is added to the ledger (dated on the renewal,
@@ -366,13 +390,15 @@ export async function recordRenewal(id: number, payment: { amount: number; accou
     );
     const transactionId = Number(tx.lastInsertRowId);
     await captureTransactionCreateUndoInside(db, [transactionId], t("Added transaction"));
+    const paymentUid = makeUid("subpay");
     const pay = await db.runAsync(
       `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, created_at, updated_at, deleted_at)
        VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, NULL)`,
-      [makeUid("subpay"), saved.uid, dueDate, txUid, amount, now, now]
+      [paymentUid, saved.uid, dueDate, txUid, amount, now, now]
     );
+    const debtIds = await shareDebtsInside(db, saved, { uid: paymentUid, amount, dueDate, date }, now);
     await writeStateInside(db, { ...before, nextRenewal: rolledRenewal(saved) }, now);
-    record = { before, paymentId: Number(pay.lastInsertRowId), transactionId };
+    record = { before, paymentId: Number(pay.lastInsertRowId), transactionId, debtIds };
   });
   return record as unknown as RenewalRecord;
 }
@@ -384,6 +410,15 @@ export async function undoRenewal(record: RenewalRecord) {
   await db.withTransactionAsync(async () => {
     await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, record.transactionId]);
     await db.runAsync("UPDATE subscription_payments SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, record.paymentId]);
+    // The members' parts of it go too (only debts nothing was paid on yet: a payment back is kept).
+    for (const id of record.debtIds) {
+      await db.runAsync(
+        "UPDATE debts SET deleted_at = ?, updated_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM debt_payments WHERE debt_id = debts.id AND deleted_at IS NULL)",
+        [now, now, id]
+      );
+    }
+    // The links go with them: the renewal is not paid any more.
+    await db.runAsync("DELETE FROM subscription_share_debts WHERE payment_uid = (SELECT uid FROM subscription_payments WHERE id = ?)", [record.paymentId]);
     await writeStateInside(db, record.before, now);
   });
 }
@@ -417,6 +452,8 @@ export type UpkeepResult = {
   linked: { name: string; dueDate: string; amount: number }[];
   /** Subscriptions whose status moved on (trial over, cancelled ended). */
   changed: number;
+  /** Members' parts made into debts for the linked renewals. */
+  debts: number;
 };
 
 /**
@@ -426,7 +463,7 @@ export type UpkeepResult = {
  */
 export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise<UpkeepResult> {
   const db = await database();
-  const result: UpkeepResult = { linked: [], changed: 0 };
+  const result: UpkeepResult = { linked: [], changed: 0, debts: 0 };
   await db.withTransactionAsync(async () => {
     const now = new Date().toISOString();
     const rows = (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map(fromDb);
@@ -456,11 +493,13 @@ export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise
         if (!row) break;
         taken.add(row.uid);
         const amount = Math.round(Math.abs(row.amount));
-        await db.runAsync(
+        const paymentUid = makeUid("subpay");
+        const inserted = await db.runAsync(
           `INSERT OR IGNORE INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, created_at, updated_at, deleted_at)
            VALUES (?, ?, ?, ?, ?, 'auto', ?, ?, NULL)`,
-          [makeUid("subpay"), item.uid, item.nextRenewal, row.uid, amount, now, now]
+          [paymentUid, item.uid, item.nextRenewal, row.uid, amount, now, now]
         );
+        if (inserted.changes > 0) result.debts += (await shareDebtsInside(db, item, { uid: paymentUid, amount, dueDate: item.nextRenewal, date: row.date }, now)).length;
         result.linked.push({ name: item.name, dueDate: item.nextRenewal, amount });
         item.nextRenewal = rolledRenewal(item);
         await db.runAsync("UPDATE subscriptions SET next_renewal = ?, updated_at = ? WHERE id = ?", [item.nextRenewal, now, item.id]);
@@ -500,6 +539,111 @@ export async function notifySubscriptions(today = dateOf(new Date())) {
 }
 
 // ---------------------------------------------------------------------------
+// Sharing
+// ---------------------------------------------------------------------------
+
+type DbMember = { id: number; uid: string; subscription_uid: string; counterparty_uid: string; share: number | null; created_at: string; updated_at: string; deleted_at: string | null };
+
+function memberFromDb(row: DbMember): SubscriptionMember {
+  return { id: row.id, uid: row.uid, subscriptionUid: row.subscription_uid, counterpartyUid: row.counterparty_uid, share: row.share === null ? null : Math.round(row.share), createdAt: row.created_at };
+}
+
+/** Live members of every subscription. */
+export async function listSubscriptionMembers(): Promise<SubscriptionMember[]> {
+  const db = await database();
+  return (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE deleted_at IS NULL ORDER BY id")).map(memberFromDb);
+}
+
+/** A member's part of a renewal, made into a debt (which renewal: the payment's uid). */
+export type ShareDebt = { paymentUid: string; memberUid: string; debtUid: string };
+
+export async function listShareDebts(): Promise<ShareDebt[]> {
+  const db = await database();
+  const rows = await db.getAllAsync<{ payment_uid: string; member_uid: string; debt_uid: string }>("SELECT payment_uid, member_uid, debt_uid FROM subscription_share_debts ORDER BY id");
+  return rows.map((row) => ({ paymentUid: row.payment_uid, memberUid: row.member_uid, debtUid: row.debt_uid }));
+}
+
+export type MemberDraft = { counterpartyUid: string; share: number | null };
+
+/**
+ * Sets who shares a subscription and whether their parts become debts. A person kept keeps their
+ * row (and the debts made for them); one taken out goes to Trash; a new one only counts for
+ * renewals paid from now on. Set amounts above the price are refused.
+ */
+export async function saveSubscriptionMembers(subscriptionId: number, members: MemberDraft[], autoDebts: boolean) {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const saved = await getInside(db, subscriptionId);
+    if (!saved) throw new Error("subscription not found");
+    const unique = members.filter((member, index) => member.counterpartyUid && members.findIndex((other) => other.counterpartyUid === member.counterpartyUid) === index);
+    const shares = unique.map((member, index) => ({ uid: String(index), counterpartyUid: member.counterpartyUid, share: member.share === null ? null : Math.max(0, Math.round(member.share)) }));
+    if (!splitShares(saved.amount, shares).valid) throw new Error(t("The set amounts are more than the price."));
+    const current = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND deleted_at IS NULL", [saved.uid])).map(memberFromDb);
+    for (const member of current) {
+      if (!shares.some((item) => item.counterpartyUid === member.counterpartyUid)) {
+        await db.runAsync("UPDATE subscription_members SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, member.id]);
+      }
+    }
+    for (const item of shares) {
+      const here = current.find((member) => member.counterpartyUid === item.counterpartyUid);
+      if (here) await db.runAsync("UPDATE subscription_members SET share = ?, updated_at = ? WHERE id = ?", [item.share, now, here.id]);
+      else
+        await db.runAsync(
+          "INSERT INTO subscription_members (uid, subscription_uid, counterparty_uid, share, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+          [makeUid("submem"), saved.uid, item.counterpartyUid, item.share, now, now]
+        );
+    }
+    await db.runAsync("UPDATE subscriptions SET auto_debts = ?, updated_at = ? WHERE id = ?", [autoDebts ? 1 : 0, now, subscriptionId]);
+  });
+}
+
+/** "Netflix, month 12/2026": the note of a member's debt for one renewal. */
+function shareNote(subscription: Pick<Subscription, "name" | "cycleUnit">, dueDate: string) {
+  const period = periodOf(subscription, dueDate);
+  if (period.kind === "month") return t("{{name}}, month {{period}}", { name: subscription.name, period: period.text });
+  if (period.kind === "year") return t("{{name}}, year {{period}}", { name: subscription.name, period: period.text });
+  return t("{{name}}, {{period}}", { name: subscription.name, period: period.text });
+}
+
+/**
+ * Each member's part of a paid renewal as a debt they owe me ("pay later", so no ledger row: the
+ * money already left with the renewal; their payment back is income in the subscription's category).
+ * Only members who were there when it was paid, only once per member and renewal, and nothing when
+ * the subscription's auto debts are off. Returns the new debts' ids.
+ */
+async function shareDebtsInside(db: Db, subscription: Subscription, payment: { uid: string; amount: number; dueDate: string; date: string }, now: string) {
+  if (!subscription.autoDebts) return [];
+  const members = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND deleted_at IS NULL ORDER BY id", [subscription.uid])).map(memberFromDb);
+  if (members.length === 0) return [];
+  const { shares } = splitShares(payment.amount, members);
+  const ids: number[] = [];
+  for (const share of shares) {
+    if (share.amount <= 0) continue;
+    const person = await db.getFirstAsync<{ id: number }>("SELECT id FROM counterparties WHERE uid = ? AND deleted_at IS NULL", [share.counterpartyUid]);
+    if (!person) continue;
+    const done = await db.getFirstAsync<{ id: number }>("SELECT id FROM subscription_share_debts WHERE payment_uid = ? AND member_uid = ?", [payment.uid, share.memberUid]);
+    if (done) continue;
+    const debtId = await insertDebtInside(db, {
+      counterpartyId: person.id,
+      direction: "they_owe_me",
+      kind: "deferred",
+      principal: share.amount,
+      category: subscription.category || "Subscriptions",
+      account: null,
+      date: payment.date,
+      dueDate: "",
+      note: shareNote(subscription, payment.dueDate),
+      now
+    });
+    const debt = await db.getFirstAsync<{ uid: string }>("SELECT uid FROM debts WHERE id = ?", [debtId]);
+    await db.runAsync("INSERT INTO subscription_share_debts (payment_uid, member_uid, debt_uid, created_at) VALUES (?, ?, ?, ?)", [payment.uid, share.memberUid, debt?.uid ?? "", now]);
+    ids.push(debtId);
+  }
+  return ids;
+}
+
+// ---------------------------------------------------------------------------
 // Backup
 // ---------------------------------------------------------------------------
 
@@ -525,15 +669,55 @@ export async function allSubscriptionPaymentsForExport(): Promise<SubscriptionPa
   });
 }
 
+export type SubscriptionMemberRecord = Omit<SubscriptionMember, "id"> & { updatedAt: string; deletedAt: string | null };
+export type ShareDebtRecord = ShareDebt & { uid: string };
+
+export async function allSubscriptionMembersForExport(): Promise<SubscriptionMemberRecord[]> {
+  const db = await database();
+  const rows = await db.getAllAsync<DbMember>("SELECT * FROM subscription_members ORDER BY id");
+  return rows.map((row) => {
+    const { id: _id, ...item } = memberFromDb(row);
+    return { ...item, updatedAt: row.updated_at, deletedAt: row.deleted_at };
+  });
+}
+
+/** Share links as backup records; their uid is "<payment>|<member>" (one per member and renewal). */
+export async function allShareDebtsForExport(): Promise<ShareDebtRecord[]> {
+  return (await listShareDebts()).map((item) => ({ ...item, uid: `${item.paymentUid}|${item.memberUid}` }));
+}
+
+/** Members and share links from a backup (links are only added, never changed). */
+export async function importSubscriptionSharingInside(db: Db, members: SubscriptionMemberRecord[], shares: ShareDebtRecord[], replace = false) {
+  for (const item of members) {
+    if (!item.uid || !item.subscriptionUid || !item.counterpartyUid) continue;
+    await db.runAsync(
+      `INSERT INTO subscription_members (uid, subscription_uid, counterparty_uid, share, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET counterparty_uid = excluded.counterparty_uid, share = excluded.share, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at
+       ${replace ? "" : "WHERE excluded.updated_at > subscription_members.updated_at"}`,
+      [item.uid, item.subscriptionUid, item.counterpartyUid, item.share === null || item.share === undefined ? null : Math.round(item.share), item.createdAt, item.updatedAt || item.createdAt, item.deletedAt]
+    );
+  }
+  for (const item of shares) {
+    if (!item.paymentUid || !item.memberUid) continue;
+    await db.runAsync("INSERT OR IGNORE INTO subscription_share_debts (payment_uid, member_uid, debt_uid, created_at) VALUES (?, ?, ?, ?)", [
+      item.paymentUid,
+      item.memberUid,
+      item.debtUid,
+      new Date().toISOString()
+    ]);
+  }
+}
+
 /** Writes subscriptions from a backup, by uid; one here with a newer change stays unless `replace`. */
 export async function importSubscriptionsInside(db: Db, records: SubscriptionRecord[], payments: SubscriptionPaymentRecord[], replace = false) {
   for (const item of records) {
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -554,6 +738,7 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
         STATUSES.includes(item.status) ? item.status : "active",
         item.trialEnd,
         item.endDate,
+        item.autoDebts === false ? 0 : 1,
         item.createdAt,
         item.updatedAt,
         item.deletedAt
@@ -579,9 +764,15 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
   }
 }
 
-export async function importSubscriptions(records: SubscriptionRecord[], payments: SubscriptionPaymentRecord[]) {
+export async function importSubscriptions(
+  records: SubscriptionRecord[],
+  payments: SubscriptionPaymentRecord[],
+  members: SubscriptionMemberRecord[] = [],
+  shares: ShareDebtRecord[] = []
+) {
   const db = await database();
   await db.withTransactionAsync(async () => {
     await importSubscriptionsInside(db, records, payments);
+    await importSubscriptionSharingInside(db, members, shares);
   });
 }

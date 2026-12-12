@@ -229,7 +229,7 @@ export async function createDebt(draft: DebtDraft): Promise<number> {
   return debtId;
 }
 
-async function insertDebtInside(
+export async function insertDebtInside(
   db: Db,
   debt: {
     counterpartyId: number;

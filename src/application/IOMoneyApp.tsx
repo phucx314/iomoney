@@ -120,15 +120,21 @@ import { debtRequestAmount, repaymentParts, requestNote } from "../domain/reques
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
 import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
 import { newUniquePayCode } from "../domain/payCode";
-import { dateOf, fixedCosts, isDue, Subscription, SubscriptionPayment } from "../domain/subscriptions";
+import { dateOf, isDue, myFixedCosts, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
+import { memberStatuses, SubscriptionMemberRows, SubscriptionMembersSheet } from "../features/ledger/components/SubscriptionSharing";
 import {
   cancelSubscription,
   createSubscription,
   deleteSubscription,
   endAtRenewal,
   importSubscriptions,
+  listShareDebts,
+  listSubscriptionMembers,
   listSubscriptionPayments,
   listSubscriptions,
+  MemberDraft,
+  saveSubscriptionMembers,
+  ShareDebt,
   notifySubscriptions,
   pauseSubscription,
   recordRenewal,
@@ -334,6 +340,9 @@ export function IOMoneyApp() {
   // Subscriptions, their settled renewals, and the sheets open for them (by id, so they follow refreshes).
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [subscriptionPayments, setSubscriptionPayments] = useState<SubscriptionPayment[]>([]);
+  const [subscriptionMembers, setSubscriptionMembers] = useState<SubscriptionMember[]>([]);
+  const [shareDebts, setShareDebts] = useState<ShareDebt[]>([]);
+  const [sharingSubscriptionId, setSharingSubscriptionId] = useState<number | null>(null);
   const [subscriptionsBackTab, setSubscriptionsBackTab] = useState<Tab>("dashboard");
   /** undefined: closed; null: a new one. */
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
@@ -1689,9 +1698,11 @@ export function IOMoneyApp() {
   // -------------------------------------------------------------------------
 
   const refreshSubscriptions = async () => {
-    const [items, payments] = await Promise.all([listSubscriptions(), listSubscriptionPayments()]);
+    const [items, payments, members, links] = await Promise.all([listSubscriptions(), listSubscriptionPayments(), listSubscriptionMembers(), listShareDebts()]);
     setSubscriptions(items);
     setSubscriptionPayments(payments);
+    setSubscriptionMembers(members);
+    setShareDebts(links);
   };
 
   /**
@@ -1709,6 +1720,8 @@ export function IOMoneyApp() {
     await notifySubscriptions();
     await refreshNotifications();
     await refreshSubscriptions();
+    // Members' parts of renewals found in the ledger are new debts.
+    if (result.debts > 0) await refresh();
     if (result.linked.length === 1) notify(t("{{name}}'s renewal was found in your ledger and linked.", { name: result.linked[0].name }));
     else if (result.linked.length > 1) notify(t("{{count}} renewals were found in your ledger and linked.", { count: result.linked.length }));
   };
@@ -1775,6 +1788,32 @@ export function IOMoneyApp() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveMembers = async (members: MemberDraft[], autoDebts: boolean): Promise<string | null> => {
+    const item = findSubscription(sharingSubscriptionId);
+    if (!item) return null;
+    setBusy(true);
+    try {
+      await saveSubscriptionMembers(item.id, members, autoDebts);
+      setSharingSubscriptionId(null);
+      await refreshSubscriptions();
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : t("Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** A request QR for a member's part: what is left of its debt, or their part when no debt was made. */
+  const requestShare = (row: ReturnType<typeof memberStatuses>[number]) => {
+    if (row.status.kind === "owes") {
+      h.requestForDebt(row.status.debt);
+      return;
+    }
+    const person = counterparties.find((item) => item.uid === row.member.counterpartyUid);
+    if (person) h.requestForPerson(person, row.share);
   };
 
   const deleteSubscriptionAsked = (item: Subscription) =>
@@ -2201,7 +2240,7 @@ export function IOMoneyApp() {
       await importNativeCounterparties(parsed.counterparties);
       await importPaymentQr(parsed.paymentQr);
       await importMyAccounts(parsed.myAccounts);
-      await importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments);
+      await importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments, parsed.subscriptionMembers, parsed.subscriptionShares);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
@@ -2542,13 +2581,17 @@ export function IOMoneyApp() {
   const today = dateOf(new Date());
   const subscriptionsCard = useMemo(
     // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
-    () => <SubscriptionsCard subscriptions={subscriptions} today={today} onOpen={() => openSubscriptions("dashboard")} onSettle={(item) => setDueSubscriptionId(item.id)} />,
-    [subscriptions, today]
+    () => (
+      <SubscriptionsCard subscriptions={subscriptions} members={subscriptionMembers} today={today} onOpen={() => openSubscriptions("dashboard")} onSettle={(item) => setDueSubscriptionId(item.id)} />
+    ),
+    [subscriptions, subscriptionMembers, today]
   );
   const subscriptionsSummary = useMemo(() => {
-    const costs = fixedCosts(subscriptions);
-    return subscriptions.length ? t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: formatVnd(costs.monthly) }) : t("Track what you pay again and again");
-  }, [subscriptions]);
+    const count = subscriptions.filter((item) => item.status === "active" || item.status === "trial").length;
+    return subscriptions.length
+      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers).monthly) })
+      : t("Track what you pay again and again");
+  }, [subscriptions, subscriptionMembers]);
   const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
 
   // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
@@ -2635,6 +2678,9 @@ export function IOMoneyApp() {
     pauseSubscription: (item: Subscription) => void changeSubscription(() => pauseSubscription(item.id), t("Paused {{name}}", { name: item.name })),
     resumeSubscription: (item: Subscription) => void changeSubscription(() => resumeSubscription(item.id), t("Resumed {{name}}", { name: item.name })),
     deleteSubscription: deleteSubscriptionAsked,
+    shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
+    saveMembers,
+    requestShare,
     recordDueRenewal: (amount: number, account: string) => {
       const item = findSubscription(dueSubscriptionId);
       if (item) void recordDueRenewal(item, amount, account);
@@ -3275,6 +3321,7 @@ export function IOMoneyApp() {
       {tab === "subscriptions" ? (
         <SubscriptionsScreen
           subscriptions={subscriptions}
+          members={subscriptionMembers}
           today={today}
           onBack={() => setTab(subscriptionsBackTab)}
           onAdd={h.addSubscription}
@@ -3460,6 +3507,20 @@ export function IOMoneyApp() {
         onPause={h.pauseSubscription}
         onResume={h.resumeSubscription}
         onDelete={h.deleteSubscription}
+        onShare={h.shareSubscription}
+        sharing={(() => {
+          const item = findSubscription(detailSubscriptionId);
+          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts) : [];
+          return rows.length ? <SubscriptionMemberRows rows={rows} people={counterparties} onRequest={h.requestShare} /> : null;
+        })()}
+      />
+      <SubscriptionMembersSheet
+        subscription={findSubscription(sharingSubscriptionId)}
+        members={subscriptionMembers}
+        people={counterparties}
+        busy={busy}
+        onClose={() => setSharingSubscriptionId(null)}
+        onSave={h.saveMembers}
       />
       <SubscriptionCancelSheet subscription={findSubscription(cancelSubscriptionId)} busy={busy} onConfirm={h.confirmCancelSubscription} onClose={() => setCancelSubscriptionId(null)} />
       <SubscriptionDueSheet

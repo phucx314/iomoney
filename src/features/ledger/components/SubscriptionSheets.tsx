@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
 import { categoryLabel } from "../../../domain/category";
@@ -334,11 +334,16 @@ export function SubscriptionDetailSheet({
   onCancel,
   onPause,
   onResume,
-  onDelete
+  onDelete,
+  sharing,
+  onShare
 }: {
   subscription: Subscription | null;
   payments: SubscriptionPayment[];
   today: string;
+  /** Who shares it, their parts and whether they paid (SubscriptionMemberRows); null when nobody does. */
+  sharing: ReactNode;
+  onShare: (item: Subscription) => void;
   onClose: () => void;
   onEdit: (item: Subscription) => void;
   onSettle: (item: Subscription) => void;
@@ -378,6 +383,13 @@ export function SubscriptionDetailSheet({
             <DetailRow label={t("Note")} value={item.note || "-"} last />
           </View>
 
+          {sharing ? (
+            <>
+              <Text style={common.label}>{t("Shared with")}</Text>
+              {sharing}
+            </>
+          ) : null}
+
           <Text style={common.label}>{t("Payments")}</Text>
           {history.rise ? (
             <View style={styles.hintRow}>
@@ -406,6 +418,7 @@ export function SubscriptionDetailSheet({
           <View>
             {due ? <ActionOption icon="check-circle" text={t("Settle this renewal")} onPress={act(onSettle)} /> : null}
             <ActionOption icon="edit" text={t("Edit")} onPress={act(onEdit)} />
+            <ActionOption icon="people" text={sharing ? t("Change who shares it") : t("Share with others")} onPress={act(onShare)} />
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="close" text={t("Stop renewing")} onPress={act(onCancel)} /> : null}
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="pause" text={t("Pause")} onPress={act(onPause)} /> : null}
             {item.status === "paused" || item.status === "cancelled" || item.status === "ended" ? <ActionOption icon="play" text={t("Resume")} onPress={act(onResume)} /> : null}

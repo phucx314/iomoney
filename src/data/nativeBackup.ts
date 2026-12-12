@@ -6,14 +6,14 @@ import { listCategoryMetadata } from "./categoryRepository";
 import { toIOMoneyCsv } from "./csv";
 import { allCounterpartiesForExport, allDebtPaymentsForExport, allDebtsForExport } from "./debtRepository";
 import { allMyAccountsForExport } from "./myAccountsRepository";
-import { allSubscriptionPaymentsForExport, allSubscriptionsForExport } from "./subscriptionRepository";
+import { allShareDebtsForExport, allSubscriptionMembersForExport, allSubscriptionPaymentsForExport, allSubscriptionsForExport } from "./subscriptionRepository";
 import { allPaymentQrForExport } from "./paymentQrRepository";
 import { allTransactionsForNativeExport } from "./transactionsRepository";
 import { t } from "../i18n";
 
 /** Everything in the database as one IOMoney native CSV (deleted rows included). */
 export async function buildNativeCsv() {
-  const [rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments] = await Promise.all([
+  const [rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, members, shares] = await Promise.all([
     allTransactionsForNativeExport(),
     listCategoryMetadata(),
     allCounterpartiesForExport(),
@@ -22,9 +22,11 @@ export async function buildNativeCsv() {
     allPaymentQrForExport(),
     allMyAccountsForExport(),
     allSubscriptionsForExport(),
-    allSubscriptionPaymentsForExport()
+    allSubscriptionPaymentsForExport(),
+    allSubscriptionMembersForExport(),
+    allShareDebtsForExport()
   ]);
-  return { csv: toIOMoneyCsv(rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, { subscriptions, payments: subscriptionPayments }), recordCount: rows.length };
+  return { csv: toIOMoneyCsv(rows, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, { subscriptions, payments: subscriptionPayments, members, shares }), recordCount: rows.length };
 }
 
 const MIGRATION_BACKUP_DIR = "migration-backups";

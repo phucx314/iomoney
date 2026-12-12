@@ -124,3 +124,31 @@ test("history: latest first, the total, and a price rise from the payment before
   assert.equal(s.paymentHistory([pay(1, "15/10/2026", 260000), pay(2, "15/11/2026", 220000)]).rise, null);
   assert.deepEqual(s.paymentHistory([]), { payments: [], total: 0, rise: null });
 });
+
+test("sharing: an even split in whole dong, the odd dong left to me; set amounts first", () => {
+  const m = (uid, share = null) => ({ uid, counterpartyUid: `p-${uid}`, share });
+  assert.deepEqual(s.splitShares(260000, [m("a"), m("b")]), {
+    shares: [{ memberUid: "a", counterpartyUid: "p-a", amount: 86666 }, { memberUid: "b", counterpartyUid: "p-b", amount: 86666 }],
+    mine: 86668,
+    valid: true
+  });
+  const mixed = s.splitShares(260000, [m("a", 100000), m("b")]);
+  assert.deepEqual(mixed.shares.map((x) => x.amount), [100000, 80000]);
+  assert.equal(mixed.mine, 80000);
+  assert.equal(s.splitShares(100000, [m("a", 60000), m("b", 50000)]).valid, false);
+  assert.deepEqual(s.splitShares(100000, []), { shares: [], mine: 100000, valid: true });
+  // Everyone's parts add up to the price.
+  const odd = s.splitShares(100001, [m("a"), m("b"), m("c")]);
+  assert.equal(odd.shares.reduce((sum, x) => sum + x.amount, 0) + odd.mine, 100001);
+  assert.ok(odd.mine >= odd.shares[0].amount);
+});
+
+test("my fixed costs once members pay their part; period labels", () => {
+  const family = sub({ uid: "fam", amount: 260000 });
+  const solo = sub({ uid: "solo", amount: 1200000, cycleUnit: "year" });
+  const members = [{ id: 1, uid: "a", subscriptionUid: "fam", counterpartyUid: "p-a", share: null, createdAt: "" }, { id: 2, uid: "b", subscriptionUid: "fam", counterpartyUid: "p-b", share: null, createdAt: "" }];
+  assert.deepEqual(s.myFixedCosts([family, solo], members), { monthly: 186668, yearly: 2240016 });
+  assert.deepEqual(s.periodOf({ cycleUnit: "month" }, "15/12/2026"), { kind: "month", text: "12/2026" });
+  assert.deepEqual(s.periodOf({ cycleUnit: "year" }, "15/12/2026"), { kind: "year", text: "2026" });
+  assert.deepEqual(s.periodOf({ cycleUnit: "week" }, "15/12/2026"), { kind: "date", text: "15/12/2026" });
+});

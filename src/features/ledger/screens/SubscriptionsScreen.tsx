@@ -3,6 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import {
   fixedCosts,
   isDue,
+  myFixedCosts,
+  SubscriptionMember,
   renewalInfo,
   sortSubscriptions,
   Subscription,
@@ -41,6 +43,7 @@ const ROW_ICON = 40;
  */
 export function SubscriptionsScreen({
   subscriptions,
+  members,
   today,
   onBack,
   onAdd,
@@ -50,6 +53,8 @@ export function SubscriptionsScreen({
   onScrollOffsetChange
 }: {
   subscriptions: Subscription[];
+  /** People sharing subscriptions: the fixed costs then show my part and all plans apart. */
+  members: SubscriptionMember[];
   today: string;
   onBack: () => void;
   onAdd: () => void;
@@ -63,6 +68,8 @@ export function SubscriptionsScreen({
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>("all");
   const costs = fixedCosts(subscriptions);
+  const mine = myFixedCosts(subscriptions, members);
+  const shared = members.some((member) => subscriptions.some((item) => item.uid === member.subscriptionUid));
   const sorted = useMemo(() => sortSubscriptions(subscriptions), [subscriptions]);
   const due = sorted.filter((item) => isDue(item, today));
   const trials = sorted.filter((item) => trialEndingSoon(item, today));
@@ -88,11 +95,15 @@ export function SubscriptionsScreen({
         ) : (
           <>
             <Card>
-              <Text style={common.label}>{t("Fixed costs a month")}</Text>
+              <Text style={common.label}>{shared ? t("Your fixed costs a month") : t("Fixed costs a month")}</Text>
               <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit>
-                {formatVnd(costs.monthly)}
+                {formatVnd(shared ? mine.monthly : costs.monthly)}
               </Text>
-              <Text style={common.rowMeta}>{t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}</Text>
+              <Text style={common.rowMeta}>
+                {shared
+                  ? t("{{amount}} a year for you · all plans {{total}} a month", { amount: formatVnd(mine.yearly), total: formatVnd(costs.monthly) })
+                  : t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}
+              </Text>
             </Card>
             <Text style={[common.hint, styles.lead]}>{t("Plans in use and trials; a yearly plan counts as 1/12 a month.")}</Text>
 

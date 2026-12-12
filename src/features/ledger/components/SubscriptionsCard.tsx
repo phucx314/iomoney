@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { fixedCosts, isDue, nextUp, renewalInfo, Subscription, trialEndingSoon } from "../../../domain/subscriptions";
+import { fixedCosts, isDue, myFixedCosts, nextUp, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, Icon, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
@@ -20,12 +20,15 @@ const ICON_SIZE = 20;
  */
 export const SubscriptionsCard = memo(function SubscriptionsCard({
   subscriptions,
+  members = [],
   today,
   masked = false,
   onOpen,
   onSettle
 }: {
   subscriptions: Subscription[];
+  /** People sharing subscriptions: the card then shows my part. */
+  members?: SubscriptionMember[];
   today: string;
   masked?: boolean;
   onOpen: () => void;
@@ -74,7 +77,7 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
           ) : (
             <>
               <Text style={common.rowTitle} numberOfLines={2}>
-                {t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(costs.monthly) })}
+                {t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members).monthly) })}
               </Text>
               {line ? (
                 <Text style={[common.rowMeta, due.length || trial ? { color: due.length ? colors.warning : colors.expense } : null]} numberOfLines={2}>

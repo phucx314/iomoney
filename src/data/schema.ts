@@ -205,6 +205,7 @@ export async function initDb() {
   await db.execAsync(REQUEST_CODES_TABLE_SQL);
   // 2.29: subscriptions and the renewals settled for them. New, empty tables: no existing row is touched.
   await db.execAsync(SUBSCRIPTIONS_TABLE_SQL);
+  await ensureColumn("subscriptions", "auto_debts", "INTEGER NOT NULL DEFAULT 1");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");
