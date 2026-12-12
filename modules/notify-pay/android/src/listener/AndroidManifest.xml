@@ -3,6 +3,8 @@
   notification access for IOMoney in the phone's settings; the app cannot grant it itself.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The same as src/main/AndroidManifest.xml (this file replaces it when the listener is on). -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <application>
     <service
       android:name="expo.modules.notifypay.PayNotificationListener"

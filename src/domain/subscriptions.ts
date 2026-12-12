@@ -20,8 +20,12 @@ export type Subscription = {
   id: number;
   uid: string;
   name: string;
-  /** Price of one cycle, whole VND. */
+  /** Price of one cycle in `currency` (whole VND, or with cents for USD...). */
   amount: number;
+  /** "VND", "USD"... (SUBSCRIPTION_CURRENCIES). Other currencies are shown in VND at the user's estimated rate. */
+  currency: string;
+  /** Words a bank notification of its charge holds ("NETFLIX.COM"); matched without case or marks. */
+  merchantKeywords: string[];
   /** Every `cycleCount` units: 1 month, 3 months, 1 year, 2 weeks... */
   cycleCount: number;
   cycleUnit: SubscriptionCycleUnit;
@@ -55,6 +59,9 @@ export type SubscriptionPayment = {
   transactionUid: string;
   /** What was paid (a positive amount, whole VND). */
   amount: number;
+  /** The plan's currency and price then, when it was not VND (history shows both). */
+  currency: string;
+  originalAmount: number | null;
   /** "auto": found in the ledger and linked without asking; "manual": recorded from the prompt. */
   linked: "auto" | "manual";
   createdAt: string;
@@ -68,7 +75,35 @@ export const TRIAL_WARNING_DAYS = 2;
 export const MATCH_AMOUNT_SHARE = 0.1;
 /** How many days around the renewal a ledger row may be dated to count as it. */
 export const MATCH_DAYS = 3;
+/** A charge in another currency moves with the exchange rate and card fees: a wider margin. */
+export const MATCH_FOREIGN_SHARE = 0.15;
 const WEEKS_PER_YEAR = 52;
+
+// ---------------------------------------------------------------------------
+// Currencies
+// ---------------------------------------------------------------------------
+
+export const SUBSCRIPTION_CURRENCIES = ["VND", "USD", "EUR", "GBP", "SGD", "JPY"];
+/** Digits after the point a price is kept with. */
+export function currencyDecimals(currency: string) {
+  return currency === "VND" || currency === "JPY" ? 0 : 2;
+}
+
+/** VND for one unit of each currency, as the user estimates it (offline, nothing is looked up). */
+export type Rates = Record<string, number>;
+
+/** A price in VND: itself for VND, at the user's rate otherwise; null when that rate is not set. */
+export function toVnd(amount: number, currency: string, rates: Rates) {
+  if (currency === "VND") return amount;
+  const rate = rates[currency];
+  return rate && rate > 0 ? Math.round(amount * rate) : null;
+}
+
+/** A price kept with its currency's digits (12.99 USD, 260000 VND). */
+export function roundPrice(amount: number, currency: string) {
+  const factor = 10 ** currencyDecimals(currency);
+  return Math.round(amount * factor) / factor;
+}
 const MONTHS_PER_YEAR = 12;
 const DAY_MS = 86_400_000;
 
@@ -175,10 +210,19 @@ export function isCounted(subscription: Pick<Subscription, "status">) {
   return subscription.status === "active" || subscription.status === "trial";
 }
 
-/** What the counted subscriptions cost: a month and a year, whole VND. */
-export function fixedCosts(subscriptions: Subscription[]) {
-  const monthly = subscriptions.filter(isCounted).reduce((sum, item) => sum + monthlyAmount(item), 0);
-  return { monthly: Math.round(monthly), yearly: Math.round(monthly * MONTHS_PER_YEAR), count: subscriptions.filter(isCounted).length };
+/**
+ * What the counted subscriptions cost: a month and a year, whole VND (other currencies at the
+ * user's rate). `unpriced`: counted plans whose currency has no rate yet (left out of the sums).
+ */
+export function fixedCosts(subscriptions: Subscription[], rates: Rates = {}) {
+  let monthly = 0;
+  let unpriced = 0;
+  for (const item of subscriptions.filter(isCounted)) {
+    const vnd = toVnd(monthlyAmount(item), item.currency ?? "VND", rates);
+    if (vnd === null) unpriced += 1;
+    else monthly += vnd;
+  }
+  return { monthly: Math.round(monthly), yearly: Math.round(monthly * MONTHS_PER_YEAR), count: subscriptions.filter(isCounted).length, unpriced };
 }
 
 // ---------------------------------------------------------------------------
@@ -273,18 +317,30 @@ export function plainText(value: string) {
 export type LedgerRow = { uid: string; note: string; amount: number; date: string; deletedAt?: string | null };
 
 /**
- * A ledger expense that is this renewal: its note holds the subscription's name, its amount is
- * within MATCH_AMOUNT_SHARE of the price and its date within MATCH_DAYS of the renewal. Rows already
- * linked to a renewal (`taken`) are not used twice. The closest in date wins. Null when none.
+ * A ledger expense that is this renewal: its note holds the subscription's name or one of its
+ * merchant words, its amount is within MATCH_AMOUNT_SHARE of the price in VND (MATCH_FOREIGN_SHARE
+ * for another currency, at the user's rate) and its date within MATCH_DAYS of the renewal. Rows
+ * already linked to a renewal (`taken`) are not used twice. The closest in date wins. Null when none,
+ * or when a foreign price has no rate.
  */
-export function findRenewalRow(subscription: Pick<Subscription, "name" | "amount">, dueDate: string, rows: LedgerRow[], taken: Set<string>) {
-  const name = plainText(subscription.name);
-  if (!name) return null;
+export function findRenewalRow(
+  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords">>,
+  dueDate: string,
+  rows: LedgerRow[],
+  taken: Set<string>,
+  rates: Rates = {}
+) {
+  const words = [subscription.name, ...(subscription.merchantKeywords ?? [])].map(plainText).filter(Boolean);
+  const currency = subscription.currency ?? "VND";
+  const price = toVnd(subscription.amount, currency, rates);
+  if (words.length === 0 || price === null) return null;
+  const margin = price * (currency === "VND" ? MATCH_AMOUNT_SHARE : MATCH_FOREIGN_SHARE);
   const matches = rows.filter((row) => {
     if (row.deletedAt || row.amount >= 0 || taken.has(row.uid) || !isDate(row.date)) return false;
     if (Math.abs(daysBetween(dueDate, row.date)) > MATCH_DAYS) return false;
-    if (Math.abs(Math.abs(row.amount) - subscription.amount) > subscription.amount * MATCH_AMOUNT_SHARE) return false;
-    return plainText(row.note).includes(name);
+    if (Math.abs(Math.abs(row.amount) - price) > margin) return false;
+    const note = plainText(row.note);
+    return words.some((word) => note.includes(word));
   });
   matches.sort((a, b) => Math.abs(daysBetween(dueDate, a.date)) - Math.abs(daysBetween(dueDate, b.date)));
   return matches[0] ?? null;
@@ -342,18 +398,26 @@ export function splitShares(amount: number, members: Pick<SubscriptionMember, "u
   return { shares, mine, valid: fixedSum <= total };
 }
 
-/** My part of a month: the monthly price less what members pay of it (their even parts follow the price). */
-export function myMonthlyAmount(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit">, members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[]) {
-  if (members.length === 0) return monthlyAmount(subscription);
-  const { mine } = splitShares(subscription.amount, members);
-  return monthlyAmount({ ...subscription, amount: Math.max(0, mine) });
+/**
+ * My part of a month in VND: the price (at the user's rate) less what members pay of it (their even
+ * parts follow the price). Null when the plan's currency has no rate.
+ */
+export function myMonthlyAmount(
+  subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit" | "currency">,
+  members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[],
+  rates: Rates = {}
+) {
+  const price = toVnd(subscription.amount, subscription.currency ?? "VND", rates);
+  if (price === null) return null;
+  const mine = members.length === 0 ? price : Math.max(0, splitShares(price, members).mine);
+  return monthlyAmount({ ...subscription, amount: mine });
 }
 
 /** What the counted subscriptions cost me, a month and a year, once members pay their parts. */
-export function myFixedCosts(subscriptions: Subscription[], members: SubscriptionMember[]) {
+export function myFixedCosts(subscriptions: Subscription[], members: SubscriptionMember[], rates: Rates = {}) {
   const monthly = subscriptions
     .filter(isCounted)
-    .reduce((sum, item) => sum + myMonthlyAmount(item, members.filter((member) => member.subscriptionUid === item.uid)), 0);
+    .reduce((sum, item) => sum + (myMonthlyAmount(item, members.filter((member) => member.subscriptionUid === item.uid), rates) ?? 0), 0);
   return { monthly: Math.round(monthly), yearly: Math.round(monthly * MONTHS_PER_YEAR) };
 }
 
@@ -362,4 +426,74 @@ export function periodOf(subscription: Pick<Subscription, "cycleUnit">, dueDate:
   if (subscription.cycleUnit === "year") return { kind: "year", text: dueDate.slice(6) };
   if (subscription.cycleUnit === "month") return { kind: "month", text: dueDate.slice(3) };
   return { kind: "date", text: dueDate };
+}
+
+// ---------------------------------------------------------------------------
+// Bank notifications of a charge
+// ---------------------------------------------------------------------------
+
+/** What well-known services are called on a bank's card notification. */
+const KNOWN_MERCHANTS: { names: string[]; keywords: string[] }[] = [
+  { names: ["netflix"], keywords: ["NETFLIX.COM", "NETFLIX"] },
+  { names: ["spotify"], keywords: ["SPOTIFY"] },
+  { names: ["youtube"], keywords: ["GOOGLE*YOUTUBE", "YOUTUBE"] },
+  { names: ["google one", "google drive"], keywords: ["GOOGLE*GOOGLE ONE", "GOOGLE ONE"] },
+  { names: ["icloud", "apple music", "apple tv", "apple one", "apple"], keywords: ["APPLE.COM/BILL", "APPLE.COM"] },
+  { names: ["chatgpt", "openai"], keywords: ["OPENAI", "CHATGPT"] },
+  { names: ["claude", "anthropic"], keywords: ["ANTHROPIC", "CLAUDE.AI"] },
+  { names: ["microsoft", "office 365", "xbox"], keywords: ["MICROSOFT", "MSFT"] },
+  { names: ["disney"], keywords: ["DISNEY"] },
+  { names: ["canva"], keywords: ["CANVA"] },
+  { names: ["vieon"], keywords: ["VIEON"] },
+  { names: ["fpt play"], keywords: ["FPT PLAY", "FPTPLAY"] },
+  { names: ["galaxy play"], keywords: ["GALAXY PLAY"] }
+];
+
+/** Suggested merchant words for a subscription's name ("Netflix" -> NETFLIX.COM, NETFLIX); [] when not known. */
+export function suggestKeywords(name: string) {
+  const plain = plainText(name);
+  return KNOWN_MERCHANTS.find((merchant) => merchant.names.some((item) => plain.includes(item)))?.keywords ?? [];
+}
+
+/** Merchant words as typed ("NETFLIX.COM, netflix"): trimmed, upper case, each once. */
+export function parseKeywords(text: string) {
+  return [...new Set(text.split(/[,;\n]/).map((item) => item.trim().toUpperCase()).filter((item) => item.length >= MIN_KEYWORD))];
+}
+
+/**
+ * The merchant words to look for in bank notifications now: those of active plans whose renewal is
+ * within MATCH_DAYS (or already due), each with when it stops being looked for.
+ */
+export function waitingKeywords(subscriptions: Subscription[], today: string) {
+  const words: { keyword: string; subscriptionUid: string; until: string }[] = [];
+  for (const item of subscriptions) {
+    if (item.status !== "active" || !isDate(item.nextRenewal)) continue;
+    if (daysBetween(today, item.nextRenewal) > MATCH_DAYS) continue;
+    const until = addDays(compareDates(item.nextRenewal, today) < 0 ? today : item.nextRenewal, MATCH_DAYS);
+    for (const keyword of item.merchantKeywords ?? []) words.push({ keyword, subscriptionUid: item.uid, until });
+  }
+  return words;
+}
+
+/** Shorter merchant words would match too much (the notification listener keeps the same rule). */
+export const MIN_KEYWORD = 3;
+
+/**
+ * Whether a notification's text holds a merchant word: both made plain (no case, no marks, single
+ * spaces), then a plain "contains". PayMatchStore.claim (Kotlin) does exactly this, so what the
+ * listener passes on is what the app then matches.
+ */
+export function textHasWord(text: string, word: string) {
+  const plainWord = plainText(word);
+  return plainWord.length >= MIN_KEYWORD && plainText(text).includes(plainWord);
+}
+
+/**
+ * The plan a bank notification's charge is for: an active plan near its renewal whose merchant word
+ * is in the text. Null when none; never a guess between two plans.
+ */
+export function matchMerchantText(text: string, subscriptions: Subscription[], today: string) {
+  const waiting = waitingKeywords(subscriptions, today).filter((item) => textHasWord(text, item.keyword));
+  const uids = [...new Set(waiting.map((item) => item.subscriptionUid))];
+  return uids.length === 1 ? subscriptions.find((item) => item.uid === uids[0]) ?? null : null;
 }

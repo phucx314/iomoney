@@ -7,8 +7,13 @@ import {
   isDate,
   paymentHistory,
   Subscription,
+  parseKeywords,
+  Rates,
   SUBSCRIPTION_CATEGORY,
+  SUBSCRIPTION_CURRENCIES,
   SUBSCRIPTION_UNITS,
+  suggestKeywords,
+  toVnd,
   SubscriptionCycleUnit,
   SubscriptionPayment
 } from "../../../domain/subscriptions";
@@ -33,7 +38,7 @@ import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
-import { dueQuestion, everyText, priceText, renewalText, statusLabel, statusTone, unitLabel } from "./subscriptionText";
+import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
 
 /** Payments shown in a subscription's history before the rest are summed up. */
@@ -64,7 +69,7 @@ function FormProblem({ text }: { text: string }) {
 
 const emptyDraft = (account: string, category: string): SubscriptionDraft => {
   const today = dateOf(new Date());
-  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "" };
+  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [] };
 };
 
 const draftOf = (item: Subscription): SubscriptionDraft => ({
@@ -78,7 +83,9 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   note: item.note,
   startDate: item.startDate,
   trial: item.status === "trial",
-  trialEnd: item.trialEnd
+  trialEnd: item.trialEnd,
+  currency: item.currency,
+  merchantKeywords: item.merchantKeywords
 });
 
 /**
@@ -91,6 +98,8 @@ export function SubscriptionEditorSheet({
   accounts,
   categories,
   busy,
+  rates,
+  onRateChange,
   onClose,
   onSave
 }: {
@@ -99,6 +108,9 @@ export function SubscriptionEditorSheet({
   accounts: string[];
   categories: string[];
   busy: boolean;
+  /** Estimated VND per unit of each currency (offline, set by the user). */
+  rates: Rates;
+  onRateChange: (currency: string, rate: number) => void;
   onClose: () => void;
   onSave: (draft: SubscriptionDraft) => Promise<string | null>;
 }) {
@@ -109,6 +121,8 @@ export function SubscriptionEditorSheet({
   const [amountText, setAmountText] = useState("");
   const [countText, setCountText] = useState("1");
   const [problem, setProblem] = useState("");
+  const [keywordsText, setKeywordsText] = useState("");
+  const [rateText, setRateText] = useState("");
 
   useEffect(() => {
     if (!visible) return;
@@ -116,8 +130,25 @@ export function SubscriptionEditorSheet({
     setDraft(next);
     setAmountText(next.amount > 0 ? formatMoneyInput(next.amount) : "");
     setCountText(String(next.cycleCount));
+    setKeywordsText((next.merchantKeywords ?? []).join(", "));
     setProblem("");
   }, [visible, subscription?.id]);
+  const currency = draft.currency ?? "VND";
+  useEffect(() => {
+    if (visible) setRateText(rates[currency] ? formatMoneyInput(rates[currency]) : "");
+  }, [visible, currency]);
+
+  // A known service gets its usual merchant words, until the user types their own.
+  const setName = (name: string) => {
+    const before = suggestKeywords(draft.name).join(", ");
+    if (!subscription && (keywordsText === "" || keywordsText === before)) {
+      const words = suggestKeywords(name);
+      setKeywordsText(words.join(", "));
+      change({ name, merchantKeywords: words });
+      return;
+    }
+    change({ name });
+  };
 
   const change = (part: Partial<SubscriptionDraft>) => {
     setDraft((current) => ({ ...current, ...part }));
@@ -149,9 +180,10 @@ export function SubscriptionEditorSheet({
     >
       <View style={styles.stack}>
         {problem ? <FormProblem text={problem} /> : null}
-        <Field label={t("Name")} value={draft.name} onChangeText={(name) => change({ name })} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
+        <Field label={t("Name")} value={draft.name} onChangeText={setName} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
+        <SelectButton title={t("Currency")} options={SUBSCRIPTION_CURRENCIES} value={currency} onChange={(value) => change({ currency: value })} />
         <AmountField
-          label={t("Price per renewal")}
+          label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
           value={amountText}
           onChangeText={(value) => {
             setAmountText(value);
@@ -164,6 +196,23 @@ export function SubscriptionEditorSheet({
             change({ amount });
           }}
         />
+        {currency !== "VND" ? (
+          <AmountField
+            label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
+            value={rateText}
+            hint={vndEstimate({ amount: draft.amount, currency }, rates) || undefined}
+            onChangeText={(value) => {
+              setRateText(value);
+              onRateChange(currency, Math.abs(parseMoneyInput(value)));
+            }}
+            onBlur={() => setRateText(rates[currency] ? formatMoneyInput(rates[currency]) : "")}
+            calculatorValue={rates[currency] ?? 0}
+            onCalculatorApply={(rate) => {
+              setRateText(rate > 0 ? formatMoneyInput(rate) : "");
+              onRateChange(currency, rate);
+            }}
+          />
+        ) : null}
         <View style={styles.cycleRow}>
           <View style={common.flex}>
             <Field
@@ -201,6 +250,16 @@ export function SubscriptionEditorSheet({
         <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={draft.account} onChange={(account) => change({ account })} label={(item) => item || t("Choose an account")} />
         <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} />
         <DateField label={t("Started on")} value={draft.startDate} onChange={(startDate) => change({ startDate })} />
+        <Field
+          label={t("Words on the bank notification")}
+          value={keywordsText}
+          onChangeText={(value) => {
+            setKeywordsText(value);
+            change({ merchantKeywords: parseKeywords(value) });
+          }}
+          placeholder="NETFLIX.COM"
+          hint={t("Used to find its charge in the ledger and in bank notifications. Separate with commas.")}
+        />
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => change({ note })} placeholder={t("Optional, e.g. family plan")} />
       </View>
     </BottomSheetModal>
@@ -220,6 +279,8 @@ export function SubscriptionDueSheet({
   today,
   accounts,
   busy,
+  rates,
+  charged = null,
   onRecord,
   onSkip,
   onEnded,
@@ -229,6 +290,10 @@ export function SubscriptionDueSheet({
   today: string;
   accounts: string[];
   busy: boolean;
+  /** Estimated rates: a foreign price starts as its VND estimate (the user types what was really charged). */
+  rates: Rates;
+  /** What a bank notification showed was taken for it, when that is how this was found. */
+  charged?: number | null;
   onRecord: (amount: number, account: string) => void;
   onSkip: () => void;
   onEnded: () => void;
@@ -243,10 +308,11 @@ export function SubscriptionDueSheet({
 
   useEffect(() => {
     if (!subscription) return;
-    setAmount(subscription.amount);
-    setAmountText(formatMoneyInput(subscription.amount));
+    const start = charged ?? toVnd(subscription.amount, subscription.currency, rates) ?? 0;
+    setAmount(start);
+    setAmountText(start > 0 ? formatMoneyInput(start) : "");
     setAccount(subscription.account || accounts[0] || "");
-  }, [subscription?.id, subscription?.nextRenewal]);
+  }, [subscription?.id, subscription?.nextRenewal, charged]);
 
   const accountOptions = accounts.includes(account) || !account ? accounts : [account, ...accounts];
 
@@ -268,8 +334,14 @@ export function SubscriptionDueSheet({
             <Icon name="repeat" size={16} color={colors.warning} />
             <Text style={[common.rowTitle, common.flex]}>{dueQuestion(subscription, subscription.amount, today)}</Text>
           </View>
+          {charged ? <Text style={common.hint}>{t("Your bank's notification shows {{amount}} taken for it.", { amount: formatVnd(charged) })}</Text> : null}
+          {subscription.currency !== "VND" ? (
+            <Text style={common.hint}>
+              {t("Price {{price}} {{estimate}}. Enter the VND your bank really took.", { price: formatPrice(subscription.amount, subscription.currency), estimate: vndEstimate(subscription, rates) })}
+            </Text>
+          ) : null}
           <AmountField
-            label={t("Amount charged")}
+            label={subscription.currency !== "VND" ? t("Amount charged (VND)") : t("Amount charged")}
             value={amountText}
             onChangeText={(value) => {
               setAmountText(value);
@@ -333,6 +405,7 @@ export function SubscriptionDetailSheet({
   subscription,
   payments,
   today,
+  rates,
   onClose,
   onEdit,
   onSettle,
@@ -346,6 +419,7 @@ export function SubscriptionDetailSheet({
   subscription: Subscription | null;
   payments: SubscriptionPayment[];
   today: string;
+  rates: Rates;
   /** Who shares it, their parts and whether they paid (SubscriptionMemberRows); null when nobody does. */
   sharing: ReactNode;
   onShare: (item: Subscription) => void;
@@ -389,7 +463,7 @@ export function SubscriptionDetailSheet({
             </Text>
             <StatusPill subscription={item} />
           </View>
-          <Text style={common.rowMeta}>{renewalText(info)}</Text>
+          <Text style={common.rowMeta}>{[vndEstimate(item, rates), renewalText(info)].filter(Boolean).join(" · ")}</Text>
           {details.length > 0 ? (
             <View>
               {details.map((detail, index) => (
@@ -421,7 +495,13 @@ export function SubscriptionDetailSheet({
               {history.payments.slice(0, HISTORY_ROWS).map((payment, index, shown) => (
                 <DetailRow
                   key={payment.uid}
-                  label={payment.linked === "auto" ? t("{{date}} · found in ledger", { date: payment.dueDate }) : payment.dueDate}
+                  label={[
+                    payment.dueDate,
+                    payment.originalAmount !== null && payment.currency !== "VND" ? formatPrice(payment.originalAmount, payment.currency) : "",
+                    payment.linked === "auto" ? t("found in ledger") : ""
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   value={formatVnd(payment.amount)}
                   last={index === shown.length - 1}
                 />

@@ -2,14 +2,18 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { markDatabaseActivity } from "../data/database";
 import { initDb } from "../data/db";
-import { runAutoBackupIfDue } from "../data/autoBackup";
+import { AUTO_BACKUP_SETTINGS, runAutoBackupIfDue } from "../data/autoBackup";
+import { getSetting } from "../data/db";
 import { loadSavedLanguage } from "../i18n";
+import { runSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 
 /**
- * Fallback for the daily backup: Android WorkManager wakes the app roughly every 12 hours.
- * It is not on a schedule (the system decides), so the main trigger is opening the app;
- * this only covers days the app is never opened. Same rules: once per local day, skipped
- * when nothing changed, locked against a run already in progress.
+ * Background work: Android WorkManager wakes the app roughly every 12 hours (no exact alarm; the
+ * system decides). It covers days the app is never opened:
+ * - the daily backup's fallback (same rules: once per local day, skipped when nothing changed,
+ *   locked against a run already in progress; the main trigger is opening the app);
+ * - subscription reminders, when turned on (subscriptionReminders.ts).
+ * The task is registered while either one is on.
  */
 export const AUTO_BACKUP_TASK = "iomoney-auto-backup";
 
@@ -21,8 +25,16 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
   try {
     await initDb();
     await loadSavedLanguage();
-    await runAutoBackupIfDue();
-    return BackgroundTask.BackgroundTaskResult.Success;
+    // Each on its own: a failed backup does not stop the reminders.
+    const backup = await runAutoBackupIfDue().then(
+      () => true,
+      () => false
+    );
+    const reminders = await runSubscriptionReminders().then(
+      () => true,
+      () => false
+    );
+    return backup && reminders ? BackgroundTask.BackgroundTaskResult.Success : BackgroundTask.BackgroundTaskResult.Failed;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
   } finally {
@@ -30,12 +42,22 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
   }
 });
 
+/** Minutes between background runs at the least (the system may wait longer). */
+const BACKGROUND_INTERVAL_MINUTES = 12 * 60;
+
+/** Registers the task while the daily backup (`enabled`) or subscription reminders are on; unregisters it when both are off. */
 export async function syncBackgroundBackup(enabled: boolean) {
   try {
+    const needed = enabled || (await subscriptionRemindersOn());
     const registered = await TaskManager.isTaskRegisteredAsync(AUTO_BACKUP_TASK);
-    if (enabled && !registered) await BackgroundTask.registerTaskAsync(AUTO_BACKUP_TASK, { minimumInterval: 12 * 60 });
-    if (!enabled && registered) await BackgroundTask.unregisterTaskAsync(AUTO_BACKUP_TASK);
+    if (needed && !registered) await BackgroundTask.registerTaskAsync(AUTO_BACKUP_TASK, { minimumInterval: BACKGROUND_INTERVAL_MINUTES });
+    if (!needed && registered) await BackgroundTask.unregisterTaskAsync(AUTO_BACKUP_TASK);
   } catch {
     // Background work unavailable (e.g. Expo Go): the open-the-app trigger still runs.
   }
+}
+
+/** syncBackgroundBackup with the backup's saved switch: after subscription reminders are turned on or off. */
+export async function syncBackgroundWork() {
+  await syncBackgroundBackup((await getSetting(AUTO_BACKUP_SETTINGS.enabled)) === "1");
 }

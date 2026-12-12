@@ -1,2 +1,8 @@
-<!-- iomoneyNotifyPay=off (default): no listener, no permission. See ../build.gradle. -->
-<manifest />
+<!--
+  iomoneyNotifyPay=off (default): no listener. See ../build.gradle.
+  POST_NOTIFICATIONS (Android 13+): IOMoney's own notices (subscription reminders, matched transfers).
+  Asked for only when the user turns on something that sends them; never when the app opens.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>

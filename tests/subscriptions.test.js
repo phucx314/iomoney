@@ -54,7 +54,7 @@ test("monthly and yearly cost: a year is shared by 12 months; only active and tr
     sub({ amount: 79000, status: "cancelled", endDate: "30/12/2026" }),
     sub({ amount: 50000, status: "ended" })
   ]);
-  assert.deepEqual(costs, { monthly: 419000, yearly: 5028000, count: 3 });
+  assert.deepEqual(costs, { monthly: 419000, yearly: 5028000, count: 3, unpriced: 0 });
 });
 
 test("life cycle: a cancelled plan ends after its last day; a trial is active from the day it ends", () => {
@@ -151,4 +151,51 @@ test("my fixed costs once members pay their part; period labels", () => {
   assert.deepEqual(s.periodOf({ cycleUnit: "month" }, "15/12/2026"), { kind: "month", text: "12/2026" });
   assert.deepEqual(s.periodOf({ cycleUnit: "year" }, "15/12/2026"), { kind: "year", text: "2026" });
   assert.deepEqual(s.periodOf({ cycleUnit: "week" }, "15/12/2026"), { kind: "date", text: "15/12/2026" });
+});
+
+test("other currencies: VND at the user's rate, kept apart when there is no rate", () => {
+  const usd = sub({ uid: "u", name: "ChatGPT Plus", amount: 20, currency: "USD" });
+  assert.equal(s.toVnd(20, "USD", { USD: 25500 }), 510000);
+  assert.equal(s.toVnd(20, "USD", {}), null);
+  assert.equal(s.toVnd(260000, "VND", {}), 260000);
+  assert.equal(s.roundPrice(12.999, "USD"), 13);
+  assert.equal(s.roundPrice(12.994, "USD"), 12.99);
+  assert.equal(s.roundPrice(1234.5, "VND"), 1235);
+  assert.deepEqual(s.fixedCosts([sub({ currency: "VND" }), usd], { USD: 25500 }), { monthly: 770000, yearly: 9240000, count: 2, unpriced: 0 });
+  assert.deepEqual(s.fixedCosts([sub({ currency: "VND" }), usd], {}), { monthly: 260000, yearly: 3120000, count: 2, unpriced: 1 });
+  // A foreign charge may be off by the rate and card fees: 15%.
+  const rows = [{ uid: "fx", note: "OPENAI *CHATGPT SUBSCR", amount: -540000, date: "12/12/2026" }];
+  assert.equal(s.findRenewalRow({ ...usd, merchantKeywords: ["OPENAI"] }, "12/12/2026", rows, new Set(), { USD: 25500 }).uid, "fx");
+  assert.equal(s.findRenewalRow({ ...usd, merchantKeywords: ["OPENAI"] }, "12/12/2026", rows, new Set(), {}), null);
+  // Merchant words count like the name.
+  assert.equal(s.findRenewalRow(sub({ merchantKeywords: ["NETFLIX.COM"], name: "Phim" }), "12/12/2026", [{ uid: "n", note: "NETFLIX.COM AMSTERDAM", amount: -260000, date: "12/12/2026" }], new Set()).uid, "n");
+});
+
+test("merchant words: suggested for known services, parsed, looked for only near a renewal", () => {
+  assert.deepEqual(s.suggestKeywords("Netflix gia đình"), ["NETFLIX.COM", "NETFLIX"]);
+  assert.deepEqual(s.suggestKeywords("iCloud+ 200GB"), ["APPLE.COM/BILL", "APPLE.COM"]);
+  assert.deepEqual(s.suggestKeywords("Phòng gym"), []);
+  assert.deepEqual(s.parseKeywords(" netflix.com, NETFLIX ,, ab, netflix "), ["NETFLIX.COM", "NETFLIX"]);
+  const netflix = sub({ uid: "n", nextRenewal: "15/12/2026", merchantKeywords: ["NETFLIX.COM"] });
+  const spotify = sub({ uid: "s", name: "Spotify", nextRenewal: "30/12/2026", merchantKeywords: ["SPOTIFY"] });
+  const paused = sub({ uid: "p", name: "Paused", status: "paused", nextRenewal: "13/12/2026", merchantKeywords: ["PAUSED"] });
+  assert.deepEqual(s.waitingKeywords([netflix, spotify, paused], "12/12/2026"), [{ keyword: "NETFLIX.COM", subscriptionUid: "n", until: "18/12/2026" }]);
+  assert.deepEqual(s.waitingKeywords([netflix], "11/12/2026"), []);
+  // Made-up card notifications.
+  const tcb = "Techcombank: TK 1903xxxx -260,000 VND tai NETFLIX.COM luc 15/12/2026. SD 5,000,000 VND";
+  const vcb = "VCB: -59,000 VND SPOTIFY P2D3 STOCKHOLM 30/12";
+  assert.equal(s.matchMerchantText(tcb, [netflix, spotify], "15/12/2026").uid, "n");
+  assert.equal(s.matchMerchantText(vcb, [netflix, spotify], "15/12/2026"), null);
+  assert.equal(s.matchMerchantText(vcb, [netflix, spotify], "29/12/2026").uid, "s");
+  // Two plans with the same word: no guess.
+  assert.equal(s.matchMerchantText(tcb, [netflix, { ...netflix, uid: "n2" }], "15/12/2026"), null);
+});
+
+test("a notification holds a word the way the listener checks it: no case, no marks, spaces made single", () => {
+  assert.equal(s.textHasWord("Thanh toán   NETFLIX.COM  thành công", "netflix.com"), true);
+  assert.equal(s.textHasWord("GD: -59,000VND tai Spotify AB", "SPOTIFY"), true);
+  assert.equal(s.textHasWord("Học Tiếng Anh online -199.000đ", "hoc tieng anh"), true);
+  assert.equal(s.textHasWord("Chuyen tien cho Lan", "NETFLIX"), false);
+  // Two letters would match almost anything: never looked for.
+  assert.equal(s.textHasWord("AB 100.000d", "ab"), false);
 });

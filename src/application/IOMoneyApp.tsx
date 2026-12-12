@@ -119,8 +119,8 @@ import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, re
 import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
 import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
-import { newUniquePayCode } from "../domain/payCode";
-import { dateOf, isDue, myFixedCosts, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
+import { newUniquePayCode, parseNotificationAmount } from "../domain/payCode";
+import { dateOf, isDue, matchMerchantText, waitingKeywords, myFixedCosts, Rates, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
 import { memberStatuses, SubscriptionMemberRows, SubscriptionMembersSheet } from "../features/ledger/components/SubscriptionSharing";
 import {
   cancelSubscription,
@@ -128,8 +128,10 @@ import {
   deleteSubscription,
   endAtRenewal,
   importSubscriptions,
+  getSubscriptionRates,
   listShareDebts,
   listSubscriptionMembers,
+  saveSubscriptionRate,
   listSubscriptionPayments,
   listSubscriptions,
   MemberDraft,
@@ -162,6 +164,7 @@ import {
   onNotifyPayMatch,
   postNotifyPayNotice,
   setNotifyPayCodes,
+  setNotifyPayKeywords,
   takeNotifyPayMatches
 } from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
@@ -212,7 +215,9 @@ import type { SaveQrResult } from "../features/ledger/components/PaymentQrSheet"
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
-import { syncBackgroundBackup } from "./backgroundBackup";
+import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
+import { askToShowNotices } from "./noticePermission";
+import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
 import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
@@ -251,6 +256,12 @@ const MemoTabBar = memo(TabBar);
 const MemoDashboardScreen = memo(DashboardScreen);
 const MemoTransactionsScreen = memo(TransactionsScreen);
 const MemoDebtsScreen = memo(DebtsScreen);
+
+/** The end of a dd/MM/yyyy day on the phone's clock, in ms. */
+function endOfDay(date: string) {
+  const [day, month, year] = date.split("/").map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
+}
 const MemoTransactionDetailsModal = memo(TransactionDetailsModal);
 const MemoEditorModal = memo(EditorModal);
 const MemoTransferModal = memo(TransferModal);
@@ -339,15 +350,23 @@ export function IOMoneyApp() {
   const [requestMatches, setRequestMatches] = useState<RequestMatch[]>([]);
   // Subscriptions, their settled renewals, and the sheets open for them (by id, so they follow refreshes).
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const subscriptionsRef = useRef<Subscription[]>([]);
+  subscriptionsRef.current = subscriptions;
+  const [subscriptionReminders, setSubscriptionRemindersState] = useState(false);
+  const [remindersBlocked, setRemindersBlocked] = useState(false);
   const [subscriptionPayments, setSubscriptionPayments] = useState<SubscriptionPayment[]>([]);
   const [subscriptionMembers, setSubscriptionMembers] = useState<SubscriptionMember[]>([]);
   const [shareDebts, setShareDebts] = useState<ShareDebt[]>([]);
   const [sharingSubscriptionId, setSharingSubscriptionId] = useState<number | null>(null);
+  /** Estimated VND per unit of other currencies (Settings-free: set in the subscription form). */
+  const [subscriptionRates, setSubscriptionRates] = useState<Rates>({});
   const [subscriptionsBackTab, setSubscriptionsBackTab] = useState<Tab>("dashboard");
   /** undefined: closed; null: a new one. */
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
   const [detailSubscriptionId, setDetailSubscriptionId] = useState<number | null>(null);
   const [dueSubscriptionId, setDueSubscriptionId] = useState<number | null>(null);
+  /** The amount a bank notification showed for the renewal asked about (null: none). */
+  const [dueCharged, setDueCharged] = useState<number | null>(null);
   const [cancelSubscriptionId, setCancelSubscriptionId] = useState<number | null>(null);
   const upkeepQueue = useRef<Promise<void>>(Promise.resolve());
   /** Set once the start-up recurring check is over: subscription upkeep waits for it. */
@@ -1698,8 +1717,10 @@ export function IOMoneyApp() {
   // -------------------------------------------------------------------------
 
   const refreshSubscriptions = async () => {
-    const [items, payments, members, links] = await Promise.all([listSubscriptions(), listSubscriptionPayments(), listSubscriptionMembers(), listShareDebts()]);
+    const [items, payments, members, links, rates] = await Promise.all([listSubscriptions(), listSubscriptionPayments(), listSubscriptionMembers(), listShareDebts(), getSubscriptionRates()]);
+    setSubscriptionRates(rates);
     setSubscriptions(items);
+    subscriptionsRef.current = items;
     setSubscriptionPayments(payments);
     setSubscriptionMembers(members);
     setShareDebts(links);
@@ -1711,19 +1732,26 @@ export function IOMoneyApp() {
    */
   const subscriptionUpkeep = () => {
     // One run at a time: each is a write transaction.
+    // (Transactions themselves are queued in data/database.ts: no retry is needed here.)
     const run = upkeepQueue.current.then(subscriptionUpkeepNow, subscriptionUpkeepNow);
     upkeepQueue.current = run.catch(() => undefined);
     return run;
   };
   const subscriptionUpkeepNow = async () => {
-    const result = await runSubscriptionUpkeep();
-    await notifySubscriptions();
-    await refreshNotifications();
-    await refreshSubscriptions();
-    // Members' parts of renewals found in the ledger are new debts.
-    if (result.debts > 0) await refresh();
-    if (result.linked.length === 1) notify(t("{{name}}'s renewal was found in your ledger and linked.", { name: result.linked[0].name }));
-    else if (result.linked.length > 1) notify(t("{{count}} renewals were found in your ledger and linked.", { count: result.linked.length }));
+    try {
+      const result = await runSubscriptionUpkeep();
+      await notifySubscriptions();
+      await refreshNotifications();
+      // Members' parts of renewals found in the ledger are new debts.
+      if (result.debts > 0) await refresh();
+      if (result.linked.length === 1) notify(t("{{name}}'s renewal was found in your ledger and linked.", { name: result.linked[0].name }));
+      else if (result.linked.length > 1) notify(t("{{count}} renewals were found in your ledger and linked.", { count: result.linked.length }));
+    } finally {
+      // The list is shown even when upkeep could not run (it runs again on the next change or return).
+      await refreshSubscriptions();
+      // The listener's merchant words follow the renewals.
+      await syncPayCodes().catch(() => undefined);
+    }
   };
 
   const openSubscriptions = (from: Tab = tab) => {
@@ -1816,6 +1844,28 @@ export function IOMoneyApp() {
     if (person) h.requestForPerson(person, row.share);
   };
 
+  /** Turning reminders on asks to show notifications; refused, the switch stays off and Settings says where to allow them. */
+  const changeSubscriptionReminders = async (on: boolean) => {
+    if (on) {
+      const answer = await askToShowNotices().catch(() => "denied" as const);
+      if (answer !== "granted") {
+        setSubscriptionRemindersState(false);
+        setRemindersBlocked(true);
+        return;
+      }
+    }
+    setRemindersBlocked(false);
+    setSubscriptionRemindersState(on);
+    await setSubscriptionReminders(on).catch(() => undefined);
+    await syncBackgroundWork();
+  };
+
+  /** From the quick pay notice setting: asks to show notifications, or opens the phone's settings when it no longer asks. */
+  const allowNotices = async () => {
+    const answer = await askToShowNotices().catch(() => "blocked" as const);
+    if (answer === "blocked") await Linking.openSettings().catch(() => undefined);
+  };
+
   const deleteSubscriptionAsked = (item: Subscription) =>
     requestConfirmation({
       title: t("Delete {{name}}?", { name: item.name }),
@@ -1871,6 +1921,12 @@ export function IOMoneyApp() {
     if (!notifyPayAvailable) return;
     // Quick pays' codes (money going out) and requests' (money coming in): the listener looks for both alike.
     setNotifyPayCodes(notifyPayEnabledRef.current ? [...(await listPendingPayCodes()), ...(await listWaitingRequestCodes())] : []);
+    // Subscriptions' merchant words, only around their renewals (until the end of the last day).
+    setNotifyPayKeywords(
+      notifyPayEnabledRef.current
+        ? waitingKeywords(subscriptionsRef.current, dateOf(new Date())).map((item) => ({ keyword: item.keyword, until: endOfDay(item.until) }))
+        : []
+    );
   };
 
   const payMatchQueue = useRef<Promise<void>>(Promise.resolve());
@@ -1887,7 +1943,13 @@ export function IOMoneyApp() {
             continue;
           }
           const result = await applyPayCodeMatch(match.text).catch(() => null);
-          if (result) await showPayMatch(result);
+          if (result) {
+            await showPayMatch(result);
+            continue;
+          }
+          // A subscription's charge (a merchant word near its renewal): asked about, never recorded here.
+          const charged = matchMerchantText(match.text, subscriptions, dateOf(new Date()));
+          if (charged) showMerchantMatch(charged, parseNotificationAmount(match.text));
         }
         if (matches.length) await syncPayCodes();
         // Also matches from earlier, not answered yet (the app was closed, or the notice was tapped).
@@ -1895,6 +1957,14 @@ export function IOMoneyApp() {
       })
       .catch(() => undefined);
     return payMatchQueue.current;
+  };
+
+  /** A bank notification looks like a subscription's charge: its renewal is asked about with that amount. */
+  const showMerchantMatch = (item: Subscription, amount: number | null) => {
+    setDueCharged(amount);
+    setDueSubscriptionId(item.id);
+    if (AppState.currentState === "active") return;
+    postNotifyPayNotice("IOMoney", t("{{name}} may have been charged. Open IOMoney to record it.", { name: item.name }));
   };
 
   /** A request's money came in: the request sheet closes, and outside the app a notice says so. */
@@ -2550,6 +2620,7 @@ export function IOMoneyApp() {
     refreshMyAccounts().catch(() => undefined);
     // Money that came in for a request while the app was closed, still to be recorded or skipped.
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
+    subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
@@ -2582,16 +2653,16 @@ export function IOMoneyApp() {
   const subscriptionsCard = useMemo(
     // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
     () => (
-      <SubscriptionsCard subscriptions={subscriptions} members={subscriptionMembers} today={today} onOpen={() => openSubscriptions("dashboard")} onSettle={(item) => setDueSubscriptionId(item.id)} />
+      <SubscriptionsCard subscriptions={subscriptions} members={subscriptionMembers} rates={subscriptionRates} today={today} onOpen={() => openSubscriptions("dashboard")} onSettle={(item) => setDueSubscriptionId(item.id)} />
     ),
-    [subscriptions, subscriptionMembers, today]
+    [subscriptions, subscriptionMembers, subscriptionRates, today]
   );
   const subscriptionsSummary = useMemo(() => {
     const count = subscriptions.filter((item) => item.status === "active" || item.status === "trial").length;
     return subscriptions.length
-      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers).monthly) })
+      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers, subscriptionRates).monthly) })
       : t("Track what you pay again and again");
-  }, [subscriptions, subscriptionMembers]);
+  }, [subscriptions, subscriptionMembers, subscriptionRates]);
   const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
 
   // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
@@ -2663,7 +2734,10 @@ export function IOMoneyApp() {
     subscriptionUpkeep,
     openSubscriptionsFromHome: () => openSubscriptions("dashboard"),
     openSubscriptionsFromPlanning: () => openSubscriptions("planning"),
-    settleSubscription: (item: Subscription) => setDueSubscriptionId(item.id),
+    settleSubscription: (item: Subscription) => {
+      setDueCharged(null);
+      setDueSubscriptionId(item.id);
+    },
     openSubscription: (item: Subscription) => setDetailSubscriptionId(item.id),
     addSubscription: () => setEditingSubscriptionId(null),
     editSubscription: (item: Subscription) => setEditingSubscriptionId(item.id),
@@ -2679,6 +2753,13 @@ export function IOMoneyApp() {
     resumeSubscription: (item: Subscription) => void changeSubscription(() => resumeSubscription(item.id), t("Resumed {{name}}", { name: item.name })),
     deleteSubscription: deleteSubscriptionAsked,
     shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
+    changeSubscriptionReminders,
+    allowNotices,
+    changeSubscriptionRate: (currency: string, rate: number) => {
+      void saveSubscriptionRate(currency, rate)
+        .then(setSubscriptionRates)
+        .catch(() => undefined);
+    },
     saveMembers,
     requestShare,
     recordDueRenewal: (amount: number, account: string) => {
@@ -3278,6 +3359,10 @@ export function IOMoneyApp() {
           onOpenBackup={() => setTab("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
+          subscriptionReminders={subscriptionReminders}
+          remindersBlocked={remindersBlocked}
+          onSubscriptionRemindersChange={h.changeSubscriptionReminders}
+          onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
           scrollOffset={scrollOffsets.current.settings}
@@ -3322,6 +3407,7 @@ export function IOMoneyApp() {
         <SubscriptionsScreen
           subscriptions={subscriptions}
           members={subscriptionMembers}
+          rates={subscriptionRates}
           today={today}
           onBack={() => setTab(subscriptionsBackTab)}
           onAdd={h.addSubscription}
@@ -3493,6 +3579,8 @@ export function IOMoneyApp() {
         accounts={accountNames}
         categories={pickableCategories}
         busy={busy}
+        rates={subscriptionRates}
+        onRateChange={h.changeSubscriptionRate}
         onClose={h.closeSubscriptionEditor}
         onSave={h.saveSubscriptionDraft}
       />
@@ -3500,6 +3588,7 @@ export function IOMoneyApp() {
         subscription={findSubscription(detailSubscriptionId)}
         payments={subscriptionPayments}
         today={today}
+        rates={subscriptionRates}
         onClose={() => setDetailSubscriptionId(null)}
         onEdit={h.editSubscription}
         onSettle={h.settleSubscription}
@@ -3528,10 +3617,15 @@ export function IOMoneyApp() {
         today={today}
         accounts={accountNames}
         busy={busy}
+        rates={subscriptionRates}
+        charged={dueCharged}
         onRecord={h.recordDueRenewal}
         onSkip={h.skipDueRenewal}
         onEnded={h.endDueSubscription}
-        onClose={() => setDueSubscriptionId(null)}
+        onClose={() => {
+          setDueSubscriptionId(null);
+          setDueCharged(null);
+        }}
       />
       <RequestPaidSheet prompt={requestPrompt} busy={busy} onRecord={h.recordRequestPaid} onSkip={h.skipRequestPaid} />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />

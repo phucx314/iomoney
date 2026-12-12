@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
-import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
+import { Linking, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import {
   BottomSheetModal,
   Card,
@@ -29,6 +29,7 @@ import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../.
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
 import { DEFAULT_TRANSFER_NOTE, fillTransferNote } from "../../../domain/quickPay";
 import { notifyPayAvailable, openNotifyPayAccess, useNotifyPayAccess } from "../../../application/notifyPay";
+import { useNoticesAllowed } from "../../../application/noticePermission";
 import { canOpenBankApps, installedApps } from "../../../application/appLauncher";
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
@@ -102,6 +103,12 @@ type SettingsScreenProps = {
   /** My own receiving accounts (Settings > My receiving accounts). */
   myAccounts: MyAccount[];
   onOpenMyAccounts: () => void;
+  /** Phone notices for subscriptions; `remindersBlocked`: notifications were refused, only the phone's settings can allow them. */
+  subscriptionReminders: boolean;
+  remindersBlocked: boolean;
+  onSubscriptionRemindersChange: (on: boolean) => void;
+  /** Asks to show notifications (quick pay notices need them too). */
+  onAllowNotices: () => void;
   /** The installed version, shown under "What's new". */
   appVersion: string;
   onOpenWhatsNew: () => void;
@@ -203,6 +210,10 @@ export function SettingsScreen({
   onOpenBackup,
   myAccounts,
   onOpenMyAccounts,
+  subscriptionReminders,
+  remindersBlocked,
+  onSubscriptionRemindersChange,
+  onAllowNotices,
   appVersion,
   onOpenWhatsNew,
   scrollOffset,
@@ -237,6 +248,7 @@ export function SettingsScreen({
   const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
   // One line on the row, so the current defaults show without opening the sheet.
   const notifyAccess = useNotifyPayAccess();
+  const noticesAllowed = useNoticesAllowed();
   // Only the banking apps on this phone, looked up each time the sheet opens.
   const bankAppChoices = useMemo(() => (defaultsOpen && canOpenBankApps ? installedApps().map((app) => app.id) : []), [defaultsOpen]);
   const chosenBankAppIds = entryDefaults.bankApps.filter((id) => bankAppChoices.includes(id));
@@ -302,6 +314,21 @@ export function SettingsScreen({
           <ToggleSwitch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} />
         </View>
         <NavRow icon="qr" title={t("My receiving accounts")} subtitle={myAccountsSummary} onPress={onOpenMyAccounts} tint={colors.debtReceivable} />
+        <View style={[common.rowsCardRow, common.rowDivider, styles.notifyPay]}>
+          <View style={styles.switchLine}>
+            <View style={common.flex}>
+              <Text style={common.rowTitle}>{t("Subscription reminders")}</Text>
+              <Text style={common.rowMeta}>{t("A notice on the phone when a plan renews or a trial is about to end")}</Text>
+            </View>
+            <ToggleSwitch value={subscriptionReminders} onValueChange={onSubscriptionRemindersChange} accessibilityLabel={t("Subscription reminders")} />
+          </View>
+          {remindersBlocked ? (
+            <>
+              <Text style={common.hint}>{t("IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.")}</Text>
+              <SecondaryButton icon="settings" text={t("Open Settings")} style={styles.stackButton} onPress={() => void Linking.openSettings().catch(() => undefined)} />
+            </>
+          ) : null}
+        </View>
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>
 
@@ -541,6 +568,12 @@ export function SettingsScreen({
               </Text>
               <Text style={common.hint}>{t("A request QR gets a code too. When someone pays it back, IOMoney asks you before recording it.")}</Text>
               <SecondaryButton icon="settings" text={t("Open notification access")} style={styles.stackButton} onPress={openNotifyPayAccess} />
+              {notifyPayEnabled && !noticesAllowed ? (
+                <>
+                  <Text style={common.hint}>{t("IOMoney cannot show notifications now, so a matched transfer is only shown when you open the app.")}</Text>
+                  <SecondaryButton icon="bell" text={t("Allow notifications")} style={styles.stackButton} onPress={onAllowNotices} />
+                </>
+              ) : null}
               {!notifyAccess ? (
                 <Text style={common.hint}>{t("Installed from an APK on Android 13 or later and IOMoney is greyed out there? Open App info > ⋮ > Allow restricted settings, then try again.")}</Text>
               ) : null}

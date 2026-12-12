@@ -119,8 +119,11 @@ const liveTx = () => h.raw().prepare("SELECT note, amount, date FROM transaction
     await sr.notifySubscriptions("30/03/2026");
     // Netflix due 31/03 is not due yet; YouTube's trial ended (not warned: already past).
     assert.equal(count(), 0);
-    await sr.notifySubscriptions("18/03/2026");
+    const notices = await sr.notifySubscriptions("18/03/2026");
     assert.equal(count(), 1);
+    // The same reminders are handed back for a phone notice (made once, like the bell's).
+    assert.deepEqual(notices.map((n) => [n.kind, /YouTube Premium/.test(n.message)]), [["trial", true]]);
+    assert.deepEqual(await sr.notifySubscriptions("18/03/2026"), []);
     await sr.notifySubscriptions("19/03/2026");
     assert.equal(count(), 1);
     await sr.notifySubscriptions("31/03/2026");

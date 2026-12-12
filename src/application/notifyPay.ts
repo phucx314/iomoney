@@ -15,6 +15,9 @@ type NotifyPayModule = {
   hasAccess(): boolean;
   openAccessSettings(): void;
   setPendingCodes(codes: string[], expiresAt: number[]): void;
+  setPendingKeywords(words: string[], until: number[]): void;
+  canPostNotices(): boolean;
+  postReminder(id: number, title: string, body: string): boolean;
   takeMatches(): { code: string; text: string; at: number }[];
   postNotice(title: string, body: string): boolean;
   addListener(event: "onMatch", listener: () => void): { remove(): void };
@@ -47,6 +50,21 @@ export function openNotifyPayAccess() {
 /** The codes the listener looks for; [] when the feature is off. */
 export function setNotifyPayCodes(codes: PendingPayCode[]) {
   call((module) => module.setPendingCodes(codes.map((item) => item.code), codes.map((item) => Date.parse(item.expiresAt))), undefined);
+}
+
+/** Merchant words of subscriptions near their renewal, each until a time (ms); [] when the feature is off. */
+export function setNotifyPayKeywords(words: { keyword: string; until: number }[]) {
+  call((module) => module.setPendingKeywords(words.map((item) => item.keyword), words.map((item) => item.until)), undefined);
+}
+
+/** Whether IOMoney may show notifications (null: this build cannot tell, e.g. on the web). */
+export function canPostNotices(): boolean | null {
+  return call((module) => module.canPostNotices(), null);
+}
+
+/** A reminder notice of its own (one per `id`), on the reminders channel. False when not shown. */
+export function postReminderNotice(id: number, title: string, body: string) {
+  return call((module) => module.postReminder(id, title, body), false);
 }
 
 /** Notification texts that held a waiting code, each handed over once. */
