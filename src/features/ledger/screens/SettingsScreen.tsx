@@ -129,6 +129,9 @@ const useStyles = makeStyles((t) => {
     defaultsGroup: { gap: space.sm },
     defaultsFields: { gap: space.md },
     notifyPay: { gap: space.sm, marginTop: space.sm },
+    // A rows-card row: its own padding, no extra margin; the hint and button under it space.sm apart.
+    reminders: { gap: space.sm },
+    blockedLine: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     // Buttons flex in rows by default; in this column it sizes to its content.
     stackButton: { flex: 0, flexBasis: "auto" },
@@ -314,7 +317,7 @@ export function SettingsScreen({
           <ToggleSwitch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} />
         </View>
         <NavRow icon="qr" title={t("My receiving accounts")} subtitle={myAccountsSummary} onPress={onOpenMyAccounts} tint={colors.debtReceivable} />
-        <View style={[common.rowsCardRow, common.rowDivider, styles.notifyPay]}>
+        <View style={[common.rowsCardRow, common.rowDivider, styles.reminders]}>
           <View style={styles.switchLine}>
             <View style={common.flex}>
               <Text style={common.rowTitle}>{t("Subscription reminders")}</Text>
@@ -324,7 +327,10 @@ export function SettingsScreen({
           </View>
           {remindersBlocked ? (
             <>
-              <Text style={common.hint}>{t("IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.")}</Text>
+              <View style={styles.blockedLine}>
+                <Icon name="warning" size={16} color={colors.warning} />
+                <Text style={[common.hint, common.flex]}>{t("IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.")}</Text>
+              </View>
               <SecondaryButton icon="settings" text={t("Open Settings")} style={styles.stackButton} onPress={() => void Linking.openSettings().catch(() => undefined)} />
             </>
           ) : null}

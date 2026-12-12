@@ -334,14 +334,19 @@ export function SubscriptionDueSheet({
             <Icon name="repeat" size={16} color={colors.warning} />
             <Text style={[common.rowTitle, common.flex]}>{dueQuestion(subscription, subscription.amount, today)}</Text>
           </View>
-          {charged ? <Text style={common.hint}>{t("Your bank's notification shows {{amount}} taken for it.", { amount: formatVnd(charged) })}</Text> : null}
-          {subscription.currency !== "VND" ? (
-            <Text style={common.hint}>
-              {t("Price {{price}} {{estimate}}. Enter the VND your bank really took.", { price: formatPrice(subscription.amount, subscription.currency), estimate: vndEstimate(subscription, rates) })}
-            </Text>
-          ) : null}
           <AmountField
             label={subscription.currency !== "VND" ? t("Amount charged (VND)") : t("Amount charged")}
+            // What explains the amount sits under it, as the field's hint: the bank's figure, the foreign price.
+            hint={
+              [
+                charged ? t("Your bank's notification shows {{amount}} taken for it.", { amount: formatVnd(charged) }) : "",
+                subscription.currency !== "VND"
+                  ? t("Price {{price}} {{estimate}}. Enter the VND your bank really took.", { price: formatPrice(subscription.amount, subscription.currency), estimate: vndEstimate(subscription, rates) })
+                  : ""
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             value={amountText}
             onChangeText={(value) => {
               setAmountText(value);

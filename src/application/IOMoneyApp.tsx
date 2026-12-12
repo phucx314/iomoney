@@ -2662,9 +2662,18 @@ export function IOMoneyApp() {
   const subscriptionsCard = useMemo(
     // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
     () => (
-      <SubscriptionsCard subscriptions={subscriptions} members={subscriptionMembers} rates={subscriptionRates} today={today} onOpen={() => openSubscriptions("dashboard")} onSettle={(item) => setDueSubscriptionId(item.id)} />
+      <SubscriptionsCard
+        subscriptions={subscriptions}
+        members={subscriptionMembers}
+        rates={subscriptionRates}
+        today={today}
+        masked={totalsHidden}
+        onOpen={() => openSubscriptions("dashboard")}
+        onSettle={(item) => setDueSubscriptionId(item.id)}
+      />
     ),
-    [subscriptions, subscriptionMembers, subscriptionRates, today]
+    // totalsHidden: the eye button hides the card's monthly total too.
+    [subscriptions, subscriptionMembers, subscriptionRates, today, totalsHidden]
   );
   const subscriptionsSummary = useMemo(() => {
     const count = subscriptions.filter((item) => item.status === "active" || item.status === "trial").length;

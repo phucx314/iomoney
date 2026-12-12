@@ -2,12 +2,10 @@ import { memo } from "react";
 import { fixedCosts, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, Icon, NavRow, useCommonStyles } from "../../../shared/components";
-import { formatVnd } from "../../../shared/format";
+import { formatVnd, maskAmount } from "../../../shared/format";
 import { useTheme } from "../../../theme";
 import { renewalText } from "./subscriptionText";
 
-/** What a hidden amount shows (the Home screen's "hide amounts" mode). */
-export const MASKED_AMOUNT = "••••••";
 
 /**
  * The Home card for subscriptions: how many, what they cost a month, and the one that renews next;
@@ -35,7 +33,8 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
 }) {
   const common = useCommonStyles();
   const { colors } = useTheme();
-  const money = (value: number) => (masked ? MASKED_AMOUNT : formatVnd(value));
+  // Hidden with the other totals (the header's eye button).
+  const money = (value: number) => maskAmount(formatVnd(value), masked);
   const costs = fixedCosts(subscriptions, rates);
   const due = subscriptions.filter((item) => isDue(item, today));
   const trial = subscriptions.find((item) => trialEndingSoon(item, today));
