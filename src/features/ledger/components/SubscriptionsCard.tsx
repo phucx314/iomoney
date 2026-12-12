@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { fixedCosts, isDue, myFixedCosts, nextUp, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
+import { fixedCosts, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, Icon, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
@@ -21,6 +21,7 @@ const ICON_SIZE = 20;
 export const SubscriptionsCard = memo(function SubscriptionsCard({
   subscriptions,
   members = [],
+  rates = {},
   today,
   masked = false,
   onOpen,
@@ -29,6 +30,7 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   subscriptions: Subscription[];
   /** People sharing subscriptions: the card then shows my part. */
   members?: SubscriptionMember[];
+  rates?: Rates;
   today: string;
   masked?: boolean;
   onOpen: () => void;
@@ -40,7 +42,7 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   const theme = useTheme();
   const { colors } = theme;
   const money = (value: number) => (masked ? MASKED_AMOUNT : formatVnd(value));
-  const costs = fixedCosts(subscriptions);
+  const costs = fixedCosts(subscriptions, rates);
   const due = subscriptions.filter((item) => isDue(item, today));
   const trial = subscriptions.find((item) => trialEndingSoon(item, today));
   const next = nextUp(subscriptions, today);
@@ -77,7 +79,7 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
           ) : (
             <>
               <Text style={common.rowTitle} numberOfLines={2}>
-                {t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members).monthly) })}
+                {t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
               </Text>
               {line ? (
                 <Text style={[common.rowMeta, due.length || trial ? { color: due.length ? colors.warning : colors.expense } : null]} numberOfLines={2}>

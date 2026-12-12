@@ -9,7 +9,10 @@ import {
   MATCH_DAYS,
   renewalAfter,
   rolledRenewal,
+  parseKeywords,
   periodOf,
+  Rates,
+  roundPrice,
   splitShares,
   statusOn,
   Subscription,
@@ -23,6 +26,7 @@ import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
 import { database } from "./database";
 import { insertDebtInside } from "./debtRepository";
+import { getSetting, setSetting } from "./settingsRepository";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -108,6 +112,8 @@ type DbSubscription = {
   notified_due: string;
   notified_trial: string;
   auto_debts: number;
+  currency: string;
+  merchant_keywords: string;
   created_at: string;
   updated_at: string;
 };
@@ -120,6 +126,8 @@ type DbPayment = {
   transaction_uid: string;
   amount: number;
   linked: string;
+  currency: string;
+  original_amount: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -145,6 +153,8 @@ function fromDb(row: DbSubscription): Subscription {
     trialEnd: row.trial_end,
     endDate: row.end_date,
     autoDebts: row.auto_debts !== 0,
+    currency: row.currency || "VND",
+    merchantKeywords: parseKeywords(row.merchant_keywords ?? ""),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -159,6 +169,8 @@ function paymentFromDb(row: DbPayment): SubscriptionPayment {
     transactionUid: row.transaction_uid,
     amount: row.amount,
     linked: row.linked === "auto" ? "auto" : "manual",
+    currency: row.currency || "VND",
+    originalAmount: row.original_amount ?? null,
     createdAt: row.created_at
   };
 }
@@ -213,6 +225,9 @@ export type SubscriptionDraft = {
   /** A free trial until `trialEnd` (a new subscription, or one still in its trial). */
   trial: boolean;
   trialEnd: string;
+  /** "VND" when left out. */
+  currency?: string;
+  merchantKeywords?: string[];
 };
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
@@ -223,7 +238,16 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
   if (!(draft.cycleCount >= 1)) throw new Error(t("Enter how often it renews."));
   if (!isDate(draft.nextRenewal)) throw new Error(t("Choose the next renewal date."));
   if (draft.trial && !isDate(draft.trialEnd)) throw new Error(t("Choose when the trial ends."));
-  return { ...draft, name, amount: Math.round(draft.amount), cycleCount: Math.round(draft.cycleCount), note: draft.note.trim() };
+  const currency = draft.currency || "VND";
+  return {
+    ...draft,
+    name,
+    currency,
+    amount: roundPrice(draft.amount, currency),
+    cycleCount: Math.round(draft.cycleCount),
+    note: draft.note.trim(),
+    merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(","))
+  };
 }
 
 export async function createSubscription(input: SubscriptionDraft) {
@@ -232,8 +256,8 @@ export async function createSubscription(input: SubscriptionDraft) {
   const now = new Date().toISOString();
   const result = await db.runAsync(
     `INSERT INTO subscriptions
-       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, NULL)`,
+       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, NULL)`,
     [
       makeUid("sub"),
       draft.name,
@@ -248,6 +272,8 @@ export async function createSubscription(input: SubscriptionDraft) {
       isDate(draft.startDate) ? draft.startDate : "",
       draft.trial ? "trial" : "active",
       draft.trial ? draft.trialEnd : "",
+      draft.currency ?? "VND",
+      (draft.merchantKeywords ?? []).join(", "),
       now,
       now
     ]
@@ -268,7 +294,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
-       start_date = ?, status = ?, trial_end = ?, updated_at = ? WHERE id = ?`,
+       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, updated_at = ? WHERE id = ?`,
     [
       draft.name,
       draft.amount,
@@ -282,6 +308,8 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       isDate(draft.startDate) ? draft.startDate : "",
       status,
       status === "trial" ? draft.trialEnd : saved.trialEnd,
+      draft.currency ?? "VND",
+      (draft.merchantKeywords ?? []).join(", "),
       new Date().toISOString(),
       id
     ]
@@ -392,9 +420,9 @@ export async function recordRenewal(id: number, payment: { amount: number; accou
     await captureTransactionCreateUndoInside(db, [transactionId], t("Added transaction"));
     const paymentUid = makeUid("subpay");
     const pay = await db.runAsync(
-      `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, NULL)`,
-      [paymentUid, saved.uid, dueDate, txUid, amount, now, now]
+      `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, currency, original_amount, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, NULL)`,
+      [paymentUid, saved.uid, dueDate, txUid, amount, saved.currency, saved.currency === "VND" ? null : saved.amount, now, now]
     );
     const debtIds = await shareDebtsInside(db, saved, { uid: paymentUid, amount, dueDate, date }, now);
     await writeStateInside(db, { ...before, nextRenewal: rolledRenewal(saved) }, now);
@@ -464,6 +492,7 @@ export type UpkeepResult = {
 export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise<UpkeepResult> {
   const db = await database();
   const result: UpkeepResult = { linked: [], changed: 0, debts: 0 };
+  const rates = await getSubscriptionRates();
   await db.withTransactionAsync(async () => {
     const now = new Date().toISOString();
     const rows = (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map(fromDb);
@@ -489,15 +518,15 @@ export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise
     );
     for (const item of due) {
       while (isDue(item, today)) {
-        const row = findRenewalRow(item, item.nextRenewal, ledger, taken);
+        const row = findRenewalRow(item, item.nextRenewal, ledger, taken, rates);
         if (!row) break;
         taken.add(row.uid);
         const amount = Math.round(Math.abs(row.amount));
         const paymentUid = makeUid("subpay");
         const inserted = await db.runAsync(
-          `INSERT OR IGNORE INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, 'auto', ?, ?, NULL)`,
-          [paymentUid, item.uid, item.nextRenewal, row.uid, amount, now, now]
+          `INSERT OR IGNORE INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, currency, original_amount, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, 'auto', ?, ?, ?, ?, NULL)`,
+          [paymentUid, item.uid, item.nextRenewal, row.uid, amount, item.currency, item.currency === "VND" ? null : item.amount, now, now]
         );
         if (inserted.changes > 0) result.debts += (await shareDebtsInside(db, item, { uid: paymentUid, amount, dueDate: item.nextRenewal, date: row.date }, now)).length;
         result.linked.push({ name: item.name, dueDate: item.nextRenewal, amount });
@@ -536,6 +565,31 @@ export async function notifySubscriptions(today = dateOf(new Date())) {
       await db.runAsync("UPDATE subscriptions SET notified_trial = ? WHERE id = ?", [item.trialEnd, item.id]);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Estimated rates (offline)
+// ---------------------------------------------------------------------------
+
+export const SUBSCRIPTION_RATES_SETTING = "subscriptionRates";
+
+/** VND per unit of each currency, as the user set them. */
+export async function getSubscriptionRates(): Promise<Rates> {
+  try {
+    const value = JSON.parse((await getSetting(SUBSCRIPTION_RATES_SETTING)) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0));
+  } catch {
+    return {};
+  }
+}
+
+/** Sets (or, with 0, clears) the estimated rate of one currency. */
+export async function saveSubscriptionRate(currency: string, rate: number) {
+  const rates = await getSubscriptionRates();
+  if (rate > 0) rates[currency] = rate;
+  else delete rates[currency];
+  await setSetting(SUBSCRIPTION_RATES_SETTING, JSON.stringify(rates));
+  return rates;
 }
 
 // ---------------------------------------------------------------------------
@@ -715,9 +769,9 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts,
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -726,7 +780,7 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
       [
         item.uid,
         item.name,
-        Math.round(item.amount),
+        roundPrice(item.amount, item.currency || "VND"),
         Math.max(1, Math.round(item.cycleCount)),
         UNITS.includes(item.cycleUnit) ? item.cycleUnit : "month",
         isDate(item.anchorDate) ? item.anchorDate : item.nextRenewal,
@@ -739,6 +793,8 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
         item.trialEnd,
         item.endDate,
         item.autoDebts === false ? 0 : 1,
+        item.currency || "VND",
+        (item.merchantKeywords ?? []).join(", "),
         item.createdAt,
         item.updatedAt,
         item.deletedAt
@@ -754,12 +810,24 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     );
     if (same && !item.deletedAt) continue;
     await db.runAsync(
-      `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, currency, original_amount, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(uid) DO UPDATE SET transaction_uid = excluded.transaction_uid, amount = excluded.amount, linked = excluded.linked,
          updated_at = excluded.updated_at, deleted_at = excluded.deleted_at
        ${replace ? "" : "WHERE excluded.updated_at > subscription_payments.updated_at"}`,
-      [item.uid, item.subscriptionUid, item.dueDate, item.transactionUid, Math.round(item.amount), item.linked === "auto" ? "auto" : "manual", item.createdAt, item.updatedAt || item.createdAt, item.deletedAt]
+      [
+        item.uid,
+        item.subscriptionUid,
+        item.dueDate,
+        item.transactionUid,
+        Math.round(item.amount),
+        item.linked === "auto" ? "auto" : "manual",
+        item.currency || "VND",
+        item.originalAmount ?? null,
+        item.createdAt,
+        item.updatedAt || item.createdAt,
+        item.deletedAt
+      ]
     );
   }
 }

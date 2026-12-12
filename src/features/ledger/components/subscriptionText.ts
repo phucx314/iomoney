@@ -1,6 +1,7 @@
 import { RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { formatVnd } from "../../../shared/format";
+import { currencyDecimals, Rates, toVnd } from "../../../domain/subscriptions";
+import { formatNumber, formatVnd } from "../../../shared/format";
 import type { ThemeTokens } from "../../../theme";
 
 /** "/ month", "/ 3 months", "/ year"... after a price. */
@@ -21,9 +22,26 @@ export function everyText(subscription: Pick<Subscription, "cycleCount" | "cycle
   return t("every {{count}} months", { count });
 }
 
-/** "260.000đ / month". */
-export function priceText(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit">) {
-  return `${formatVnd(subscription.amount)} ${cycleText(subscription)}`;
+/** A price in its currency: "260.000đ", "12,99 USD" (always its digits after the point). */
+export function formatPrice(amount: number, currency = "VND") {
+  if (currency === "VND") return formatVnd(amount);
+  const digits = currencyDecimals(currency);
+  const [whole, fraction] = Math.abs(amount).toFixed(digits).split(".");
+  const grouped = formatNumber(Number(whole));
+  const point = formatNumber(1.5).includes(",") ? "," : ".";
+  return `${amount < 0 ? "-" : ""}${grouped}${fraction ? point + fraction : ""} ${currency}`;
+}
+
+/** "260.000đ / month", "12,99 USD / month". */
+export function priceText(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit"> & { currency?: string }) {
+  return `${formatPrice(subscription.amount, subscription.currency ?? "VND")} ${cycleText(subscription)}`;
+}
+
+/** "≈ 331.000đ" for a price in another currency at the user's rate; "" for VND or with no rate. */
+export function vndEstimate(subscription: Pick<Subscription, "amount" | "currency">, rates: Rates) {
+  if ((subscription.currency ?? "VND") === "VND") return "";
+  const vnd = toVnd(subscription.amount, subscription.currency, rates);
+  return vnd === null ? t("no rate set") : `≈ ${formatVnd(vnd)}`;
 }
 
 export function unitLabel(unit: SubscriptionCycleUnit) {
@@ -66,8 +84,9 @@ export function renewalText(info: RenewalInfo) {
 }
 
 /** The due question: "Netflix renewed today for 260.000đ. Was it charged?" */
-export function dueQuestion(subscription: Pick<Subscription, "name" | "nextRenewal">, amount: number, today: string) {
+export function dueQuestion(subscription: Pick<Subscription, "name" | "nextRenewal"> & { currency?: string }, amount: number, today: string) {
+  const price = formatPrice(amount, subscription.currency ?? "VND");
   return subscription.nextRenewal === today
-    ? t("{{name}} renews today for {{amount}}. Was it charged?", { name: subscription.name, amount: formatVnd(amount) })
-    : t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: subscription.name, date: subscription.nextRenewal, amount: formatVnd(amount) });
+    ? t("{{name}} renews today for {{amount}}. Was it charged?", { name: subscription.name, amount: price })
+    : t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: subscription.name, date: subscription.nextRenewal, amount: price });
 }

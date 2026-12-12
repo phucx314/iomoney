@@ -4,6 +4,7 @@ import {
   fixedCosts,
   isDue,
   myFixedCosts,
+  Rates,
   SubscriptionMember,
   renewalInfo,
   sortSubscriptions,
@@ -30,7 +31,7 @@ import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { StatusBadge } from "../components/SubscriptionSheets";
-import { dueQuestion, priceText, renewalText, statusLabel } from "../components/subscriptionText";
+import { dueQuestion, priceText, renewalText, statusLabel, vndEstimate } from "../components/subscriptionText";
 
 type Filter = "all" | SubscriptionStatus;
 
@@ -44,6 +45,7 @@ const ROW_ICON = 40;
 export function SubscriptionsScreen({
   subscriptions,
   members,
+  rates,
   today,
   onBack,
   onAdd,
@@ -55,6 +57,7 @@ export function SubscriptionsScreen({
   subscriptions: Subscription[];
   /** People sharing subscriptions: the fixed costs then show my part and all plans apart. */
   members: SubscriptionMember[];
+  rates: Rates;
   today: string;
   onBack: () => void;
   onAdd: () => void;
@@ -67,8 +70,8 @@ export function SubscriptionsScreen({
   const styles = useStyles();
   const { colors } = useTheme();
   const [filter, setFilter] = useState<Filter>("all");
-  const costs = fixedCosts(subscriptions);
-  const mine = myFixedCosts(subscriptions, members);
+  const costs = fixedCosts(subscriptions, rates);
+  const mine = myFixedCosts(subscriptions, members, rates);
   const shared = members.some((member) => subscriptions.some((item) => item.uid === member.subscriptionUid));
   const sorted = useMemo(() => sortSubscriptions(subscriptions), [subscriptions]);
   const due = sorted.filter((item) => isDue(item, today));
@@ -105,7 +108,14 @@ export function SubscriptionsScreen({
                   : t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}
               </Text>
             </Card>
-            <Text style={[common.hint, styles.lead]}>{t("Plans in use and trials; a yearly plan counts as 1/12 a month.")}</Text>
+            <Text style={[common.hint, styles.lead]}>
+              {[
+                t("Plans in use and trials; a yearly plan counts as 1/12 a month."),
+                costs.unpriced ? t("{{count}} plans in another currency have no rate yet and are left out.", { count: costs.unpriced }) : ""
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </Text>
 
             {due.map((item) => (
               <Pressable key={`due-${item.id}`} accessibilityRole="button" onPress={() => onSettle(item)} style={({ pressed }) => [common.spaced, pressed && styles.pressed]}>
@@ -139,8 +149,8 @@ export function SubscriptionsScreen({
                     <Text style={common.rowTitle} numberOfLines={2}>
                       {item.name}
                     </Text>
-                    <Text style={common.rowMeta} numberOfLines={1}>
-                      {priceText(item)}
+                    <Text style={common.rowMeta} numberOfLines={2}>
+                      {[priceText(item), vndEstimate(item, rates)].filter(Boolean).join(" ")}
                     </Text>
                     <Text style={[common.rowMeta, isDue(item, today) && { color: colors.warning }]} numberOfLines={2}>
                       {renewalText(renewalInfo(item, today))}

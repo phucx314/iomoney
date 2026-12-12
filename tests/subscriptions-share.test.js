@@ -79,6 +79,23 @@ const ledgerRows = () => h.raw().prepare("SELECT COUNT(*) AS n FROM transactions
     assert.equal(debts().length, count);
   });
 
+  await test("a USD plan: the price stays in USD, the VND charged is recorded, history keeps both; rates are saved", async () => {
+    assert.deepEqual(await sr.getSubscriptionRates(), {});
+    assert.deepEqual(await sr.saveSubscriptionRate("USD", 25500), { USD: 25500 });
+    await sr.createSubscription(draft({ name: "ChatGPT Plus", amount: 19.999, currency: "USD", merchantKeywords: ["openai", "OPENAI"], nextRenewal: "20/12/2026" }));
+    const gpt = await byName("ChatGPT Plus");
+    assert.deepEqual([gpt.amount, gpt.currency, gpt.merchantKeywords], [20, "USD", ["OPENAI"]]);
+    await sr.recordRenewal(gpt.id, { amount: 523000, account: "Card" }, "20/12/2026");
+    const paid = (await sr.listSubscriptionPayments()).find((p) => p.subscriptionUid === gpt.uid);
+    assert.deepEqual([paid.amount, paid.currency, paid.originalAmount], [523000, "USD", 20]);
+    // Next month the card charge is found by its merchant word, at the rate, within 15%.
+    await db.createTransactions([{ externalId: null, note: "OPENAI *CHATGPT", amount: -541000, category: "Subscriptions", reportGroup: "expense", debtId: null, account: "Card", currency: "VND", date: "21/01/2027", event: "", excludeReport: false, important: false }]);
+    const result = await sr.runSubscriptionUpkeep("22/01/2027");
+    assert.ok(result.linked.some((item) => item.name === "ChatGPT Plus" && item.amount === 541000));
+    await sr.saveSubscriptionRate("USD", 0);
+    assert.deepEqual(await sr.getSubscriptionRates(), {});
+  });
+
   await test("backup: members, auto debts and share links come back", async () => {
     const { csv: text } = await nativeBackup.buildNativeCsv();
     const parsed = csv.parseIOMoneyCsv(text);
