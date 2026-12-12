@@ -9,6 +9,17 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.29.0",
+    date: "2026-12-13",
+    items: [
+      { en: "New Subscriptions page: track plans, trials and cancelled renewals, see your fixed costs per month and year, and confirm each renewal without double entries.", vi: "Trang Gói đăng ký mới: theo dõi gói, dùng thử và gói đã huỷ gia hạn, xem chi cố định theo tháng và năm, xác nhận từng kỳ gia hạn mà không bị ghi trùng." },
+      { en: "Share a plan with people: their parts become debts each period, with a QR to ask them to pay.", vi: "Chia gói với người khác: phần của họ thành khoản nợ mỗi kỳ, kèm QR để đòi." },
+      { en: "Plans in foreign currencies, renewal reminders on your phone, and bank notifications matched by merchant name.", vi: "Gói trả bằng ngoại tệ, nhắc gia hạn trên điện thoại, và khớp thông báo ngân hàng theo tên dịch vụ." },
+      { en: "An eye button hides the totals on Home, Ledger and Debts.", vi: "Nút con mắt để che các số tổng ở Trang chủ, Sổ và Nợ." },
+      { en: "Saving several things at once no longer fails, and light themes have more readable colors.", vi: "Lưu nhiều thứ cùng lúc không còn bị lỗi; màu chữ ở theme sáng dễ đọc hơn." }
+    ]
+  },
+  {
     version: "2.28.1",
     date: "2026-12-10",
     items: [
