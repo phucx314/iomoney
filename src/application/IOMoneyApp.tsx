@@ -256,9 +256,6 @@ const MemoTabBar = memo(TabBar);
 const MemoDashboardScreen = memo(DashboardScreen);
 const MemoTransactionsScreen = memo(TransactionsScreen);
 const MemoDebtsScreen = memo(DebtsScreen);
-/** Subscription upkeep tries this many times when the database is busy in another transaction. */
-const UPKEEP_TRIES = 4;
-const UPKEEP_RETRY_MS = 800;
 
 /** The end of a dd/MM/yyyy day on the phone's clock, in ms. */
 function endOfDay(date: string) {
@@ -1735,24 +1732,10 @@ export function IOMoneyApp() {
    */
   const subscriptionUpkeep = () => {
     // One run at a time: each is a write transaction.
-    const run = upkeepQueue.current.then(subscriptionUpkeepRetrying, subscriptionUpkeepRetrying);
+    // (Transactions themselves are queued in data/database.ts: no retry is needed here.)
+    const run = upkeepQueue.current.then(subscriptionUpkeepNow, subscriptionUpkeepNow);
     upkeepQueue.current = run.catch(() => undefined);
     return run;
-  };
-  /**
-   * Another part of the app may be writing in a transaction at that moment (one connection: a second
-   * BEGIN fails). Then upkeep waits a moment and tries again, a few times.
-   */
-  const subscriptionUpkeepRetrying = async () => {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await subscriptionUpkeepNow();
-      } catch (error) {
-        const busyDb = error instanceof Error && /within a transaction/i.test(error.message);
-        if (!busyDb || attempt >= UPKEEP_TRIES) throw error;
-        await new Promise((resolve) => setTimeout(resolve, UPKEEP_RETRY_MS * attempt));
-      }
-    }
   };
   const subscriptionUpkeepNow = async () => {
     try {

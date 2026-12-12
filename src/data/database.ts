@@ -140,16 +140,70 @@ async function finish(db: SQLite.SQLiteDatabase, sql: "COMMIT" | "ROLLBACK") {
 }
 
 /**
- * expo-sqlite's withTransactionAsync, on one connection: BEGIN (made again when it was lost), the
- * task, COMMIT (made again when it was lost), or ROLLBACK and the task's error. A task that failed
- * is never run again.
+ * Given to a transaction's task: `run` makes more work part of this same transaction (no second
+ * BEGIN, no waiting). Code that is already inside a transaction must nest through it, or call the
+ * "...Inside(db, ...)" helpers: a plain withTransactionAsync from inside would wait for the
+ * transaction it is part of (and fails after TRANSACTION_WAIT_LIMIT_MS instead of hanging).
  */
-async function transaction(task: () => Promise<void>): Promise<void> {
+export type TransactionScope = { run: (task: () => Promise<void>) => Promise<void> };
+
+/**
+ * Transactions run one after another: there is one connection, and a second BEGIN while one is open
+ * fails ("cannot start a transaction within a transaction"). Two parts of the app writing at once
+ * (a notice, an upkeep, a backup, the background task) used to make one of them fail.
+ */
+let queue: Promise<void> = Promise.resolve();
+/** How long a transaction waits for the ones before it (a restore can take a while); past it, it fails instead of hanging. */
+let waitLimit = 60_000;
+
+/** For tests: a shorter wait. */
+export function setTransactionWaitLimit(ms: number) {
+  waitLimit = ms;
+}
+
+class TransactionWaitError extends Error {}
+
+/**
+ * expo-sqlite's withTransactionAsync, on one connection, in turn after the transactions before it:
+ * BEGIN (made again when it was lost), the task, COMMIT (made again when it was lost), or ROLLBACK
+ * and the task's error. A task that failed is never run again; it does not stop the ones after it.
+ */
+function transaction(task: (scope: TransactionScope) => Promise<void>): Promise<void> {
+  const before = queue;
+  let release: () => void = () => undefined;
+  queue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const waited = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TransactionWaitError("waited too long for another transaction (a transaction started inside one?)")), waitLimit);
+    void before.then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  return waited.then(
+    () => runTransaction(task).finally(release),
+    (error) => {
+      // This one never ran: the queue moves on when the one before it ends.
+      void before.then(release);
+      throw error;
+    }
+  );
+}
+
+/** A transaction whose task can nest more work into it (scope.run); otherwise the same as db.withTransactionAsync. */
+export async function withTransaction(task: (scope: TransactionScope) => Promise<void>) {
+  await database();
+  return transaction(task);
+}
+
+async function runTransaction(task: (scope: TransactionScope) => Promise<void>): Promise<void> {
   await call("execAsync", ["BEGIN"]);
   const db = current();
   transactionDepth += 1;
+  const scope: TransactionScope = { run: (inner) => inner() };
   try {
-    await task();
+    await task(scope);
     await finish(db, "COMMIT");
   } catch (error) {
     // The task's error is what the caller sees; a rollback that cannot run changes nothing more.
