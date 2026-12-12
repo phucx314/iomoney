@@ -8,6 +8,7 @@ import { t } from "../../../i18n";
 import {
   AmountField,
   BottomSheetModal,
+  Icon,
   IconButton,
   PrimaryButton,
   SecondaryButton,
@@ -102,7 +103,7 @@ export function SubscriptionMembersSheet({
       {subscription ? (
         <View style={styles.stack}>
           <Text style={common.hint}>{t("Each person pays an even part or a set amount of every renewal; you pay the rest.")}</Text>
-          {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
+          {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           {rows.map((row) => (
             <View key={row.counterpartyUid} style={styles.member}>
               <View style={styles.memberHead}>
@@ -147,7 +148,7 @@ export function SubscriptionMembersSheet({
                 </Text>
               ))}
               <Text style={[common.rowTitle, styles.mine]}>{t("Your part: {{amount}}", { amount: formatVnd(split.mine) })}</Text>
-              {!split.valid ? <Text style={[common.hint, styles.problem]}>{t("The set amounts are more than the price.")}</Text> : null}
+              {!split.valid ? <Text style={styles.problem}>{t("The set amounts are more than the price.")}</Text> : null}
             </View>
           ) : null}
           <View style={styles.switchLine}>
@@ -216,7 +217,13 @@ export function SubscriptionMemberRows({
                 {name}
               </Text>
               <Text style={common.rowMeta}>{t("{{amount}} each renewal", { amount: formatVnd(row.share) })}</Text>
-              <Text style={[common.rowMeta, { color: row.status.kind === "owes" ? colors.debtReceivable : row.status.kind === "paid" ? colors.income : colors.muted }]}>{status}</Text>
+              {/* The tone is on the icon: debtReceivable reads under 4.5:1 as small text on light surfaces. */}
+              <View style={styles.statusLine}>
+                {row.status.kind !== "none" ? (
+                  <Icon name={row.status.kind === "owes" ? "hand-coins" : "check-circle"} size={14} color={row.status.kind === "owes" ? colors.debtReceivable : colors.income} />
+                ) : null}
+                <Text style={[common.rowMeta, styles.statusText, row.status.kind !== "none" && { color: colors.subtle }]}>{status}</Text>
+              </View>
             </View>
             {row.status.kind !== "paid" && person ? <IconButton icon="qr" label={t("Request with QR")} color={colors.accent} onPress={() => onRequest(row)} /> : null}
           </View>
@@ -230,11 +237,13 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius } = t;
   return {
     stack: { gap: space.md },
-    problem: { color: c.danger },
+    problem: { color: c.dangerText, fontSize: t.typography.size.label + 1, fontFamily: t.typography.fontFamily.semiBold },
     member: { gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceRaised },
     memberHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
     mine: { marginTop: space.xs },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
-    memberRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }
+    memberRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
+    statusLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
+    statusText: { flexShrink: 1, marginTop: 0 }
   };
 });

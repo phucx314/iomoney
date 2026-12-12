@@ -116,8 +116,9 @@ export function PlanningScreen({
     <View style={common.content}>
       <ScreenHeader title={t("Planning")} subtitle={t("Budgets, accounts and routines")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+        <SectionHeader title={t("Subscriptions")} first />
         <Card style={common.rowsCard}>
-          <NavRow icon="repeat" title={t("Subscriptions")} subtitle={subscriptionsSummary} onPress={onOpenSubscriptions} last />
+          <NavRow icon="repeat" title={t("All subscriptions")} subtitle={subscriptionsSummary} onPress={onOpenSubscriptions} last />
         </Card>
         <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} />
         <Card style={common.rowsCard}>

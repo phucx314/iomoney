@@ -1,12 +1,12 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { memo, ReactNode, useCallback, useRef, useState } from "react";
-import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
+import { memo, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
-import { useCommonStyles } from "./common";
+import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
 
@@ -168,6 +168,7 @@ const useStyles = makeStyles((t) => {
     suggestionWithIcon: { gap: space.xs + 2 },
     suggestionText: { flexShrink: 1, color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    chipLine: { flexDirection: "row", gap: space.sm },
     chipIcon: { flexShrink: 0 },
     chip: {
       maxWidth: "100%",
@@ -381,6 +382,84 @@ export function ChipGroup<T extends string | number>({
         );
       })}
     </View>
+  );
+}
+
+/**
+ * Choice chips on one line that scrolls sideways, for a page's filters. The row runs to the screen's
+ * edges: `inset` (the page's side padding, space.lg by default) is taken back with a negative margin
+ * and given to the content, so the first chip lines up with the page and the last one ends with the
+ * same room. The chosen chip scrolls into view, also when it changes from outside.
+ */
+export function ChipScroller<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+  inset,
+  style
+}: {
+  options: T[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: (value: T) => string;
+  inset?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const { space } = useTheme();
+  const side = inset ?? space.lg;
+  const scrollRef = useRef<ScrollView>(null);
+  const chips = useRef(new Map<string, { x: number; width: number }>());
+  const view = useRef({ width: 0, x: 0 });
+
+  const reveal = (option: T | null, animated: boolean) => {
+    const chip = option === null ? undefined : chips.current.get(String(option));
+    const { width, x } = view.current;
+    if (!chip || width <= 0) return;
+    // Only as far as needed, keeping the page's side room around the chip.
+    if (chip.x - side < x) scrollRef.current?.scrollTo({ x: Math.max(0, chip.x - side), animated });
+    else if (chip.x + chip.width + side > x + width) scrollRef.current?.scrollTo({ x: chip.x + chip.width + side - width, animated });
+  };
+  useEffect(() => reveal(value, true), [value]);
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[{ marginHorizontal: -side }, style]}
+      contentContainerStyle={[styles.chipLine, { paddingHorizontal: side }]}
+      onLayout={(event) => {
+        view.current.width = event.nativeEvent.layout.width;
+        reveal(value, false);
+      }}
+      onScroll={(event) => {
+        view.current.x = event.nativeEvent.contentOffset.x;
+      }}
+      scrollEventThrottle={32}
+    >
+      {options.map((option) => {
+        const active = option === value;
+        return (
+          <Pressable
+            key={String(option)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && !active && { opacity: PRESSED_OPACITY }]}
+            onLayout={(event) => {
+              chips.current.set(String(option), { x: event.nativeEvent.layout.x, width: event.nativeEvent.layout.width });
+              if (active) reveal(option, false);
+            }}
+            onPress={() => onChange(option)}
+          >
+            <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+              {label(option)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 

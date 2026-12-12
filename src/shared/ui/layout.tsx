@@ -17,7 +17,7 @@ import { FIELD_KEYBOARD_GAP } from "../keyboard";
 import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
-import { useCommonStyles } from "./common";
+import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
@@ -136,7 +136,8 @@ const useStyles = makeStyles((t) => {
     },
     signalIcon: { width: 38, height: 38, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     signalTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
-    signalText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.regular, lineHeight: 18, marginTop: 2 }
+    signalText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.regular, lineHeight: 18, marginTop: 2 },
+    signalChevron: { alignSelf: "center" }
   };
 });
 
@@ -280,7 +281,8 @@ export function NavRow({
   onPress,
   tint,
   last,
-  trailing
+  trailing,
+  accessibilityLabel
 }: {
   icon: IconName;
   title: string;
@@ -289,6 +291,8 @@ export function NavRow({
   tint?: string;
   last?: boolean;
   trailing?: ReactNode;
+  /** When the tap does something other than the title says (e.g. "Check Netflix renewal"). */
+  accessibilityLabel?: string;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -300,6 +304,8 @@ export function NavRow({
       style={({ pressed }) => [common.rowsCardRow, styles.navRow, !last && common.rowDivider, pressed && onPress && { opacity: 0.7 }]}
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={accessibilityLabel}
     >
       <View style={[styles.navIcon, { backgroundColor: softTint(theme, color) }]}>
         <Icon name={icon} size={20} color={color} />
@@ -383,13 +389,32 @@ export function SelectionMark({ selected }: { selected: boolean }) {
 }
 
 /** Tinted insight card with an icon, used for spending signals and tips. */
-export function SignalCard({ icon, color, title, text, style }: { icon: IconName; color: string; title: string; text: string; style?: StyleProp<ViewStyle> }) {
+export function SignalCard({
+  icon,
+  color,
+  title,
+  text,
+  style,
+  onPress
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  text: string;
+  style?: StyleProp<ViewStyle>;
+  /**
+   * A callout that needs an answer (a renewal to confirm): tappable, with a trailing chevron, named
+   * after its title and text for screen readers.
+   */
+  onPress?: () => void;
+}) {
   const styles = useStyles();
   const theme = useTheme();
   // Solid colors: a translucent card would let the backdrop art show through.
   const background = softTint(theme, color, theme.colors.surface, 0.75);
-  return (
-    <View style={[styles.signal, { backgroundColor: background, borderColor: softTint(theme, color, theme.colors.surface, 2) }, style]}>
+  const card = { backgroundColor: background, borderColor: softTint(theme, color, theme.colors.surface, 2) };
+  const body = (
+    <>
       <View style={[styles.signalIcon, { backgroundColor: softTint(theme, color, background, 1.4) }]}>
         <Icon name={icon} size={20} color={color} />
       </View>
@@ -397,7 +422,19 @@ export function SignalCard({ icon, color, title, text, style }: { icon: IconName
         <Text style={styles.signalTitle}>{title}</Text>
         <Text style={styles.signalText}>{text}</Text>
       </View>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={[styles.signal, card, style]}>{body}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${text}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.signal, card, style, pressed && { opacity: PRESSED_OPACITY }]}
+    >
+      {body}
+      <Icon name="chevron-right" size={18} color={theme.colors.muted} style={styles.signalChevron} />
+    </Pressable>
   );
 }
 

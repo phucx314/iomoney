@@ -38,12 +38,15 @@ export function statusLabel(status: SubscriptionStatus) {
   return t("In use");
 }
 
-/** The tint of a status badge, from the theme. */
-export function statusColor(status: SubscriptionStatus, colors: ThemeTokens["colors"]) {
-  if (status === "trial") return colors.warning;
-  if (status === "cancelled") return colors.expense;
-  if (status === "active") return colors.income;
-  return colors.muted;
+/**
+ * A status pill's text and background, from the status roles (not money in / out): in use positive,
+ * trial warning, not renewing negative, paused and ended neutral.
+ */
+export function statusTone(status: SubscriptionStatus, colors: ThemeTokens["colors"]) {
+  if (status === "active") return { color: colors.income, background: colors.incomeSoft };
+  if (status === "trial") return { color: colors.warning, background: colors.warningSoft };
+  if (status === "cancelled") return { color: colors.dangerText, background: colors.dangerSoft };
+  return { color: colors.neutral, background: colors.neutralSoft };
 }
 
 /** dd/MM, the year left out. */

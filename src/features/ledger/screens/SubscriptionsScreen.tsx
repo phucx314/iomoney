@@ -16,8 +16,9 @@ import { t } from "../../../i18n";
 import {
   Card,
   CategoryIcon,
-  ChipGroup,
+  ChipScroller,
   EmptyState,
+  Icon,
   IconButton,
   PrimaryButton,
   ScreenHeader,
@@ -29,13 +30,10 @@ import {
 import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
-import { StatusBadge } from "../components/SubscriptionSheets";
+import { StatusPill } from "../components/SubscriptionSheets";
 import { dueQuestion, priceText, renewalText, statusLabel } from "../components/subscriptionText";
 
 type Filter = "all" | SubscriptionStatus;
-
-/** Size of the category icon at the start of a row. */
-const ROW_ICON = 40;
 
 /**
  * Subscriptions (reached from the Home card and from Planning): what they cost a month and a year,
@@ -65,14 +63,13 @@ export function SubscriptionsScreen({
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, sizing } = useTheme();
   const [filter, setFilter] = useState<Filter>("all");
   const costs = fixedCosts(subscriptions);
   const mine = myFixedCosts(subscriptions, members);
   const shared = members.some((member) => subscriptions.some((item) => item.uid === member.subscriptionUid));
   const sorted = useMemo(() => sortSubscriptions(subscriptions), [subscriptions]);
   const due = sorted.filter((item) => isDue(item, today));
-  const trials = sorted.filter((item) => trialEndingSoon(item, today));
   // Only the statuses there are, so no chip leads to an empty list.
   const filters: Filter[] = ["all", ...SUBSCRIPTION_STATUSES.filter((status) => subscriptions.some((item) => item.status === status))];
   const shown = filter === "all" ? sorted : sorted.filter((item) => item.status === filter);
@@ -81,7 +78,7 @@ export function SubscriptionsScreen({
     <View style={common.content}>
       <ScreenHeader
         title={t("Subscriptions")}
-        subtitle={t("What you pay again and again")}
+        subtitle={t("Recurring payments and trials")}
         onBack={onBack}
         right={subscriptions.length > 0 ? <IconButton icon="add" size={18} bordered label={t("New subscription")} onPress={onAdd} /> : undefined}
       />
@@ -104,27 +101,23 @@ export function SubscriptionsScreen({
                   ? t("{{amount}} a year for you · all plans {{total}} a month", { amount: formatVnd(mine.yearly), total: formatVnd(costs.monthly) })
                   : t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}
               </Text>
+              <Text style={[common.hint, styles.cardHint]}>{t("Plans in use and trials; a yearly plan counts as 1/12 a month.")}</Text>
             </Card>
-            <Text style={[common.hint, styles.lead]}>{t("Plans in use and trials; a yearly plan counts as 1/12 a month.")}</Text>
 
-            {due.map((item) => (
-              <Pressable key={`due-${item.id}`} accessibilityRole="button" onPress={() => onSettle(item)} style={({ pressed }) => [common.spaced, pressed && styles.pressed]}>
-                <SignalCard icon="repeat" color={colors.warning} title={t("Renewal to check")} text={dueQuestion(item, item.amount, today)} />
-              </Pressable>
-            ))}
-            {trials.map((item) => (
-              <Pressable key={`trial-${item.id}`} accessibilityRole="button" onPress={() => onOpen(item)} style={({ pressed }) => [common.spaced, pressed && styles.pressed]}>
-                <SignalCard
-                  icon="warning"
-                  color={colors.expense}
-                  title={t("{{name}} trial ends soon", { name: item.name })}
-                  text={t("{{when}}. Stop renewing it before then if you do not want to pay {{amount}}.", { when: renewalText(renewalInfo(item, today)), amount: formatVnd(item.amount) })}
-                />
-              </Pressable>
-            ))}
+            {/* One callout, however many renewals wait: it opens the first; trials ending show in their rows. */}
+            {due.length > 0 ? (
+              <SignalCard
+                icon="repeat"
+                color={colors.warning}
+                title={due.length === 1 ? t("Renewal to check") : t("{{count}} renewals to check", { count: due.length })}
+                text={dueQuestion(due[0], due[0].amount, today)}
+                onPress={() => onSettle(due[0])}
+                style={common.spaced}
+              />
+            ) : null}
 
             <SectionHeader title={t("All subscriptions")} subtitle={t("{{count}} subscriptions", { count: subscriptions.length })} />
-            {filters.length > 2 ? <ChipGroup options={filters} value={filter} onChange={setFilter} label={(item) => (item === "all" ? t("All") : statusLabel(item))} /> : null}
+            {filters.length > 2 ? <ChipScroller options={filters} value={filter} onChange={setFilter} label={(item) => (item === "all" ? t("All") : statusLabel(item))} /> : null}
             <Card style={[common.rowsCard, filters.length > 2 && common.spaced]}>
               {shown.map((item, index) => (
                 <Pressable
@@ -134,7 +127,7 @@ export function SubscriptionsScreen({
                   style={({ pressed }) => [common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider, pressed && styles.pressed]}
                   onPress={() => onOpen(item)}
                 >
-                  <CategoryIcon category={item.category} size={ROW_ICON} />
+                  <CategoryIcon category={item.category} size={sizing.iconButton} />
                   <View style={common.flex}>
                     <Text style={common.rowTitle} numberOfLines={2}>
                       {item.name}
@@ -142,11 +135,15 @@ export function SubscriptionsScreen({
                     <Text style={common.rowMeta} numberOfLines={1}>
                       {priceText(item)}
                     </Text>
-                    <Text style={[common.rowMeta, isDue(item, today) && { color: colors.warning }]} numberOfLines={2}>
-                      {renewalText(renewalInfo(item, today))}
-                    </Text>
+                    {/* A renewal to answer or a trial about to end: the tone is on the icon, the text stays readable. */}
+                    <View style={styles.renewalLine}>
+                      {isDue(item, today) || trialEndingSoon(item, today) ? <Icon name={isDue(item, today) ? "repeat" : "warning"} size={14} color={colors.warning} /> : null}
+                      <Text style={[common.rowMeta, styles.renewalText]} numberOfLines={2}>
+                        {renewalText(renewalInfo(item, today))}
+                      </Text>
+                    </View>
                   </View>
-                  <StatusBadge subscription={item} />
+                  <StatusPill subscription={item} />
                 </Pressable>
               ))}
             </Card>
@@ -160,7 +157,9 @@ export function SubscriptionsScreen({
 const useStyles = makeStyles((t) => {
   const { space, colors: c, typography: type } = t;
   return {
-    lead: { marginTop: space.sm },
+    cardHint: { marginTop: space.xs },
+    renewalLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
+    renewalText: { flexShrink: 1, marginTop: 0 },
     total: { color: c.text, fontSize: type.size.display, fontFamily: type.fontFamily.extraBold, includeFontPadding: false, marginVertical: space.xs },
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     pressed: { opacity: PRESSED_OPACITY }

@@ -21,34 +21,39 @@ import {
   DetailRow,
   Field,
   Icon,
+  Pill,
   PillButton,
   PrimaryButton,
   SecondaryButton,
-  SegmentedControl,
   SelectButton,
   ToggleSwitch,
   useCommonStyles
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { makeStyles, softTint, useTheme } from "../../../theme";
+import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
-import { dueQuestion, everyText, priceText, renewalText, statusColor, statusLabel, unitLabel } from "./subscriptionText";
+import { dueQuestion, everyText, priceText, renewalText, statusLabel, statusTone, unitLabel } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
 
 /** Payments shown in a subscription's history before the rest are summed up. */
 const HISTORY_ROWS = 6;
 
-/** A status as a small tinted badge. */
-export function StatusBadge({ subscription }: { subscription: Pick<Subscription, "status"> }) {
+/** A subscription's status as the shared Pill, in its status role's pair. */
+export function StatusPill({ subscription }: { subscription: Pick<Subscription, "status"> }) {
+  const { colors } = useTheme();
+  const tone = statusTone(subscription.status, colors);
+  return <Pill text={statusLabel(subscription.status)} color={tone.color} background={tone.background} />;
+}
+
+/** A save that failed: at the top of the form, in the danger text color. */
+function FormProblem({ text }: { text: string }) {
   const styles = useStyles();
-  const theme = useTheme();
-  const color = statusColor(subscription.status, theme.colors);
+  const { colors } = useTheme();
   return (
-    <View style={[styles.badge, { backgroundColor: softTint(theme, color) }]}>
-      <Text style={[styles.badgeText, { color }]} numberOfLines={1}>
-        {statusLabel(subscription.status)}
-      </Text>
+    <View style={styles.hintRow} accessibilityRole="alert">
+      <Icon name="alert" size={16} color={colors.danger} />
+      <Text style={[styles.problem, { flex: 1 }]}>{text}</Text>
     </View>
   );
 }
@@ -143,7 +148,7 @@ export function SubscriptionEditorSheet({
       }
     >
       <View style={styles.stack}>
-        {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
+        {problem ? <FormProblem text={problem} /> : null}
         <Field label={t("Name")} value={draft.name} onChangeText={(name) => change({ name })} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
         <AmountField
           label={t("Price per renewal")}
@@ -160,7 +165,7 @@ export function SubscriptionEditorSheet({
           }}
         />
         <View style={styles.cycleRow}>
-          <View style={styles.cycleCount}>
+          <View style={common.flex}>
             <Field
               label={t("Every")}
               value={countText}
@@ -174,7 +179,7 @@ export function SubscriptionEditorSheet({
             />
           </View>
           <View style={common.flex}>
-            <SegmentedControl<SubscriptionCycleUnit> title={t("Unit")} options={SUBSCRIPTION_UNITS} value={draft.cycleUnit} onChange={(cycleUnit) => change({ cycleUnit })} label={unitLabel} />
+            <SelectButton<SubscriptionCycleUnit> title={t("Unit")} options={SUBSCRIPTION_UNITS} value={draft.cycleUnit} onChange={(cycleUnit) => change({ cycleUnit })} label={unitLabel} />
           </View>
         </View>
         <Text style={common.hint}>{t("Renews {{every}}", { every: everyText(draft) })}</Text>
@@ -280,7 +285,7 @@ export function SubscriptionDueSheet({
           <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={account} onChange={setAccount} label={(item) => item || t("Choose an account")} />
           <Text style={common.hint}>{t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}</Text>
           <View style={styles.pills}>
-            <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} color={colors.expense} />
+            <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} />
           </View>
         </View>
       ) : null}
@@ -364,6 +369,15 @@ export function SubscriptionDetailSheet({
   };
   const info = item ? renewalInfo(item, today) : null;
   const due = item && info?.kind === "renews" && info.days <= 0;
+  // Only the details there are: an empty one is left out, not shown as "-".
+  const details = item
+    ? [
+        { label: t("Paid from"), value: item.account },
+        { label: t("Category"), value: item.category ? categoryLabel(item.category) : "" },
+        { label: t("Started on"), value: item.startDate },
+        { label: t("Note"), value: item.note }
+      ].filter((detail) => detail.value)
+    : [];
 
   return (
     <BottomSheetModal visible={Boolean(item)} title={item?.name ?? ""} onClose={onClose}>
@@ -373,28 +387,29 @@ export function SubscriptionDetailSheet({
             <Text style={[styles.price, common.flex]} numberOfLines={1} adjustsFontSizeToFit>
               {priceText(item)}
             </Text>
-            <StatusBadge subscription={item} />
+            <StatusPill subscription={item} />
           </View>
           <Text style={common.rowMeta}>{renewalText(info)}</Text>
-          <View>
-            <DetailRow label={t("Paid from")} value={item.account || "-"} />
-            <DetailRow label={t("Category")} value={item.category ? categoryLabel(item.category) : "-"} />
-            <DetailRow label={t("Started on")} value={item.startDate || "-"} />
-            <DetailRow label={t("Note")} value={item.note || "-"} last />
-          </View>
+          {details.length > 0 ? (
+            <View>
+              {details.map((detail, index) => (
+                <DetailRow key={detail.label} label={detail.label} value={detail.value} last={index === details.length - 1} />
+              ))}
+            </View>
+          ) : null}
 
           {sharing ? (
             <>
-              <Text style={common.label}>{t("Shared with")}</Text>
+              <Text style={[common.label, styles.groupLabel]}>{t("Shared with")}</Text>
               {sharing}
             </>
           ) : null}
 
-          <Text style={common.label}>{t("Payments")}</Text>
+          <Text style={[common.label, styles.groupLabel]}>{t("Payments")}</Text>
           {history.rise ? (
             <View style={styles.hintRow}>
-              <Icon name="trending-up" size={16} color={colors.expense} />
-              <Text style={[common.rowMeta, common.flex, { color: colors.expense }]}>
+              <Icon name="trending-up" size={16} color={colors.danger} />
+              <Text style={[common.rowMeta, common.flex, { color: colors.dangerText }]}>
                 {t("Price went up from {{from}} to {{to}}", { from: formatVnd(history.rise.from), to: formatVnd(history.rise.to) })}
               </Text>
             </View>
@@ -415,14 +430,17 @@ export function SubscriptionDetailSheet({
             </View>
           )}
 
-          <View>
+          <View style={[styles.actions, styles.groupLabel]}>
             {due ? <ActionOption icon="check-circle" text={t("Settle this renewal")} onPress={act(onSettle)} /> : null}
             <ActionOption icon="edit" text={t("Edit")} onPress={act(onEdit)} />
             <ActionOption icon="people" text={sharing ? t("Change who shares it") : t("Share with others")} onPress={act(onShare)} />
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="close" text={t("Stop renewing")} onPress={act(onCancel)} /> : null}
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="pause" text={t("Pause")} onPress={act(onPause)} /> : null}
             {item.status === "paused" || item.status === "cancelled" || item.status === "ended" ? <ActionOption icon="play" text={t("Resume")} onPress={act(onResume)} /> : null}
-            <ActionOption icon="trash" text={t("Delete")} destructive onPress={act(onDelete)} />
+          </View>
+          {/* Apart from the others, in the danger colors. */}
+          <View style={styles.deleteAction}>
+            <ActionOption icon="trash" text={t("Delete")} iconColor={colors.danger} destructive onPress={act(onDelete)} />
           </View>
         </View>
       ) : null}
@@ -435,16 +453,19 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     stack: { gap: space.md },
-    problem: { color: c.danger },
-    cycleRow: { flexDirection: "row", alignItems: "flex-end", gap: space.md },
-    cycleCount: { width: t.sizing.control * 2 },
+    problem: { color: c.dangerText, fontSize: type.size.label + 1, fontFamily: f.semiBold },
+    // Two fields of equal width: their labels and controls line up.
+    cycleRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     hintRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     headLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     price: { color: c.text, fontSize: type.size.display, fontFamily: f.extraBold, includeFontPadding: false },
     total: { marginTop: space.sm },
-    badge: { paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.round },
-    badgeText: { fontSize: type.size.caption, fontFamily: f.bold, includeFontPadding: false }
+    // A group of its own (Shared with, Payments, the actions): more room above than between fields.
+    groupLabel: { marginTop: space.sm },
+    // Each action its own soft card, space.sm apart (as in the other action sheets).
+    actions: { gap: space.sm },
+    deleteAction: { marginTop: space.sm }
   };
 });

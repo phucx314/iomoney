@@ -1,17 +1,13 @@
 import { memo } from "react";
-import { Pressable, Text, View } from "react-native";
 import { fixedCosts, isDue, myFixedCosts, nextUp, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { Card, Icon, useCommonStyles } from "../../../shared/components";
+import { Card, Icon, NavRow, useCommonStyles } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
-import { makeStyles, softTint, useTheme } from "../../../theme";
+import { useTheme } from "../../../theme";
 import { renewalText } from "./subscriptionText";
 
 /** What a hidden amount shows (the Home screen's "hide amounts" mode). */
 export const MASKED_AMOUNT = "••••••";
-/** Size of the card's leading icon. */
-const ICON_SIZE = 20;
 
 /**
  * The Home card for subscriptions: how many, what they cost a month, and the one that renews next;
@@ -35,10 +31,8 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   /** The first renewal waiting for an answer. */
   onSettle: (item: Subscription) => void;
 }) {
-  const styles = useStyles();
   const common = useCommonStyles();
-  const theme = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme();
   const money = (value: number) => (masked ? MASKED_AMOUNT : formatVnd(value));
   const costs = fixedCosts(subscriptions);
   const due = subscriptions.filter((item) => isDue(item, today));
@@ -58,45 +52,17 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
         : "";
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={empty ? t("Add a subscription") : t("Open Subscriptions")}
-      onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
-      style={({ pressed }) => [common.spacedLarge, pressed && { opacity: PRESSED_OPACITY }]}
-    >
-      <Card style={styles.card}>
-        <View style={[styles.icon, { backgroundColor: softTint(theme, tint) }]}>
-          <Icon name={due.length ? "warning" : "repeat"} size={ICON_SIZE} color={tint} />
-        </View>
-        <View style={common.flex}>
-          {empty ? (
-            <>
-              <Text style={common.rowTitle}>{t("Track subscriptions")}</Text>
-              <Text style={common.rowMeta}>{t("See what Netflix, Spotify... cost each month")}</Text>
-            </>
-          ) : (
-            <>
-              <Text style={common.rowTitle} numberOfLines={2}>
-                {t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members).monthly) })}
-              </Text>
-              {line ? (
-                <Text style={[common.rowMeta, due.length || trial ? { color: due.length ? colors.warning : colors.expense } : null]} numberOfLines={2}>
-                  {line}
-                </Text>
-              ) : null}
-            </>
-          )}
-        </View>
-        <Icon name={empty ? "add" : "chevron-right"} size={18} color={colors.muted} />
-      </Card>
-    </Pressable>
+    <Card style={[common.rowsCard, common.spacedLarge]}>
+      <NavRow
+        icon={due.length ? "warning" : "repeat"}
+        tint={tint}
+        title={empty ? t("Track subscriptions") : t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members).monthly) })}
+        subtitle={empty ? t("See what Netflix, Spotify... cost each month") : line || undefined}
+        trailing={empty ? <Icon name="add" size={18} color={colors.muted} /> : undefined}
+        accessibilityLabel={empty ? t("Add a subscription") : due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
+        onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
+        last
+      />
+    </Card>
   );
-});
-
-const useStyles = makeStyles((t) => {
-  const { space, radius, sizing } = t;
-  return {
-    card: { flexDirection: "row", alignItems: "center", gap: space.md },
-    icon: { width: sizing.iconButton, height: sizing.iconButton, borderRadius: radius.md, alignItems: "center", justifyContent: "center" }
-  };
 });
