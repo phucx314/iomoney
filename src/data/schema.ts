@@ -2,6 +2,7 @@ import { database } from "./database";
 import { seedDefaultCategoriesInside } from "./categoryRepository";
 import { PAY_CODES_TABLE_SQL } from "./payCodeRepository";
 import { REQUEST_CODES_TABLE_SQL } from "./requestCodeRepository";
+import { SUBSCRIPTIONS_TABLE_SQL } from "./subscriptionRepository";
 import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
@@ -202,6 +203,8 @@ export async function initDb() {
   await db.execAsync(MY_ACCOUNTS_TABLE_SQL);
   // Request QRs' codes waiting for the bank's notification (temporary, like pay_codes).
   await db.execAsync(REQUEST_CODES_TABLE_SQL);
+  // 2.29: subscriptions and the renewals settled for them. New, empty tables: no existing row is touched.
+  await db.execAsync(SUBSCRIPTIONS_TABLE_SQL);
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

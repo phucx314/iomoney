@@ -498,7 +498,7 @@ export type ImportResult = {
 };
 
 export type AppNotificationType = "success" | "warning" | "danger" | "sync" | "system";
-export type AppNotificationTargetType = "transaction" | "debt";
+export type AppNotificationTargetType = "transaction" | "debt" | "subscription";
 
 export type AppNotification = {
   id: number;
@@ -555,4 +555,6 @@ export type Tab =
   /** One person's page in the contact book. */
   | "contact"
   /** Settings > My receiving accounts. */
-  | "myAccounts";
+  | "myAccounts"
+  /** Subscriptions, from the Home card or Planning. */
+  | "subscriptions";

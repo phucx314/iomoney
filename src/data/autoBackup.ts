@@ -7,6 +7,7 @@ import { database, markDatabaseActivity } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
 import { importMyAccountsInside } from "./myAccountsRepository";
+import { importSubscriptionsInside } from "./subscriptionRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
 import { importNativeTransactionsInside } from "./transactionsRepository";
@@ -154,7 +155,11 @@ async function dataStamp(db: Db) {
        (SELECT MAX(updated_at) FROM payment_qr_codes) AS q,
        (SELECT COUNT(*) FROM payment_qr_codes) AS qc,
        (SELECT MAX(updated_at) FROM my_payment_accounts) AS a,
-       (SELECT COUNT(*) FROM my_payment_accounts) AS ac`
+       (SELECT COUNT(*) FROM my_payment_accounts) AS ac,
+       (SELECT MAX(updated_at) FROM subscriptions) AS s,
+       (SELECT COUNT(*) FROM subscriptions) AS sc,
+       (SELECT MAX(updated_at) FROM subscription_payments) AS sp,
+       (SELECT COUNT(*) FROM subscription_payments) AS spc`
   );
   return JSON.stringify(row ?? {});
 }
@@ -436,6 +441,8 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     await importPaymentQrInside(db, parsed.paymentQr, true);
     // My own receiving accounts; those not in the file (older backups) stay too.
     await importMyAccountsInside(db, parsed.myAccounts, true);
+    // Subscriptions and their settled renewals; those not in the file (older backups) stay.
+    await importSubscriptionsInside(db, parsed.subscriptions, parsed.subscriptionPayments, true);
     await importNativeDebtsInside(db, parsed.debts);
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);

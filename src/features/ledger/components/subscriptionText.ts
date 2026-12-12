@@ -1,0 +1,73 @@
+import { RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
+import { t } from "../../../i18n";
+import { formatVnd } from "../../../shared/format";
+import type { ThemeTokens } from "../../../theme";
+
+/** "/ month", "/ 3 months", "/ year"... after a price. */
+export function cycleText(subscription: Pick<Subscription, "cycleCount" | "cycleUnit">) {
+  const count = Math.max(1, Math.round(subscription.cycleCount));
+  if (count === 1) return subscription.cycleUnit === "week" ? t("/ week") : subscription.cycleUnit === "year" ? t("/ year") : t("/ month");
+  if (subscription.cycleUnit === "week") return t("/ {{count}} weeks", { count });
+  if (subscription.cycleUnit === "year") return t("/ {{count}} years", { count });
+  return t("/ {{count}} months", { count });
+}
+
+/** "every month", "every 3 months"... in a sentence. */
+export function everyText(subscription: Pick<Subscription, "cycleCount" | "cycleUnit">) {
+  const count = Math.max(1, Math.round(subscription.cycleCount));
+  if (count === 1) return subscription.cycleUnit === "week" ? t("every week") : subscription.cycleUnit === "year" ? t("every year") : t("every month");
+  if (subscription.cycleUnit === "week") return t("every {{count}} weeks", { count });
+  if (subscription.cycleUnit === "year") return t("every {{count}} years", { count });
+  return t("every {{count}} months", { count });
+}
+
+/** "260.000đ / month". */
+export function priceText(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit">) {
+  return `${formatVnd(subscription.amount)} ${cycleText(subscription)}`;
+}
+
+export function unitLabel(unit: SubscriptionCycleUnit) {
+  return unit === "week" ? t("Week") : unit === "year" ? t("Year") : t("Month");
+}
+
+export function statusLabel(status: SubscriptionStatus) {
+  if (status === "trial") return t("Trial");
+  if (status === "cancelled") return t("Not renewing");
+  if (status === "paused") return t("Paused");
+  if (status === "ended") return t("Ended");
+  return t("In use");
+}
+
+/** The tint of a status badge, from the theme. */
+export function statusColor(status: SubscriptionStatus, colors: ThemeTokens["colors"]) {
+  if (status === "trial") return colors.warning;
+  if (status === "cancelled") return colors.expense;
+  if (status === "active") return colors.income;
+  return colors.muted;
+}
+
+/** dd/MM, the year left out. */
+const dayMonth = (date: string) => date.slice(0, 5);
+
+/** "Renews in 3 days", "Trial ends tomorrow", "Usable until 31/12"... */
+export function renewalText(info: RenewalInfo) {
+  if (info.kind === "renews") {
+    if (info.days < 0) return t("Renewed on {{date}}: not settled yet", { date: dayMonth(info.date) });
+    if (info.days === 0) return t("Renews today");
+    return t("Renews in {{count}} days", { count: info.days });
+  }
+  if (info.kind === "trialEnds") {
+    if (info.days <= 0) return t("Trial ends today");
+    return t("Trial ends in {{count}} days", { count: info.days });
+  }
+  if (info.kind === "usableUntil") return t("Usable until {{date}}", { date: dayMonth(info.date) });
+  if (info.kind === "paused") return t("Paused: no renewals");
+  return t("Ended");
+}
+
+/** The due question: "Netflix renewed today for 260.000đ. Was it charged?" */
+export function dueQuestion(subscription: Pick<Subscription, "name" | "nextRenewal">, amount: number, today: string) {
+  return subscription.nextRenewal === today
+    ? t("{{name}} renews today for {{amount}}. Was it charged?", { name: subscription.name, amount: formatVnd(amount) })
+    : t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: subscription.name, date: subscription.nextRenewal, amount: formatVnd(amount) });
+}

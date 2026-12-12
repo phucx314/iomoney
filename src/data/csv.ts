@@ -1,6 +1,7 @@
 import { isReportGroup, normalizeReportGroup } from "../domain/reportGroup";
 import { readPaymentQrUsage } from "../domain/paymentQrUsage";
 import type { MyAccountRecord } from "./myAccountsRepository";
+import type { SubscriptionPaymentRecord, SubscriptionRecord } from "./subscriptionRepository";
 import type { PaymentQrRecord } from "./paymentQrRepository";
 import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtKind, DebtPayment, NativeCsvTransaction, Transaction } from "../domain/types";
 
@@ -25,6 +26,8 @@ const HEADER = [
  * versions still import. Since 2.28 a version 10 file may also have "my_payment_qr" rows: the user's
  * own receiving accounts, in the payment QR columns (no person; usage "default" marks the default).
  * Versions before 2.28 leave those rows out as unreadable and restore the rest.
+ * Since 2.29 also "subscription" and "subscription_payment" rows: the uid in the uid column and the
+ * whole record as JSON in the note column, so no column is added; older versions leave them out.
  * Photos are not in the CSV.
  */
 const IOMONEY_SCHEMA_VERSION = "10";
@@ -288,11 +291,13 @@ export function parseIOMoneyCsv(text: string): {
   debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }>;
   paymentQr: PaymentQrRecord[];
   myAccounts: MyAccountRecord[];
+  subscriptions: SubscriptionRecord[];
+  subscriptionPayments: SubscriptionPaymentRecord[];
   invalidRows: Array<{ row: number; reason: string }>;
 } {
   const rows = parseCsv(text);
   const invalidRows: Array<{ row: number; reason: string }> = [];
-  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
+  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], subscriptions: [], subscriptionPayments: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
   const validV10Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
@@ -314,6 +319,8 @@ export function parseIOMoneyCsv(text: string): {
       debtPayments: [],
       paymentQr: [],
       myAccounts: [],
+      subscriptions: [],
+      subscriptionPayments: [],
       invalidRows: [{ row: 1, reason: `expected IOMoney header: ${IOMONEY_HEADER.join(",")}` }]
     };
   }
@@ -325,8 +332,15 @@ export function parseIOMoneyCsv(text: string): {
   const debtPayments: Array<Omit<DebtPayment, "id" | "debtId" | "transactionId"> & { debtUid: string }> = [];
   const paymentQr: PaymentQrRecord[] = [];
   const myAccounts: MyAccountRecord[] = [];
+  const subscriptions: SubscriptionRecord[] = [];
+  const subscriptionPayments: SubscriptionPaymentRecord[] = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
+    if (validV10Header && (cells[1] === "subscription" || cells[1] === "subscription_payment") && cells.length === IOMONEY_HEADER.length && cells[0] === "10") {
+      if (cells[1] === "subscription") parseJsonRecordRow(cells, rowNo, subscriptions, invalidRows);
+      else parseJsonRecordRow(cells, rowNo, subscriptionPayments, invalidRows);
+      return;
+    }
     if (validV10Header && cells[1] === "my_payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseMyAccountRow(cells, rowNo, myAccounts, invalidRows);
     else     if (validV10Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV9Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V9_HEADER.length && cells[0] === "9") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
@@ -343,7 +357,7 @@ export function parseIOMoneyCsv(text: string): {
     else parseIOMoneyTransactionRow(cells, rowNo, 0, "1", parsed, invalidRows);
   });
 
-  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, invalidRows };
+  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, invalidRows };
 }
 
 export function toIOMoneyCsv(
@@ -353,7 +367,8 @@ export function toIOMoneyCsv(
   debts: Debt[] = [],
   debtPayments: DebtPayment[] = [],
   paymentQr: PaymentQrRecord[] = [],
-  myAccounts: MyAccountRecord[] = []
+  myAccounts: MyAccountRecord[] = [],
+  subscriptionData: { subscriptions: SubscriptionRecord[]; payments: SubscriptionPaymentRecord[] } = { subscriptions: [], payments: [] }
 ): string {
   const rows: string[][] = [
     IOMONEY_HEADER,
@@ -518,7 +533,9 @@ export function toIOMoneyCsv(
       account.updatedAt,
       account.source,
       account.isDefault ? MY_DEFAULT_USAGE : "normal"
-    ])
+    ]),
+    ...subscriptionData.subscriptions.map((item) => jsonRecordRow("subscription", item.uid, item)),
+    ...subscriptionData.payments.map((item) => jsonRecordRow("subscription_payment", item.uid, item))
     // Every record row has as many cells as the header.
   ].map((row) => [...row, ...emptyCells(IOMONEY_HEADER.length - row.length)]);
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
@@ -906,6 +923,27 @@ function parseIOMoneyPaymentQrRow(cells: string[], rowNo: number, paymentQr: Pay
     createdAt: cells[IOMONEY_COLUMN.payment_qr_created_at] || new Date().toISOString(),
     updatedAt: cells[IOMONEY_COLUMN.payment_qr_updated_at] || new Date().toISOString()
   });
+}
+
+/** A record kept whole as JSON in the note column (its uid in the uid column), so no column is added for it. */
+function jsonRecordRow(recordType: string, uid: string, record: object) {
+  const row = [IOMONEY_SCHEMA_VERSION, recordType, ...emptyCells(IOMONEY_HEADER.length - 2)];
+  row[IOMONEY_COLUMN.uid] = uid;
+  row[IOMONEY_COLUMN.note] = JSON.stringify(record);
+  return row;
+}
+
+function parseJsonRecordRow<T extends { uid: string }>(cells: string[], rowNo: number, into: T[], invalidRows: Array<{ row: number; reason: string }>) {
+  try {
+    const record = JSON.parse(cells[IOMONEY_COLUMN.note]) as T;
+    if (record && typeof record === "object" && record.uid === cells[IOMONEY_COLUMN.uid]) {
+      into.push(record);
+      return;
+    }
+  } catch {
+    // Reported below.
+  }
+  invalidRows.push({ row: rowNo, reason: `${cells[1]}: unreadable record` });
 }
 
 /** In a "my_payment_qr" row, the usage column says which account is the default. */

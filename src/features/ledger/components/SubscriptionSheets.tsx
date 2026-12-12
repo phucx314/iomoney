@@ -1,0 +1,437 @@
+import { useEffect, useState } from "react";
+import { Text, View } from "react-native";
+import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
+import { categoryLabel } from "../../../domain/category";
+import {
+  dateOf,
+  isDate,
+  paymentHistory,
+  Subscription,
+  SUBSCRIPTION_CATEGORY,
+  SUBSCRIPTION_UNITS,
+  SubscriptionCycleUnit,
+  SubscriptionPayment
+} from "../../../domain/subscriptions";
+import { t } from "../../../i18n";
+import {
+  AmountField,
+  BottomSheetModal,
+  categoryLeading,
+  DateField,
+  DetailRow,
+  Field,
+  Icon,
+  PillButton,
+  PrimaryButton,
+  SecondaryButton,
+  SegmentedControl,
+  SelectButton,
+  ToggleSwitch,
+  useCommonStyles
+} from "../../../shared/components";
+import { formatVnd } from "../../../shared/format";
+import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
+import { makeStyles, softTint, useTheme } from "../../../theme";
+import { ActionOption } from "./BulkActionsToolbar";
+import { dueQuestion, everyText, priceText, renewalText, statusColor, statusLabel, unitLabel } from "./subscriptionText";
+import { renewalInfo } from "../../../domain/subscriptions";
+
+/** Payments shown in a subscription's history before the rest are summed up. */
+const HISTORY_ROWS = 6;
+
+/** A status as a small tinted badge. */
+export function StatusBadge({ subscription }: { subscription: Pick<Subscription, "status"> }) {
+  const styles = useStyles();
+  const theme = useTheme();
+  const color = statusColor(subscription.status, theme.colors);
+  return (
+    <View style={[styles.badge, { backgroundColor: softTint(theme, color) }]}>
+      <Text style={[styles.badgeText, { color }]} numberOfLines={1}>
+        {statusLabel(subscription.status)}
+      </Text>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Add / edit
+// ---------------------------------------------------------------------------
+
+const emptyDraft = (account: string, category: string): SubscriptionDraft => {
+  const today = dateOf(new Date());
+  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "" };
+};
+
+const draftOf = (item: Subscription): SubscriptionDraft => ({
+  name: item.name,
+  amount: item.amount,
+  cycleCount: item.cycleCount,
+  cycleUnit: item.cycleUnit,
+  nextRenewal: item.nextRenewal,
+  account: item.account,
+  category: item.category,
+  note: item.note,
+  startDate: item.startDate,
+  trial: item.status === "trial",
+  trialEnd: item.trialEnd
+});
+
+/**
+ * Adds or edits a subscription. A trial's first charge is when it ends, so the next renewal follows
+ * the trial's end while it is a trial. `onSave` returns an error to show, or null once saved.
+ */
+export function SubscriptionEditorSheet({
+  visible,
+  subscription,
+  accounts,
+  categories,
+  busy,
+  onClose,
+  onSave
+}: {
+  visible: boolean;
+  subscription: Subscription | null;
+  accounts: string[];
+  categories: string[];
+  busy: boolean;
+  onClose: () => void;
+  onSave: (draft: SubscriptionDraft) => Promise<string | null>;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const fallbackCategory = categories.includes(SUBSCRIPTION_CATEGORY) ? SUBSCRIPTION_CATEGORY : categories[0] ?? SUBSCRIPTION_CATEGORY;
+  const [draft, setDraft] = useState<SubscriptionDraft>(() => emptyDraft(accounts[0] ?? "", fallbackCategory));
+  const [amountText, setAmountText] = useState("");
+  const [countText, setCountText] = useState("1");
+  const [problem, setProblem] = useState("");
+
+  useEffect(() => {
+    if (!visible) return;
+    const next = subscription ? draftOf(subscription) : emptyDraft(accounts[0] ?? "", fallbackCategory);
+    setDraft(next);
+    setAmountText(next.amount > 0 ? formatMoneyInput(next.amount) : "");
+    setCountText(String(next.cycleCount));
+    setProblem("");
+  }, [visible, subscription?.id]);
+
+  const change = (part: Partial<SubscriptionDraft>) => {
+    setDraft((current) => ({ ...current, ...part }));
+    setProblem("");
+  };
+  // Editing a trial's end moves its first charge with it.
+  const setTrialEnd = (trialEnd: string) => change({ trialEnd, nextRenewal: trialEnd });
+  const setTrial = (trial: boolean) => change(trial ? { trial, trialEnd: isDate(draft.trialEnd) ? draft.trialEnd : draft.nextRenewal } : { trial });
+
+  const save = async () => {
+    const error = await onSave(draft);
+    if (error) setProblem(error);
+  };
+
+  const accountOptions = accounts.includes(draft.account) || !draft.account ? accounts : [draft.account, ...accounts];
+  const categoryOptions = categories.includes(draft.category) || !draft.category ? categories : [draft.category, ...categories];
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      title={subscription ? t("Edit subscription") : t("New subscription")}
+      onClose={onClose}
+      footer={
+        <>
+          <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
+          <PrimaryButton icon="save" text={t("Save")} onPress={() => void save()} disabled={busy} />
+        </>
+      }
+    >
+      <View style={styles.stack}>
+        {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
+        <Field label={t("Name")} value={draft.name} onChangeText={(name) => change({ name })} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
+        <AmountField
+          label={t("Price per renewal")}
+          value={amountText}
+          onChangeText={(value) => {
+            setAmountText(value);
+            change({ amount: Math.abs(parseMoneyInput(value)) });
+          }}
+          onBlur={() => setAmountText(draft.amount > 0 ? formatMoneyInput(draft.amount) : "")}
+          calculatorValue={draft.amount}
+          onCalculatorApply={(amount) => {
+            setAmountText(amount > 0 ? formatMoneyInput(amount) : "");
+            change({ amount });
+          }}
+        />
+        <View style={styles.cycleRow}>
+          <View style={styles.cycleCount}>
+            <Field
+              label={t("Every")}
+              value={countText}
+              keyboardType="numeric"
+              onChangeText={(value) => {
+                const digits = value.replace(/\D/g, "");
+                setCountText(digits);
+                change({ cycleCount: Math.max(1, Number(digits) || 1) });
+              }}
+              onBlur={() => setCountText(String(draft.cycleCount))}
+            />
+          </View>
+          <View style={common.flex}>
+            <SegmentedControl<SubscriptionCycleUnit> title={t("Unit")} options={SUBSCRIPTION_UNITS} value={draft.cycleUnit} onChange={(cycleUnit) => change({ cycleUnit })} label={unitLabel} />
+          </View>
+        </View>
+        <Text style={common.hint}>{t("Renews {{every}}", { every: everyText(draft) })}</Text>
+
+        {!subscription || subscription.status === "trial" || subscription.status === "active" ? (
+          <View style={styles.switchLine}>
+            <View style={common.flex}>
+              <Text style={common.rowTitle}>{t("Free trial")}</Text>
+              <Text style={common.rowMeta}>{t("Not charged until the trial ends")}</Text>
+            </View>
+            <ToggleSwitch value={draft.trial} onValueChange={setTrial} accessibilityLabel={t("Free trial")} />
+          </View>
+        ) : null}
+        {draft.trial ? (
+          <DateField label={t("Trial ends (first charge)")} value={draft.trialEnd} onChange={setTrialEnd} />
+        ) : (
+          <DateField label={t("Next renewal")} value={draft.nextRenewal} onChange={(nextRenewal) => change({ nextRenewal })} />
+        )}
+        <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={draft.account} onChange={(account) => change({ account })} label={(item) => item || t("Choose an account")} />
+        <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} />
+        <DateField label={t("Started on")} value={draft.startDate} onChange={(startDate) => change({ startDate })} />
+        <Field label={t("Note")} value={draft.note} onChangeText={(note) => change({ note })} placeholder={t("Optional, e.g. family plan")} />
+      </View>
+    </BottomSheetModal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// A renewal is due
+// ---------------------------------------------------------------------------
+
+/**
+ * "Netflix renews today for 260.000đ. Was it charged?" Record adds the expense (amount and account
+ * can be changed first); Skip moves on without recording; "I had cancelled it" ends it.
+ */
+export function SubscriptionDueSheet({
+  subscription,
+  today,
+  accounts,
+  busy,
+  onRecord,
+  onSkip,
+  onEnded,
+  onClose
+}: {
+  subscription: Subscription | null;
+  today: string;
+  accounts: string[];
+  busy: boolean;
+  onRecord: (amount: number, account: string) => void;
+  onSkip: () => void;
+  onEnded: () => void;
+  onClose: () => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const [amountText, setAmountText] = useState("");
+  const [amount, setAmount] = useState(0);
+  const [account, setAccount] = useState("");
+
+  useEffect(() => {
+    if (!subscription) return;
+    setAmount(subscription.amount);
+    setAmountText(formatMoneyInput(subscription.amount));
+    setAccount(subscription.account || accounts[0] || "");
+  }, [subscription?.id, subscription?.nextRenewal]);
+
+  const accountOptions = accounts.includes(account) || !account ? accounts : [account, ...accounts];
+
+  return (
+    <BottomSheetModal
+      visible={Boolean(subscription)}
+      title={subscription ? t("{{name}} renewal", { name: subscription.name }) : ""}
+      onClose={onClose}
+      footer={
+        <>
+          <SecondaryButton icon="close" text={t("Skip")} onPress={onSkip} disabled={busy} />
+          <PrimaryButton icon="check" text={t("Record")} onPress={() => onRecord(amount, account)} disabled={busy || amount <= 0} />
+        </>
+      }
+    >
+      {subscription ? (
+        <View style={styles.stack}>
+          <View style={styles.hintRow}>
+            <Icon name="repeat" size={16} color={colors.warning} />
+            <Text style={[common.rowTitle, common.flex]}>{dueQuestion(subscription, subscription.amount, today)}</Text>
+          </View>
+          <AmountField
+            label={t("Amount charged")}
+            value={amountText}
+            onChangeText={(value) => {
+              setAmountText(value);
+              setAmount(Math.abs(parseMoneyInput(value)));
+            }}
+            onBlur={() => setAmountText(amount > 0 ? formatMoneyInput(amount) : "")}
+            calculatorValue={amount}
+            onCalculatorApply={(value) => {
+              setAmount(value);
+              setAmountText(value > 0 ? formatMoneyInput(value) : "");
+            }}
+          />
+          <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={account} onChange={setAccount} label={(item) => item || t("Choose an account")} />
+          <Text style={common.hint}>{t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}</Text>
+          <View style={styles.pills}>
+            <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} color={colors.expense} />
+          </View>
+        </View>
+      ) : null}
+    </BottomSheetModal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cancel renewing
+// ---------------------------------------------------------------------------
+
+/** Turns off renewing, asking until when it can still be used (the renewal it would have had, by default). */
+export function SubscriptionCancelSheet({ subscription, busy, onConfirm, onClose }: { subscription: Subscription | null; busy: boolean; onConfirm: (endDate: string) => void; onClose: () => void }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const [endDate, setEndDate] = useState("");
+  useEffect(() => {
+    if (subscription) setEndDate(subscription.status === "trial" && isDate(subscription.trialEnd) ? subscription.trialEnd : subscription.nextRenewal);
+  }, [subscription?.id]);
+  return (
+    <BottomSheetModal
+      visible={Boolean(subscription)}
+      title={subscription ? t("Stop renewing {{name}}?", { name: subscription.name }) : ""}
+      onClose={onClose}
+      footer={
+        <>
+          <SecondaryButton icon="close" text={t("Back")} onPress={onClose} />
+          <PrimaryButton icon="check" text={t("Stop renewing")} onPress={() => onConfirm(endDate)} disabled={busy || !isDate(endDate)} />
+        </>
+      }
+    >
+      <View style={styles.stack}>
+        <Text style={common.hint}>{t("It stays in the list until this day, then it is marked ended. No renewal is asked about meanwhile.")}</Text>
+        <DateField label={t("Usable until")} value={endDate} onChange={setEndDate} />
+      </View>
+    </BottomSheetModal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Details and history
+// ---------------------------------------------------------------------------
+
+export function SubscriptionDetailSheet({
+  subscription,
+  payments,
+  today,
+  onClose,
+  onEdit,
+  onSettle,
+  onCancel,
+  onPause,
+  onResume,
+  onDelete
+}: {
+  subscription: Subscription | null;
+  payments: SubscriptionPayment[];
+  today: string;
+  onClose: () => void;
+  onEdit: (item: Subscription) => void;
+  onSettle: (item: Subscription) => void;
+  onCancel: (item: Subscription) => void;
+  onPause: (item: Subscription) => void;
+  onResume: (item: Subscription) => void;
+  onDelete: (item: Subscription) => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const item = subscription;
+  const history = paymentHistory(item ? payments.filter((payment) => payment.subscriptionUid === item.uid) : []);
+  const act = (run: (value: Subscription) => void) => () => {
+    if (!item) return;
+    onClose();
+    run(item);
+  };
+  const info = item ? renewalInfo(item, today) : null;
+  const due = item && info?.kind === "renews" && info.days <= 0;
+
+  return (
+    <BottomSheetModal visible={Boolean(item)} title={item?.name ?? ""} onClose={onClose}>
+      {item && info ? (
+        <View style={styles.stack}>
+          <View style={styles.headLine}>
+            <Text style={[styles.price, common.flex]} numberOfLines={1} adjustsFontSizeToFit>
+              {priceText(item)}
+            </Text>
+            <StatusBadge subscription={item} />
+          </View>
+          <Text style={common.rowMeta}>{renewalText(info)}</Text>
+          <View>
+            <DetailRow label={t("Paid from")} value={item.account || "-"} />
+            <DetailRow label={t("Category")} value={item.category ? categoryLabel(item.category) : "-"} />
+            <DetailRow label={t("Started on")} value={item.startDate || "-"} />
+            <DetailRow label={t("Note")} value={item.note || "-"} last />
+          </View>
+
+          <Text style={common.label}>{t("Payments")}</Text>
+          {history.rise ? (
+            <View style={styles.hintRow}>
+              <Icon name="trending-up" size={16} color={colors.expense} />
+              <Text style={[common.rowMeta, common.flex, { color: colors.expense }]}>
+                {t("Price went up from {{from}} to {{to}}", { from: formatVnd(history.rise.from), to: formatVnd(history.rise.to) })}
+              </Text>
+            </View>
+          ) : null}
+          {history.payments.length === 0 ? (
+            <Text style={common.hint}>{t("No payments yet. Renewals you record, or that are found in your ledger, show here.")}</Text>
+          ) : (
+            <View>
+              {history.payments.slice(0, HISTORY_ROWS).map((payment, index, shown) => (
+                <DetailRow
+                  key={payment.uid}
+                  label={payment.linked === "auto" ? t("{{date}} · found in ledger", { date: payment.dueDate }) : payment.dueDate}
+                  value={formatVnd(payment.amount)}
+                  last={index === shown.length - 1}
+                />
+              ))}
+              <Text style={[common.rowMeta, styles.total]}>{t("{{count}} payments · {{amount}} in all", { count: history.payments.length, amount: formatVnd(history.total) })}</Text>
+            </View>
+          )}
+
+          <View>
+            {due ? <ActionOption icon="check-circle" text={t("Settle this renewal")} onPress={act(onSettle)} /> : null}
+            <ActionOption icon="edit" text={t("Edit")} onPress={act(onEdit)} />
+            {item.status === "active" || item.status === "trial" ? <ActionOption icon="close" text={t("Stop renewing")} onPress={act(onCancel)} /> : null}
+            {item.status === "active" || item.status === "trial" ? <ActionOption icon="pause" text={t("Pause")} onPress={act(onPause)} /> : null}
+            {item.status === "paused" || item.status === "cancelled" || item.status === "ended" ? <ActionOption icon="play" text={t("Resume")} onPress={act(onResume)} /> : null}
+            <ActionOption icon="trash" text={t("Delete")} destructive onPress={act(onDelete)} />
+          </View>
+        </View>
+      ) : null}
+    </BottomSheetModal>
+  );
+}
+
+const useStyles = makeStyles((t) => {
+  const { colors: c, space, radius, typography: type } = t;
+  const f = type.fontFamily;
+  return {
+    stack: { gap: space.md },
+    problem: { color: c.danger },
+    cycleRow: { flexDirection: "row", alignItems: "flex-end", gap: space.md },
+    cycleCount: { width: t.sizing.control * 2 },
+    switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
+    hintRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    headLine: { flexDirection: "row", alignItems: "center", gap: space.md },
+    price: { color: c.text, fontSize: type.size.display, fontFamily: f.extraBold, includeFontPadding: false },
+    total: { marginTop: space.sm },
+    badge: { paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.round },
+    badgeText: { fontSize: type.size.caption, fontFamily: f.bold, includeFontPadding: false }
+  };
+});

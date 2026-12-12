@@ -3,6 +3,11 @@
  * its key lives here: the singular form ("_one") of "{{count}} …" keys, used when count is 1.
  */
 export const en: Record<string, string> = {
+  "Renews in {{count}} days_one": "Renews tomorrow",
+  "Trial ends in {{count}} days_one": "Trial ends tomorrow",
+  "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
+  "{{count}} subscriptions_one": "{{count}} subscription",
+  "{{count}} payments · {{amount}} in all_one": "{{count}} payment · {{amount}} in all",
   "Generated {{count}} recurring transactions._one": "Generated {{count}} recurring transaction.",
   "{{count}} transactions are not counted in reports (total {{total}})._one": "{{count}} transaction is not counted in reports (total {{total}}).",
   "{{note}} looks similar to {{count}} existing records. Accept anyway?_one": "{{note}} looks similar to {{count}} existing record. Accept anyway?",

@@ -11,6 +11,7 @@ import {
   Icon,
   IconButton,
   IconName,
+  NavRow,
   PrimaryButton,
   ProgressBar,
   ScreenHeader,
@@ -43,6 +44,9 @@ type PlanningScreenProps = {
   onToggleRecurring: (rule: RecurringRule) => void;
   onDeleteRecurring: (rule: RecurringRule) => void;
   onGenerateDebtReminders: () => void;
+  /** Subscriptions have a page of their own; this row leads there. */
+  subscriptionsSummary: string;
+  onOpenSubscriptions: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -78,6 +82,8 @@ export function PlanningScreen({
   onToggleRecurring,
   onDeleteRecurring,
   onGenerateDebtReminders,
+  subscriptionsSummary,
+  onOpenSubscriptions,
   scrollOffset,
   onScrollOffsetChange
 }: PlanningScreenProps) {
@@ -110,7 +116,10 @@ export function PlanningScreen({
     <View style={common.content}>
       <ScreenHeader title={t("Planning")} subtitle={t("Budgets, accounts and routines")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-        <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} first />
+        <Card style={common.rowsCard}>
+          <NavRow icon="repeat" title={t("Subscriptions")} subtitle={subscriptionsSummary} onPress={onOpenSubscriptions} last />
+        </Card>
+        <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} />
         <Card style={common.rowsCard}>
           {budgets.length === 0 ? <EmptyState variant="planning" size={96} title={t("No budget limits")} text={t("Set a monthly limit for a category to watch it grow.")} /> : null}
           {budgets.map((budget, index) => (

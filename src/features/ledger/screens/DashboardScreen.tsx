@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
@@ -77,6 +77,8 @@ type DashboardScreenProps = {
   /** The daily backup keeps failing (or has not worked for a week). */
   backupUnhealthy: boolean;
   onOpenBackup: () => void;
+  /** The subscriptions card (SubscriptionsCard), drawn above Debts. */
+  subscriptionsCard?: ReactNode;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -187,6 +189,7 @@ export function DashboardScreen({
   showDebtCashflow,
   backupUnhealthy,
   onOpenBackup,
+  subscriptionsCard,
   scrollOffset,
   onScrollOffsetChange
 }: DashboardScreenProps) {
@@ -502,6 +505,8 @@ export function DashboardScreen({
           />
         </Pressable>
       ) : null}
+
+      {subscriptionsCard}
 
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
