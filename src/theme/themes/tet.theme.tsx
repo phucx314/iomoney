@@ -49,7 +49,7 @@ const tetTheme: ThemeDefinition = {
         highlightSoft: "#FBDDE0",
         onHighlight: "#FFFFFF",
 
-        income: "#2E7D46",
+        income: "#2C7743",
         incomeSoft: "#DFF1E3",
         expense: "#C8102E",
         expenseSoft: "#FBDDE0",

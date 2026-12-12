@@ -45,7 +45,7 @@ const christmasTheme: ThemeDefinition = {
         highlightSoft: "#FBF0D2",
         onHighlight: "#FFFFFF",
 
-        income: "#1F7A4A",
+        income: "#1E7648",
         incomeSoft: "#DCF0E3",
         expense: "#C0283A",
         expenseSoft: "#FADDE1",

@@ -45,7 +45,7 @@ const desertTheme: ThemeDefinition = {
         highlightSoft: "#FBEBCF",
         onHighlight: "#FFFFFF",
 
-        income: "#4F7A3A",
+        income: "#4B7337",
         incomeSoft: "#E4EED9",
         expense: "#B83A2E",
         expenseSoft: "#F8DFD9",

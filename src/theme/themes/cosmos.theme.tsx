@@ -45,7 +45,7 @@ const cosmosTheme: ThemeDefinition = {
         highlightSoft: "#FBE0EE",
         onHighlight: "#FFFFFF",
 
-        income: "#1F8A6A",
+        income: "#1A755A",
         incomeSoft: "#D8F0E7",
         expense: "#D33F55",
         expenseSoft: "#FADDE2",

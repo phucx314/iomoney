@@ -48,7 +48,7 @@ const beachTheme: ThemeDefinition = {
         highlightSoft: "#FFE2D8",
         onHighlight: "#FFFFFF",
 
-        income: "#1E8A5A",
+        income: "#1A774E",
         incomeSoft: "#DAF0E3",
         expense: "#D9483B",
         expenseSoft: "#FBE0DC",

@@ -48,7 +48,7 @@ const jungleTheme: ThemeDefinition = {
         highlightSoft: "#FCE5DA",
         onHighlight: "#FFFFFF",
 
-        income: "#1C7A4A",
+        income: "#1B7647",
         incomeSoft: "#DCF0E2",
         expense: "#C2364E",
         expenseSoft: "#FBE3E7",
