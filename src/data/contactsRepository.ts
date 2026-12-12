@@ -7,6 +7,7 @@ import { listCounterparties } from "./debtRepository";
 import { categoryLabel } from "../domain/category";
 import { recordUndoItemInside } from "./maintenanceRepository";
 import { movePaymentQrCodesInside } from "./paymentQrRepository";
+import { moveSubscriptionMembersInside } from "./subscriptionRepository";
 
 /**
  * People and their phone contacts. Only people the user links are stored (never the whole
@@ -322,12 +323,14 @@ export async function mergePeople(fromId: number, intoId: number) {
     const debtIds = (await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE counterparty_id = ?", [fromId])).map((row) => row.id);
     // Their payment QR codes go along (Undo moves them back).
     const qrIds = await movePaymentQrCodesInside(db, String(from.uid), into.uid, now);
+    // Their places in shared subscriptions too (Undo puts them back).
+    const subscriptionMembers = await moveSubscriptionMembersInside(db, String(from.uid), into.uid, now);
     await recordUndoItemInside(db, {
       action: "update",
       targetType: "counterparty_merge",
       targetId: fromId,
       label: t("Merged {{from}} into {{into}}", { from: from.name, into: into.name }),
-      payload: { mergedPerson: from, intoId, debtIds, intoBefore: into, qrIds }
+      payload: { mergedPerson: from, intoId, debtIds, intoBefore: into, qrIds, subscriptionMembers }
     });
     await db.runAsync("UPDATE debts SET counterparty_id = ?, updated_at = ? WHERE counterparty_id = ?", [intoId, now, fromId]);
     // Keep details the target lacks.

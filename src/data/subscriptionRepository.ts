@@ -654,6 +654,48 @@ export async function saveSubscriptionMembers(subscriptionId: number, members: M
   });
 }
 
+/** What merging two people did to subscription members, for Undo. */
+export type MembersMoved = { moved: number[]; merged: { removedId: number; keptId: number; keptShareBefore: number | null }[] };
+
+/**
+ * Merging two people: the merged person's places in shared subscriptions go to the person kept.
+ * Where the kept person already shares the same plan, the two rows become one: two even parts stay
+ * one even part, two set amounts are added, and a set amount with an even part becomes a set amount
+ * of both (the even part at the plan's price now; for another currency the set amount alone).
+ */
+export async function moveSubscriptionMembersInside(db: Db, fromUid: string, intoUid: string, now: string): Promise<MembersMoved> {
+  const result: MembersMoved = { moved: [], merged: [] };
+  const rows = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE counterparty_uid = ? AND deleted_at IS NULL ORDER BY id", [fromUid])).map(memberFromDb);
+  for (const member of rows) {
+    const kept = await db.getFirstAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND counterparty_uid = ? AND deleted_at IS NULL", [member.subscriptionUid, intoUid]);
+    if (!kept) {
+      await db.runAsync("UPDATE subscription_members SET counterparty_uid = ?, updated_at = ? WHERE id = ?", [intoUid, now, member.id]);
+      result.moved.push(member.id);
+      continue;
+    }
+    const keptShare = kept.share === null ? null : Math.round(kept.share);
+    let share: number | null = null;
+    if (keptShare !== null || member.share !== null) {
+      const fixed = (keptShare ?? 0) + (member.share ?? 0);
+      // The even part one of them paid, at the plan's price now (VND plans only).
+      let even = 0;
+      if (keptShare === null || member.share === null) {
+        const plan = await db.getFirstAsync<{ amount: number; currency: string }>("SELECT amount, currency FROM subscriptions WHERE uid = ?", [member.subscriptionUid]);
+        if (plan && (plan.currency || "VND") === "VND") {
+          const everyone = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND deleted_at IS NULL ORDER BY id", [member.subscriptionUid])).map(memberFromDb);
+          const evenRow = keptShare === null ? memberFromDb(kept) : member;
+          even = splitShares(plan.amount, everyone).shares.find((item) => item.memberUid === evenRow.uid)?.amount ?? 0;
+        }
+      }
+      share = fixed + even;
+    }
+    await db.runAsync("UPDATE subscription_members SET share = ?, updated_at = ? WHERE id = ?", [share, now, kept.id]);
+    await db.runAsync("UPDATE subscription_members SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, member.id]);
+    result.merged.push({ removedId: member.id, keptId: kept.id, keptShareBefore: keptShare });
+  }
+  return result;
+}
+
 /** "Netflix, month 12/2026": the note of a member's debt for one renewal. */
 function shareNote(subscription: Pick<Subscription, "name" | "cycleUnit">, dueDate: string) {
   const period = periodOf(subscription, dueDate);
