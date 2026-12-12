@@ -179,7 +179,7 @@ export function AppHeader({
   onProfile: () => void;
   onNotifications: () => void;
   onSettings: () => void;
-  /** The Dashboard only: whether its totals are hidden, and the eye button that switches it. */
+  /** Tabs with totals (Home, Ledger, Debts): whether the totals are hidden, and the eye button that switches it. */
   amountsHidden?: boolean;
   onToggleAmounts?: () => void;
 }) {

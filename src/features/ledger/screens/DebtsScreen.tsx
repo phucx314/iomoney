@@ -95,6 +95,8 @@ type DebtsScreenProps = {
   onDirectionFilterChange: (direction: DebtDirectionFilter) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /** The header's eye button: the two totals show as a mask (each debt keeps its amount). */
+  totalsHidden: boolean;
 };
 
 const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all", "uncertain"];
@@ -132,7 +134,8 @@ export function DebtsScreen({
   directionFilter,
   onDirectionFilterChange,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  totalsHidden
 }: DebtsScreenProps) {
   const insets = useSafeAreaInsets();
   const styles = useStyles();
@@ -370,8 +373,8 @@ export function DebtsScreen({
         scrollEventThrottle={100}
       >
         <View style={headerStyles.summaryRow}>
-          <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" />
-          <SummaryTile label={t("I owe them")} value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" />
+          <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" masked={totalsHidden} />
+          <SummaryTile label={t("I owe them")} value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" masked={totalsHidden} />
         </View>
 
         <SectionHeader

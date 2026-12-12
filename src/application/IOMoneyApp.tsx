@@ -239,8 +239,13 @@ const LEDGER_PREWARM_DELAY_MS = 1500;
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
 /** Settings key: "calendar" opens the Dashboard's hero card as the month calendar; anything else as its totals. */
 const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
-/** "1" while the Dashboard hides its totals (the eye button in the header); shown by default. */
-const DASHBOARD_AMOUNTS_HIDDEN_SETTING = "dashboardAmountsHidden";
+/**
+ * "1" while the totals are hidden (the eye button in the header of Home, Ledger and Debts, one
+ * switch for all three); shown by default.
+ */
+const TOTALS_HIDDEN_SETTING = "totalsHidden";
+/** The main tabs with totals at the top, where the header shows the eye button. */
+const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
@@ -251,7 +256,7 @@ export function IOMoneyApp() {
   const [displayName, setDisplayName] = useState("");
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
-  const [dashboardAmountsHidden, setDashboardAmountsHidden] = useState(false);
+  const [totalsHidden, setTotalsHidden] = useState(false);
   // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
@@ -467,12 +472,12 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(DASHBOARD_AMOUNTS_HIDDEN_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedAmountsHidden]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
         setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
-        setDashboardAmountsHidden(savedAmountsHidden === "1");
+        setTotalsHidden(savedTotalsHidden === "1");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
@@ -2395,11 +2400,11 @@ export function IOMoneyApp() {
       setDashboardHeroMode(mode);
       setSetting(DASHBOARD_HERO_MODE_SETTING, mode).catch(() => undefined);
     },
-    // The Dashboard's totals only: single records and other screens keep their amounts.
-    toggleDashboardAmounts: () => {
-      const hidden = !dashboardAmountsHidden;
-      setDashboardAmountsHidden(hidden);
-      setSetting(DASHBOARD_AMOUNTS_HIDDEN_SETTING, hidden ? "1" : "0").catch(() => undefined);
+    // The totals of Home, Ledger and Debts, together; single records keep their amounts.
+    toggleTotalsHidden: () => {
+      const hidden = !totalsHidden;
+      setTotalsHidden(hidden);
+      setSetting(TOTALS_HIDDEN_SETTING, hidden ? "1" : "0").catch(() => undefined);
     },
     openDebtsWithDirection,
     openCashflowTab: () => setTab("cashflow"),
@@ -2725,8 +2730,8 @@ export function IOMoneyApp() {
           onProfile={h.openProfile}
           onNotifications={h.openNotifications}
           onSettings={h.openSettingsTab}
-          amountsHidden={tab === "dashboard" ? dashboardAmountsHidden : undefined}
-          onToggleAmounts={tab === "dashboard" ? h.toggleDashboardAmounts : undefined}
+          amountsHidden={TABS_WITH_TOTALS.includes(tab) ? totalsHidden : undefined}
+          onToggleAmounts={TABS_WITH_TOTALS.includes(tab) ? h.toggleTotalsHidden : undefined}
         />
       ) : null}
 
@@ -2764,7 +2769,7 @@ export function IOMoneyApp() {
           onOpenBackup={h.openBackupTab}
           scrollOffset={scrollOffsets.current.dashboard}
           onScrollOffsetChange={h.saveDashboardScroll}
-          amountsHidden={dashboardAmountsHidden}
+          amountsHidden={totalsHidden}
         />
       ) : null}
 
@@ -2855,6 +2860,7 @@ export function IOMoneyApp() {
         <KeptScreen active={tab === "transactions"}>
           <MemoTransactionsScreen
             key={`transactions-${language}`}
+            totalsHidden={totalsHidden}
             filter={filter}
             setFilter={setFilter}
             monthOptions={monthOptions}
@@ -2944,6 +2950,7 @@ export function IOMoneyApp() {
         ) : (
         <MemoDebtsScreen
           key={`debts-${language}`}
+          totalsHidden={totalsHidden}
           debts={debts}
           debtPayments={debtPayments}
           busy={busy}
