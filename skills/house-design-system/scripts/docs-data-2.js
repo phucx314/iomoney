@@ -376,8 +376,8 @@ module.exports = [
     props: [["label", "string", "—", ""], ["tone", "'positive' | 'negative' | 'warning' | 'info' | 'tertiary' | 'neutral' | 'accent'", "'accent'", ""], ["icon", "IconName", "—", ""]],
     tokens: ["status colors", "tint", "surfaceSoft", "border", "subtle", "text.caption"],
     a11y: ["Plain text; never rely on its color alone."],
-    dos: ["One or two words."],
-    donts: ["Uppercase pill text."],
+    dos: ["One or two words.", "Status of something with a lifecycle (a plan, a subscription, a membership): in use `positive`, trial `warning`, not renewing / ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.", "Use the shared Pill: a screen-made badge drifts in height and padding."],
+    donts: ["Uppercase pill text.", "Grey a status with `muted` on a tint of `muted`: it reads under 4.5:1 in light palettes; `neutral` on `neutralSoft` is the quiet pair."],
     html: `<div style="display:flex;flex-wrap:wrap;gap:8px">
   <span class="ds-pill ds-pill--positive">${I("check")}Done</span>
   <span class="ds-pill ds-pill--negative">Overdue</span>

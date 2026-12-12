@@ -66,15 +66,16 @@ module.exports = [
     use: ["Something the user should notice on this page (a warning, a tip, a status that needs attention)."],
     avoid: ["Transient confirmations: use Toast.", "Blocking decisions: use Dialog."],
     anatomy: ["Card: radius `card`, padding 16, gap 12, solid tint of the tone (0.75x tint) with a 1px border (2x tint)", "Icon: 38 circle, a stronger tint, icon 20 in the tone", "Title 15/20 extra-bold `text`; text 13/18 `subtle`, 2 above"],
-    variants: [["info / positive / negative / warning / danger / tertiary / accent", "Tone sets icon, background and border."]],
+    variants: [["info / positive / negative / warning / danger / tertiary / accent", "Tone sets icon, background and border."], ["needs an answer", "A tappable warning callout for something waiting on the user (a renewal or a charge to confirm): a trailing chevron 18 in `muted`, centered; the tap opens the sheet that settles it. Several waiting items make one callout with a count (\"3 renewals to check\") that opens the list, never one callout each."]],
     sizes: [["default", ""]],
-    states: { default: "Static.", pressed: "Tappable callouts: opacity 0.85.", focus: "Web: accent ring.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger or negative tone.", selected: "Not applicable." },
+    states: { default: "Static.", pressed: "Tappable callouts: `opacity.pressed` 0.82.", focus: "Web: accent ring.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger or negative tone.", selected: "Not applicable." },
     props: [["tone", "status tone", "'info'", ""], ["icon", "IconName", "—", ""], ["title", "string", "—", ""], ["text", "string", "—", ""], ["onPress", "() => void", "—", ""]],
     tokens: ["status colors", "tint", "surface", "text", "subtle", "radius.card"],
     a11y: ["Warnings use `role=\"status\"` or `alert` only when they appear after an action."],
-    dos: ["Lead with the fact, then what to do."],
-    donts: ["Use more than one callout in a row."],
+    dos: ["Lead with the fact, then what to do.", "Show that a callout is tappable: a chevron, or an action pill under the text.", "Pick the tone from the status roles (`warning`, `danger`, `positive`), not from money roles such as income or expense."],
+    donts: ["Use more than one callout in a row: merge them, or move the extra ones into the list as rows with a status pill."],
     html: `<div class="ds-stack">
+  <div class="ds-callout ds-callout--warning ds-callout--action" role="button" tabindex="0"><span class="ds-callout__icon">${I("repeat")}</span><div class="ds-callout__body"><div class="ds-callout__title">2 renewals to check</div><div class="ds-callout__text">Cloud storage renewed today. Was it charged?</div></div>${I("chevron-right", 18, " ds-callout__chevron")}</div>
   <div class="ds-callout ds-callout--warning"><span class="ds-callout__icon">${I("warning")}</span><div class="ds-callout__body"><div class="ds-callout__title">Backup needs attention</div><div class="ds-callout__text">The last backup is 12 days old. Back up now to keep your lists safe.</div></div></div>
   <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon">${I("trending-up")}</span><div class="ds-callout__body"><div class="ds-callout__title">Best week so far</div><div class="ds-callout__text">You finished 24 tasks, 6 more than your average.</div></div></div>
   <div class="ds-callout"><span class="ds-callout__icon">${I("info")}</span><div class="ds-callout__body"><div class="ds-callout__title">Shared lists</div><div class="ds-callout__text">People you invite can add and finish tasks.</div></div></div>

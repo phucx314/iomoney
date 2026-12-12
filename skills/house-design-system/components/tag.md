@@ -66,7 +66,10 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** One or two words.
+- **Do:** Status of something with a lifecycle (a plan, a subscription, a membership): in use `positive`, trial `warning`, not renewing / ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.
+- **Do:** Use the shared Pill: a screen-made badge drifts in height and padding.
 - **Don't:** Uppercase pill text.
+- **Don't:** Grey a status with `muted` on a tint of `muted`: it reads under 4.5:1 in light palettes; `neutral` on `neutralSoft` is the quiet pair.
 
 ## Web
 

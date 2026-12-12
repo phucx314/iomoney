@@ -767,6 +767,9 @@ button.ds-tile, a.ds-tile { cursor: pointer; text-decoration: none; }
 .ds-callout__body { flex: 1; min-width: 0; }
 .ds-callout__title { font: 800 var(--ds-text-body-large)/20px var(--ds-font-sans); color: var(--ds-text); }
 .ds-callout__text { margin-top: 2px; font: 400 calc(var(--ds-text-label) + 1px)/18px var(--ds-font-sans); color: var(--ds-subtle); }
+.ds-callout--action { cursor: pointer; }
+.ds-callout--action:active, .ds-callout--action.is-pressed { opacity: var(--ds-opacity-pressed); }
+.ds-callout__chevron { flex-shrink: 0; align-self: center; color: var(--ds-muted); }
 .ds-callout--positive { --ds-callout-color: var(--ds-positive); } .ds-callout--negative { --ds-callout-color: var(--ds-negative); }
 .ds-callout--warning { --ds-callout-color: var(--ds-warning); } .ds-callout--danger { --ds-callout-color: var(--ds-danger); }
 .ds-callout--tertiary { --ds-callout-color: var(--ds-tertiary); } .ds-callout--accent { --ds-callout-color: var(--ds-accent); }

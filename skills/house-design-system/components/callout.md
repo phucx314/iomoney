@@ -24,6 +24,7 @@ A tinted card with a round icon, a title and a sentence: tips, warnings and insi
 | Variant | Description |
 |---|---|
 | info / positive / negative / warning / danger / tertiary / accent | Tone sets icon, background and border. |
+| needs an answer | A tappable warning callout for something waiting on the user (a renewal or a charge to confirm): a trailing chevron 18 in `muted`, centered; the tap opens the sheet that settles it. Several waiting items make one callout with a count ("3 renewals to check") that opens the list, never one callout each. |
 
 ## Sizes
 
@@ -36,7 +37,7 @@ A tinted card with a round icon, a title and a sentence: tips, warnings and insi
 | State | Look and behaviour |
 |---|---|
 | default | Static. |
-| pressed | Tappable callouts: opacity 0.85. |
+| pressed | Tappable callouts: `opacity.pressed` 0.82. |
 | focus | Web: accent ring. |
 | disabled | Not applicable. |
 | loading | Not applicable. |
@@ -66,7 +67,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Lead with the fact, then what to do.
-- **Don't:** Use more than one callout in a row.
+- **Do:** Show that a callout is tappable: a chevron, or an action pill under the text.
+- **Do:** Pick the tone from the status roles (`warning`, `danger`, `positive`), not from money roles such as income or expense.
+- **Don't:** Use more than one callout in a row: merge them, or move the extra ones into the list as rows with a status pill.
 
 ## Web
 
@@ -74,6 +77,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 
 ```html
 <div class="ds-stack">
+  <div class="ds-callout ds-callout--warning ds-callout--action" role="button" tabindex="0"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-repeat"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">2 renewals to check</div><div class="ds-callout__text">Cloud storage renewed today. Was it charged?</div></div><svg class="ds-icon ds-icon--18 ds-callout__chevron" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
   <div class="ds-callout ds-callout--warning"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-warning"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Backup needs attention</div><div class="ds-callout__text">The last backup is 12 days old. Back up now to keep your lists safe.</div></div></div>
   <div class="ds-callout ds-callout--positive"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-trending-up"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Best week so far</div><div class="ds-callout__text">You finished 24 tasks, 6 more than your average.</div></div></div>
   <div class="ds-callout"><span class="ds-callout__icon"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-info"/></svg></span><div class="ds-callout__body"><div class="ds-callout__title">Shared lists</div><div class="ds-callout__text">People you invite can add and finish tasks.</div></div></div>
