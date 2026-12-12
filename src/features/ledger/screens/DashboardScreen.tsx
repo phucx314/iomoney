@@ -74,7 +74,7 @@ type DashboardScreenProps = {
   onOpenReview: () => void;
   /**
    * The totals show as a mask (the header's eye button): the hero's net, income and expense (and
-   * the calendar's month chips), and the two debt totals. Single records, days, due-soon tiles,
+   * the calendar's month chips), the two debt totals and the period's debt cashflow. Single records, days, due-soon tiles,
    * charts and the breakdown sheets keep their amounts.
    */
   amountsHidden: boolean;
@@ -530,8 +530,8 @@ export function DashboardScreen({
         <>
           <Text style={styles.debtFlowTitle}>{t("Debt cashflow in this period (not in income / expense)")}</Text>
           <MetricGrid>
-            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
-            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" masked={amountsHidden} />
+            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" masked={amountsHidden} />
           </MetricGrid>
         </>
       ) : null}
