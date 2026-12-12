@@ -457,7 +457,7 @@ export function suggestKeywords(name: string) {
 
 /** Merchant words as typed ("NETFLIX.COM, netflix"): trimmed, upper case, each once. */
 export function parseKeywords(text: string) {
-  return [...new Set(text.split(/[,;\n]/).map((item) => item.trim().toUpperCase()).filter((item) => item.length >= 3))];
+  return [...new Set(text.split(/[,;\n]/).map((item) => item.trim().toUpperCase()).filter((item) => item.length >= MIN_KEYWORD))];
 }
 
 /**
@@ -475,13 +475,25 @@ export function waitingKeywords(subscriptions: Subscription[], today: string) {
   return words;
 }
 
+/** Shorter merchant words would match too much (the notification listener keeps the same rule). */
+export const MIN_KEYWORD = 3;
+
+/**
+ * Whether a notification's text holds a merchant word: both made plain (no case, no marks, single
+ * spaces), then a plain "contains". PayMatchStore.claim (Kotlin) does exactly this, so what the
+ * listener passes on is what the app then matches.
+ */
+export function textHasWord(text: string, word: string) {
+  const plainWord = plainText(word);
+  return plainWord.length >= MIN_KEYWORD && plainText(text).includes(plainWord);
+}
+
 /**
  * The plan a bank notification's charge is for: an active plan near its renewal whose merchant word
  * is in the text. Null when none; never a guess between two plans.
  */
 export function matchMerchantText(text: string, subscriptions: Subscription[], today: string) {
-  const plain = plainText(text);
-  const waiting = waitingKeywords(subscriptions, today).filter((item) => plain.includes(plainText(item.keyword)));
+  const waiting = waitingKeywords(subscriptions, today).filter((item) => textHasWord(text, item.keyword));
   const uids = [...new Set(waiting.map((item) => item.subscriptionUid))];
   return uids.length === 1 ? subscriptions.find((item) => item.uid === uids[0]) ?? null : null;
 }

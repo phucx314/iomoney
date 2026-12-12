@@ -120,7 +120,7 @@ import { debtRequestAmount, repaymentParts, requestNote } from "../domain/reques
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
 import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
 import { newUniquePayCode, parseNotificationAmount } from "../domain/payCode";
-import { dateOf, isDue, matchMerchantText, myFixedCosts, Rates, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
+import { dateOf, isDue, matchMerchantText, waitingKeywords, myFixedCosts, Rates, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
 import { memberStatuses, SubscriptionMemberRows, SubscriptionMembersSheet } from "../features/ledger/components/SubscriptionSharing";
 import {
   cancelSubscription,
@@ -164,6 +164,7 @@ import {
   onNotifyPayMatch,
   postNotifyPayNotice,
   setNotifyPayCodes,
+  setNotifyPayKeywords,
   takeNotifyPayMatches
 } from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
@@ -214,7 +215,9 @@ import type { SaveQrResult } from "../features/ledger/components/PaymentQrSheet"
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
-import { syncBackgroundBackup } from "./backgroundBackup";
+import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
+import { askToShowNotices } from "./noticePermission";
+import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
 import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
@@ -256,6 +259,12 @@ const MemoDebtsScreen = memo(DebtsScreen);
 /** Subscription upkeep tries this many times when the database is busy in another transaction. */
 const UPKEEP_TRIES = 4;
 const UPKEEP_RETRY_MS = 800;
+
+/** The end of a dd/MM/yyyy day on the phone's clock, in ms. */
+function endOfDay(date: string) {
+  const [day, month, year] = date.split("/").map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
+}
 const MemoTransactionDetailsModal = memo(TransactionDetailsModal);
 const MemoEditorModal = memo(EditorModal);
 const MemoTransferModal = memo(TransferModal);
@@ -344,6 +353,10 @@ export function IOMoneyApp() {
   const [requestMatches, setRequestMatches] = useState<RequestMatch[]>([]);
   // Subscriptions, their settled renewals, and the sheets open for them (by id, so they follow refreshes).
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const subscriptionsRef = useRef<Subscription[]>([]);
+  subscriptionsRef.current = subscriptions;
+  const [subscriptionReminders, setSubscriptionRemindersState] = useState(false);
+  const [remindersBlocked, setRemindersBlocked] = useState(false);
   const [subscriptionPayments, setSubscriptionPayments] = useState<SubscriptionPayment[]>([]);
   const [subscriptionMembers, setSubscriptionMembers] = useState<SubscriptionMember[]>([]);
   const [shareDebts, setShareDebts] = useState<ShareDebt[]>([]);
@@ -1710,6 +1723,7 @@ export function IOMoneyApp() {
     const [items, payments, members, links, rates] = await Promise.all([listSubscriptions(), listSubscriptionPayments(), listSubscriptionMembers(), listShareDebts(), getSubscriptionRates()]);
     setSubscriptionRates(rates);
     setSubscriptions(items);
+    subscriptionsRef.current = items;
     setSubscriptionPayments(payments);
     setSubscriptionMembers(members);
     setShareDebts(links);
@@ -1752,6 +1766,8 @@ export function IOMoneyApp() {
     } finally {
       // The list is shown even when upkeep could not run (it runs again on the next change or return).
       await refreshSubscriptions();
+      // The listener's merchant words follow the renewals.
+      await syncPayCodes().catch(() => undefined);
     }
   };
 
@@ -1845,6 +1861,28 @@ export function IOMoneyApp() {
     if (person) h.requestForPerson(person, row.share);
   };
 
+  /** Turning reminders on asks to show notifications; refused, the switch stays off and Settings says where to allow them. */
+  const changeSubscriptionReminders = async (on: boolean) => {
+    if (on) {
+      const answer = await askToShowNotices().catch(() => "denied" as const);
+      if (answer !== "granted") {
+        setSubscriptionRemindersState(false);
+        setRemindersBlocked(true);
+        return;
+      }
+    }
+    setRemindersBlocked(false);
+    setSubscriptionRemindersState(on);
+    await setSubscriptionReminders(on).catch(() => undefined);
+    await syncBackgroundWork();
+  };
+
+  /** From the quick pay notice setting: asks to show notifications, or opens the phone's settings when it no longer asks. */
+  const allowNotices = async () => {
+    const answer = await askToShowNotices().catch(() => "blocked" as const);
+    if (answer === "blocked") await Linking.openSettings().catch(() => undefined);
+  };
+
   const deleteSubscriptionAsked = (item: Subscription) =>
     requestConfirmation({
       title: t("Delete {{name}}?", { name: item.name }),
@@ -1900,6 +1938,12 @@ export function IOMoneyApp() {
     if (!notifyPayAvailable) return;
     // Quick pays' codes (money going out) and requests' (money coming in): the listener looks for both alike.
     setNotifyPayCodes(notifyPayEnabledRef.current ? [...(await listPendingPayCodes()), ...(await listWaitingRequestCodes())] : []);
+    // Subscriptions' merchant words, only around their renewals (until the end of the last day).
+    setNotifyPayKeywords(
+      notifyPayEnabledRef.current
+        ? waitingKeywords(subscriptionsRef.current, dateOf(new Date())).map((item) => ({ keyword: item.keyword, until: endOfDay(item.until) }))
+        : []
+    );
   };
 
   const payMatchQueue = useRef<Promise<void>>(Promise.resolve());
@@ -2593,6 +2637,7 @@ export function IOMoneyApp() {
     refreshMyAccounts().catch(() => undefined);
     // Money that came in for a request while the app was closed, still to be recorded or skipped.
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
+    subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
@@ -2725,6 +2770,8 @@ export function IOMoneyApp() {
     resumeSubscription: (item: Subscription) => void changeSubscription(() => resumeSubscription(item.id), t("Resumed {{name}}", { name: item.name })),
     deleteSubscription: deleteSubscriptionAsked,
     shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
+    changeSubscriptionReminders,
+    allowNotices,
     changeSubscriptionRate: (currency: string, rate: number) => {
       void saveSubscriptionRate(currency, rate)
         .then(setSubscriptionRates)
@@ -3329,6 +3376,10 @@ export function IOMoneyApp() {
           onOpenBackup={() => setTab("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
+          subscriptionReminders={subscriptionReminders}
+          remindersBlocked={remindersBlocked}
+          onSubscriptionRemindersChange={h.changeSubscriptionReminders}
+          onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
           scrollOffset={scrollOffsets.current.settings}

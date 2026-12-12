@@ -190,3 +190,12 @@ test("merchant words: suggested for known services, parsed, looked for only near
   // Two plans with the same word: no guess.
   assert.equal(s.matchMerchantText(tcb, [netflix, { ...netflix, uid: "n2" }], "15/12/2026"), null);
 });
+
+test("a notification holds a word the way the listener checks it: no case, no marks, spaces made single", () => {
+  assert.equal(s.textHasWord("Thanh toán   NETFLIX.COM  thành công", "netflix.com"), true);
+  assert.equal(s.textHasWord("GD: -59,000VND tai Spotify AB", "SPOTIFY"), true);
+  assert.equal(s.textHasWord("Học Tiếng Anh online -199.000đ", "hoc tieng anh"), true);
+  assert.equal(s.textHasWord("Chuyen tien cho Lan", "NETFLIX"), false);
+  // Two letters would match almost anything: never looked for.
+  assert.equal(s.textHasWord("AB 100.000d", "ab"), false);
+});

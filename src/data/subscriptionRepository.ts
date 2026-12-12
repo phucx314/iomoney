@@ -542,29 +542,31 @@ export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise
  * One bell notification per due renewal and per trial about to end, never twice for the same date.
  * The texts are only reminders: answering happens on the Subscriptions page.
  */
-export async function notifySubscriptions(today = dateOf(new Date())) {
+/** A reminder made by notifySubscriptions: for the bell, and for a phone notice when reminders are on. */
+export type SubscriptionNotice = { subscriptionId: number; kind: "due" | "trial"; message: string };
+
+/** A price in a notice: VND as money, another currency as it is ("20 USD"). */
+const noticePrice = (item: Subscription) => (item.currency === "VND" ? formatVnd(item.amount) : `${item.amount} ${item.currency}`);
+
+export async function notifySubscriptions(today = dateOf(new Date())): Promise<SubscriptionNotice[]> {
   const db = await database();
   const rows = (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map((row) => ({ item: fromDb(row), row }));
+  const notices: SubscriptionNotice[] = [];
   for (const { item, row } of rows) {
     if (isDue(item, today) && row.notified_due !== item.nextRenewal) {
-      await createNotification({
-        type: "warning",
-        message: t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: item.name, date: item.nextRenewal, amount: formatVnd(item.amount) }),
-        targetType: "subscription",
-        targetId: item.id
-      });
+      const message = t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: item.name, date: item.nextRenewal, amount: noticePrice(item) });
+      await createNotification({ type: "warning", message, targetType: "subscription", targetId: item.id });
       await db.runAsync("UPDATE subscriptions SET notified_due = ? WHERE id = ?", [item.nextRenewal, item.id]);
+      notices.push({ subscriptionId: item.id, kind: "due", message });
     }
     if (trialEndingSoon(item, today) && row.notified_trial !== item.trialEnd) {
-      await createNotification({
-        type: "warning",
-        message: t("The {{name}} trial ends on {{date}}. Cancel it before then if you do not want to pay {{amount}}.", { name: item.name, date: item.trialEnd, amount: formatVnd(item.amount) }),
-        targetType: "subscription",
-        targetId: item.id
-      });
+      const message = t("The {{name}} trial ends on {{date}}. Cancel it before then if you do not want to pay {{amount}}.", { name: item.name, date: item.trialEnd, amount: noticePrice(item) });
+      await createNotification({ type: "warning", message, targetType: "subscription", targetId: item.id });
       await db.runAsync("UPDATE subscriptions SET notified_trial = ? WHERE id = ?", [item.trialEnd, item.id]);
+      notices.push({ subscriptionId: item.id, kind: "trial", message });
     }
   }
+  return notices;
 }
 
 // ---------------------------------------------------------------------------

@@ -60,6 +60,14 @@ class NotifyPayModule : Module() {
       PayMatchStore.setPending(context, codes.zip(expiresAt).associate { (code, at) -> code to at.toLong() })
     }
 
+    /**
+     * The merchant words of subscriptions near their renewal, and until when each is looked for
+     * (ms since 1970); empty stops looking for words.
+     */
+    Function("setPendingKeywords") { words: List<String>, until: List<Double> ->
+      PayMatchStore.setKeywords(context, words.zip(until).associate { (word, at) -> word to at.toLong() })
+    }
+
     /** Notifications that held a waiting code, oldest first; each is handed over once. */
     Function("takeMatches") {
       PayMatchStore.take(context)
@@ -69,20 +77,35 @@ class NotifyPayModule : Module() {
     Function("postNotice") { title: String, body: String ->
       postNotice(title, body)
     }
+
+    /** Whether IOMoney may show notifications now (Android 13+: the permission, and the app's switch). */
+    Function("canPostNotices") {
+      (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+    }
+
+    /**
+     * A reminder (a subscription renews, a trial ends) on its own channel; `id` keeps one notice per
+     * subscription and kind, so several do not replace each other. False when not allowed.
+     */
+    Function("postReminder") { id: Int, title: String, body: String ->
+      post(REMINDER_CHANNEL, "Reminders", REMINDER_BASE + id, title, body)
+    }
   }
 
   private fun listener() = ComponentName(context, PayNotificationListener::class.java)
 
-  private fun postNotice(title: String, body: String): Boolean {
+  private fun postNotice(title: String, body: String) = post(CHANNEL, "Transfers", NOTICE_ID, title, body)
+
+  private fun post(channel: String, channelName: String, id: Int, title: String, body: String): Boolean {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (!manager.areNotificationsEnabled()) return false
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      manager.createNotificationChannel(NotificationChannel(CHANNEL, "Transfers", NotificationManager.IMPORTANCE_DEFAULT))
+      manager.createNotificationChannel(NotificationChannel(channel, channelName, NotificationManager.IMPORTANCE_DEFAULT))
     }
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
     val open = launch?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
     @Suppress("DEPRECATION")
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, CHANNEL) else android.app.Notification.Builder(context)
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, channel) else android.app.Notification.Builder(context)
     val notice = builder
       .setSmallIcon(context.applicationInfo.icon)
       .setContentTitle(title)
@@ -90,12 +113,15 @@ class NotifyPayModule : Module() {
       .setAutoCancel(true)
       .apply { open?.let { setContentIntent(it) } }
       .build()
-    manager.notify(NOTICE_ID, notice)
+    manager.notify(id, notice)
     return true
   }
 
   private companion object {
     const val CHANNEL = "iomoney_pay_matches"
     const val NOTICE_ID = 7301
+    const val REMINDER_CHANNEL = "iomoney_reminders"
+    /** Reminder ids start here, away from NOTICE_ID. */
+    const val REMINDER_BASE = 20000
   }
 }

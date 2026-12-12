@@ -1692,5 +1692,10 @@ export const vi: Record<string, string> = {
   "Amount charged (VND)": "Số tiền bị trừ (VND)",
   "found in ledger": "khớp từ Sổ",
   "no rate set": "chưa có tỷ giá",
-  "{{count}} plans in another currency have no rate yet and are left out.": "{{count}} gói tính bằng ngoại tệ chưa có tỷ giá nên chưa được cộng vào."
+  "{{count}} plans in another currency have no rate yet and are left out.": "{{count}} gói tính bằng ngoại tệ chưa có tỷ giá nên chưa được cộng vào.",
+  "Subscription reminders": "Nhắc gói đăng ký",
+  "A notice on the phone when a plan renews or a trial is about to end": "Hiện thông báo trên điện thoại khi gói gia hạn hoặc sắp hết dùng thử",
+  "IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.": "IOMoney chưa được phép hiện thông báo. Hãy cho phép trong Cài đặt của điện thoại rồi bật lại.",
+  "IOMoney cannot show notifications now, so a matched transfer is only shown when you open the app.": "IOMoney đang không được hiện thông báo, nên khoản chuyển khớp mã chỉ hiện khi bạn mở app.",
+  "Allow notifications": "Cho phép thông báo"
 };
