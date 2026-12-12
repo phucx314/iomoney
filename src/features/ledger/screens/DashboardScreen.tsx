@@ -25,7 +25,8 @@ import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } fr
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
-import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
+import { AmountsHidden, useAmountsHidden } from "../../../shared/ui/amountMask";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
@@ -72,6 +73,8 @@ type DashboardScreenProps = {
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
+  /** Amounts show as a mask (the header's eye button); counts, names and dates stay. */
+  amountsHidden: boolean;
   /** Off: the "Debt cashflow in this period" block is hidden (Settings > Show debt cashflow). */
   showDebtCashflow: boolean;
   /** The daily backup keeps failing (or has not worked for a week). */
@@ -188,7 +191,8 @@ export function DashboardScreen({
   backupUnhealthy,
   onOpenBackup,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  amountsHidden
 }: DashboardScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -244,7 +248,9 @@ export function DashboardScreen({
     setFiltersOpen(false);
   };
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
-  const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  // Hidden amounts: no sign color either, only the hero's own text color.
+  const signColor = (value: number) => (amountsHidden ? colors.onHero : value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  const shown = (text: string) => maskAmount(text, amountsHidden);
   const calendarMode = heroMode === "calendar";
   /**
    * Totals <-> Calendar: the card eases from its old height to the new one, and what sits under it
@@ -320,7 +326,7 @@ export function DashboardScreen({
         <Text style={styles.miniLabel} numberOfLines={1}>
         {label}
       </Text>
-        <FitText text={formatSignedNumber(value)} fallback={compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
+        <FitText text={shown(formatSignedNumber(value))} fallback={amountsHidden ? undefined : compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
       </Pressable>
     );
   };
@@ -330,6 +336,7 @@ export function DashboardScreen({
   };
 
   return (
+    <AmountsHidden.Provider value={amountsHidden}>
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
       {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
       <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
@@ -411,7 +418,7 @@ export function DashboardScreen({
                 {miniFlow("income", t("Income"), calendar.income)}
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
-              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} amountsHidden={amountsHidden} onOpenDay={onOpenDay} />
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
@@ -421,11 +428,11 @@ export function DashboardScreen({
               <Text
                 style={[
                   styles.heroValue,
-                  { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12), color: signColor(net) }
+                  { fontSize: fitFontSize(shown(formatSignedNumber(net)), theme.typography.size.hero, 12), color: signColor(net) }
                 ]}
                 numberOfLines={1}
               >
-                {formatSignedNumber(net)}
+                {shown(formatSignedNumber(net))}
               </Text>
             </Pressable>
             <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
@@ -444,8 +451,8 @@ export function DashboardScreen({
                 </Pressable>
               </View>
               <FitText
-                text={formatSignedNumber(summary?.totalInflow ?? 0)}
-                fallback={compactVnd(summary?.totalInflow ?? 0)}
+                text={shown(formatSignedNumber(summary?.totalInflow ?? 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary?.totalInflow ?? 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]}
@@ -458,8 +465,8 @@ export function DashboardScreen({
                 <Text style={styles.flowLabel}>{t("Expense")}</Text>
               </View>
               <FitText
-                text={formatSignedNumber(summary ? -summary.expense : 0)}
-                fallback={compactVnd(summary ? -summary.expense : 0)}
+                text={shown(formatSignedNumber(summary ? -summary.expense : 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary ? -summary.expense : 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]}
@@ -603,6 +610,7 @@ export function DashboardScreen({
         ) : null}
       </BottomSheetModal>
     </ScrollScreen>
+    </AmountsHidden.Provider>
   );
 }
 
@@ -627,11 +635,13 @@ function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
 function BreakdownRow({ label, value, tone = "income", strong }: { label: string; value: number; tone?: "income" | "expense"; strong?: boolean }) {
   const styles = useStyles();
   const common = useCommonStyles();
+  const { colors } = useTheme();
+  const hidden = useAmountsHidden();
   const valueStyle = tone === "income" ? common.amountIncome : common.amountExpense;
   return (
     <View style={[common.detailRow, strong && styles.breakdownTotal]}>
       <Text style={strong ? styles.breakdownTotalLabel : common.detailLabel}>{label}</Text>
-      <Text style={[valueStyle, strong && styles.breakdownTotalValue]}>{formatSignedVnd(value)}</Text>
+      <Text style={[valueStyle, strong && styles.breakdownTotalValue, hidden && { color: colors.muted }]}>{maskAmount(formatSignedVnd(value), hidden)}</Text>
     </View>
   );
 }

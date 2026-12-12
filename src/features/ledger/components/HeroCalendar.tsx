@@ -52,6 +52,7 @@ export function HeroCalendar({
   calendar,
   flow,
   solidBase,
+  amountsHidden,
   onOpenDay
 }: {
   /** "yyyy-mm". */
@@ -61,6 +62,8 @@ export function HeroCalendar({
   flow: CalendarFlow;
   /** The hero's middle color, under the grid. */
   solidBase: string;
+  /** The Dashboard hides amounts: days keep their number and tint (a rank, not an amount), not their money. */
+  amountsHidden?: boolean;
   onOpenDay: (date: string, flow: CalendarFlow) => void;
 }) {
   const styles = useStyles();
@@ -111,7 +114,7 @@ export function HeroCalendar({
               <Pressable
                 key={column}
                 accessibilityRole="button"
-                accessibilityLabel={day ? dayLabel(cell.date, day) : cell.date}
+                accessibilityLabel={day && !amountsHidden ? dayLabel(cell.date, day) : cell.date}
                 style={({ pressed }) => [
                   styles.cell,
                   styles.day,
@@ -124,7 +127,7 @@ export function HeroCalendar({
                 <Text style={[styles.dayNumber, tint ? { color: tint.ink } : null]}>{cell.day}</Text>
                 {/* Always there (a no-break space without an amount), so every day number sits at the same height. A net of 0 shows "0". */}
                 <Text style={[styles.net, day ? { color: tint ? tint.ink : signColor(day.value) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {day ? signed(day.value) : " "}
+                  {day && !amountsHidden ? signed(day.value) : " "}
                 </Text>
               </Pressable>
             );

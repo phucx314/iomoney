@@ -239,6 +239,8 @@ const LEDGER_PREWARM_DELAY_MS = 1500;
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
 /** Settings key: "calendar" opens the Dashboard's hero card as the month calendar; anything else as its totals. */
 const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
+/** "1" while the Dashboard hides its amounts (the eye button in the header); shown by default. */
+const DASHBOARD_AMOUNTS_HIDDEN_SETTING = "dashboardAmountsHidden";
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
@@ -249,6 +251,7 @@ export function IOMoneyApp() {
   const [displayName, setDisplayName] = useState("");
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
+  const [dashboardAmountsHidden, setDashboardAmountsHidden] = useState(false);
   // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
@@ -464,11 +467,12 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(DASHBOARD_AMOUNTS_HIDDEN_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedAmountsHidden]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
         setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
+        setDashboardAmountsHidden(savedAmountsHidden === "1");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
@@ -2391,6 +2395,12 @@ export function IOMoneyApp() {
       setDashboardHeroMode(mode);
       setSetting(DASHBOARD_HERO_MODE_SETTING, mode).catch(() => undefined);
     },
+    // The Dashboard only: other screens keep showing amounts.
+    toggleDashboardAmounts: () => {
+      const hidden = !dashboardAmountsHidden;
+      setDashboardAmountsHidden(hidden);
+      setSetting(DASHBOARD_AMOUNTS_HIDDEN_SETTING, hidden ? "1" : "0").catch(() => undefined);
+    },
     openDebtsWithDirection,
     openCashflowTab: () => setTab("cashflow"),
     openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
@@ -2715,6 +2725,8 @@ export function IOMoneyApp() {
           onProfile={h.openProfile}
           onNotifications={h.openNotifications}
           onSettings={h.openSettingsTab}
+          amountsHidden={tab === "dashboard" ? dashboardAmountsHidden : undefined}
+          onToggleAmounts={tab === "dashboard" ? h.toggleDashboardAmounts : undefined}
         />
       ) : null}
 
@@ -2752,6 +2764,7 @@ export function IOMoneyApp() {
           onOpenBackup={h.openBackupTab}
           scrollOffset={scrollOffsets.current.dashboard}
           onScrollOffsetChange={h.saveDashboardScroll}
+          amountsHidden={dashboardAmountsHidden}
         />
       ) : null}
 

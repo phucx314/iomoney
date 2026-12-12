@@ -1498,6 +1498,8 @@ export const vi: Record<string, string> = {
   Sa: "T7",
   Su: "CN",
   "Show month calendar": "Xem lịch tháng",
+  "Hide amounts": "Ẩn số tiền",
+  "Show amounts": "Hiện số tiền",
   "Show totals": "Xem số liệu",
   Totals: "Số liệu",
   Calendar: "Lịch",

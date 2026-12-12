@@ -146,3 +146,11 @@ export function periodChipLabel(period: PeriodFilter, compact = false, currentYe
   if (months) return monthsRangeLabel(months.from, months.to, compact ? currentYear : undefined);
   return compact ? compactRangeLabel(period.startDate, period.endDate, currentYear) : `${period.startDate} - ${period.endDate}`;
 }
+
+/** What an amount shows as while the Dashboard hides amounts: no sign, no digits, always the same width. */
+export const AMOUNT_MASK = "••••••";
+
+/** `text` (a formatted amount), or the mask while amounts are hidden. */
+export function maskAmount(text: string, hidden: boolean) {
+  return hidden ? AMOUNT_MASK : text;
+}

@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { CashflowTrendPoint } from "../../../domain/types";
-import { compactVnd } from "../../../shared/format";
+import { compactVnd, maskAmount } from "../../../shared/format";
+import { useAmountsHidden } from "../../../shared/ui/amountMask";
 import { makeStyles, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 
@@ -52,9 +53,11 @@ export function CashflowBars({ points, showNet }: { points: CashflowTrendPoint[]
 function NetText({ value }: { value: number }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  // Hidden on the Dashboard: the line keeps its place (the card does not jump), without the amount or its color.
+  const hidden = useAmountsHidden();
   return (
-    <Text style={[styles.net, { color: value >= 0 ? colors.income : colors.expense }]} numberOfLines={1}>
-      {compactVnd(value)}
+    <Text style={[styles.net, { color: hidden ? colors.muted : value >= 0 ? colors.income : colors.expense }]} numberOfLines={1}>
+      {maskAmount(compactVnd(value), hidden)}
     </Text>
   );
 }
