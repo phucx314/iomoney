@@ -147,10 +147,10 @@ export function periodChipLabel(period: PeriodFilter, compact = false, currentYe
   return compact ? compactRangeLabel(period.startDate, period.endDate, currentYear) : `${period.startDate} - ${period.endDate}`;
 }
 
-/** What an amount shows as while the Dashboard hides amounts: no sign, no digits, always the same width. */
+/** What a total shows as while the Dashboard hides its totals: no sign, no digits, always the same width. */
 export const AMOUNT_MASK = "••••••";
 
-/** `text` (a formatted amount), or the mask while amounts are hidden. */
+/** `text` (a formatted amount), or the mask while hidden. */
 export function maskAmount(text: string, hidden: boolean) {
   return hidden ? AMOUNT_MASK : text;
 }

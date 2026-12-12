@@ -1,6 +1,5 @@
 /** Design-system components. Every one reads its look from the active theme. */
 export { DangerButton, GhostButton, IconButton, PillButton, PrimaryButton, SecondaryButton } from "./ui/buttons";
-export { AmountsHidden, useAmountsHidden } from "./ui/amountMask";
 export { AmountCalculatorButton } from "./ui/calculator";
 export { useCommonStyles } from "./ui/common";
 export { FitText } from "./ui/fitText";

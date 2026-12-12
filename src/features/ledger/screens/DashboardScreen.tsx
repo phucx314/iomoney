@@ -26,7 +26,6 @@ import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
-import { AmountsHidden, useAmountsHidden } from "../../../shared/ui/amountMask";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
@@ -73,7 +72,11 @@ type DashboardScreenProps = {
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
-  /** Amounts show as a mask (the header's eye button); counts, names and dates stay. */
+  /**
+   * The totals show as a mask (the header's eye button): the hero's net, income and expense (and
+   * the calendar's month chips), and the two debt totals. Single records, days, due-soon tiles,
+   * charts and the breakdown sheets keep their amounts.
+   */
   amountsHidden: boolean;
   /** Off: the "Debt cashflow in this period" block is hidden (Settings > Show debt cashflow). */
   showDebtCashflow: boolean;
@@ -336,7 +339,6 @@ export function DashboardScreen({
   };
 
   return (
-    <AmountsHidden.Provider value={amountsHidden}>
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
       {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
       <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
@@ -418,7 +420,7 @@ export function DashboardScreen({
                 {miniFlow("income", t("Income"), calendar.income)}
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
-              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} amountsHidden={amountsHidden} onOpenDay={onOpenDay} />
+              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
@@ -512,8 +514,8 @@ export function DashboardScreen({
 
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
-        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" masked={amountsHidden} onPress={() => onOpenDebts("they_owe_me")} />
+        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" masked={amountsHidden} onPress={() => onOpenDebts("i_owe_them")} />
       </MetricGrid>
       {dueSoon.payCount + dueSoon.collectCount > 0 ? (
         <>
@@ -610,7 +612,6 @@ export function DashboardScreen({
         ) : null}
       </BottomSheetModal>
     </ScrollScreen>
-    </AmountsHidden.Provider>
   );
 }
 
@@ -635,13 +636,11 @@ function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
 function BreakdownRow({ label, value, tone = "income", strong }: { label: string; value: number; tone?: "income" | "expense"; strong?: boolean }) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
-  const hidden = useAmountsHidden();
   const valueStyle = tone === "income" ? common.amountIncome : common.amountExpense;
   return (
     <View style={[common.detailRow, strong && styles.breakdownTotal]}>
       <Text style={strong ? styles.breakdownTotalLabel : common.detailLabel}>{label}</Text>
-      <Text style={[valueStyle, strong && styles.breakdownTotalValue, hidden && { color: colors.muted }]}>{maskAmount(formatSignedVnd(value), hidden)}</Text>
+      <Text style={[valueStyle, strong && styles.breakdownTotalValue]}>{formatSignedVnd(value)}</Text>
     </View>
   );
 }

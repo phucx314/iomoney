@@ -1,4 +1,4 @@
-// The Dashboard's hidden amounts: every amount shows as the same mask, no sign or digits leak.
+// The Dashboard's hidden totals: every total shows as the same mask, no sign or digits leak.
 const { test } = require("node:test");
 const assert = require("assert");
 const path = require("path");

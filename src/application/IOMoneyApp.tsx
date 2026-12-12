@@ -239,7 +239,7 @@ const LEDGER_PREWARM_DELAY_MS = 1500;
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
 /** Settings key: "calendar" opens the Dashboard's hero card as the month calendar; anything else as its totals. */
 const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
-/** "1" while the Dashboard hides its amounts (the eye button in the header); shown by default. */
+/** "1" while the Dashboard hides its totals (the eye button in the header); shown by default. */
 const DASHBOARD_AMOUNTS_HIDDEN_SETTING = "dashboardAmountsHidden";
 
 export function IOMoneyApp() {
@@ -2395,7 +2395,7 @@ export function IOMoneyApp() {
       setDashboardHeroMode(mode);
       setSetting(DASHBOARD_HERO_MODE_SETTING, mode).catch(() => undefined);
     },
-    // The Dashboard only: other screens keep showing amounts.
+    // The Dashboard's totals only: single records and other screens keep their amounts.
     toggleDashboardAmounts: () => {
       const hidden = !dashboardAmountsHidden;
       setDashboardAmountsHidden(hidden);
