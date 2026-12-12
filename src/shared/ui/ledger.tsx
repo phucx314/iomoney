@@ -4,7 +4,7 @@ import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowT
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
-import { compactVnd, formatSignedVnd, formatVndMaybe } from "../format";
+import { compactVnd, formatSignedVnd, formatVndMaybe, maskAmount } from "../format";
 import { FitText } from "./fitText";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
@@ -342,7 +342,8 @@ export function Metric({
   actionIcon,
   actionLabel,
   onActionPress,
-  formatValue = formatSignedVnd
+  formatValue = formatSignedVnd,
+  masked
 }: {
   label: string;
   value: number;
@@ -354,6 +355,8 @@ export function Metric({
   actionLabel?: string;
   onActionPress?: () => void;
   formatValue?: (value: number) => string;
+  /** The value shows as a mask in a neutral color (the Dashboard's hidden totals); its line keeps its height. */
+  masked?: boolean;
 }) {
   const styles = useStyles();
   const theme = useTheme();
@@ -383,11 +386,11 @@ export function Metric({
       </View>
       {/* One line that shrinks to fit: wrapping split long amounts mid-number on 360dp phones. */}
       <FitText
-        text={isCount ? String(value) : formatValue(value)}
-        fallback={isCount || formatValue !== formatSignedVnd ? undefined : `${value > 0 ? "+" : ""}${compactVnd(value)}`}
+        text={isCount ? String(value) : maskAmount(formatValue(value), Boolean(masked))}
+        fallback={isCount || masked || formatValue !== formatSignedVnd ? undefined : `${value > 0 ? "+" : ""}${compactVnd(value)}`}
         size={theme.typography.size.title + 1}
         minSize={14}
-        style={[styles.metricValue, { color }]}
+        style={[styles.metricValue, { color: masked ? theme.colors.muted : color }]}
       />
     </Pressable>
   );

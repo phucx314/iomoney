@@ -146,3 +146,11 @@ export function periodChipLabel(period: PeriodFilter, compact = false, currentYe
   if (months) return monthsRangeLabel(months.from, months.to, compact ? currentYear : undefined);
   return compact ? compactRangeLabel(period.startDate, period.endDate, currentYear) : `${period.startDate} - ${period.endDate}`;
 }
+
+/** What a total shows as while totals are hidden (the header's eye button): no sign, no digits, always the same width. */
+export const AMOUNT_MASK = "••••••";
+
+/** `text` (a formatted amount), or the mask while hidden. */
+export function maskAmount(text: string, hidden: boolean) {
+  return hidden ? AMOUNT_MASK : text;
+}

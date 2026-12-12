@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
 import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
-import { compactVnd, formatSignedVnd, periodChipLabel } from "../../../shared/format";
+import { compactVnd, formatSignedVnd, maskAmount, periodChipLabel } from "../../../shared/format";
 import { useStableCallback } from "../../../shared/stableHandlers";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
@@ -38,6 +38,8 @@ type TransactionsScreenProps = {
   busy: boolean;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /** The header's eye button: the two totals show as a mask (the records keep their amounts). */
+  totalsHidden: boolean;
 };
 
 export const useLedgerHeaderStyles = makeStyles((t) => {
@@ -80,7 +82,8 @@ export function TransactionsScreen({
   onDeleteSelected,
   busy,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  totalsHidden
 }: TransactionsScreenProps) {
   const insets = useSafeAreaInsets();
   const styles = useLedgerHeaderStyles();
@@ -144,8 +147,8 @@ export function TransactionsScreen({
     () => (
       <>
         <View style={styles.summaryRow}>
-          <SummaryTile label={debtScope ? t("Debt out") : t("Cash out")} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" />
-          <SummaryTile label={debtScope ? t("Debt in") : t("Cash in")} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" />
+          <SummaryTile label={debtScope ? t("Debt out") : t("Cash out")} value={ledgerSummary.spent} color={outColor} icon="arrow-up-circle" masked={totalsHidden} />
+          <SummaryTile label={debtScope ? t("Debt in") : t("Cash in")} value={ledgerSummary.earned} color={inColor} icon="arrow-down-circle" masked={totalsHidden} />
         </View>
         <SectionHeader
           title={t(LEDGER_SECTION_TITLE[filter.scope])}
@@ -154,7 +157,7 @@ export function TransactionsScreen({
       </>
     ),
     // The language too: labels are translated at render time.
-    [debtScope, filter.scope, inColor, ledgerSummary, outColor, periodSummary, styles, i18n.language]
+    [debtScope, filter.scope, inColor, ledgerSummary, outColor, periodSummary, styles, totalsHidden, i18n.language]
   );
 
   return (
@@ -199,7 +202,8 @@ export function TransactionsScreen({
   );
 }
 
-export function SummaryTile({ label, value, color, icon }: { label: string; value: number; color: string; icon: IconName }) {
+/** `masked`: the value shows as a mask in a neutral color (the hidden totals); the tile keeps its height. */
+export function SummaryTile({ label, value, color, icon, masked }: { label: string; value: number; color: string; icon: IconName; masked?: boolean }) {
   const styles = useLedgerHeaderStyles();
   const theme = useTheme();
   // Solid tints: these tiles sit straight on the page, over the backdrop art.
@@ -214,7 +218,13 @@ export function SummaryTile({ label, value, color, icon }: { label: string; valu
           {label}
         </Text>
       </View>
-      <FitText text={formatSignedVnd(value)} fallback={`${compactVnd(value)} VND`} size={16} minSize={12} style={[styles.summaryValue, { color }]} />
+      <FitText
+        text={maskAmount(formatSignedVnd(value), Boolean(masked))}
+        fallback={masked ? undefined : `${compactVnd(value)} VND`}
+        size={16}
+        minSize={12}
+        style={[styles.summaryValue, { color: masked ? theme.colors.muted : color }]}
+      />
     </View>
   );
 }

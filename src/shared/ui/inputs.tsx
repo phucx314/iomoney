@@ -784,7 +784,11 @@ export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPi
   );
 }
 
-/** The house on/off switch: the theme's accent when on (Settings, the bank app check). */
+/**
+ * The house on/off switch: the theme's accent when on (Settings, the bank app check). Off, the thumb
+ * takes the muted text color, so the switch stands out at 3:1 or more on every theme's surfaces
+ * (a raised-surface thumb on a control-colored track all but vanished, in dark themes most of all).
+ */
 export function ToggleSwitch({
   value,
   onValueChange,
@@ -804,7 +808,7 @@ export function ToggleSwitch({
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       trackColor={{ false: colors.controlStrong, true: colors.accent }}
-      thumbColor={colors.surfaceRaised}
+      thumbColor={value ? colors.surfaceRaised : colors.muted}
       ios_backgroundColor={colors.controlStrong}
     />
   );

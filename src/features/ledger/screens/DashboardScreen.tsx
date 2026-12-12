@@ -25,7 +25,7 @@ import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } fr
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
-import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
+import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
 import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
@@ -72,6 +72,12 @@ type DashboardScreenProps = {
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
+  /**
+   * The totals show as a mask (the header's eye button): the hero's net, income and expense (and
+   * the calendar's month chips), the two debt totals and the period's debt cashflow. Single records, days, due-soon tiles,
+   * charts and the breakdown sheets keep their amounts.
+   */
+  amountsHidden: boolean;
   /** Off: the "Debt cashflow in this period" block is hidden (Settings > Show debt cashflow). */
   showDebtCashflow: boolean;
   /** The daily backup keeps failing (or has not worked for a week). */
@@ -191,7 +197,8 @@ export function DashboardScreen({
   onOpenBackup,
   subscriptionsCard,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  amountsHidden
 }: DashboardScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -247,7 +254,9 @@ export function DashboardScreen({
     setFiltersOpen(false);
   };
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
-  const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  // Hidden amounts: no sign color either, only the hero's own text color.
+  const signColor = (value: number) => (amountsHidden ? colors.onHero : value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  const shown = (text: string) => maskAmount(text, amountsHidden);
   const calendarMode = heroMode === "calendar";
   /**
    * Totals <-> Calendar: the card eases from its old height to the new one, and what sits under it
@@ -323,7 +332,7 @@ export function DashboardScreen({
         <Text style={styles.miniLabel} numberOfLines={1}>
         {label}
       </Text>
-        <FitText text={formatSignedNumber(value)} fallback={compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
+        <FitText text={shown(formatSignedNumber(value))} fallback={amountsHidden ? undefined : compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
       </Pressable>
     );
   };
@@ -424,11 +433,11 @@ export function DashboardScreen({
               <Text
                 style={[
                   styles.heroValue,
-                  { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12), color: signColor(net) }
+                  { fontSize: fitFontSize(shown(formatSignedNumber(net)), theme.typography.size.hero, 12), color: signColor(net) }
                 ]}
                 numberOfLines={1}
               >
-                {formatSignedNumber(net)}
+                {shown(formatSignedNumber(net))}
               </Text>
             </Pressable>
             <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
@@ -447,8 +456,8 @@ export function DashboardScreen({
                 </Pressable>
               </View>
               <FitText
-                text={formatSignedNumber(summary?.totalInflow ?? 0)}
-                fallback={compactVnd(summary?.totalInflow ?? 0)}
+                text={shown(formatSignedNumber(summary?.totalInflow ?? 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary?.totalInflow ?? 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]}
@@ -461,8 +470,8 @@ export function DashboardScreen({
                 <Text style={styles.flowLabel}>{t("Expense")}</Text>
               </View>
               <FitText
-                text={formatSignedNumber(summary ? -summary.expense : 0)}
-                fallback={compactVnd(summary ? -summary.expense : 0)}
+                text={shown(formatSignedNumber(summary ? -summary.expense : 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary ? -summary.expense : 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]}
@@ -510,8 +519,8 @@ export function DashboardScreen({
 
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
-        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" masked={amountsHidden} onPress={() => onOpenDebts("they_owe_me")} />
+        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" masked={amountsHidden} onPress={() => onOpenDebts("i_owe_them")} />
       </MetricGrid>
       {dueSoon.payCount + dueSoon.collectCount > 0 ? (
         <>
@@ -526,8 +535,8 @@ export function DashboardScreen({
         <>
           <Text style={styles.debtFlowTitle}>{t("Debt cashflow in this period (not in income / expense)")}</Text>
           <MetricGrid>
-            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
-            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" masked={amountsHidden} />
+            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" masked={amountsHidden} />
           </MetricGrid>
         </>
       ) : null}
