@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import type { DashboardHeroMode } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
@@ -12,10 +12,11 @@ import { makeStyles, useTheme, withAlpha } from "../../../theme";
 const LABEL_HOLD_MS = 3000;
 /** The fold and unfold. */
 const LABEL_MS = 280;
-/** Icon to label. */
-const LABEL_GAP = 4;
-/** A 28dp segment, 44dp tall to the touch. */
-const SEGMENT_SLOP = { top: 8, bottom: 8 };
+/** A folded segment: a circle this wide, the switch's own height. */
+const DOT = 28;
+/** Touch slop: 44dp tall, and outward past the switch's ends (inward is the other segment). */
+const FIRST_SLOP = { top: 8, bottom: 8, left: 8 };
+const LAST_SLOP = { top: 8, bottom: 8, right: 8 };
 
 const MODES: { mode: DashboardHeroMode; icon: IconName; label: () => string; a11y: () => string }[] = [
   { mode: "numbers", icon: "chart-bar", label: () => t("Totals"), a11y: () => t("Show totals") },
@@ -27,33 +28,37 @@ const useStyles = makeStyles((theme) => {
   const f = type.fontFamily;
   return {
     // Right end of the hero's top row: it folds toward the right, so nothing else in the row moves.
-    wrap: { flexDirection: "row", flexShrink: 0, marginLeft: "auto", padding: 2, borderRadius: radius.round, overflow: "hidden" },
+    // No overflow clip (FrostedFill rounds itself), so the segments' slop reaches past the ends.
+    wrap: { flexDirection: "row", flexShrink: 0, marginLeft: "auto", padding: 2, borderRadius: radius.round },
     segment: {
       flexDirection: "row",
-      minHeight: 28,
-      minWidth: 44,
-      paddingHorizontal: space.sm,
+      height: DOT,
+      minWidth: DOT,
       borderRadius: radius.round,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center"
     },
+    /** Until the label's width is known: as wide as the label and its padding. */
+    unmeasured: { paddingHorizontal: space.sm },
     selected: { backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
-    clip: { overflow: "hidden" },
-    text: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
+    icon: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+    text: { flexShrink: 0, color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
     textActive: { color: c.onHero }
   };
 });
 
 /**
- * The Home hero's Totals | Calendar switch. Labelled when it appears and after every switch, then
- * after LABEL_HOLD_MS it folds to icons (width and fade), which leaves room in the top row. Each
- * icon keeps a 44dp target and its full name for screen readers; reduce-motion folds at once.
+ * The Home hero's Totals | Calendar switch. Words only when it appears and after every switch; after
+ * LABEL_HOLD_MS each segment folds to an icon in a circle (width, with the words fading out and the
+ * icon in), which leaves the top row's room to the period. Each segment is 44dp tall to the touch
+ * and keeps its full name for screen readers; reduce-motion swaps at once.
  */
 export function HeroModeSwitch({ mode, onChange, solidBase }: { mode: DashboardHeroMode; onChange: (mode: DashboardHeroMode) => void; solidBase: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
-  /** 1: labelled, 0: icons only. */
+  /** 1: words, 0: icons. */
   const shown = useSharedValue(1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,7 +69,7 @@ export function HeroModeSwitch({ mode, onChange, solidBase }: { mode: DashboardH
     [reduceMotion, shown]
   );
 
-  // On mount and on every switch (from here or elsewhere): labels back, then fold after the hold.
+  // On mount and on every switch (from here or elsewhere): words back, then fold after the hold.
   useEffect(() => {
     move(1);
     if (timer.current) clearTimeout(timer.current);
@@ -77,50 +82,68 @@ export function HeroModeSwitch({ mode, onChange, solidBase }: { mode: DashboardH
   return (
     <View style={styles.wrap}>
       <FrostedFill tint={colors.heroFrosted} solidBase={solidBase} />
-      {MODES.map((item) => {
-        const active = mode === item.mode;
-        return (
-          <Pressable
-            key={item.mode}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={item.a11y()}
-            hitSlop={SEGMENT_SLOP}
-            style={[styles.segment, active && styles.selected]}
-            onPress={() => !active && onChange(item.mode)}
-          >
-            <Icon name={item.icon} size={15} color={active ? colors.onHero : colors.onHeroMuted} />
-            <FoldingLabel text={item.label()} shown={shown} active={active} />
-          </Pressable>
-        );
-      })}
+      {MODES.map((item, index) => (
+        <FoldingSegment
+          key={item.mode}
+          icon={item.icon}
+          label={item.label()}
+          a11y={item.a11y()}
+          active={mode === item.mode}
+          shown={shown}
+          slop={index === 0 ? FIRST_SLOP : LAST_SLOP}
+          onPress={() => mode !== item.mode && onChange(item.mode)}
+        />
+      ))}
     </View>
   );
 }
 
 /**
- * The label beside a segment's icon. Its own width is read once while it is shown in full (the
- * switch starts labelled), then the clip's width and opacity follow `shown`.
+ * One segment: its words, or its icon in a DOT circle. The words' width is read once while they are
+ * shown (the switch starts with words), then the segment's width runs between the two.
  */
-function FoldingLabel({ text, shown, active }: { text: string; shown: SharedValue<number>; active: boolean }) {
+function FoldingSegment({
+  icon,
+  label,
+  a11y,
+  active,
+  shown,
+  slop,
+  onPress
+}: {
+  icon: IconName;
+  label: string;
+  a11y: string;
+  active: boolean;
+  shown: SharedValue<number>;
+  slop: typeof FIRST_SLOP | typeof LAST_SLOP;
+  onPress: () => void;
+}) {
   const styles = useStyles();
-  const [width, setWidth] = useState<number | null>(null);
-  // Read again when the text changes (the language).
-  useEffect(() => setWidth(null), [text]);
-  const clipStyle = useAnimatedStyle(() =>
-    width === null ? { opacity: shown.value } : { width: width * shown.value, marginLeft: LABEL_GAP * shown.value, opacity: shown.value }
-  );
+  const { colors, space } = useTheme();
+  const [textWidth, setTextWidth] = useState<number | null>(null);
+  // Read again when the words change (the language).
+  useEffect(() => setTextWidth(null), [label]);
+  const full = textWidth === null ? null : textWidth + space.sm * 2;
+  const segmentStyle = useAnimatedStyle(() => (full === null ? {} : { width: DOT + (full - DOT) * shown.value }));
+  const textStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const iconStyle = useAnimatedStyle(() => ({ opacity: 1 - shown.value }));
   return (
-    <Animated.View style={[styles.clip, width === null && { marginLeft: LABEL_GAP }, clipStyle]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Text
-        style={[styles.text, active && styles.textActive, width !== null && { width }]}
-        numberOfLines={1}
-        onLayout={(event) => {
-          if (width === null) setWidth(Math.ceil(event.nativeEvent.layout.width));
-        }}
-      >
-        {text}
-      </Text>
-    </Animated.View>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={a11y} hitSlop={slop} onPress={onPress}>
+      <Animated.View style={[styles.segment, full === null && styles.unmeasured, active && styles.selected, segmentStyle]}>
+        <Animated.Text
+          style={[styles.text, active && styles.textActive, textWidth !== null && { width: textWidth }, textStyle]}
+          numberOfLines={1}
+          onLayout={(event) => {
+            if (textWidth === null) setTextWidth(Math.ceil(event.nativeEvent.layout.width));
+          }}
+        >
+          {label}
+        </Animated.Text>
+        <Animated.View style={[styles.icon, iconStyle]} pointerEvents="none">
+          <Icon name={icon} size={15} color={active ? colors.onHero : colors.onHeroMuted} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
   );
 }
