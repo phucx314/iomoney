@@ -17,7 +17,7 @@ import { FIELD_KEYBOARD_GAP } from "../keyboard";
 import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
-import { PRESSED_OPACITY, useCommonStyles } from "./common";
+import { HINT_LINE, PRESSED_OPACITY, useCommonStyles } from "./common";
 import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
@@ -60,6 +60,9 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
+    hintNote: { flexDirection: "row", alignItems: "flex-start", gap: space.xs },
+    // Same top margin as the hint text beside it, and one hint line tall: the icon centres on line one.
+    hintNoteIcon: { height: HINT_LINE, marginTop: space.xs, justifyContent: "center" },
     empty: { alignItems: "center", justifyContent: "center", paddingVertical: space.xl, paddingHorizontal: space.lg, gap: space.xs },
     emptyTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.bold, textAlign: "center", marginTop: space.sm },
     emptyText: { color: c.muted, fontSize: type.size.label + 1, fontFamily: f.regular, textAlign: "center", lineHeight: 18, maxWidth: 260 },
@@ -247,6 +250,24 @@ export function EmptyState({
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
       {children}
+    </View>
+  );
+}
+
+/**
+ * A small icon beside a hint. The icon sits in a box as tall as one line of the hint, so it is centred
+ * on the first line and stays there when the text wraps to more lines.
+ */
+export function HintNote({ icon, text, color, iconSize = 14, style }: { icon: IconName; text: string; color?: string; iconSize?: number; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.hintNote, style]}>
+      <View style={styles.hintNoteIcon}>
+        <Icon name={icon} size={iconSize} color={color ?? colors.muted} />
+      </View>
+      <Text style={[common.hint, common.flex]}>{text}</Text>
     </View>
   );
 }

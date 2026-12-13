@@ -3,6 +3,8 @@ import { makeStyles, ThemeTokens } from "../../theme";
 
 /** The house opacity of a pressed control (buttons, rows, chips). */
 export const PRESSED_OPACITY = 0.82;
+/** Line height of `hint` text: HintNote centres its icon on one line of this height. */
+export const HINT_LINE = 17;
 /** The house opacity of the unchosen options beside a chosen one (filter chips). */
 export const DIMMED_OPACITY = 0.6;
 /** How much of the text color tints a chosen segment or chip on a colored surface (the hero). */
@@ -96,7 +98,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     detailRowLast: { borderBottomWidth: 0 },
     detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
     detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold, includeFontPadding: false },
-    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17, includeFontPadding: false },
+    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: HINT_LINE, includeFontPadding: false },
     field: { gap: space.xs + 2 },
     fieldLabel: {
       color: c.subtle,
