@@ -45,11 +45,6 @@ export type Subscription = {
   /** When a renewal is paid, each member's part becomes a debt they owe me (on by default). */
   autoDebts: boolean;
   /**
-   * Tax and card fees on top of the list price, in percent, for a plan in another currency (0 when
-   * not set). Only used until a renewal was paid: then the plan's learned rate is used instead.
-   */
-  feePercent: number;
-  /**
    * VND the bank really took per unit of the plan's currency at its latest paid renewal (tax and
    * fees included). Worked out from the payments when the list is read (never stored); null or left
    * out while nothing was paid yet, and for VND plans.
@@ -110,17 +105,15 @@ export function toVnd(amount: number, currency: string, rates: Rates) {
   return rate && rate > 0 ? Math.round(amount * rate) : null;
 }
 
-/** The most a plan's tax + fees may be, in percent. */
-export const MAX_FEE_PERCENT = 100;
 const PERCENT = 100;
 
-type Priced = Pick<Subscription, "amount"> & { currency?: string; feePercent?: number; learnedRate?: number | null };
+type Priced = Pick<Subscription, "amount"> & { currency?: string; learnedRate?: number | null };
 
 /**
  * What the bank should really take for one renewal, whole VND: a VND price as it is; a foreign one
- * at the plan's learned rate (its latest real charge), so a new list price still scales; before any
- * payment, at the user's rate plus the plan's tax + fees. Null when there is neither a learned rate
- * nor a rate for the currency.
+ * at the plan's learned rate (its latest real charge, tax and fees included), so a new list price
+ * still scales; before any payment, at the rate (the user's own or the fetched one), which leaves
+ * tax and fees out: see isProvisional. Null when there is neither a learned rate nor a rate.
  */
 export function forecastVnd(subscription: Priced, rates: Rates) {
   const currency = subscription.currency ?? "VND";
@@ -129,8 +122,12 @@ export function forecastVnd(subscription: Priced, rates: Rates) {
   if (learned && learned > 0) return Math.round(subscription.amount * learned);
   const rate = rates[currency];
   if (!rate || rate <= 0) return null;
-  const fee = Math.min(MAX_FEE_PERCENT, Math.max(0, subscription.feePercent ?? 0));
-  return Math.round(subscription.amount * rate * (1 + fee / PERCENT));
+  return Math.round(subscription.amount * rate);
+}
+
+/** A foreign plan's VND forecast before its first real charge: at the bare rate, without tax or card fees. */
+export function isProvisional(subscription: Pick<Subscription, "currency"> & { learnedRate?: number | null }) {
+  return (subscription.currency ?? "VND") !== "VND" && !(subscription.learnedRate && subscription.learnedRate > 0);
 }
 
 /**
@@ -388,7 +385,7 @@ export type LedgerRow = { uid: string; note: string; amount: number; date: strin
  * or when a foreign price has no forecast.
  */
 export function findRenewalRow(
-  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords" | "feePercent" | "learnedRate">>,
+  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords" | "learnedRate">>,
   dueDate: string,
   rows: LedgerRow[],
   taken: Set<string>,
@@ -467,7 +464,7 @@ export function splitShares(amount: number, members: Pick<SubscriptionMember, "u
  * even parts follow the price). Null when the plan has no forecast.
  */
 export function myMonthlyAmount(
-  subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit" | "currency"> & Partial<Pick<Subscription, "feePercent" | "learnedRate">>,
+  subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit" | "currency"> & Partial<Pick<Subscription, "learnedRate">>,
   members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[],
   rates: Rates = {}
 ) {

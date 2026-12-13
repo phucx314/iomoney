@@ -61,7 +61,7 @@ test("the user's own rate wins; the fetched one fills the rest; where each comes
 test("a plan that learned its rate from a real charge keeps it; the fetched rate only replaces the estimate", () => {
   const fetched = { rates: { USD: 24500 }, fetchedAt: "2030-01-02T02:00:00.000Z", source: "vietcombank" };
   const rates = x.effectiveRates({}, fetched);
-  const plan = { amount: 10, currency: "USD", feePercent: 0 };
+  const plan = { amount: 10, currency: "USD" };
   assert.equal(s.forecastVnd(plan, rates), 245000);
   assert.equal(s.forecastVnd({ ...plan, learnedRate: 26000 }, rates), 260000);
   assert.equal(s.forecastVnd({ amount: 99000, currency: "VND" }, rates), 99000);

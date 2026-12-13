@@ -75,7 +75,7 @@ function FormProblem({ text }: { text: string }) {
 
 const emptyDraft = (account: string, category: string): SubscriptionDraft => {
   const today = dateOf(new Date());
-  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [], feePercent: 0 };
+  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [] };
 };
 
 const draftOf = (item: Subscription): SubscriptionDraft => ({
@@ -91,8 +91,7 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   trial: item.status === "trial",
   trialEnd: item.trialEnd,
   currency: item.currency,
-  merchantKeywords: item.merchantKeywords,
-  feePercent: item.feePercent
+  merchantKeywords: item.merchantKeywords
 });
 
 /**
@@ -136,9 +135,8 @@ export function SubscriptionEditorSheet({
   const [problem, setProblem] = useState("");
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
-  const [feeText, setFeeText] = useState("");
-  const [help, setHelp] = useState<"rate" | "fee" | null>(null);
-  const toggleHelp = (which: "rate" | "fee") => setHelp((open) => (open === which ? null : which));
+  const [help, setHelp] = useState<"price" | "rate" | null>(null);
+  const toggleHelp = (which: "price" | "rate") => setHelp((open) => (open === which ? null : which));
 
   useEffect(() => {
     if (!visible) return;
@@ -147,7 +145,6 @@ export function SubscriptionEditorSheet({
     setAmountText(next.amount > 0 ? formatMoneyInput(next.amount) : "");
     setCountText(String(next.cycleCount));
     setKeywordsText((next.merchantKeywords ?? []).join(", "));
-    setFeeText(next.feePercent ? formatMoneyInput(next.feePercent) : "");
     setHelp(null);
     setProblem("");
   }, [visible, subscription?.id]);
@@ -211,6 +208,8 @@ export function SubscriptionEditorSheet({
         <SelectButton title={t("Currency")} options={SUBSCRIPTION_CURRENCIES} value={currency} onChange={(value) => change({ currency: value })} />
         <AmountField
           label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
+          labelAction={currency !== "VND" ? <HelpButton open={help === "price"} onPress={() => toggleHelp("price")} label={t("Why can the charge differ from the price?")} /> : undefined}
+          hint={currency !== "VND" ? t("The price you see at checkout. Your bank may take more for tax, card fees or its own rate.") : undefined}
           value={amountText}
           onChangeText={(value) => {
             setAmountText(value);
@@ -223,12 +222,32 @@ export function SubscriptionEditorSheet({
             change({ amount });
           }}
         />
+        {currency !== "VND" && help === "price" ? (
+          <HelpNote
+            lines={[
+              t("Enter the price as the store shows it, with tax if it is shown that way."),
+              t("Your bank may take more: VAT on digital services, your card's fee for paying abroad (often {{min}} to {{max}}%) and its own rate.", { min: CARD_FEE_MIN, max: CARD_FEE_MAX }),
+              t("After the first real charge the app learns what this plan really costs."),
+              t("For the first period, just correct the amount when you confirm the renewal.")
+            ]}
+          />
+        ) : null}
         {currency !== "VND" ? (
           <AmountField
             label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
             labelAction={<HelpButton open={help === "rate"} onPress={() => toggleHelp("rate")} label={t("What is the estimated rate?")} />}
             value={rateText}
-            hint={[originText, vndEstimate({ amount: draft.amount, currency, feePercent: draft.feePercent, learnedRate: learned }, rates)].filter(Boolean).join(" · ") || undefined}
+            hint={
+              [
+                originText,
+                // Once the plan learned its real rate, that is what counts, not this one.
+                learned
+                  ? t("Now using your last charge: 1 {{currency}} = {{amount}}", { currency, amount: formatVnd(Math.round(learned)) })
+                  : vndEstimate({ amount: draft.amount, currency, learnedRate: learned }, rates)
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
             onChangeText={(value) => {
               setRateText(value);
               onRateChange(currency, Math.abs(parseMoneyInput(value)));
@@ -262,29 +281,6 @@ export function SubscriptionEditorSheet({
               fetchedRates ? t("Type your own rate to use it instead; clear the field to go back to the automatic one.") : "",
               t("Used for plans with nothing paid yet, and to compare each payment with the list price.")
             ].filter(Boolean)}
-          />
-        ) : null}
-        {currency !== "VND" ? (
-          <Field
-            label={t("Tax + fees (%)")}
-            labelAction={<HelpButton open={help === "fee"} onPress={() => toggleHelp("fee")} label={t("What do tax + fees cover?")} />}
-            value={feeText}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            onChangeText={(value) => {
-              setFeeText(value);
-              change({ feePercent: Math.abs(parseMoneyInput(value)) });
-            }}
-            onBlur={() => setFeeText(draft.feePercent ? formatMoneyInput(draft.feePercent) : "")}
-            hint={learned ? t("Now using your last charge: 1 {{currency}} = {{amount}}", { currency, amount: formatVnd(Math.round(learned)) }) : undefined}
-          />
-        ) : null}
-        {currency !== "VND" && help === "fee" ? (
-          <HelpNote
-            lines={[
-              t("VAT on digital services when it is not in the price, plus your card's fee for paying abroad (often {{min}}-{{max}}%).", { min: CARD_FEE_MIN, max: CARD_FEE_MAX }),
-              t("After the first payment the app learns the real rate from what your bank took, and uses it instead.")
-            ]}
           />
         ) : null}
         <View style={styles.cycleRow}>

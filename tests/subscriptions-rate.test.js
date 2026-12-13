@@ -1,5 +1,5 @@
 // Foreign-currency plans: the VND really charged is forecast from the plan's last charge (tax and fees
-// included), or from the user's rate plus the plan's tax + fees before any. Data here is made up.
+// included), or at the bare rate before any (marked provisional). Data here is made up.
 const { test: nodeTest } = require("node:test");
 const { BUILD } = require("./support/paths");
 const assert = require("assert");
@@ -17,7 +17,7 @@ async function test(name, fn) {
 }
 
 const sub = (extra = {}) => ({
-  id: 1, uid: "sub-a", name: "Cloud Notes Pro", amount: 10, currency: "USD", feePercent: 0, merchantKeywords: ["CLOUDNOTES"], cycleCount: 1, cycleUnit: "month",
+  id: 1, uid: "sub-a", name: "Cloud Notes Pro", amount: 10, currency: "USD", merchantKeywords: ["CLOUDNOTES"], cycleCount: 1, cycleUnit: "month",
   anchorDate: "05/01/2026", nextRenewal: "05/01/2026", account: "Card", category: "Subscriptions", note: "", startDate: "05/01/2026", status: "active",
   trialEnd: "", endDate: "", autoDebts: true, createdAt: "", updatedAt: "", ...extra
 });
@@ -43,26 +43,26 @@ test("the learned rate is the latest real charge over the list price then, in th
   assert.equal(withRate.learnedRate, 29000);
 });
 
-test("forecast: learned rate first, scaled by a new price; before that the rate plus tax + fees", () => {
-  // Nothing paid yet: 10 USD x 25.000 x 1.10.
-  assert.equal(s.forecastVnd(sub({ feePercent: 10 }), rates), 275000);
+test("forecast: learned rate first, scaled by a new price; before that the bare rate, marked provisional", () => {
+  // Nothing paid yet: 10 USD x 25.000. An old tax + fees value (2.30.0) is not used any more.
   assert.equal(s.forecastVnd(sub(), rates), 250000);
-  // Paid once at 28.000 per USD: the learned rate wins over the fee.
-  assert.equal(s.forecastVnd(sub({ feePercent: 10, learnedRate: 28000 }), rates), 280000);
+  assert.equal(s.forecastVnd(sub({ feePercent: 10 }), rates), 250000);
+  assert.equal(s.isProvisional(sub()), true);
+  // Paid once at 28.000 per USD: the learned rate wins, and it is no longer provisional.
+  assert.equal(s.forecastVnd(sub({ learnedRate: 28000 }), rates), 280000);
+  assert.equal(s.isProvisional(sub({ learnedRate: 28000 })), false);
+  assert.equal(s.isProvisional(sub({ currency: "VND", amount: 59000 })), false);
   // The list price went up to 12 USD: the forecast follows it.
   assert.equal(s.forecastVnd(sub({ amount: 12, learnedRate: 28000 }), rates), 336000);
   // A learned rate works even without a rate set.
   assert.equal(s.forecastVnd(sub({ learnedRate: 28000 }), {}), 280000);
-  // Out-of-range fees are held to 0-100%.
-  assert.equal(s.forecastVnd(sub({ feePercent: -5 }), rates), 250000);
-  assert.equal(s.forecastVnd(sub({ feePercent: 500 }), rates), 500000);
 });
 
 test("VND plans are untouched; no rate and nothing paid stays null", () => {
-  assert.equal(s.forecastVnd(sub({ currency: "VND", amount: 260000, feePercent: 10, learnedRate: 3 }), rates), 260000);
+  assert.equal(s.forecastVnd(sub({ currency: "VND", amount: 260000, learnedRate: 3 }), rates), 260000);
   assert.equal(s.forecastVnd(sub(), {}), null);
-  assert.equal(s.forecastVnd(sub({ feePercent: 10 }), { USD: 0 }), null);
-  const costs = s.fixedCosts([sub({ feePercent: 10 })], {});
+  assert.equal(s.forecastVnd(sub(), { USD: 0 }), null);
+  const costs = s.fixedCosts([sub()], {});
   assert.deepEqual([costs.monthly, costs.unpriced], [0, 1]);
   assert.equal(s.myMonthlyAmount(sub(), [], {}), null);
   assert.equal(s.findRenewalRow(sub(), "05/01/2026", [{ uid: "r", note: "CLOUDNOTES", amount: -280000, date: "05/01/2026" }], new Set(), {}), null);
@@ -84,9 +84,9 @@ test("matching keeps 15% for a foreign plan, centred on the forecast", () => {
   // 280.000 forecast: 315.000 is in (12.5%), 330.000 is out (17.9%).
   assert.ok(s.findRenewalRow(learned, "05/01/2026", row(315000), new Set(), rates));
   assert.equal(s.findRenewalRow(learned, "05/01/2026", row(330000), new Set(), rates), null);
-  // At the bare rate (250.000) 315.000 would be out; with 10% fees (275.000) it is in.
+  // Before any payment, around the bare rate (250.000): 280.000 is in (12%), 315.000 is out (26%).
+  assert.ok(s.findRenewalRow(sub(), "05/01/2026", row(280000), new Set(), rates));
   assert.equal(s.findRenewalRow(sub(), "05/01/2026", row(315000), new Set(), rates), null);
-  assert.ok(s.findRenewalRow(sub({ feePercent: 10 }), "05/01/2026", row(315000), new Set(), rates));
 });
 
 test("difference to the list price: whole percent, none for VND, without the price or a rate", () => {
@@ -99,7 +99,7 @@ test("difference to the list price: whole percent, none for VND, without the pri
 });
 
 const draft = (extra = {}) => ({
-  name: "Cloud Notes Pro", amount: 10, currency: "USD", feePercent: 10, merchantKeywords: ["CLOUDNOTES"], cycleCount: 1, cycleUnit: "month",
+  name: "Cloud Notes Pro", amount: 10, currency: "USD", merchantKeywords: ["CLOUDNOTES"], cycleCount: 1, cycleUnit: "month",
   nextRenewal: "05/01/2026", account: "Card", category: "Subscriptions", note: "", startDate: "05/01/2026", trial: false, trialEnd: "", ...extra
 });
 const tx = (note, amount, date) => ({ externalId: null, note, amount, category: "Subscriptions", reportGroup: "expense", debtId: null, account: "Card", currency: "VND", date, event: "", excludeReport: false, important: false });
@@ -109,15 +109,18 @@ const byName = async (name) => (await sr.listSubscriptions()).find((item) => ite
   h.freshDb();
   await db.initDb();
 
-  await test("tax + fees are saved (0 for VND, refused above 100%), and the first payment teaches the rate", async () => {
+  await test("before a payment the forecast is the price at the rate; the first payment teaches the real rate", async () => {
     await sr.saveSubscriptionRate("USD", 25000);
-    await assert.rejects(() => sr.createSubscription(draft({ feePercent: 150 })), /100/);
     await sr.createSubscription(draft());
-    await sr.createSubscription(draft({ name: "Music", amount: 59000, currency: "VND", feePercent: 7, merchantKeywords: [] }));
     let plan = await byName("Cloud Notes Pro");
-    assert.deepEqual([plan.feePercent, plan.learnedRate], [10, null]);
-    assert.equal((await byName("Music")).feePercent, 0);
-    assert.equal(s.forecastVnd(plan, await sr.getSubscriptionRates()), 275000);
+    assert.equal(plan.learnedRate, null);
+    assert.ok(!("feePercent" in plan));
+    assert.equal(s.forecastVnd(plan, await sr.getSubscriptionRates()), 250000);
+    // A 2.30.0 phone may have a tax + fees value in the column: it is not read, and an edit clears it.
+    h.raw().prepare("UPDATE subscriptions SET fee_percent = 10 WHERE id = ?").run(plan.id);
+    assert.equal(s.forecastVnd(await byName("Cloud Notes Pro"), await sr.getSubscriptionRates()), 250000);
+    await sr.updateSubscription(plan.id, draft());
+    assert.equal(h.raw().prepare("SELECT fee_percent FROM subscriptions WHERE id = ?").get(plan.id).fee_percent, 0);
 
     const record = await sr.recordRenewal(plan.id, { amount: 283000, account: "Card" }, "05/01/2026");
     plan = await byName("Cloud Notes Pro");
@@ -146,19 +149,17 @@ const byName = async (name) => (await sr.listSubscriptions()).find((item) => ite
     await assert.rejects(() => sr.saveSubscriptionMembers(plan.id, [{ counterpartyUid: uid, share: 400000 }], false), /more than the price/);
   });
 
-  await test("backup keeps tax + fees; an older backup without them reads as 0", async () => {
+  await test("backups: no tax + fees or learned rate written; a 2.30.0 backup with tax + fees still restores", async () => {
     const { csv: text } = await nativeBackup.buildNativeCsv();
     const parsed = csv.parseIOMoneyCsv(text);
-    assert.equal(parsed.subscriptions.find((item) => item.name === "Cloud Notes Pro").feePercent, 10);
-    // Learned rates are worked out, never written.
-    assert.ok(parsed.subscriptions.every((item) => !("learnedRate" in item)));
+    assert.ok(parsed.subscriptions.every((item) => !("learnedRate" in item) && !("feePercent" in item)));
     h.freshDb();
     await db.initDb();
     const sqlite = await database();
-    const old = parsed.subscriptions.map(({ feePercent: _fee, ...item }) => item);
-    await sr.importSubscriptionsInside(sqlite, old, [], true);
-    assert.equal((await byName("Cloud Notes Pro")).feePercent, 0);
-    await sr.importSubscriptionsInside(sqlite, parsed.subscriptions, [], true);
-    assert.equal((await byName("Cloud Notes Pro")).feePercent, 10);
+    const from230 = parsed.subscriptions.map((item) => ({ ...item, feePercent: 10 }));
+    await sr.importSubscriptionsInside(sqlite, from230, [], true);
+    const restored = await byName("Cloud Notes Pro");
+    assert.deepEqual([restored.amount, restored.currency], [10, "USD"]);
+    assert.equal(h.raw().prepare("SELECT fee_percent FROM subscriptions WHERE id = ?").get(restored.id).fee_percent, 0);
   });
 })();

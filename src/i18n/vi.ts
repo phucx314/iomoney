@@ -1699,8 +1699,6 @@ export const vi: Record<string, string> = {
   "{{count}} plans in another currency have no rate yet and are left out.": "{{count}} gói tính bằng ngoại tệ chưa có tỷ giá nên chưa được cộng vào.",
   "Subscription reminders": "Nhắc gói đăng ký",
   "A notice on the phone when a plan renews or a trial is about to end": "Hiện thông báo trên điện thoại khi gói gia hạn hoặc sắp hết dùng thử",
-  "Tax + fees (%)": "Thuế + phí (%)",
-  "Tax + fees must be between 0 and {{max}}%.": "Thuế + phí phải từ 0 đến {{max}}%.",
   "What is the estimated rate?": "Tỷ giá ước tính là gì?",
   "Your own rate": "Tỷ giá bạn tự nhập",
   "Vietcombank sell rate · updated {{time}}": "Vietcombank bán ra · cập nhật {{time}}",
@@ -1716,12 +1714,16 @@ export const vi: Record<string, string> = {
   "Suggested: Vietcombank sell rate · updated {{time}}": "Gợi ý: Vietcombank bán ra · cập nhật {{time}}",
   "Suggested: your own rate": "Gợi ý: tỷ giá bạn tự nhập",
   "Used for plans with nothing paid yet, and to compare each payment with the list price.": "Dùng cho gói chưa trả lần nào, và để so mỗi lần trả với giá niêm yết.",
-  "What do tax + fees cover?": "Thuế + phí gồm những gì?",
+  "Why can the charge differ from the price?": "Vì sao số tiền bị trừ có thể khác giá?",
+  "The price you see at checkout. Your bank may take more for tax, card fees or its own rate.":
+    "Giá bạn thấy khi thanh toán. Ngân hàng có thể trừ thêm thuế, phí thẻ hoặc theo tỷ giá riêng.",
+  "Enter the price as the store shows it, with tax if it is shown that way.": "Nhập giá đúng như cửa hàng hiển thị, đã gồm thuế nếu họ hiện như vậy.",
+  "Your bank may take more: VAT on digital services, your card's fee for paying abroad (often {{min}} to {{max}}%) and its own rate.":
+    "Ngân hàng có thể trừ nhiều hơn: VAT dịch vụ số, phí thanh toán nước ngoài của thẻ (thường từ {{min}} đến {{max}}%) và tỷ giá riêng của ngân hàng.",
+  "After the first real charge the app learns what this plan really costs.": "Sau lần trừ tiền thật đầu tiên, app tự biết gói này thật sự tốn bao nhiêu.",
+  "For the first period, just correct the amount when you confirm the renewal.": "Kỳ đầu, chỉ cần sửa lại số tiền khi xác nhận gia hạn.",
+  "≈ {{amount}} · estimate, before tax and fees": "≈ {{amount}} · tạm tính, chưa gồm thuế/phí",
   "Now using your last charge: 1 {{currency}} = {{amount}}": "Đang dùng lần trừ tiền gần nhất: 1 {{currency}} = {{amount}}",
-  "VAT on digital services when it is not in the price, plus your card's fee for paying abroad (often {{min}}-{{max}}%).":
-    "VAT dịch vụ số khi chưa có trong giá, cộng phí thanh toán nước ngoài của thẻ (thường {{min}}-{{max}}%).",
-  "After the first payment the app learns the real rate from what your bank took, and uses it instead.":
-    "Sau lần trả đầu tiên, app tự học tỷ giá thật từ số tiền ngân hàng đã trừ và dùng tỷ giá đó.",
   "What is the difference to the list price?": "Chênh lệch so với giá niêm yết là gì?",
   "How much more (or less) your bank took than the list price at your estimated rate: tax, card fees and the bank's own rate.":
     "Ngân hàng đã trừ nhiều (hoặc ít) hơn giá niêm yết theo tỷ giá ước tính bao nhiêu: thuế, phí thẻ và tỷ giá riêng của ngân hàng.",
@@ -1729,7 +1731,7 @@ export const vi: Record<string, string> = {
   "How are plans in another currency counted?": "Gói ngoại tệ được tính thế nào?",
   "A plan in another currency counts at its last real charge: the bank's rate, tax and fees, scaled to today's price.":
     "Gói ngoại tệ tính theo lần trừ tiền thật gần nhất (tỷ giá ngân hàng, thuế và phí), quy theo giá hiện tại.",
-  "Before its first payment: your estimated rate plus the plan's tax + fees.": "Trước lần trả đầu tiên: tỷ giá ước tính cộng thuế + phí của gói.",
+  "Before its first payment: the price at the exchange rate, without tax or fees.": "Trước lần trả đầu tiên: giá nhân tỷ giá, chưa gồm thuế hay phí.",
   "IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.": "IOMoney chưa được phép hiện thông báo. Hãy cho phép trong Cài đặt của điện thoại rồi bật lại.",
   "IOMoney cannot show notifications now, so a matched transfer is only shown when you open the app.": "IOMoney đang không được hiện thông báo, nên khoản chuyển khớp mã chỉ hiện khi bạn mở app.",
   "Allow notifications": "Cho phép thông báo"

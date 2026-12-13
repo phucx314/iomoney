@@ -1,6 +1,6 @@
 import { RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { currencyDecimals, forecastVnd, Rates } from "../../../domain/subscriptions";
+import { currencyDecimals, forecastVnd, isProvisional, Rates } from "../../../domain/subscriptions";
 import { formatNumber, formatVnd } from "../../../shared/format";
 import type { ThemeTokens } from "../../../theme";
 
@@ -38,13 +38,15 @@ export function priceText(subscription: Pick<Subscription, "amount" | "cycleCoun
 }
 
 /**
- * "≈ 331.000đ" for a price in another currency: its forecast (the last real charge's rate, or the
- * user's rate plus tax + fees); "" for VND; "no rate set" with neither.
+ * "≈ 331.000đ" for a price in another currency: its forecast (forecastVnd). Before the plan's first
+ * real charge it is only the price at the rate, so it says so ("estimate, before tax and fees")
+ * unless `short` (a list row). "" for VND; "no rate set" with neither a learned rate nor a rate.
  */
-export function vndEstimate(subscription: Pick<Subscription, "amount" | "currency"> & Partial<Pick<Subscription, "feePercent" | "learnedRate">>, rates: Rates) {
+export function vndEstimate(subscription: Pick<Subscription, "amount" | "currency"> & Partial<Pick<Subscription, "learnedRate">>, rates: Rates, short = false) {
   if ((subscription.currency ?? "VND") === "VND") return "";
   const vnd = forecastVnd(subscription, rates);
-  return vnd === null ? t("no rate set") : `≈ ${formatVnd(vnd)}`;
+  if (vnd === null) return t("no rate set");
+  return isProvisional(subscription) && !short ? t("≈ {{amount}} · estimate, before tax and fees", { amount: formatVnd(vnd) }) : `≈ ${formatVnd(vnd)}`;
 }
 
 export function unitLabel(unit: SubscriptionCycleUnit) {

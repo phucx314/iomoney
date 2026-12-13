@@ -124,7 +124,7 @@ export function SubscriptionsScreen({
                   <HelpNote
                     lines={[
                       t("A plan in another currency counts at its last real charge: the bank's rate, tax and fees, scaled to today's price."),
-                      t("Before its first payment: your estimated rate plus the plan's tax + fees.")
+                      t("Before its first payment: the price at the exchange rate, without tax or fees.")
                     ]}
                   />
                 </View>
@@ -160,7 +160,7 @@ export function SubscriptionsScreen({
                       {item.name}
                     </Text>
                     <Text style={common.rowMeta} numberOfLines={2}>
-                      {[priceText(item), vndEstimate(item, rates)].filter(Boolean).join(" ")}
+                      {[priceText(item), vndEstimate(item, rates, true)].filter(Boolean).join(" ")}
                     </Text>
                     {/* A renewal to answer or a trial about to end: the tone is on the icon, the text stays readable. */}
                     <View style={styles.renewalLine}>

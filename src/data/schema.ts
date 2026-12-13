@@ -210,7 +210,8 @@ export async function initDb() {
   await ensureColumn("subscriptions", "merchant_keywords", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("subscription_payments", "currency", "TEXT NOT NULL DEFAULT 'VND'");
   await ensureColumn("subscription_payments", "original_amount", "REAL");
-  // A foreign plan's tax + fees in percent (0: none set).
+  // 2.30.0 only: a foreign plan's tax + fees in percent. No longer read; kept so the column is the same
+  // on every phone (an edit sets it back to 0).
   await ensureColumn("subscriptions", "fee_percent", "REAL NOT NULL DEFAULT 0");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
