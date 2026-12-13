@@ -28,6 +28,8 @@ export type Subscription = {
   merchantKeywords: string[];
   /** Where the plan is managed or cancelled (an http(s) link, manageLinks.ts); "" when none. */
   manageUrl: string;
+  /** Its icon (brandIcons.ts): a brand's slug, "monogram" for letters, "" to match by name or link. */
+  iconSlug: string;
   /** Every `cycleCount` units: 1 month, 3 months, 1 year, 2 weeks... */
   cycleCount: number;
   cycleUnit: SubscriptionCycleUnit;

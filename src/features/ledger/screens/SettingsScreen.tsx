@@ -121,7 +121,9 @@ type SettingsScreenProps = {
   /** Downloads on mobile data (domain/downloadPolicy.ts): both switches, kept in sync with the confirm sheet. */
   downloadSettings: DownloadSettings;
   onDownloadSettingsChange: (settings: DownloadSettings) => void;
-
+  /** The icon pack: what is kept, and "Update icon pack". */
+  iconPackStatus: string;
+  onUpdateIconPack: () => Promise<"updated" | "current" | "none" | "failed" | "cancelled">;
   /** Asks to show notifications (quick pay notices need them too). */
   onAllowNotices: () => void;
   /** The installed version, shown under "What's new". */
@@ -239,6 +241,8 @@ export function SettingsScreen({
   onUpdateRatesNow,
   downloadSettings,
   onDownloadSettingsChange,
+  iconPackStatus,
+  onUpdateIconPack,
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
@@ -256,7 +260,14 @@ export function SettingsScreen({
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [ratesBusy, setRatesBusy] = useState(false);
   const [ratesResult, setRatesResult] = useState<"updated" | "recent" | "failed" | "cancelled" | null>(null);
-
+  const [packBusy, setPackBusy] = useState(false);
+  const [packResult, setPackResult] = useState<"updated" | "current" | "none" | "failed" | "cancelled" | null>(null);
+  const updateIconPack = async () => {
+    setPackBusy(true);
+    setPackResult(null);
+    setPackResult(await onUpdateIconPack().catch(() => "failed" as const));
+    setPackBusy(false);
+  };
   const updateRatesNow = async () => {
     setRatesBusy(true);
     setRatesResult(null);
@@ -399,7 +410,7 @@ export function SettingsScreen({
             accessibilityLabel={t("Allow automatic downloads on mobile data")}
           />
         </View>
-        <View style={[common.rowsCardRow, styles.switchLine]}>
+        <View style={[common.rowsCardRow, common.rowDivider, styles.switchLine]}>
           <View style={common.flex}>
             <Text style={common.rowTitle}>{t("Ask before downloading on mobile data")}</Text>
             <Text style={common.rowMeta}>{t("Large downloads always ask.")}</Text>
@@ -409,6 +420,17 @@ export function SettingsScreen({
             onValueChange={(askOnMobile) => onDownloadSettingsChange({ ...downloadSettings, askOnMobile })}
             accessibilityLabel={t("Ask before downloading on mobile data")}
           />
+        </View>
+        <View style={[common.rowsCardRow, styles.reminders]}>
+          <Text style={common.rowTitle}>{t("Subscription icons")}</Text>
+          <View style={styles.switchLine}>
+            <Text style={[common.hint, common.flex]}>{iconPackStatus}</Text>
+            {packBusy ? <ActivityIndicator size="small" color={colors.accent} accessibilityLabel={t("Updating icons")} /> : <PillButton icon="refresh" text={t("Update icon pack")} onPress={() => void updateIconPack()} />}
+          </View>
+          {packResult === "updated" ? <Text style={common.hint}>{t("Icon pack updated.")}</Text> : null}
+          {packResult === "current" ? <Text style={common.hint}>{t("The icon pack is up to date.")}</Text> : null}
+          {packResult === "none" ? <Text style={common.hint}>{t("No icon pack to download yet.")}</Text> : null}
+          {packResult === "failed" ? <Text style={[common.hint, { color: colors.dangerText }]}>{t("Could not update. Check the network.")}</Text> : null}
         </View>
       </Card>
 

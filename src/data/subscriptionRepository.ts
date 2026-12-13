@@ -120,6 +120,7 @@ type DbSubscription = {
   currency: string;
   merchant_keywords: string;
   manage_url: string | null;
+  icon_slug: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -162,6 +163,7 @@ function fromDb(row: DbSubscription): Subscription {
     currency: row.currency || "VND",
     merchantKeywords: parseKeywords(row.merchant_keywords ?? ""),
     manageUrl: row.manage_url ?? "",
+    iconSlug: row.icon_slug ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -250,7 +252,14 @@ export type SubscriptionDraft = {
   merchantKeywords?: string[];
   /** Where it is managed or cancelled; "" or left out: none. */
   manageUrl?: string;
+  /** Its icon: a brand slug, "monogram", or ""/left out to match by name or link. */
+  iconSlug?: string;
 };
+
+/** An icon choice as kept: a slug (lower-case letters and digits), "monogram", or "". */
+function cleanIconSlug(value: string | undefined) {
+  return value && /^[a-z0-9]{1,40}$/.test(value) ? value : "";
+}
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
 function checked(draft: SubscriptionDraft): SubscriptionDraft {
@@ -271,7 +280,8 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
     cycleCount: Math.round(draft.cycleCount),
     note: draft.note.trim(),
     merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(",")),
-    manageUrl: link.url
+    manageUrl: link.url,
+    iconSlug: cleanIconSlug(draft.iconSlug)
   };
 }
 
@@ -281,8 +291,8 @@ export async function createSubscription(input: SubscriptionDraft) {
   const now = new Date().toISOString();
   const result = await db.runAsync(
     `INSERT INTO subscriptions
-       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, manage_url, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
+       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, manage_url, icon_slug, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("sub"),
       draft.name,
@@ -300,6 +310,7 @@ export async function createSubscription(input: SubscriptionDraft) {
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
       draft.manageUrl ?? "",
+      draft.iconSlug ?? "",
       now,
       now
     ]
@@ -320,7 +331,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
-       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, manage_url = ?, fee_percent = 0, updated_at = ? WHERE id = ?`,
+       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, manage_url = ?, icon_slug = ?, fee_percent = 0, updated_at = ? WHERE id = ?`,
     [
       draft.name,
       draft.amount,
@@ -337,6 +348,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
       draft.manageUrl ?? "",
+      draft.iconSlug ?? "",
       new Date().toISOString(),
       id
     ]
@@ -847,9 +859,9 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url,
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, icon_slug, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url, icon_slug = excluded.icon_slug,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -878,6 +890,7 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
           const link = normalizeManageUrl(typeof item.manageUrl === "string" ? item.manageUrl : "");
           return link.ok ? link.url : "";
         })(),
+        cleanIconSlug(typeof item.iconSlug === "string" ? item.iconSlug : ""),
         item.createdAt,
         item.updatedAt,
         item.deletedAt

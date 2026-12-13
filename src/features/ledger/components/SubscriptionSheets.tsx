@@ -1,4 +1,6 @@
 import { AccountMark, useAccountLook } from "./accountLook";
+import { BrandTile, SubscriptionIcon, useBrandIcons } from "./brandIconLook";
+import { ICON_MONOGRAM, matchBrandIcon } from "../../../domain/brandIcons";
 import { ReactNode, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
@@ -46,6 +48,11 @@ import { renewalInfo } from "../../../domain/subscriptions";
 import { HelpButton, HelpNote } from "./HelpTip";
 import { MANAGE_PRESETS, orderedPresets } from "../../../domain/manageLinks";
 import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
+
+/** "Automatic" in the icon picker: matched by name or link. */
+const AUTO_ICON = "";
+/** The plan's icon at the start of its details. */
+const DETAIL_ICON = 44;
 
 /** The logo or icon before the account in "Paid from". */
 const PAID_FROM_MARK = 24;
@@ -95,7 +102,8 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   trialEnd: item.trialEnd,
   currency: item.currency,
   merchantKeywords: item.merchantKeywords,
-  manageUrl: item.manageUrl
+  manageUrl: item.manageUrl,
+  iconSlug: item.iconSlug
 });
 
 /**
@@ -193,6 +201,21 @@ export function SubscriptionEditorSheet({
 
   const look = useAccountLook();
   const accountOptions = accounts.includes(draft.account) || !draft.account ? accounts : [draft.account, ...accounts];
+  // Icon: matched by name or link ("Automatic"), letters, or any brand of the bundled set and the pack.
+  const brandIcons = useBrandIcons();
+  const iconOptions = [AUTO_ICON, ICON_MONOGRAM, ...brandIcons.map((icon) => icon.slug)];
+  const autoIcon = matchBrandIcon(draft.name, draft.manageUrl ?? "", brandIcons);
+  const iconLabel = (slug: string) =>
+    slug === AUTO_ICON
+      ? autoIcon
+        ? t("Automatic: {{name}}", { name: autoIcon.title })
+        : t("Automatic: letters")
+      : slug === ICON_MONOGRAM
+        ? t("Letters")
+        : brandIcons.find((icon) => icon.slug === slug)?.title ?? slug;
+  const iconLeading = (slug: string, size: number) => (
+    <BrandTile icon={slug === AUTO_ICON ? autoIcon : slug === ICON_MONOGRAM ? null : brandIcons.find((icon) => icon.slug === slug) ?? null} name={draft.name} size={size} />
+  );
   const categoryOptions = categories.includes(draft.category) || !draft.category ? categories : [draft.category, ...categories];
 
   return (
@@ -210,6 +233,16 @@ export function SubscriptionEditorSheet({
       <View style={styles.stack}>
         {problem ? <FormProblem text={problem} /> : null}
         <Field label={t("Name")} value={draft.name} onChangeText={setName} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
+        <SelectButton
+          title={t("Icon")}
+          options={iconOptions}
+          value={draft.iconSlug ?? ""}
+          onChange={(iconSlug) => change({ iconSlug })}
+          label={iconLabel}
+          leading={iconLeading}
+          searchable
+          pinned={[AUTO_ICON, ICON_MONOGRAM]}
+        />
         <SelectButton title={t("Currency")} options={SUBSCRIPTION_CURRENCIES} value={currency} onChange={(value) => change({ currency: value })} />
         <AmountField
           label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
@@ -556,6 +589,7 @@ export function SubscriptionDetailSheet({
       {item && info ? (
         <View style={styles.stack}>
           <View style={styles.headLine}>
+            <SubscriptionIcon plan={item} size={DETAIL_ICON} />
             <Text style={[styles.price, common.flex]} numberOfLines={1} adjustsFontSizeToFit>
               {priceText(item)}
             </Text>

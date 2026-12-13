@@ -223,9 +223,13 @@ import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
 import { DownloadQuestion, gateTappedDownload, mayDownloadAutomatically } from "./downloadGate";
-import { configureNetInfo } from "./networkState";
+import { configureNetInfo, getNetworkState } from "./networkState";
+import { checkIconPack, packCheckDue, PackMeta } from "./iconPackSync";
 import { getDownloadSettings, saveDownloadSettings } from "../data/downloadSettingsRepository";
-import { DEFAULT_DOWNLOAD_SETTINGS, DownloadSettings } from "../domain/downloadPolicy";
+import { getPackMeta, loadStoredPack, packDeps } from "../data/iconPackStore";
+import { DEFAULT_DOWNLOAD_SETTINGS, DownloadSettings, sizeText } from "../domain/downloadPolicy";
+import { setPackIcons } from "../features/ledger/components/brandIconLook";
+import { BUNDLED_BRAND_ICONS } from "../features/ledger/components/brandIconsBundled";
 import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
 import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
@@ -392,6 +396,8 @@ export function IOMoneyApp() {
   const [autoRates, setAutoRatesState] = useState(true);
   /** Downloads on mobile data (Settings > Downloads, and the confirm sheet's "Don't ask again"). */
   const [downloadSettings, setDownloadSettingsState] = useState<DownloadSettings>(DEFAULT_DOWNLOAD_SETTINGS);
+  /** The icon pack kept on the phone (null: none yet). */
+  const [packMeta, setPackMetaState] = useState<PackMeta | null>(null);
   /** A tapped download waiting for the user's yes or no. */
   const [downloadAsk, setDownloadAsk] = useState<{ question: DownloadQuestion; what: string; resolve: (yes: boolean) => void } | null>(null);
   const estimateRates = useMemo(() => effectiveRates(subscriptionRates, fetchedRates), [subscriptionRates, fetchedRates]);
@@ -1915,6 +1921,11 @@ export function IOMoneyApp() {
     }
     asked?.resolve(download);
   };
+  /** A pack check's result on screen: new icons, and what Settings says about the pack. */
+  const applyPackCheck = (result: Awaited<ReturnType<typeof checkIconPack>>) => {
+    if (result.kind === "updated") setPackIcons(result.pack.icons);
+    if (result.meta) setPackMetaState(result.meta);
+  };
 
   /** Off: no network call for rates at all; the last fetched rates stay as they are. */
   const changeAutoRates = async (on: boolean) => {
@@ -2668,10 +2679,21 @@ export function IOMoneyApp() {
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
     subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
-  // Downloads: the settings (Settings > Downloads, and the confirm sheet's "Don't ask again").
+  // Downloads: the settings, the kept icon pack at once, then a check of the pack once a day (policy permitting).
   useEffect(() => {
     if (!ready) return;
     getDownloadSettings().then(setDownloadSettingsState).catch(() => undefined);
+    void (async () => {
+      const [pack, meta] = await Promise.all([loadStoredPack(), getPackMeta()]);
+      if (pack) setPackIcons(pack.icons);
+      setPackMetaState(meta);
+      if (!packCheckDue(meta, new Date())) return;
+      const result = await checkIconPack(packDeps, {
+        manifest: () => mayDownloadAutomatically(null),
+        pack: (bytes) => mayDownloadAutomatically(bytes)
+      });
+      applyPackCheck(result);
+    })().catch(() => undefined);
   }, [ready]);
   // Exchange rates for estimates: the last good ones at once, then fetched again when old (on start and on coming back).
   useEffect(() => {
@@ -2849,6 +2871,18 @@ export function IOMoneyApp() {
     changeDownloadSettings: (settings: DownloadSettings) => {
       setDownloadSettingsState(settings);
       void saveDownloadSettings(settings).catch(() => undefined);
+    },
+    updateIconPack: async () => {
+      const network = await getNetworkState();
+      if (!network.connected) return "failed" as const;
+      const result = await checkIconPack(packDeps, {
+        // The manifest is a few hundred bytes: it says how big the pack is before anything big is asked.
+        manifest: async () => true,
+        pack: async (bytes) => (await gateTappedDownload(bytes, (question) => askDownload(question, t("Icon pack")))) === "go"
+      });
+      applyPackCheck(result);
+      if (result.kind === "skipped") return "cancelled" as const;
+      return result.kind;
     },
     updateRatesNow: async () => {
       const gate = await gateTappedDownload(RATES_BYTES, (question) => askDownload(question, t("Exchange rates")));
@@ -3527,6 +3561,16 @@ export function IOMoneyApp() {
           onUpdateRatesNow={h.updateRatesNow}
           downloadSettings={downloadSettings}
           onDownloadSettingsChange={h.changeDownloadSettings}
+          iconPackStatus={
+            packMeta && packMeta.version > 0
+              ? t("Version {{date}} · {{size}} · checked {{time}}", {
+                  date: new Date(packMeta.version * 1000).toLocaleDateString("vi-VN"),
+                  size: sizeText(packMeta.bytes),
+                  time: fetchedAtText(packMeta.checkedAt)
+                })
+              : t("{{count}} icons built in; the full pack is not downloaded yet.", { count: BUNDLED_BRAND_ICONS.length })
+          }
+          onUpdateIconPack={h.updateIconPack}
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}

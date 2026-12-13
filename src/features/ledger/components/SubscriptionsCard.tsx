@@ -1,11 +1,20 @@
 import { memo } from "react";
 import { View } from "react-native";
-import { fixedCosts, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
+import { fixedCosts, isCounted, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { Card, GhostButton, NavRow, SectionHeader, useCommonStyles } from "../../../shared/components";
+import { Card, GhostButton, Icon, NavRow, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { formatVnd, maskAmount } from "../../../shared/format";
-import { useTheme } from "../../../theme";
+import { makeStyles, useTheme } from "../../../theme";
+import { SubscriptionIcon } from "./brandIconLook";
 import { renewalText } from "./subscriptionText";
+
+/** How many plans show as icons on the card, and their size. */
+const CARD_ICONS = 3;
+const CARD_ICON = 24;
+
+const useStyles = makeStyles((theme) => ({
+  icons: { flexDirection: "row", alignItems: "center", gap: theme.space.xs }
+}));
 
 
 /**
@@ -48,6 +57,8 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   // Nothing running: "0 subscriptions · 0đ/month" says nothing, so invite instead. A renewal still
   // waiting for an answer (an active one) keeps the normal card.
   const idle = costs.count === 0 && due.length === 0;
+  const shownPlans = subscriptions.filter(isCounted).slice(0, CARD_ICONS);
+  const styles = useStyles();
 
   const line = due.length
     ? due.length === 1
@@ -87,6 +98,15 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
             subtitle={line || undefined}
             accessibilityLabel={due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
             onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
+            // The plans in use, as their icons, before the arrow.
+            trailing={
+              <View style={styles.icons}>
+                {shownPlans.map((plan) => (
+                  <SubscriptionIcon key={plan.uid} plan={plan} size={CARD_ICON} />
+                ))}
+                <Icon name="chevron-right" size={18} color={colors.muted} />
+              </View>
+            }
             last
           />
         </Card>

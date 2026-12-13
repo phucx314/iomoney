@@ -32,6 +32,7 @@ import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { HelpButton, HelpNote } from "../components/HelpTip";
+import { SubscriptionIcon } from "../components/brandIconLook";
 import type { CardWarning } from "../../../domain/accounts";
 import { cardWarningPlans, cardWarningTitle } from "../components/accountText";
 import { StatusPill } from "../components/SubscriptionSheets";
@@ -167,7 +168,7 @@ export function SubscriptionsScreen({
                   style={({ pressed }) => [common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider, pressed && styles.pressed]}
                   onPress={() => onOpen(item)}
                 >
-                  <CategoryIcon category={item.category} size={sizing.iconButton} />
+                  <SubscriptionIcon plan={item} size={sizing.iconButton} />
                   <View style={common.flex}>
                     <Text style={common.rowTitle} numberOfLines={2}>
                       {item.name}
