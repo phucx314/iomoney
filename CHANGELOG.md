@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.32.1 · 2026-12-13
+
+- Fixed a crash when opening a debt to edit it, a transfer, or quick settle.
+  - Sửa lỗi văng app khi mở sửa khoản nợ, chuyển tiền hoặc tất toán nhanh.
+
 ## 2.32.0 · 2026-12-13
 
 - New Accounts & cards screen in Settings: banks, e-wallets and cards with their logos, card expiry and status. Only the last 4 digits of a card are ever kept.
