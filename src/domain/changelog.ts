@@ -9,6 +9,18 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.30.0",
+    date: "2026-12-13",
+    items: [
+      { en: "Foreign-currency plans now forecast what you really pay: after the first charge each plan learns its own rate from what the bank took, tax and card fees included.", vi: "Gói ngoại tệ giờ dự báo đúng số tiền thật: sau lần trừ tiền đầu tiên, mỗi gói tự học tỷ giá riêng từ số ngân hàng đã trừ, gồm cả thuế và phí thẻ." },
+      { en: "New \"Tax + fees (%)\" field for a foreign plan's first period, and each payment shows how far it was from the list price.", vi: "Thêm ô \"Thuế + phí (%)\" cho kỳ đầu của gói ngoại tệ, và mỗi lần trả hiện chênh lệch so với giá niêm yết." },
+      { en: "\"?\" buttons explain the rate, tax and fee fields, the monthly fixed cost and payment differences.", vi: "Nút \"?\" giải thích tỷ giá, ô thuế phí, chi cố định mỗi tháng và phần chênh lệch của từng lần trả." },
+      { en: "The + menu can now add a subscription or a note.", vi: "Nút + giờ thêm được gói đăng ký và ghi chú." },
+      { en: "Home: the subscriptions card has its own section header, and a proper empty state with an add button.", vi: "Trang chủ: thẻ gói đăng ký có tiêu đề mục riêng và giao diện trống gọn gàng kèm nút thêm gói." },
+      { en: "Delete rows in action sheets show a red icon circle instead of a brown one.", vi: "Dòng Xóa trong các bảng thao tác có vòng tròn icon màu đỏ thay vì nâu." },
+    ]
+  },
+  {
     version: "2.29.0",
     date: "2026-12-13",
     items: [

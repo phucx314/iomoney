@@ -2,6 +2,21 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.30.0 · 2026-12-13
+
+- Foreign-currency plans now forecast what you really pay: after the first charge each plan learns its own rate from what the bank took, tax and card fees included.
+  - Gói ngoại tệ giờ dự báo đúng số tiền thật: sau lần trừ tiền đầu tiên, mỗi gói tự học tỷ giá riêng từ số ngân hàng đã trừ, gồm cả thuế và phí thẻ.
+- New "Tax + fees (%)" field for a foreign plan's first period, and each payment shows how far it was from the list price.
+  - Thêm ô "Thuế + phí (%)" cho kỳ đầu của gói ngoại tệ, và mỗi lần trả hiện chênh lệch so với giá niêm yết.
+- "?" buttons explain the rate, tax and fee fields, the monthly fixed cost and payment differences.
+  - Nút "?" giải thích tỷ giá, ô thuế phí, chi cố định mỗi tháng và phần chênh lệch của từng lần trả.
+- The + menu can now add a subscription or a note.
+  - Nút + giờ thêm được gói đăng ký và ghi chú.
+- Home: the subscriptions card has its own section header, and a proper empty state with an add button.
+  - Trang chủ: thẻ gói đăng ký có tiêu đề mục riêng và giao diện trống gọn gàng kèm nút thêm gói.
+- Delete rows in action sheets show a red icon circle instead of a brown one.
+  - Dòng Xóa trong các bảng thao tác có vòng tròn icon màu đỏ thay vì nâu.
+
 ## 2.29.0 · 2026-12-13
 
 - New Subscriptions page: track plans, trials and cancelled renewals, see your fixed costs per month and year, and confirm each renewal without double entries.
