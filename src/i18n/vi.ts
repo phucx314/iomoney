@@ -216,6 +216,8 @@ export const vi: Record<string, string> = {
   "Between your own accounts": "Giữa các tài khoản của bạn",
   "Debt / loan": "Nợ / cho vay",
   "Money owed to you or by you": "Tiền người khác nợ bạn hoặc bạn nợ",
+  Subscription: "Gói đăng ký",
+  "A plan that renews on its own": "Khoản tự gia hạn theo kỳ",
   Profile: "Hồ sơ",
   "Save profile": "Lưu hồ sơ",
   Name: "Tên",

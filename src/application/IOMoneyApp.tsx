@@ -2764,6 +2764,16 @@ export function IOMoneyApp() {
     },
     openSubscription: (item: Subscription) => setDetailSubscriptionId(item.id),
     addSubscription: () => setEditingSubscriptionId(null),
+    addSubscriptionFromMenu: () => {
+      setAddChooserOpen(false);
+      setEditingSubscriptionId(null);
+    },
+    addNoteFromMenu: () => {
+      setAddChooserOpen(false);
+      // The note box sits at the top of Smart Notes, so open the tab there.
+      scrollOffsets.current.smartNotes = 0;
+      setTab("smartNotes");
+    },
     editSubscription: (item: Subscription) => setEditingSubscriptionId(item.id),
     closeSubscriptionEditor: () => setEditingSubscriptionId(undefined),
     saveSubscriptionDraft,
@@ -3563,6 +3573,8 @@ export function IOMoneyApp() {
         onTransaction={h.openTransactionCreate}
         onTransfer={h.openTransferCreate}
         onDebt={h.openDebtCreateBlank}
+        onSubscription={h.addSubscriptionFromMenu}
+        onNote={h.addNoteFromMenu}
       />
       <BottomSheetModal
         visible={profileOpen}
