@@ -380,6 +380,8 @@ export type AccountBalance = {
   /** What the account is (domain/accounts.ts): kind, issuer, a card's last 4 and expiry, status. */
   kind: AccountKind;
   issuer: string;
+  /** The known bank or wallet (domain/banks.ts), stored or matched from the issuer; "" when unknown. */
+  bankId: string;
   last4: string;
   expiry: string;
   status: AccountStatus;

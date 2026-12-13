@@ -116,7 +116,7 @@ import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
 import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
-import { AccountsScreen } from "../features/ledger/screens/AccountsScreen";
+import { AccountSheet, AccountsScreen } from "../features/ledger/screens/AccountsScreen";
 import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
 import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
@@ -222,7 +222,7 @@ import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
-import { setAccountDirectory } from "../features/ledger/components/accountLook";
+import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
 import { accountUsage, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus } from "../data/accountRepository";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
@@ -2453,34 +2453,6 @@ export function IOMoneyApp() {
     });
   };
 
-  const savePlanningAccount = async (name: string, openingBalance: number) => {
-    setBusy(true);
-    try {
-      await saveAccount(name, openingBalance);
-      await refresh();
-      notify(t("Account saved."));
-    } catch (error) {
-      notify(error instanceof Error ? error.message : t("Cannot save account"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const requestDeleteAccount = (account: AccountBalance) => {
-    requestConfirmation({
-      title: t("Delete account?"),
-      message: t("{{name}}. Existing transactions keep their account text.", { name: account.name }),
-      confirmText: t("Delete"),
-      confirmIcon: "trash",
-      destructive: true,
-      onConfirm: async () => {
-        await deleteAccount(account.id);
-        await refresh();
-        notify(t("Account deleted."));
-      }
-    });
-  };
-
   const toggleRecurringRule = async (rule: RecurringRule) => {
     await setRecurringRuleActive(rule.id, !rule.active);
     await refresh();
@@ -2642,6 +2614,7 @@ export function IOMoneyApp() {
   // Derived lists handed to memoized children: recomputed only when their source changes.
   const accountNames = useMemo(() => accountBalances.map((account) => account.name), [accountBalances]);
   // What a new entry may pick: closed accounts are left out (they still show on old records).
+  const addAccountOpen = useAddAccountOpen();
   const accountWarnings = useMemo(() => cardWarnings(accountBalances, subscriptions, dateOf(new Date())), [accountBalances, subscriptions]);
   const pickableAccountNames = useMemo(() => accountBalances.filter((account) => account.status !== "closed").map((account) => account.name), [accountBalances]);
   // Every account picker shows the same icon and label (accountLook).
@@ -2875,9 +2848,9 @@ export function IOMoneyApp() {
       setTab("myAccounts");
     },
     leaveMyAccounts,
-    saveAccountDetails: async (id: number | null, details: AccountDetails): Promise<string | null> => {
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number): Promise<string | null> => {
       try {
-        await saveAccountDetails(id, details);
+        await saveAccountDetails(id, details, openingBalance);
         await refresh();
         await refreshSubscriptions();
         notify(t("Account saved."));
@@ -3281,8 +3254,8 @@ export function IOMoneyApp() {
           onBack={() => setTab("settings")}
           onSaveBudget={savePlanningBudget}
           onDeleteBudget={requestDeleteBudget}
-          onSaveAccount={savePlanningAccount}
-          onDeleteAccount={requestDeleteAccount}
+          onOpenAccounts={() => setTab("accounts")}
+          accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
           onGenerateDebtReminders={generateDebtReminderNotifications}
@@ -3803,6 +3776,17 @@ export function IOMoneyApp() {
         }}
       />
       <RequestPaidSheet prompt={requestPrompt} busy={busy} onRecord={h.recordRequestPaid} onSkip={h.skipRequestPaid} />
+      {/* "+ Add account" in any account picker: the new account is picked once saved. */}
+      <AccountSheet
+        account={addAccountOpen ? null : undefined}
+        subscriptions={subscriptions}
+        onClose={() => finishAddAccount(null)}
+        onSave={async (details, openingBalance) => {
+          const error = await h.saveAccountDetails(null, details, openingBalance);
+          if (!error) finishAddAccount(details.name.trim());
+          return error;
+        }}
+      />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
         person={counterparties.find((item) => item.id === reminderPersonId) ?? null}

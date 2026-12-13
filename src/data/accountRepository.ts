@@ -1,4 +1,4 @@
-import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProblem, readKind, readStatus } from "../domain/accounts";
+import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProblem, readBankId, readKind, readStatus } from "../domain/accounts";
 import { ENTRY_DEFAULTS_SETTING } from "../domain/entryDefaults";
 import { t } from "../i18n";
 import { database } from "./database";
@@ -42,7 +42,8 @@ export async function accountUsage(name: string) {
  * Adds an account (id null) or changes one. A new name moves every record that points at the old
  * one, in the same transaction; a name another live account has is refused (no silent merge).
  */
-export async function saveAccountDetails(id: number | null, input: AccountDetails) {
+export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number) {
+  if (openingBalance !== undefined && !Number.isFinite(openingBalance)) throw new Error(t("Opening balance must be a valid number."));
   const details = cleanDetails(input);
   const problem = detailsProblem(details);
   if (problem) throw new Error(problemText(problem));
@@ -55,18 +56,21 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
     if (taken && taken.id !== id && taken.deleted_at) await db.runAsync("UPDATE accounts SET name = ?, updated_at = ? WHERE id = ?", [`${details.name} #${taken.id}`, now, taken.id]);
     if (id === null) {
       await db.runAsync(
-        `INSERT INTO accounts (name, opening_balance, kind, issuer, last4, expiry, status, created_at, updated_at, deleted_at)
-         VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [details.name, details.kind, details.issuer, details.last4, details.expiry, details.status, now, now]
+        `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, last4, expiry, status, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [details.name, openingBalance ?? 0, details.kind, details.issuer, details.bankId, details.last4, details.expiry, details.status, now, now]
       );
       return;
     }
     const saved = await db.getFirstAsync<{ name: string }>("SELECT name FROM accounts WHERE id = ?", [id]);
     if (!saved) throw new Error("account not found");
-    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, last4 = ?, expiry = ?, status = ?, updated_at = ? WHERE id = ?", [
+    // The opening balance only when the user opened and changed it; otherwise it stays as it was.
+    if (openingBalance !== undefined) await db.runAsync("UPDATE accounts SET opening_balance = ? WHERE id = ?", [openingBalance, id]);
+    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, bank_id = ?, last4 = ?, expiry = ?, status = ?, updated_at = ? WHERE id = ?", [
       details.name,
       details.kind,
       details.issuer,
+      details.bankId,
       details.last4,
       details.expiry,
       details.status,
@@ -160,14 +164,15 @@ export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: str
 
 export async function allAccountDetailsForExport(): Promise<AccountDetailRecord[]> {
   const db = await database();
-  const rows = await db.getAllAsync<{ name: string; kind: string; issuer: string; last4: string; expiry: string; status: string; updated_at: string }>(
-    "SELECT name, kind, issuer, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id"
+  const rows = await db.getAllAsync<{ name: string; kind: string; issuer: string; bank_id: string; last4: string; expiry: string; status: string; updated_at: string }>(
+    "SELECT name, kind, issuer, bank_id, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id"
   );
   return rows.map((row) => ({
     uid: row.name,
     name: row.name,
     kind: readKind(row.kind, row.name),
     issuer: row.issuer ?? "",
+    bankId: readBankId(row.bank_id, row.issuer ?? ""),
     last4: row.last4 ?? "",
     expiry: row.expiry ?? "",
     status: readStatus(row.status),
@@ -187,17 +192,18 @@ export async function importAccountDetailsInside(db: Db, records: AccountDetailR
       name: record.name,
       kind: readKind(record.kind, record.name),
       issuer: typeof record.issuer === "string" ? record.issuer : "",
+      bankId: readBankId(typeof record.bankId === "string" ? record.bankId : "", typeof record.issuer === "string" ? record.issuer : ""),
       last4: typeof record.last4 === "string" && /^\d{4}$/.test(record.last4) ? record.last4 : "",
       expiry: typeof record.expiry === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(record.expiry) ? record.expiry : "",
       status: readStatus(record.status)
     });
     if (detailsProblem(details)) continue;
     await db.runAsync(
-      `INSERT INTO accounts (name, opening_balance, kind, issuer, last4, expiry, status, created_at, updated_at, deleted_at)
-       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, NULL)
-       ON CONFLICT(name) DO UPDATE SET kind = excluded.kind, issuer = excluded.issuer, last4 = excluded.last4, expiry = excluded.expiry,
+      `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, last4, expiry, status, created_at, updated_at, deleted_at)
+       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(name) DO UPDATE SET kind = excluded.kind, issuer = excluded.issuer, bank_id = excluded.bank_id, last4 = excluded.last4, expiry = excluded.expiry,
          status = excluded.status, updated_at = excluded.updated_at`,
-      [details.name, details.kind, details.issuer, details.last4, details.expiry, details.status, now, record.updatedAt || now]
+      [details.name, details.kind, details.issuer, details.bankId, details.last4, details.expiry, details.status, now, record.updatedAt || now]
     );
   }
 }

@@ -319,7 +319,7 @@ export function DebtEditorModal({
             />
           )
         ) : (
-          <SelectButton title={t("Account")} options={accountOptions} value={draft.account} onChange={(account) => onChange({ ...draft, account })} label={look.label} leading={look.leading} />
+          <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
         )}
       </Card>
 

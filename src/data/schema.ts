@@ -222,6 +222,8 @@ export async function initDb() {
   await ensureColumn("accounts", "last4", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("accounts", "expiry", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("accounts", "status", "TEXT NOT NULL DEFAULT 'active'");
+  // The known bank or wallet, for its logo ("": none; older rows are matched from the issuer when read).
+  await ensureColumn("accounts", "bank_id", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

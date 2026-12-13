@@ -16,7 +16,7 @@ async function test(name, fn) {
   return nodeTest(name, async () => { await fn(); });
 }
 
-const card = (extra = {}) => ({ name: "Test Bank", kind: "card", issuer: "Test Bank", last4: "1234", expiry: "2027-08", status: "active", ...extra });
+const card = (extra = {}) => ({ name: "Test Bank", kind: "card", issuer: "Test Bank", bankId: "", last4: "1234", expiry: "2027-08", status: "active", ...extra });
 const plan = (extra = {}) => ({ id: 1, uid: "s-1", name: "Video Plus", account: "Test Bank", status: "active", ...extra });
 
 test("last 4: digits only, at most 4; a pasted card number keeps its last 4 and says it was trimmed", () => {
@@ -60,9 +60,23 @@ test("kind and status as stored: Cash reads as cash until changed; checks and cl
   assert.equal(a.detailsProblem(card()), null);
   // Expiry only for cards; no issuer for cash.
   assert.deepEqual(a.cleanDetails(card({ kind: "bank" })).expiry, "");
-  assert.deepEqual(a.cleanDetails({ ...card(), kind: "cash" }), { name: "Test Bank", kind: "cash", issuer: "", last4: "", expiry: "", status: "active" });
+  assert.deepEqual(a.cleanDetails({ ...card(), kind: "cash" }), { name: "Test Bank", kind: "cash", issuer: "", bankId: "", last4: "", expiry: "", status: "active" });
+  // A known bank names itself; "Other" keeps the typed name.
+  assert.deepEqual([a.cleanDetails(card({ bankId: "techcombank", issuer: "typed" })).issuer, a.cleanDetails(card({ bankId: "techcombank" })).bankId], ["Techcombank", "techcombank"]);
+  assert.deepEqual([a.cleanDetails(card({ bankId: "nope", issuer: "My Bank" })).issuer, a.cleanDetails(card({ bankId: "nope" })).bankId], ["My Bank", ""]);
   assert.deepEqual(a.labelParts(card()), { name: "Test Bank ••1234", expiry: "08/27" });
   assert.deepEqual(a.pickableAccounts(["Cash", "Old"], new Map([["Old", card({ name: "Old", status: "closed" })]])), ["Cash"]);
+});
+
+test("a free-text issuer is matched to a known bank only when it is unambiguous", () => {
+  assert.equal(a.matchBankByName("techcombank").id, "techcombank");
+  assert.equal(a.matchBankByName(" Vietcombank ").id, "vietcombank");
+  assert.equal(a.matchBankByName("MB Bank").id, "mb");
+  assert.equal(a.matchBankByName("My Local Bank"), null);
+  assert.equal(a.matchBankByName(""), null);
+  assert.equal(a.readBankId("acb", "Techcombank"), "acb");
+  assert.equal(a.readBankId("", "Techcombank"), "techcombank");
+  assert.equal(a.readBankId("gone", "Unknown"), "");
 });
 
 test("card warnings: only with plans in use; closed/locked first, then expired, then soon", () => {
@@ -127,6 +141,20 @@ const accountRow = (name) => h.raw().prepare("SELECT * FROM accounts WHERE name 
     // Renaming onto another live account's name is refused (no silent merge).
     await assert.rejects(() => ar.saveAccountDetails(id, card({ name: "Cash" })), /already exists/);
     assert.deepEqual(h.raw().prepare("SELECT account FROM transactions WHERE note = 'Coffee'").get(), { account: "Test Card" });
+  });
+
+  await test("bank and opening balance: the bank is kept; the balance only changes when given", async () => {
+    await ar.saveAccountDetails(null, { name: "Salary", kind: "bank", issuer: "", bankId: "vietcombank", last4: "", expiry: "", status: "active" }, 1500000);
+    let row = accountRow("Salary");
+    assert.deepEqual([row.bank_id, row.issuer, row.opening_balance], ["vietcombank", "Vietcombank", 1500000]);
+    await ar.saveAccountDetails(row.id, { name: "Salary", kind: "bank", issuer: "", bankId: "vietcombank", last4: "5678", expiry: "", status: "active" });
+    row = accountRow("Salary");
+    assert.deepEqual([row.last4, row.opening_balance], ["5678", 1500000]);
+    await ar.saveAccountDetails(row.id, { name: "Salary", kind: "bank", issuer: "", bankId: "vietcombank", last4: "5678", expiry: "", status: "active" }, 0);
+    assert.equal(accountRow("Salary").opening_balance, 0);
+    // An older row with only a typed issuer reads with its bank.
+    h.raw().prepare("UPDATE accounts SET bank_id = '', issuer = 'Techcombank' WHERE name = 'Salary'").run();
+    assert.equal((await db.listAccountBalances()).find((x) => x.name === "Salary").bankId, "techcombank");
   });
 
   await test("delete: refused while records use the account (mark it closed instead), allowed when unused", async () => {

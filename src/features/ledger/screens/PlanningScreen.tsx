@@ -39,8 +39,9 @@ type PlanningScreenProps = {
   onBack: () => void;
   onSaveBudget: (category: string, month: string, limitAmount: number) => void;
   onDeleteBudget: (budget: BudgetStatus) => void;
-  onSaveAccount: (name: string, openingBalance: number) => void;
-  onDeleteAccount: (account: AccountBalance) => void;
+  /** Accounts have a screen of their own (Accounts & cards); this row leads there. */
+  onOpenAccounts: () => void;
+  accountsSummary: string;
   onToggleRecurring: (rule: RecurringRule) => void;
   onDeleteRecurring: (rule: RecurringRule) => void;
   onGenerateDebtReminders: () => void;
@@ -77,8 +78,8 @@ export function PlanningScreen({
   onBack,
   onSaveBudget,
   onDeleteBudget,
-  onSaveAccount,
-  onDeleteAccount,
+  onOpenAccounts,
+  accountsSummary,
   onToggleRecurring,
   onDeleteRecurring,
   onGenerateDebtReminders,
@@ -94,9 +95,6 @@ export function PlanningScreen({
   const [budgetCategory, setBudgetCategory] = useState(categoryOptions.find((item) => item !== "all") ?? "");
   const [budgetMonth, setBudgetMonth] = useState(monthOptions.find((item) => item !== "all") ?? "");
   const [budgetAmount, setBudgetAmount] = useState("");
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [accountName, setAccountName] = useState("");
-  const [openingBalance, setOpeningBalance] = useState("");
   const selectableCategories = sortCategoriesByLabel(categoryOptions.filter((item) => item !== "all"));
   const selectableMonths = monthOptions.filter((item) => item !== "all");
 
@@ -104,12 +102,6 @@ export function PlanningScreen({
     onSaveBudget(budgetCategory, budgetMonth, Math.abs(parseMoneyInput(budgetAmount)));
     setBudgetOpen(false);
     setBudgetAmount("");
-  };
-  const saveAccount = () => {
-    onSaveAccount(accountName, parseMoneyInput(openingBalance));
-    setAccountOpen(false);
-    setAccountName("");
-    setOpeningBalance("");
   };
 
   return (
@@ -142,27 +134,9 @@ export function PlanningScreen({
           ))}
         </Card>
 
-        <SectionHeader title={t("Accounts")} actionText={t("Add")} onAction={() => setAccountOpen(true)} />
+        <SectionHeader title={t("Accounts")} />
         <Card style={common.rowsCard}>
-          {accounts.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("No accounts yet.")}</Text> : null}
-          {accounts.map((account, index) => (
-            <PlanningRow key={account.id} last={index === accounts.length - 1}>
-              <RowIcon icon="wallet" color={colors.accent} />
-              <View style={common.flex}>
-                <Text style={common.rowTitle} numberOfLines={2}>{account.name}</Text>
-                <Text style={common.rowMeta}>
-                  {t("Opening {{amount}} / {{count}} records", { amount: compactVnd(account.openingBalance), count: account.transactionCount })}
-                </Text>
-                {account.upcomingCount > 0 ? (
-                  <Text style={common.rowMeta}>
-                    {t("Upcoming {{amount}} in {{count}} dated rows (not in balance yet)", { amount: formatSignedVnd(account.upcomingAmount), count: account.upcomingCount })}
-                  </Text>
-                ) : null}
-              </View>
-              <Text style={account.currentBalance >= 0 ? common.amountIncome : common.amountExpense}>{formatSignedVnd(account.currentBalance)}</Text>
-              <IconButton icon="trash" label={t("Delete account")} color={colors.danger} size={17} style={styles.smallButton} onPress={() => onDeleteAccount(account)} />
-            </PlanningRow>
-          ))}
+          <NavRow icon="card" title={t("Accounts & cards")} subtitle={accountsSummary} onPress={onOpenAccounts} last />
         </Card>
 
         <SectionHeader title={t("Recurring rules")} />
@@ -249,22 +223,6 @@ export function PlanningScreen({
         />
       </BottomSheetModal>
 
-      <BottomSheetModal
-        visible={accountOpen}
-        title={t("Account")}
-        onClose={() => setAccountOpen(false)}
-        footer={<PrimaryButton icon="save" text={t("Save account")} onPress={saveAccount} disabled={busy || !accountName.trim()} />}
-      >
-        <Field label={t("Name")} value={accountName} onChangeText={setAccountName} />
-        <Field
-          label={t("Opening balance")}
-          value={openingBalance}
-          onChangeText={setOpeningBalance}
-          money
-          onBlur={() => setOpeningBalance(formatMoneyInput(parseMoneyInput(openingBalance)))}
-          keyboardType="decimal-pad"
-        />
-      </BottomSheetModal>
     </View>
   );
 }

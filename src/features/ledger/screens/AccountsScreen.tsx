@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import {
   ACCOUNT_KINDS,
   ACCOUNT_STATUSES,
@@ -12,6 +12,7 @@ import {
   plansPaidFrom,
   sanitizeLast4
 } from "../../../domain/accounts";
+import { BANKS, findBank } from "../../../domain/banks";
 import type { Subscription } from "../../../domain/subscriptions";
 import { AccountBalance } from "../../../domain/types";
 import { t } from "../../../i18n";
@@ -20,8 +21,8 @@ import {
   Card,
   DangerButton,
   Field,
+  Icon,
   IconButton,
-  NavRow,
   PrimaryButton,
   ScreenHeader,
   ScrollScreen,
@@ -30,9 +31,13 @@ import {
   SelectButton,
   useCommonStyles
 } from "../../../shared/components";
+import { formatSignedVnd } from "../../../shared/format";
+import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
-import { AccountKindIcon } from "../components/accountLook";
-import { accountLabel, accountStatusLabel, KIND_ICONS, kindGroupLabel, kindLabel } from "../components/accountText";
+import { AccountKindIcon, AccountMark } from "../components/accountLook";
+import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
+import { bankLeading } from "../components/BankMark";
 import { HelpButton, HelpNote } from "../components/HelpTip";
 
 type AccountsScreenProps = {
@@ -41,21 +46,25 @@ type AccountsScreenProps = {
   subscriptions: Subscription[];
   today: string;
   onBack: () => void;
-  /** Saves details (id null: a new account); returns an error to show, or null once saved. */
-  onSave: (id: number | null, details: AccountDetails) => Promise<string | null>;
+  /** Saves details (id null: a new account), and the opening balance when it was changed; returns an error to show, or null once saved. */
+  onSave: (id: number | null, details: AccountDetails, openingBalance?: number) => Promise<string | null>;
   /** Deletes an unused account, or offers to mark a used one closed. */
   onDelete: (account: AccountBalance) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
 
+/** Size of the logo or icon at the start of a row. */
+const ROW_MARK = 40;
+
 /**
- * Settings > Accounts & cards: what each account is (cash, bank, e-wallet, card), a card's last 4
- * digits and expiry, and whether it is still in use. Nothing here asks for balances, and old
- * records stay as they are.
+ * Settings > Accounts & cards (also from Planning): what each account is (cash, bank, e-wallet,
+ * card), its bank, a card's last 4 digits and expiry, and whether it is still in use. The opening
+ * balance is there too, folded away: nobody is asked to fill it in.
  */
 export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave, onDelete, scrollOffset, onScrollOffsetChange }: AccountsScreenProps) {
   const common = useCommonStyles();
+  const styles = useStyles();
   const { colors } = useTheme();
   /** undefined: closed; null: a new account. */
   const [editing, setEditing] = useState<AccountBalance | null | undefined>(undefined);
@@ -64,11 +73,11 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
     [accounts]
   );
 
-  const rowTint = (account: AccountBalance) => {
+  const titleColor = (account: AccountBalance) => {
     if (account.status === "closed") return colors.muted;
     if (account.status === "locked") return colors.warning;
     const state = account.kind === "card" ? expiryState(account.expiry, today) : null;
-    return state === "expired" ? colors.danger : state === "soon" ? colors.warning : undefined;
+    return state === "expired" ? colors.dangerText : state === "soon" ? colors.warning : undefined;
   };
 
   return (
@@ -86,16 +95,25 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
             <Card style={common.rowsCard}>
               {group.items.map((account, index) => {
                 const plans = plansPaidFrom(account.name, subscriptions).length;
+                const meta = [account.issuer && account.issuer !== account.name ? account.issuer : "", plans ? t("{{count}} plans", { count: plans }) : ""].filter(Boolean).join(" · ");
+                const color = titleColor(account);
                 return (
-                  <NavRow
+                  <Pressable
                     key={account.id}
-                    icon={KIND_ICONS[account.kind]}
-                    tint={rowTint(account)}
-                    title={accountLabel(account)}
-                    subtitle={[account.issuer, plans ? t("{{count}} plans", { count: plans }) : ""].filter(Boolean).join(" · ") || undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel={[accountLabel(account), meta].filter(Boolean).join(", ")}
+                    style={({ pressed }) => [common.rowsCardRow, styles.row, index < group.items.length - 1 && common.rowDivider, pressed && styles.pressed]}
                     onPress={() => setEditing(account)}
-                    last={index === group.items.length - 1}
-                  />
+                  >
+                    <View style={[styles.mark, account.status === "closed" && styles.faded]}>
+                      <AccountMark details={account} size={ROW_MARK} />
+                    </View>
+                    <View style={common.flex}>
+                      <Text style={[common.rowTitle, color ? { color } : null]}>{accountLabel(account)}</Text>
+                      {meta ? <Text style={common.rowMeta}>{meta}</Text> : null}
+                    </View>
+                    <Icon name="chevron-right" size={18} color={colors.muted} />
+                  </Pressable>
                 );
               })}
             </Card>
@@ -106,8 +124,8 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
         account={editing}
         subscriptions={subscriptions}
         onClose={() => setEditing(undefined)}
-        onSave={async (details) => {
-          const error = await onSave(editing ? editing.id : null, details);
+        onSave={async (details, openingBalance) => {
+          const error = await onSave(editing ? editing.id : null, details, openingBalance);
           if (!error) setEditing(undefined);
           return error;
         }}
@@ -120,9 +138,18 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
   );
 }
 
-const emptyDetails = (): AccountDetails => ({ name: "", kind: "bank", issuer: "", last4: "", expiry: "", status: "active" });
+const emptyDetails = (): AccountDetails => ({ name: "", kind: "bank", issuer: "", bankId: "", last4: "", expiry: "", status: "active" });
 
-function AccountSheet({
+/** "Other" in the bank picker: a name typed by hand. */
+const OTHER_BANK = "";
+const BANK_OPTIONS = [...BANKS.map((bank) => bank.id), OTHER_BANK];
+const bankOptionLabel = (id: string) => findBank(id)?.shortName ?? t("Other");
+
+/**
+ * Adds (account null) or edits an account. Also opened from any account picker's "+ Add account"
+ * (the app renders it then, with no delete).
+ */
+export function AccountSheet({
   account,
   subscriptions,
   onClose,
@@ -132,8 +159,8 @@ function AccountSheet({
   account: AccountBalance | null | undefined;
   subscriptions: Subscription[];
   onClose: () => void;
-  onSave: (details: AccountDetails) => Promise<string | null>;
-  onDelete: (account: AccountBalance) => void;
+  onSave: (details: AccountDetails, openingBalance?: number) => Promise<string | null>;
+  onDelete?: (account: AccountBalance) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -144,15 +171,23 @@ function AccountSheet({
   const [problem, setProblem] = useState("");
   const [last4Note, setLast4Note] = useState(false);
   const [help, setHelp] = useState(false);
+  const [balanceOpen, setBalanceOpen] = useState(false);
+  const [balanceText, setBalanceText] = useState("");
+  const [balanceChanged, setBalanceChanged] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    const next = account ? { name: account.name, kind: account.kind, issuer: account.issuer, last4: account.last4, expiry: account.expiry, status: account.status } : emptyDetails();
+    const next: AccountDetails = account
+      ? { name: account.name, kind: account.kind, issuer: account.issuer, bankId: account.bankId, last4: account.last4, expiry: account.expiry, status: account.status }
+      : emptyDetails();
     setDetails(next);
     setExpiryInput(expiryText(next.expiry));
     setProblem("");
     setLast4Note(false);
     setHelp(false);
+    setBalanceOpen(false);
+    setBalanceText(account && account.openingBalance ? formatMoneyInput(account.openingBalance) : "");
+    setBalanceChanged(false);
   }, [visible, account?.id]);
 
   const change = (part: Partial<AccountDetails>) => {
@@ -165,7 +200,8 @@ function AccountSheet({
       setProblem(t("Enter the expiry as MM/YY."));
       return;
     }
-    const error = await onSave({ ...details, expiry });
+    // Only a balance the user opened and changed is written; otherwise the saved one stays.
+    const error = await onSave({ ...details, expiry }, balanceChanged ? parseMoneyInput(balanceText) : undefined);
     if (error) setProblem(error);
   };
   const plans = account ? plansPaidFrom(account.name, subscriptions) : [];
@@ -178,7 +214,7 @@ function AccountSheet({
       onClose={onClose}
       footer={
         <>
-          {account ? <DangerButton icon="trash" text={t("Delete")} onPress={() => onDelete(account)} /> : null}
+          {account && onDelete ? <DangerButton icon="trash" text={t("Delete")} onPress={() => onDelete(account)} /> : null}
           <PrimaryButton icon="save" text={t("Save")} onPress={() => void save()} />
         </>
       }
@@ -195,7 +231,19 @@ function AccountSheet({
           leading={(kind, size) => <AccountKindIcon kind={kind} size={size} />}
         />
         {details.kind !== "cash" ? (
-          <Field label={t("Bank or wallet")} value={details.issuer} onChangeText={(issuer) => change({ issuer })} placeholder={t("Optional")} />
+          <SelectButton
+            title={t("Bank or wallet")}
+            options={BANK_OPTIONS}
+            value={details.bankId || OTHER_BANK}
+            onChange={(bankId) => change({ bankId, issuer: bankId ? "" : details.issuer })}
+            label={bankOptionLabel}
+            leading={bankLeading}
+            searchable
+            pinned={[OTHER_BANK]}
+          />
+        ) : null}
+        {details.kind !== "cash" && !details.bankId ? (
+          <Field label={t("Bank or wallet name")} value={details.issuer} onChangeText={(issuer) => change({ issuer })} placeholder={t("Optional")} />
         ) : null}
         {hasNumber ? (
           <Field
@@ -214,13 +262,42 @@ function AccountSheet({
         ) : null}
         {help ? <HelpNote lines={[t("Enough to tell your cards apart; the full number and CVV are never stored.")]} /> : null}
         {details.kind === "card" ? (
-          <Field label={t("Expires")} value={expiryInput} keyboardType="numeric" placeholder="MM/YY" onChangeText={(value) => {
-            setExpiryInput(value);
-            setProblem("");
-          }} />
+          <Field
+            label={t("Expires")}
+            value={expiryInput}
+            keyboardType="numeric"
+            placeholder="MM/YY"
+            onChangeText={(value) => {
+              setExpiryInput(value);
+              setProblem("");
+            }}
+          />
         ) : null}
         {account ? (
           <SegmentedControl<AccountStatus> title={t("Status")} options={ACCOUNT_STATUSES} value={details.status} onChange={(status) => change({ status })} label={accountStatusLabel} />
+        ) : null}
+        {/* Folded away: nothing asks for it, and an old value stays unless it is changed here. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: balanceOpen }}
+          style={({ pressed }) => [styles.foldRow, pressed && styles.pressed]}
+          onPress={() => setBalanceOpen((open) => !open)}
+        >
+          <Text style={[common.rowTitle, common.flex]}>{t("Opening balance (optional)")}</Text>
+          <Icon name={balanceOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+        </Pressable>
+        {balanceOpen ? (
+          <Field
+            label={t("Opening balance")}
+            value={balanceText}
+            money
+            keyboardType="decimal-pad"
+            onChangeText={(value) => {
+              setBalanceText(value);
+              setBalanceChanged(true);
+            }}
+            hint={account ? t("Balance now: {{amount}}", { amount: formatSignedVnd(account.currentBalance) }) : undefined}
+          />
         ) : null}
         {plans.length > 0 ? (
           <View>
@@ -239,5 +316,10 @@ function AccountSheet({
 
 const useStyles = makeStyles((theme) => ({
   stack: { gap: theme.space.md },
-  groupLabel: { marginTop: theme.space.sm, marginBottom: theme.space.xs }
+  groupLabel: { marginTop: theme.space.sm, marginBottom: theme.space.xs },
+  row: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
+  mark: { alignItems: "center" },
+  faded: { opacity: PRESSED_OPACITY },
+  pressed: { opacity: PRESSED_OPACITY },
+  foldRow: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, paddingVertical: theme.space.xs }
 }));

@@ -1,4 +1,5 @@
-import type { Subscription } from "./subscriptions";
+import { BANKS, findBank } from "./banks";
+import { plainText, type Subscription } from "./subscriptions";
 
 /**
  * What the user keeps about an account beyond its name: its kind (cash, bank, e-wallet, card), who
@@ -20,6 +21,8 @@ export type AccountDetails = {
   kind: AccountKind;
   /** Bank or wallet name ("Techcombank", "MoMo"); "" when not set. */
   issuer: string;
+  /** The known bank or wallet (domain/banks.ts) when there is one, for its logo; "" otherwise. */
+  bankId: string;
   /** A card's last 4 digits, or "". */
   last4: string;
   /** A card's expiry as "YYYY-MM", or "". */
@@ -34,6 +37,23 @@ export type AccountDetails = {
 export function readKind(stored: string | null | undefined, name: string): AccountKind {
   if (ACCOUNT_KINDS.includes(stored as AccountKind)) return stored as AccountKind;
   return name === CASH_ACCOUNT ? "cash" : "other";
+}
+
+/**
+ * The known bank of a free-text issuer: the one whose short name, id or full name it is (marks and
+ * case ignored). Null when none, or when more than one could be meant.
+ */
+export function matchBankByName(issuer: string) {
+  const plain = plainText(issuer);
+  if (!plain) return null;
+  const matches = BANKS.filter((bank) => [bank.shortName, bank.id, bank.name].some((name) => plainText(name) === plain));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** The bank as stored, or matched from the issuer when none was stored (older accounts); "" when unknown. */
+export function readBankId(stored: string | null | undefined, issuer: string) {
+  if (stored && findBank(stored)) return stored;
+  return matchBankByName(issuer)?.id ?? "";
 }
 
 export function readStatus(stored: string | null | undefined): AccountStatus {
@@ -87,10 +107,13 @@ export function detailsProblem(details: AccountDetails): "name" | "cardNumber" |
 /** What is kept: trimmed; last 4 and expiry only for the kinds that have them (expiry for cards only). */
 export function cleanDetails(details: AccountDetails): AccountDetails {
   const kind = details.kind;
+  const bank = kind === "cash" ? null : findBank(details.bankId);
   return {
     name: details.name.trim(),
     kind,
-    issuer: kind === "cash" ? "" : details.issuer.trim(),
+    // A known bank names itself; "Other" keeps what was typed.
+    issuer: kind === "cash" ? "" : bank ? bank.shortName : details.issuer.trim(),
+    bankId: bank?.id ?? "",
     last4: kind === "card" || kind === "bank" || kind === "ewallet" ? details.last4 : "",
     expiry: kind === "card" ? details.expiry : "",
     status: details.status

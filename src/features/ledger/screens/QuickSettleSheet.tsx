@@ -140,7 +140,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
         />
       </View>
       {dateChoice === "pick" ? <DateField label={t("Paid on")} value={pickedDate} onChange={setPickedDate} /> : null}
-      <SelectButton title={t("Account")} options={accountOptions} value={account} onChange={setAccount} label={look.label} leading={look.leading} />
+      <SelectButton title={t("Account")} value={account} {...look.picker(accountOptions, setAccount)} />
     </BottomSheetModal>
   );
 }

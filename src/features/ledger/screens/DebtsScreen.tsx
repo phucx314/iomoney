@@ -530,11 +530,8 @@ export function DebtsScreen({
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SelectButton
                   title={t("Account")}
-                  options={Array.from(new Set([paymentDraft.account, ...accounts].filter(Boolean)))}
                   value={paymentDraft.account}
-                  onChange={(account) => onPaymentChange({ ...paymentDraft, account })}
-                  label={look.label}
-                  leading={look.leading}
+                  {...look.picker(Array.from(new Set([paymentDraft.account, ...accounts].filter(Boolean))), (account) => onPaymentChange({ ...paymentDraft, account }))}
                 />
                 <Text style={common.hint}>
                   {selectedPaymentDebt?.kind === "deferred"

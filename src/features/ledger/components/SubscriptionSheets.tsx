@@ -1,4 +1,4 @@
-import { useAccountLook } from "./accountLook";
+import { AccountMark, useAccountLook } from "./accountLook";
 import { ReactNode, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
@@ -46,6 +46,9 @@ import { renewalInfo } from "../../../domain/subscriptions";
 import { HelpButton, HelpNote } from "./HelpTip";
 import { MANAGE_PRESETS, orderedPresets } from "../../../domain/manageLinks";
 import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
+
+/** The logo or icon before the account in "Paid from". */
+const PAID_FROM_MARK = 24;
 
 /** Payments shown in a subscription's history before the rest are summed up. */
 const HISTORY_ROWS = 6;
@@ -308,11 +311,8 @@ export function SubscriptionEditorSheet({
         )}
         <SelectButton
           title={t("Paid from")}
-          options={accountOptions.length ? accountOptions : [""]}
           value={draft.account}
-          onChange={(account) => change({ account })}
-          label={(item) => (item ? look.label(item) : t("Choose an account"))}
-          leading={look.leading}
+          {...look.picker(accountOptions.length ? accountOptions : [""], (account) => change({ account }), t("Choose an account"))}
         />
         <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} />
         <DateField label={t("Started on")} value={draft.startDate} onChange={(startDate) => change({ startDate })} />
@@ -445,11 +445,8 @@ export function SubscriptionDueSheet({
           />
           <SelectButton
             title={t("Paid from")}
-            options={accountOptions.length ? accountOptions : [""]}
             value={account}
-            onChange={setAccount}
-            label={(item) => (item ? look.label(item) : t("Choose an account"))}
-            leading={look.leading}
+            {...look.picker(accountOptions.length ? accountOptions : [""], setAccount, t("Choose an account"))}
           />
           <Text style={common.hint}>{t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}</Text>
           <View style={styles.pills}>
@@ -567,9 +564,20 @@ export function SubscriptionDetailSheet({
           <Text style={common.rowMeta}>{[vndEstimate(item, rates), renewalText(info)].filter(Boolean).join(" · ")}</Text>
           {details.length > 0 ? (
             <View>
-              {details.map((detail, index) => (
-                <DetailRow key={detail.label} label={detail.label} value={detail.value} last={index === details.length - 1} />
-              ))}
+              {details.map((detail, index) =>
+                // "Paid from" with the bank's logo (or the kind's icon) before the account's label.
+                detail.label === t("Paid from") ? (
+                  <View key={detail.label} style={[common.detailRow, index === details.length - 1 && common.detailRowLast]}>
+                    <Text style={common.detailLabel}>{detail.label}</Text>
+                    <View style={styles.paidFrom}>
+                      <AccountMark details={look.details(item.account)} size={PAID_FROM_MARK} />
+                      <Text style={[common.detailValue, styles.paidFromText]}>{detail.value}</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <DetailRow key={detail.label} label={detail.label} value={detail.value} last={index === details.length - 1} />
+                )
+              )}
             </View>
           ) : null}
 
@@ -671,6 +679,8 @@ const useStyles = makeStyles((t) => {
     total: { marginTop: space.sm },
     // A group of its own (Shared with, Payments, the actions): more room above than between fields.
     groupLabel: { marginTop: space.sm },
+    paidFrom: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1 },
+    paidFromText: { flexShrink: 1 },
     // A group's label with a "?" at its end.
     groupLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     // Each action its own soft card, space.sm apart (as in the other action sheets).

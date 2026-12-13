@@ -87,6 +87,7 @@ const useStyles = makeStyles((t) => {
       overflow: "hidden",
       ...t.shadow.floating
     },
+    dropdownSearch: { paddingHorizontal: space.lg, paddingBottom: space.sm },
     dropdownHeader: {
       minHeight: sizing.sheetHeader,
       paddingLeft: space.lg,
@@ -531,6 +532,11 @@ const plainLabel = (option: string) => option;
 /** Something drawn in front of an option's label (e.g. a category's icon), at the given size. */
 export type SelectLeading<T extends string> = (value: T, size: number) => ReactNode;
 
+/** Lower case without Vietnamese marks, for searching option labels ("vietcom" finds "Vietcombank"). */
+function plainSearch(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+}
+
 export function SelectButton<T extends string>({
   title,
   options,
@@ -538,7 +544,9 @@ export function SelectButton<T extends string>({
   onChange,
   label = plainLabel,
   leading,
-  recent
+  recent,
+  searchable,
+  pinned
 }: {
   title: string;
   options: T[];
@@ -552,11 +560,18 @@ export function SelectButton<T extends string>({
    * too). Nothing extra when empty.
    */
   recent?: T[];
+  /** A search box over the options' labels (long lists: banks, icons). */
+  searchable?: boolean;
+  /** Options that stay in the list whatever is searched ("Other", "Add account"). */
+  pinned?: T[];
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const wanted = plainSearch(query);
+  const shown = searchable && wanted ? options.filter((item) => pinned?.includes(item) || plainSearch(label(item)).includes(wanted)) : options;
   const backdrop = useModalBackdrop(open);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -571,7 +586,13 @@ export function SelectButton<T extends string>({
   return (
     <View style={common.field}>
       <Text style={common.fieldLabel}>{title}</Text>
-      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+      <Pressable
+        style={styles.select}
+        onPress={() => {
+          setQuery("");
+          setOpen(true);
+        }}
+      >
         {leading ? leading(value, 28) : null}
         <Text style={styles.selectText} numberOfLines={1}>
           {label(value)}
@@ -585,12 +606,18 @@ export function SelectButton<T extends string>({
               <Text style={styles.dropdownTitle}>{title}</Text>
               <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
             </View>
+            {searchable ? (
+              <View style={styles.dropdownSearch}>
+                <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+              </View>
+            ) : null}
             <FlatList
-              data={options}
+              data={shown}
+              keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item}
               renderItem={renderItem}
               ListHeaderComponent={
-                recent && recent.length > 0 ? (
+                recent && recent.length > 0 && !wanted ? (
                   <>
                     <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
                     {recent.map((item) => (

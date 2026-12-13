@@ -280,11 +280,8 @@ export function EditorModal({
       <Card>
         <SelectButton
           title={t("Account")}
-          options={Array.from(new Set([draft.account, ...accounts].filter(Boolean)))}
           value={draft.account}
-          onChange={(account) => onChange({ ...draft, account })}
-          label={look.label}
-          leading={look.leading}
+          {...look.picker(Array.from(new Set([draft.account, ...accounts].filter(Boolean))), (account) => onChange({ ...draft, account }))}
         />
         <Field label={t("Event")} value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>

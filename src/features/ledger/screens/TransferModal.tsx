@@ -73,7 +73,7 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
           hint={t("Moves money between your own accounts. Not counted as income or expense.")}
         />
         {accountOptions.length > 0 ? (
-          <SelectButton title={t("From account")} options={accountOptions} value={draft.fromAccount} onChange={(fromAccount) => onChange({ ...draft, fromAccount })} label={look.label} leading={look.leading} />
+          <SelectButton title={t("From account")} value={draft.fromAccount} {...look.picker(accountOptions, (fromAccount) => onChange({ ...draft, fromAccount }))} />
         ) : (
           <Field label={t("From account")} value={draft.fromAccount} onChangeText={(fromAccount) => onChange({ ...draft, fromAccount })} />
         )}
@@ -87,7 +87,7 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
           </Pressable>
         </View>
         {accountOptions.length > 0 ? (
-          <SelectButton title={t("To account")} options={accountOptions} value={draft.toAccount} onChange={(toAccount) => onChange({ ...draft, toAccount })} label={look.label} leading={look.leading} />
+          <SelectButton title={t("To account")} value={draft.toAccount} {...look.picker(accountOptions, (toAccount) => onChange({ ...draft, toAccount }))} />
         ) : (
           <Field label={t("To account")} value={draft.toAccount} onChangeText={(toAccount) => onChange({ ...draft, toAccount })} />
         )}
