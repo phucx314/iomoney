@@ -23,6 +23,7 @@ import {
 } from "../../../shared/components";
 import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } from "../../../shared/ui/common";
 import { FrostedFill } from "../../../shared/ui/frosted";
+import { HeroModeSwitch } from "../components/HeroModeSwitch";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
 import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
@@ -129,11 +130,6 @@ const useStyles = makeStyles((t) => {
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
-    // The hero's view switch (Totals | Calendar), at the right of the top row.
-    modeSwitch: { flexDirection: "row", flexShrink: 0, marginLeft: "auto", padding: 2, borderRadius: radius.round, overflow: "hidden" },
-    modeSegment: { minHeight: 28, paddingHorizontal: space.sm, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
-    modeText: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
-    modeTextActive: { color: c.onHero },
     // No overflow clip (FrostedFill rounds itself): the arrows' slop reaches past the pill's edge.
     monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, flexShrink: 1 },
     monthArrow: { width: 44, height: 32, alignItems: "center", justifyContent: "center" },
@@ -160,7 +156,6 @@ const useStyles = makeStyles((t) => {
     miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
     // The calendar's chosen chip (its flow): the hero's selected fill; the others dimmed.
     miniChipSelected: { ...StyleSheet.absoluteFillObject, borderRadius: radius.md, backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
-    selectedFill: { backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
     pressed: { opacity: PRESSED_OPACITY },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
@@ -403,27 +398,7 @@ export function DashboardScreen({
               </>
             )}
             {/* Only what the hero shows: the period stays as it is (hidden, not reset, in calendar mode). */}
-            <View style={styles.modeSwitch}>
-              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              {(["numbers", "calendar"] as const).map((mode) => {
-                const active = heroMode === mode;
-                return (
-                  <Pressable
-                    key={mode}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={mode === "numbers" ? t("Show totals") : t("Show month calendar")}
-                    hitSlop={4}
-                    style={[styles.modeSegment, active && styles.selectedFill]}
-                    onPress={() => !active && switchHeroMode(mode)}
-                  >
-                    <Text style={[styles.modeText, active && styles.modeTextActive]} numberOfLines={1}>
-                      {mode === "numbers" ? t("Totals") : t("Calendar")}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} />
           </View>
           {calendarMode ? (
             <Animated.View key="calendar" entering={switchFade} style={styles.calendarBlock}>
