@@ -7,6 +7,9 @@ import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { ACCOUNT_LINKS_TABLE_SQL } from "./accountLinkRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
+import { mergeOldReceivingAccounts } from "./receivingMerge";
+import { backupToFolderIfChosen } from "./autoBackup";
+import { t } from "../i18n";
 
 export async function initDb() {
   const db = await database();
@@ -232,6 +235,14 @@ export async function initDb() {
   await ensureColumn("accounts", "account_number", "TEXT NOT NULL DEFAULT ''");
   // 2.35: e-wallets linked to bank accounts and cards, by account id. A new, empty table.
   await db.execAsync(ACCOUNT_LINKS_TABLE_SQL);
+  // 2.36: receiving money into a bank account or e-wallet (domain/receiving.ts), which replaces the
+  // separate my_payment_accounts list (kept, no longer written). Every existing row starts off.
+  await ensureColumn("accounts", "receiving", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("accounts", "receive_payload", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "receive_source", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "holder_name", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "receive_default", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("accounts", "needs_review", "INTEGER NOT NULL DEFAULT 0");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");
@@ -253,6 +264,8 @@ export async function initDb() {
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_transfer ON transactions(transfer_id) WHERE transfer_id IS NOT NULL");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_recurring ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL");
   await runPendingMigrations(db);
+  // 2.36, once: the old receiving accounts move into Accounts & cards (backed up first).
+  await mergeOldReceivingAccounts(db, () => backupToFolderIfChosen(t("Before moving receiving accounts")));
 }
 
 async function ensureColumn(table: string, column: string, definition: string) {

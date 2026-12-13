@@ -16,9 +16,11 @@ import {
   switchKind
 } from "../../../domain/accounts";
 import { copyAccountNumber, PictureRead, pickQrFromPhotos, QrScannerUnavailableError, readCameraPicture } from "../../../application/paymentQr";
-import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import type { ReceivingDraft } from "../../../data/accountRepository";
 import { accountFromQr, accountQrs, freeAccountName } from "../../../domain/accountFromQr";
 import { BANKS, findBank } from "../../../domain/banks";
+import { asMyAccount, canReceive, receivingQr } from "../../../domain/receiving";
+import { myAccountAsCode } from "../../../domain/requestQr";
 import type { Subscription } from "../../../domain/subscriptions";
 import { AccountBalance } from "../../../domain/types";
 import { parsePaymentQr } from "../../../domain/vietqr";
@@ -29,7 +31,9 @@ import {
   Card,
   CheckboxRow,
   DangerButton,
+  EmptyState,
   Field,
+  HintNote,
   Icon,
   IconButton,
   MultiSelectButton,
@@ -40,6 +44,8 @@ import {
   SectionHeader,
   SegmentedControl,
   SelectButton,
+  SignalCard,
+  ToggleSwitch,
   useCommonStyles
 } from "../../../shared/components";
 import { typeExpiryInput } from "../../../shared/expiryInput";
@@ -51,6 +57,7 @@ import { AccountKindIcon, AccountMark, useAccountLook } from "../components/acco
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
 import { HelpButton, HelpNote, LabelIconButton } from "../components/HelpTip";
+import { PaymentQrViewer } from "../components/PaymentQr";
 import { oneOffQrProblem, QrScanner } from "../components/PaymentQrSheet";
 
 type AccountsScreenProps = {
@@ -58,9 +65,20 @@ type AccountsScreenProps = {
   /** For a card's plans and the plan count on each row. */
   subscriptions: Subscription[];
   today: string;
+  /**
+   * "receiving": opened as Settings > My receiving accounts (or to add the account a request is paid
+   * into): the bank accounts and wallets people pay into first, then those that could. "all": every account.
+   */
+  mode?: "all" | "receiving";
+  /** Opens on the accounts to check (after the receiving accounts moved here). */
+  reviewFirst?: boolean;
+  /** Opened from a "Request with QR" button with no receiving account yet: who the QR is for. */
+  requestFor?: string | null;
+  /** The profile name, offered as the holder of an account people pay into. */
+  holderSuggestion?: string;
   onBack: () => void;
   /** Saves details (id null: a new account), and the opening balance when it was changed; returns an error to show, or null once saved. */
-  onSave: (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]) => Promise<string | null>;
+  onSave: (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: ReceivingDraft, links?: number[]) => Promise<string | null>;
   /** Deletes an unused account, or offers to mark a used one closed. */
   onDelete: (account: AccountBalance) => void;
   scrollOffset: number;
@@ -70,24 +88,60 @@ type AccountsScreenProps = {
 /** Size of the logo or icon at the start of a row. */
 const ROW_MARK = 40;
 
+/** An account people pay into, as the QR card shows it. */
+const receivingCode = (account: AccountBalance) => myAccountAsCode(asMyAccount(account, 0));
+
 /**
  * Settings > Accounts & cards (also from Planning): what each account is (cash, bank, e-wallet,
- * card), its bank, a card's last 4 digits and expiry, and whether it is still in use. The opening
- * balance is there too, folded away: nobody is asked to fill it in.
+ * card), its bank, a card's last 4 digits and expiry, whether it is still in use, and whether people
+ * pay into it (bank accounts and wallets). The opening balance is there too, folded away: nobody is
+ * asked to fill it in. Settings > My receiving accounts opens the same screen on those people pay
+ * into (mode "receiving").
  */
-export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave, onDelete, scrollOffset, onScrollOffsetChange }: AccountsScreenProps) {
+export function AccountsScreen({
+  accounts,
+  subscriptions,
+  today,
+  mode = "all",
+  reviewFirst = false,
+  requestFor = null,
+  holderSuggestion = "",
+  onBack,
+  onSave,
+  onDelete,
+  scrollOffset,
+  onScrollOffsetChange
+}: AccountsScreenProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
   /** undefined: closed; null: a new account. */
   const [editing, setEditing] = useState<AccountBalance | null | undefined>(undefined);
+  const [shownQr, setShownQr] = useState<AccountBalance | null>(null);
+  const [reviewOnly, setReviewOnly] = useState(reviewFirst);
   const look = useAccountLook();
-  const groups = useMemo(
-    () => ACCOUNT_KINDS.map((kind) => ({ kind, items: accounts.filter((account) => account.kind === kind) })).filter((group) => group.items.length > 0),
-    [accounts]
-  );
+  const receivingMode = mode === "receiving";
+  const toCheck = useMemo(() => accounts.filter((account) => account.needsReview), [accounts]);
+  const groups = useMemo(() => {
+    if (receivingMode) {
+      return [
+        { key: "receiving", title: t("Receiving money"), items: accounts.filter((account) => account.receiving.on) },
+        { key: "could", title: t("Other bank accounts and wallets"), items: accounts.filter((account) => canReceive(account.kind) && !account.receiving.on && account.status !== "closed") }
+      ].filter((group) => group.items.length > 0);
+    }
+    if (reviewOnly && toCheck.length > 0) return [{ key: "review", title: t("To check"), items: toCheck }];
+    return ACCOUNT_KINDS.map((kind) => ({ key: kind, title: kindGroupLabel(kind), items: accounts.filter((account) => account.kind === kind) })).filter((group) => group.items.length > 0);
+  }, [accounts, receivingMode, reviewOnly, toCheck]);
   // A wallet whose linked card or bank account needs attention shows it on its own row.
   const linkWarnings = useMemo(() => new Map(walletWarnings(accounts, today).map((warning) => [warning.wallet, warning])), [accounts, today]);
+  const canAnyReceive = accounts.some((account) => canReceive(account.kind) && account.status !== "closed");
+
+  useEffect(() => setReviewOnly(reviewFirst), [reviewFirst]);
+  // To be paid back with nothing to pay into yet: the form opens at once, receiving on.
+  useEffect(() => {
+    if (requestFor !== null && !canAnyReceive) setEditing(null);
+    // Only when a request asks; adding accounts afterwards must not reopen it.
+  }, [requestFor]);
 
   const titleColor = (account: AccountBalance) => {
     if (account.status === "closed") return colors.muted;
@@ -101,15 +155,36 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
   return (
     <View style={common.content}>
       <ScreenHeader
-        title={t("Accounts & cards")}
-        subtitle={t("Wallets, cards and bank accounts")}
+        // Short enough beside the back and add buttons at 360dp; Settings names it in full.
+        title={receivingMode ? t("Receiving accounts") : t("Accounts & cards")}
+        subtitle={receivingMode ? t("Yours, for people to pay you back into") : t("Wallets, cards and bank accounts")}
         onBack={onBack}
         right={<IconButton icon="add" size={18} bordered label={t("Add account")} onPress={() => setEditing(null)} />}
       />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
+        {receivingMode && requestFor !== null ? (
+          <Text style={[common.hint, styles.lead]}>{t("Turn on receiving for the account {{name}} should pay into, or add it. The QR opens after you save.", { name: requestFor })}</Text>
+        ) : null}
+        {!receivingMode && toCheck.length > 0 ? (
+          <SignalCard
+            icon="warning"
+            color={colors.warning}
+            title={t("{{count}} accounts to check", { count: toCheck.length })}
+            text={reviewOnly ? t("Save each one once it is right, or delete a copy. Tap to show all accounts.") : t("Added when your receiving accounts moved here: each may be the same as another account.")}
+            onPress={() => setReviewOnly((only) => !only)}
+            style={styles.lead}
+          />
+        ) : null}
+        {receivingMode && !canAnyReceive ? (
+          <Card>
+            <EmptyState title={t("No receiving accounts yet")} text={t("Add your own bank account to show a QR with the amount owed, for people to scan and pay you back.")}>
+              <PrimaryButton icon="add" text={t("Add my account")} onPress={() => setEditing(null)} />
+            </EmptyState>
+          </Card>
+        ) : null}
         {groups.map((group) => (
-          <View key={group.kind}>
-            <SectionHeader title={kindGroupLabel(group.kind)} />
+          <View key={group.key}>
+            <SectionHeader title={group.title} />
             <Card style={common.rowsCard}>
               {group.items.map((account, index) => {
                 const plans = plansPaidFrom(account.name, subscriptions).length;
@@ -117,16 +192,19 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
                 const meta = [
                   account.issuer && account.issuer !== account.name ? account.issuer : "",
                   account.kind === "ewallet" && account.linkedTo.length ? t("linked {{names}}", { names: shortLinkNames(account.linkedTo, look.details) }) : "",
-                  plans ? t("{{count}} plans", { count: plans }) : ""
+                  plans ? t("{{count}} plans", { count: plans }) : "",
+                  // In My receiving accounts the section says it already: only the default is named.
+                  account.receiving.on ? (receivingMode ? (account.receiving.isDefault ? t("Default") : "") : account.receiving.isDefault ? t("receiving, default") : t("receiving")) : ""
                 ]
                   .filter(Boolean)
                   .join(" · ");
                 const color = titleColor(account);
+                const qr = account.receiving.on && account.receiving.payload !== "";
                 return (
                   <Pressable
                     key={account.id}
                     accessibilityRole="button"
-                    accessibilityLabel={[accountLabel(account), meta].filter(Boolean).join(", ")}
+                    accessibilityLabel={[accountLabel(account), meta, account.needsReview ? t("To check") : ""].filter(Boolean).join(", ")}
                     style={({ pressed }) => [common.rowsCardRow, styles.row, index < group.items.length - 1 && common.rowDivider, pressed && styles.pressed]}
                     onPress={() => setEditing(account)}
                   >
@@ -141,19 +219,29 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
                         </Text>
                       ) : null}
                       {linked ? <Text style={[common.rowMeta, { color: color ?? colors.warning }]}>{linkWarningText(linked, look.label(linked.account))}</Text> : null}
+                      {account.needsReview ? <Text style={[common.rowMeta, { color: colors.warning }]}>{t("To check: may be the same as another account")}</Text> : null}
                     </View>
-                    <Icon name="chevron-right" size={18} color={colors.muted} />
+                    {qr ? (
+                      <IconButton icon="qr" size={20} label={t("Show QR")} onPress={() => setShownQr(account)} style={styles.qrButton} />
+                    ) : (
+                      <Icon name="chevron-right" size={18} color={colors.muted} />
+                    )}
                   </Pressable>
                 );
               })}
             </Card>
           </View>
         ))}
+        {receivingMode && canAnyReceive ? (
+          <HintNote icon="info" style={styles.note} text={t("Only for receiving money. These accounts are not added to your contacts, and never leave this phone except in a QR you share.")} />
+        ) : null}
       </ScrollScreen>
       <AccountSheet
         account={editing}
         subscriptions={subscriptions}
         accounts={accounts}
+        startReceiving={receivingMode}
+        holderSuggestion={holderSuggestion}
         onClose={() => setEditing(undefined)}
         onSave={async (details, openingBalance, receiving, links) => {
           const error = await onSave(editing ? editing.id : null, details, openingBalance, receiving, links);
@@ -165,6 +253,7 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
           onDelete(account);
         }}
       />
+      <PaymentQrViewer code={shownQr ? receivingCode(shownQr) : null} personName={t("Me")} onClose={() => setShownQr(null)} />
     </View>
   );
 }
@@ -192,6 +281,8 @@ export function AccountSheet({
   account,
   subscriptions,
   accounts,
+  startReceiving = false,
+  holderSuggestion = "",
   onClose,
   onSave,
   onDelete
@@ -200,12 +291,16 @@ export function AccountSheet({
   subscriptions: Subscription[];
   /** Every account: a name suggested from a QR is a free one, and a wallet picks its links from them. */
   accounts: AccountBalance[];
+  /** A new account starts with receiving on (added from My receiving accounts). */
+  startReceiving?: boolean;
+  /** The profile name: the holder's name to start from when a QR names none. */
+  holderSuggestion?: string;
   onClose: () => void;
   /**
-   * `receiving`: the scanned QR, when the user also wants it in My receiving accounts. `links`: a
-   * wallet's linked accounts by id (undefined for other kinds).
+   * `receiving`: whether people pay into it, with a scanned QR and the holder's name (bank accounts
+   * and wallets only, undefined otherwise). `links`: a wallet's linked accounts by id (undefined for other kinds).
    */
-  onSave: (details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]) => Promise<string | null>;
+  onSave: (details: AccountDetails, openingBalance?: number, receiving?: ReceivingDraft, links?: number[]) => Promise<string | null>;
   onDelete?: (account: AccountBalance) => void;
 }) {
   const styles = useStyles();
@@ -222,11 +317,13 @@ export function AccountSheet({
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [balanceText, setBalanceText] = useState("");
   const [balanceChanged, setBalanceChanged] = useState(false);
-  // A scanned QR: what it offers for My receiving accounts, and whether the user wants that.
+  // Receiving money: the switch, the QR scanned for it ("" = made from the number), the holder and the default.
   const [scanning, setScanning] = useState(false);
   const [reading, setReading] = useState(false);
-  const [receiving, setReceiving] = useState<PaymentQrDraft | null>(null);
-  const [alsoReceive, setAlsoReceive] = useState(true);
+  const [receiveOn, setReceiveOn] = useState(false);
+  const [scanned, setScanned] = useState("");
+  const [holderName, setHolderName] = useState("");
+  const [receiveDefault, setReceiveDefault] = useState(false);
   const [copied, setCopied] = useState(false);
   // A wallet's linked bank accounts and cards, by name while editing (saved by id).
   const [links, setLinks] = useState<string[]>([]);
@@ -255,8 +352,10 @@ export function AccountSheet({
     setBalanceChanged(false);
     setScanning(false);
     setReading(false);
-    setReceiving(null);
-    setAlsoReceive(true);
+    setReceiveOn(account ? account.receiving.on : startReceiving);
+    setScanned(account && account.receiving.source === "scan" ? account.receiving.payload : "");
+    setHolderName(account ? account.receiving.holderName : "");
+    setReceiveDefault(account ? account.receiving.isDefault : false);
     setCopied(false);
     setLinks(account?.linkedTo ?? []);
   }, [visible, account?.id]);
@@ -293,8 +392,12 @@ export function AccountSheet({
       name: current.name.trim() ? current.name : freeAccountName(fill.suggestedName, otherNames)
     }));
     setLast4Note(false);
-    setReceiving(fill.receiving);
-    setAlsoReceive(true);
+    // The scanned code is the one people pay with: receiving turns on (the user can turn it off).
+    if (fill.receiving) {
+      setScanned(fill.receiving.payload);
+      setReceiveOn(true);
+      if (fill.receiving.accountName.trim()) setHolderName(fill.receiving.accountName.trim());
+    } else setScanned("");
     setProblem("");
   };
 
@@ -338,7 +441,7 @@ export function AccountSheet({
     const error = await onSave(
       { ...details, expiry },
       balanceChanged ? parseMoneyInput(balanceText) : undefined,
-      receiving && alsoReceive && details.kind !== "card" ? receiving : undefined,
+      canReceive(details.kind) ? { on: receiveOn, scanned, holderName, isDefault: receiveDefault } : undefined,
       details.kind === "ewallet" ? linkable.filter((item) => links.includes(item.name)).map((item) => item.id) : undefined
     );
     if (error) setProblem(error);
@@ -348,6 +451,18 @@ export function AccountSheet({
   const linkable = accounts.filter((item) => item.id !== account?.id && canLink({ ...details, name: details.name || "\u0000" }, item));
   const linkNames = linkable.map((item) => item.name);
   const isCard = details.kind === "card";
+  // What receiving pays into now: the scanned QR, one made from the number, or nothing yet.
+  const receiveQr = receiveOn ? receivingQr(details, scanned) : null;
+  const receiveText = !receiveOn
+    ? t("Off: not offered for payment requests")
+    : !receiveQr
+      ? t("Add the account number to receive money into it.")
+      : receiveQr.source === "scan"
+        ? t("People pay you with the scanned QR")
+        : receiveQr.payload
+          ? t("People pay you with a QR made from the number")
+          : t("No QR for this bank: people copy the number");
+  const otherReceiving = accounts.some((item) => item.id !== account?.id && item.receiving.on);
   const numbered = hasAccountNumber(details.kind);
   // An older bank account or wallet with only its last 4: shown until the full number is typed.
   const onlyLast4 = numbered && !details.accountNumber && details.last4 ? details.last4 : "";
@@ -366,6 +481,9 @@ export function AccountSheet({
     >
       <View style={styles.stack}>
         {problem ? <Text style={[common.hint, { color: colors.dangerText }]}>{problem}</Text> : null}
+        {account?.needsReview ? (
+          <HintNote icon="warning" color={colors.warning} text={t("Added when your receiving accounts moved here. Save it once it is right, or delete it if it is a copy.")} />
+        ) : null}
         {/* Cards have no payment QR: they stay typed by hand. */}
         {details.kind !== "card" ? (
           <View style={styles.scanRow}>
@@ -452,13 +570,22 @@ export function AccountSheet({
         {account && account.kind !== "ewallet" && account.linkedBy.length > 0 ? (
           <Text style={common.hint}>{t("Linked to {{names}}", { names: account.linkedBy.join(", ") })}</Text>
         ) : null}
-        {receiving && details.kind !== "card" ? (
-          <CheckboxRow
-            checked={alsoReceive}
-            label={t("Also use to receive money")}
-            hint={t("Saves the QR in My receiving accounts too.")}
-            onPress={() => setAlsoReceive((on) => !on)}
-          />
+        {canReceive(details.kind) ? (
+          <View style={styles.receiveBox}>
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: receiveOn }} style={styles.switchLine} onPress={() => setReceiveOn((on) => !on)}>
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{t("Use to receive money")}</Text>
+                <Text style={common.rowMeta}>{receiveText}</Text>
+              </View>
+              <ToggleSwitch value={receiveOn} onValueChange={setReceiveOn} accessibilityLabel={t("Use to receive money")} />
+            </Pressable>
+            {receiveOn ? (
+              <>
+                <Field label={t("Account holder")} value={holderName} onChangeText={setHolderName} placeholder={holderSuggestion.trim() || t("Optional")} />
+                {otherReceiving ? <CheckboxRow checked={receiveDefault} label={t("Default for payment requests")} onPress={() => setReceiveDefault((on) => !on)} /> : null}
+              </>
+            ) : null}
+          </View>
         ) : null}
         {account ? (
           <SegmentedControl<AccountStatus> title={t("Status")} options={ACCOUNT_STATUSES} value={details.status} onChange={(status) => change({ status })} label={accountStatusLabel} />
@@ -522,5 +649,10 @@ const useStyles = makeStyles((theme) => ({
   mark: { alignItems: "center" },
   faded: { opacity: PRESSED_OPACITY },
   pressed: { opacity: PRESSED_OPACITY },
-  foldRow: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, paddingVertical: theme.space.xs }
+  foldRow: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, paddingVertical: theme.space.xs },
+  receiveBox: { gap: theme.space.md },
+  switchLine: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
+  lead: { marginBottom: theme.space.sm },
+  note: { marginTop: theme.space.md },
+  qrButton: { marginRight: -theme.space.xs }
 }));
