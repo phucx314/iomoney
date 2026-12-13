@@ -149,7 +149,7 @@ function AddMenu({
     { key: "transfer", icon: "swap", title: t("Transfer"), subtitle: t("Between your own accounts"), onPress: onTransfer },
     { key: "debt", icon: "people", title: t("Debt / loan"), subtitle: t("Money owed to you or by you"), onPress: onDebt },
     { key: "subscription", icon: "repeat", title: t("Subscription"), subtitle: t("A plan that renews on its own"), onPress: onSubscription },
-    { key: "note", icon: "note", title: t("Note"), subtitle: t("Capture first, review later"), onPress: onNote }
+    { key: "note", icon: "sprout", title: t("Note"), subtitle: t("Capture first, review later"), onPress: onNote }
   ];
   // Same bottom padding as the tab bar, then the + button, then a small gap.
   const bottom = Math.max(space.md, bottomInset) + sizing.tabBase + space.sm + 2;
