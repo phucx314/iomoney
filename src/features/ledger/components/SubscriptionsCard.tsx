@@ -1,10 +1,11 @@
 import { memo } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { fixedCosts, isCounted, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, GhostButton, Icon, NavRow, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { formatVnd, maskAmount } from "../../../shared/format";
-import { makeStyles, useTheme } from "../../../theme";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { makeStyles, softTint, useTheme } from "../../../theme";
 import { SubscriptionIcon } from "./brandIconLook";
 import { renewalText } from "./subscriptionText";
 
@@ -12,9 +13,21 @@ import { renewalText } from "./subscriptionText";
 const CARD_ICONS = 3;
 const CARD_ICON = 24;
 
-const useStyles = makeStyles((theme) => ({
-  icons: { flexDirection: "row", alignItems: "center", gap: theme.space.xs }
-}));
+const useStyles = makeStyles((theme) => {
+  const { space, radius, typography: type } = theme;
+  return {
+    // Same frame as a NavRow: leading tile level with the first line, the chevron centred on the row.
+    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    pressed: { opacity: PRESSED_OPACITY },
+    lead: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+    // "3 subscriptions" with the plans' icons at its end, so the amount gets a line of its own.
+    topLine: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: CARD_ICON },
+    count: { flex: 1, marginTop: 0 },
+    icons: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    amount: { fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.3), marginTop: 2 },
+    chevron: { alignSelf: "center" }
+  };
+});
 
 
 /**
@@ -46,7 +59,8 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   onSettle: (item: Subscription) => void;
 }) {
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   // Hidden with the other totals (the header's eye button).
   const money = (value: number) => maskAmount(formatVnd(value), masked);
   const costs = fixedCosts(subscriptions, rates);
@@ -91,24 +105,34 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
         </Card>
       ) : (
         <Card style={common.rowsCard}>
-          <NavRow
-            icon={due.length ? "warning" : "repeat"}
-            tint={tint}
-            title={t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
-            subtitle={line || undefined}
+          <Pressable
+            style={({ pressed }) => [common.rowsCardRow, styles.row, pressed && styles.pressed]}
+            accessibilityRole="button"
             accessibilityLabel={due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
             onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
-            // The plans in use, as their icons, before the arrow.
-            trailing={
-              <View style={styles.icons}>
-                {shownPlans.map((plan) => (
-                  <SubscriptionIcon key={plan.uid} plan={plan} size={CARD_ICON} />
-                ))}
-                <Icon name="chevron-right" size={18} color={colors.muted} />
+          >
+            <View style={[styles.lead, { backgroundColor: softTint(theme, tint) }]}>
+              <Icon name={due.length ? "warning" : "repeat"} size={20} color={tint} />
+            </View>
+            <View style={common.flex}>
+              <View style={styles.topLine}>
+                <Text style={[common.rowMeta, styles.count]} numberOfLines={1}>
+                  {t("{{count}} subscriptions", { count: costs.count })}
+                </Text>
+                {/* The plans in use, as their icons. */}
+                <View style={styles.icons}>
+                  {shownPlans.map((plan) => (
+                    <SubscriptionIcon key={plan.uid} plan={plan} size={CARD_ICON} />
+                  ))}
+                </View>
               </View>
-            }
-            last
-          />
+              <Text style={[common.rowTitle, styles.amount]} numberOfLines={1}>
+                {t("{{amount}}/month", { amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
+              </Text>
+              {line ? <Text style={common.rowMeta}>{line}</Text> : null}
+            </View>
+            <Icon name="chevron-right" size={18} color={colors.muted} style={styles.chevron} />
+          </Pressable>
         </Card>
       )}
     </>
