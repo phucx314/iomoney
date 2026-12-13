@@ -173,7 +173,8 @@ import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { makeShowUndo } from "./undoNotice";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
 import { PeopleTab } from "../features/ledger/screens/PeopleTab";
-import { contactPageBackTab, PeopleView, peopleRoute } from "../domain/peopleTab";
+import { PeopleView, peopleRoute } from "../domain/peopleTab";
+import { navBack, navReset, NavState, navTo, START } from "../domain/navigation";
 import { ContactDetailScreen } from "../features/ledger/screens/ContactDetailScreen";
 import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
 import {
@@ -314,7 +315,20 @@ configureNetInfo();
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<Tab>("dashboard");
+  // Which page is open, and the pages Back returns through (domain/navigation.ts).
+  const [nav, setNav] = useState<NavState>(START);
+  const tab = nav.tab;
+  /** Opens a page; Back comes back to the one it was opened from. */
+  const navigate = useCallback((to: Tab) => setNav((current) => navTo(current, to)), []);
+  /** The bottom tab bar: a main tab, with a fresh history. */
+  const switchMainTab = useCallback((to: Tab) => setNav(navReset(to)), []);
+  /** Back: the page this one was opened from, else its usual parent. False on Home with no history. */
+  const goBack = () => {
+    const next = navBack(nav);
+    if (!next) return false;
+    setNav(next);
+    return true;
+  };
   const [busy, setBusy] = useState(false);
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<number[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
@@ -340,7 +354,6 @@ export function IOMoneyApp() {
   const [debtPaymentBaseline, setDebtPaymentBaseline] = useState<DebtPaymentDraft | null>(null);
   const [cleanupItems, setCleanupItems] = useState<CleanupItem[]>([]);
   const [undoItems, setUndoItems] = useState<UndoItem[]>([]);
-  const [categoryBackTab, setCategoryBackTab] = useState<Tab>("dashboard");
   const [debtDirectionFilter, setDebtDirectionFilter] = useState<"all" | DebtDirection>("all");
   const [smartNotes, setSmartNotes] = useState<SmartNote[]>([]);
   const [smartNoteText, setSmartNoteText] = useState("");
@@ -363,20 +376,18 @@ export function IOMoneyApp() {
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
-  // The person whose contact page is open, and where its back button returns to.
+  // The person whose contact page is open (Back returns to where it was opened from).
   const [personSheetId, setPersonSheetId] = useState<number | null>(null);
-  const [contactBackTab, setContactBackTab] = useState<Tab>("debts");
   // The People tab's view (Debts or Contacts), kept while the user is on other tabs.
   const [peopleView, setPeopleView] = useState<PeopleView>("debts");
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
   // My own receiving accounts, and the request QR sheet. A request opened before any account was
-  // added waits in `pendingRequest` while the account is added, then opens on `requestBackTab`.
+  // added waits in `pendingRequest` while the account is added, then opens back where it was asked.
   const [myAccounts, setMyAccounts] = useState<MyAccount[]>([]);
   const [requestQr, setRequestQr] = useState<RequestQrTarget | null>(null);
   const [pendingRequest, setPendingRequest] = useState<RequestQrTarget | null>(null);
-  const [requestBackTab, setRequestBackTab] = useState<Tab>("settings");
   // Money a bank notification showed for a request, waiting for the user to record or skip it.
   const [requestMatches, setRequestMatches] = useState<RequestMatch[]>([]);
   // Subscriptions, their settled renewals, and the sheets open for them (by id, so they follow refreshes).
@@ -401,7 +412,6 @@ export function IOMoneyApp() {
   /** A tapped download waiting for the user's yes or no. */
   const [downloadAsk, setDownloadAsk] = useState<{ question: DownloadQuestion; what: string; resolve: (yes: boolean) => void } | null>(null);
   const estimateRates = useMemo(() => effectiveRates(subscriptionRates, fetchedRates), [subscriptionRates, fetchedRates]);
-  const [subscriptionsBackTab, setSubscriptionsBackTab] = useState<Tab>("dashboard");
   /** undefined: closed; null: a new one. */
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
   const [detailSubscriptionId, setDetailSubscriptionId] = useState<number | null>(null);
@@ -515,13 +525,12 @@ export function IOMoneyApp() {
   }, []);
 
   const openCategoriesForPeriod = useCallback(
-    (period: PeriodFilter, backTab: Tab) => {
+    (period: PeriodFilter) => {
       setCategoryPeriod(period);
-      setCategoryBackTab(backTab);
       scrollOffsets.current.categories = 0;
-      setTab("categories");
+      navigate("categories");
     },
-    [setCategoryPeriod]
+    [setCategoryPeriod, navigate]
   );
 
   const requestConfirmation = useCallback((dialog: ConfirmDialogState) => {
@@ -1139,10 +1148,9 @@ export function IOMoneyApp() {
 
   /** Opens a person's contact page (from Contacts, a Debts person row or a debt's details). */
   const openPerson = async (personId: number) => {
-    if (tab !== "contact") setContactBackTab(tab);
     setPersonSheetId(personId);
     scrollOffsets.current.contact = 0;
-    setTab("contact");
+    navigate("contact");
     setPersonContact(null);
     const person = counterparties.find((item) => item.id === personId);
     if (!person?.contactId || (await contactsAccess()) !== "granted") return;
@@ -1470,7 +1478,7 @@ export function IOMoneyApp() {
   const showPeople = (view: PeopleView) => {
     const route = peopleRoute(view);
     setPeopleView(route.view);
-    setTab(route.tab);
+    navigate(route.tab);
   };
 
   const openLedgerEntry = (transaction: Transaction) => {
@@ -1673,8 +1681,7 @@ export function IOMoneyApp() {
       return;
     }
     setPendingRequest(target);
-    setRequestBackTab(tab);
-    setTab("myAccounts");
+    navigate("myAccounts");
   };
 
   /** A code for a request, none of the codes kept now, saved with what is asked; the listener then looks for it. */
@@ -1803,10 +1810,7 @@ export function IOMoneyApp() {
     }
   };
 
-  const openSubscriptions = (from: Tab = tab) => {
-    if (from !== "subscriptions") setSubscriptionsBackTab(from);
-    setTab("subscriptions");
-  };
+  const openSubscriptions = () => navigate("subscriptions");
 
   const saveSubscriptionDraft = async (draft: SubscriptionDraft): Promise<string | null> => {
     setBusy(true);
@@ -1961,12 +1965,10 @@ export function IOMoneyApp() {
       }
     });
 
-  /** Back from My receiving accounts: to where a waiting request was asked from, else Settings. */
+  /** Back from My receiving accounts: to where it was opened from (a waiting request is dropped). */
   const leaveMyAccounts = () => {
-    if (pendingRequest) {
-      setPendingRequest(null);
-      setTab(requestBackTab);
-    } else setTab("settings");
+    if (pendingRequest) setPendingRequest(null);
+    goBack();
   };
 
   /** From the settle sheet: pay what the settle pays, by QR or in a banking app; "Transferred" then settles. */
@@ -2208,22 +2210,6 @@ export function IOMoneyApp() {
         setReminderPersonId(null);
         return true;
       }
-      if (tab === "contact") {
-        setTab(contactPageBackTab(contactBackTab));
-        return true;
-      }
-      if (tab === "myAccounts") {
-        leaveMyAccounts();
-        return true;
-      }
-      if (tab === "accounts") {
-        setTab("settings");
-        return true;
-      }
-      if (tab === "subscriptions") {
-        setTab(subscriptionsBackTab);
-        return true;
-      }
       if (transferDraft) {
         setTransferDraft(null);
         return true;
@@ -2236,26 +2222,13 @@ export function IOMoneyApp() {
         setSelectedTransaction(null);
         return true;
       }
-      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup") {
-        setTab("settings");
+      // My receiving accounts drops a request that was waiting for an account, then goes back.
+      if (tab === "myAccounts") {
+        leaveMyAccounts();
         return true;
       }
-      if (tab === "planning" || tab === "reports") {
-        setTab("settings");
-        return true;
-      }
-      if (tab === "categories") {
-        setTab(categoryBackTab);
-        return true;
-      }
-      if (tab === "cashflow") {
-        setTab("dashboard");
-        return true;
-      }
-      if (tab !== "dashboard") {
-        setTab("dashboard");
-        return true;
-      }
+      // Then the page this one was opened from (or its usual parent, or Home from a main tab).
+      if (goBack()) return true;
 
       requestConfirmation({
         title: t("Exit IOMoney?"),
@@ -2268,7 +2241,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId, contactBackTab, pendingRequest, requestBackTab, subscriptionsBackTab]);
+  }, [addChooserOpen, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, nav, transferDraft, quickSettle, reminderPersonId, personSheetId, pendingRequest]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -2539,7 +2512,7 @@ export function IOMoneyApp() {
   };
 
   const openNotifications = () => {
-    setTab("notifications");
+    navigate("notifications");
     markAllRead().catch((error) => notify(error instanceof Error ? error.message : t("Cannot mark notifications read")));
   };
 
@@ -2564,7 +2537,7 @@ export function IOMoneyApp() {
           notify(t("Notification target is no longer available"));
           return;
         }
-        openSubscriptions(tab);
+        openSubscriptions();
         if (isDue(item, dateOf(new Date()))) setDueSubscriptionId(item.id);
         else setDetailSubscriptionId(item.id);
         return;
@@ -2594,7 +2567,7 @@ export function IOMoneyApp() {
       scope: "operating",
       sort: "dateDesc"
     });
-    setTab("transactions");
+    navigate("transactions");
   };
 
   const openDebtsWithDirection = (direction: "all" | DebtDirection = "all") => {
@@ -2746,7 +2719,7 @@ export function IOMoneyApp() {
         rates={estimateRates}
         today={today}
         masked={totalsHidden}
-        onOpen={() => openSubscriptions("dashboard")}
+        onOpen={() => openSubscriptions()}
         onAdd={() => setEditingSubscriptionId(null)}
         onSettle={(item) => setDueSubscriptionId(item.id)}
       />
@@ -2778,14 +2751,14 @@ export function IOMoneyApp() {
   const h = useStableHandlers({
     openProfile,
     openNotifications,
-    openSettingsTab: () => setTab("settings"),
+    openSettingsTab: () => navigate("settings"),
     toggleAddChooser,
     closeAddChooser: () => setAddChooserOpen(false),
     openTransactionCreate,
     openTransferCreate,
     openDebtCreateBlank: () => openDebtCreate(),
     openLedgerEntry,
-    openTransactionsTab: () => setTab("transactions"),
+    openTransactionsTab: () => navigate("transactions"),
     openIncome: () => openLedgerWithFlow("income"),
     openExpense: () => openLedgerWithFlow("expense"),
     openNet: () => openLedgerWithFlow("all"),
@@ -2805,10 +2778,10 @@ export function IOMoneyApp() {
       setSetting(TOTALS_HIDDEN_SETTING, hidden ? "1" : "0").catch(() => undefined);
     },
     openDebtsWithDirection,
-    openCashflowTab: () => setTab("cashflow"),
-    openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
-    openReviewTab: () => setTab("review"),
-    openBackupTab: () => setTab("backup"),
+    openCashflowTab: () => navigate("cashflow"),
+    openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod),
+    openReviewTab: () => navigate("review"),
+    openBackupTab: () => navigate("backup"),
     saveDashboardScroll: (offset: number) => saveScrollOffset("dashboard", offset),
     saveTransactionsScroll: (offset: number) => saveScrollOffset("transactions", offset),
     saveDebtsScroll: (offset: number) => saveScrollOffset("debts", offset),
@@ -2835,8 +2808,8 @@ export function IOMoneyApp() {
     recordRequestPaid,
     skipRequestPaid,
     subscriptionUpkeep,
-    openSubscriptionsFromHome: () => openSubscriptions("dashboard"),
-    openSubscriptionsFromPlanning: () => openSubscriptions("planning"),
+    openSubscriptionsFromHome: () => openSubscriptions(),
+    openSubscriptionsFromPlanning: () => openSubscriptions(),
     settleSubscription: (item: Subscription) => {
       setDueCharged(null);
       setDueSubscriptionId(item.id);
@@ -2851,7 +2824,7 @@ export function IOMoneyApp() {
       setAddChooserOpen(false);
       // The note box sits at the top of Smart Notes, so open the tab there.
       scrollOffsets.current.smartNotes = 0;
-      setTab("smartNotes");
+      navigate("smartNotes");
     },
     editSubscription: (item: Subscription) => setEditingSubscriptionId(item.id),
     closeSubscriptionEditor: () => setEditingSubscriptionId(undefined),
@@ -2917,7 +2890,7 @@ export function IOMoneyApp() {
     closeRequestQr: () => setRequestQr(null),
     openMyAccounts: () => {
       setPendingRequest(null);
-      setTab("myAccounts");
+      navigate("myAccounts");
     },
     leaveMyAccounts,
     saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number): Promise<string | null> => {
@@ -2970,7 +2943,7 @@ export function IOMoneyApp() {
         if (!account && pendingRequest && accounts.length > 0) {
           const waiting = pendingRequest;
           setPendingRequest(null);
-          setTab(requestBackTab);
+          goBack();
           setRequestQr(waiting);
         }
         return "ok";
@@ -3110,7 +3083,7 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           try {
             await removePerson(person.id);
-            setTab(contactPageBackTab(contactBackTab));
+            goBack();
             await refresh();
             const undo = (await listUndoItems())[0];
             showUndo({
@@ -3139,7 +3112,7 @@ export function IOMoneyApp() {
       showPeople("debts");
       openDebtPayment(debt);
     },
-    closeContactPage: () => setTab(contactPageBackTab(contactBackTab)),
+    closeContactPage: () => goBack(),
     mergePerson,
     /** Adds a code or typed account (a scan can take the place of a typed one), or edits a saved one. */
     savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped = false): Promise<SaveQrResult> => {
@@ -3297,7 +3270,7 @@ export function IOMoneyApp() {
         <CategoriesScreen
           period={categoryPeriod}
           categories={categoryDetailsSummary}
-          onBack={() => setTab(categoryBackTab)}
+          onBack={goBack}
           scrollOffset={scrollOffsets.current.categories}
           onScrollOffsetChange={(offset) => saveScrollOffset("categories", offset)}
         />
@@ -3306,8 +3279,8 @@ export function IOMoneyApp() {
       {tab === "cashflow" ? (
         <CashflowTrendScreen
           trend={cashflowTrend}
-          onBack={() => setTab("dashboard")}
-          onOpenMonthCategories={(month) => openCategoriesForPeriod({ mode: "month", month }, "cashflow")}
+          onBack={goBack}
+          onOpenMonthCategories={(month) => openCategoriesForPeriod({ mode: "month", month })}
           scrollOffset={scrollOffsets.current.cashflow}
           onScrollOffsetChange={(offset) => saveScrollOffset("cashflow", offset)}
         />
@@ -3323,10 +3296,10 @@ export function IOMoneyApp() {
           monthOptions={monthOptions}
           categoryOptions={categoryOptions}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onSaveBudget={savePlanningBudget}
           onDeleteBudget={requestDeleteBudget}
-          onOpenAccounts={() => setTab("accounts")}
+          onOpenAccounts={() => navigate("accounts")}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
@@ -3343,9 +3316,9 @@ export function IOMoneyApp() {
           overview={reportOverview}
           trend={cashflowTrend}
           categories={reportCategorySummary}
-          onBack={() => setTab("settings")}
-          onOpenCashflow={() => setTab("cashflow")}
-          onOpenCategories={() => openCategoriesForPeriod({ mode: "month", month: "all" }, "reports")}
+          onBack={goBack}
+          onOpenCashflow={() => navigate("cashflow")}
+          onOpenCategories={() => openCategoriesForPeriod({ mode: "month", month: "all" })}
           showDebtCashflow={showDebtCashflow}
           scrollOffset={scrollOffsets.current.reports}
           onScrollOffsetChange={(offset) => saveScrollOffset("reports", offset)}
@@ -3360,7 +3333,7 @@ export function IOMoneyApp() {
           accounts={pickableAccountNames}
           editingNoteId={editingSmartNoteId}
           busy={smartParserBusy || busy}
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           onTextChange={setSmartNoteText}
           onSettingsChange={setSmartParserSettings}
           onParse={parseSmartNoteNow}
@@ -3414,7 +3387,7 @@ export function IOMoneyApp() {
           onImportIOMoney={importIOMoneyCsv}
           onExportIOMoney={exportIOMoneyCsv}
           onClear={clearAll}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           categories={categories.length}
           months={months.length}
           scrollOffset={scrollOffsets.current.sync}
@@ -3426,7 +3399,7 @@ export function IOMoneyApp() {
         <CleanupScreen
           items={cleanupItems}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onRefresh={refreshMaintenance}
           onPurge={requestPurgeCleanupItems}
           scrollOffset={scrollOffsets.current.cleanup}
@@ -3438,7 +3411,7 @@ export function IOMoneyApp() {
         <UndoScreen
           items={undoItems}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onRefresh={refreshMaintenance}
           onUndo={requestUndoItem}
           scrollOffset={scrollOffsets.current.undo}
@@ -3508,7 +3481,7 @@ export function IOMoneyApp() {
 
       {tab === "settings" ? (
         <SettingsScreen
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           displayName={displayName}
           total={summary?.count ?? 0}
           categories={categories.length}
@@ -3528,23 +3501,23 @@ export function IOMoneyApp() {
           onNotifyPayChange={h.changeNotifyPay}
           categoryNames={pickableCategories}
           accountNames={pickableAccountNames}
-          onOpenPlanning={() => setTab("planning")}
-          onOpenReports={() => setTab("reports")}
-          onOpenSync={() => setTab("sync")}
+          onOpenPlanning={() => navigate("planning")}
+          onOpenReports={() => navigate("reports")}
+          onOpenSync={() => navigate("sync")}
           onOpenCleanup={() => {
             refreshMaintenance();
-            setTab("cleanup");
+            navigate("cleanup");
           }}
           onOpenUndo={() => {
             refreshMaintenance();
-            setTab("undo");
+            navigate("undo");
           }}
           reviewCount={reviewCount}
-          onOpenReview={() => setTab("review")}
-          onOpenBackup={() => setTab("backup")}
+          onOpenReview={() => navigate("review")}
+          onOpenBackup={() => navigate("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
-          onOpenAccounts={() => setTab("accounts")}
+          onOpenAccounts={() => navigate("accounts")}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           subscriptionReminders={subscriptionReminders}
           remindersBlocked={remindersBlocked}
@@ -3585,7 +3558,7 @@ export function IOMoneyApp() {
           categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
           onBack={() => {
             refreshReviewCount();
-            setTab("dashboard");
+            goBack();
           }}
           onChanged={async () => {
             await refresh();
@@ -3601,7 +3574,7 @@ export function IOMoneyApp() {
 
       {tab === "backup" ? (
         <BackupScreen
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onChanged={async () => {
             await refresh();
             await refreshBackupHealth();
@@ -3620,12 +3593,12 @@ export function IOMoneyApp() {
           members={subscriptionMembers}
           rates={estimateRates}
           today={today}
-          onBack={() => setTab(subscriptionsBackTab)}
+          onBack={goBack}
           onAdd={h.addSubscription}
           onOpen={h.openSubscription}
           onSettle={h.settleSubscription}
           cardWarnings={accountWarnings}
-          onOpenAccounts={() => setTab("accounts")}
+          onOpenAccounts={() => navigate("accounts")}
           scrollOffset={scrollOffsets.current.subscriptions}
           onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
         />
@@ -3636,7 +3609,7 @@ export function IOMoneyApp() {
           accounts={accountBalances}
           subscriptions={subscriptions}
           today={today}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onSave={h.saveAccountDetails}
           onDelete={h.deleteAccountAsked}
           scrollOffset={scrollOffsets.current.accounts}
@@ -3692,7 +3665,7 @@ export function IOMoneyApp() {
 
       {tab === "notifications" ? (
         <NotificationScreen
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           notifications={notifications}
           onClear={clearNotifications}
           onOpenNotification={openNotificationTarget}
@@ -3701,7 +3674,7 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
+      <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={switchMainTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
       <MemoTransactionDetailsModal
         transaction={selectedTransaction}
@@ -3757,7 +3730,7 @@ export function IOMoneyApp() {
         tab={tab}
         bottomInset={insets.bottom}
         onClose={h.closeAddChooser}
-        setTab={setTab}
+        setTab={switchMainTab}
         onTransaction={h.openTransactionCreate}
         onTransfer={h.openTransferCreate}
         onDebt={h.openDebtCreateBlank}
