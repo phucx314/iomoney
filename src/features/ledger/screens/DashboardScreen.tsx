@@ -91,6 +91,11 @@ type DashboardScreenProps = {
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
 const DUE_SOON_DAYS = 14;
+/** Month arrows: 44dp wide in the 32dp pill, so these make a 48dp square (outward and up/down only: inward is the month). */
+const PREV_SLOP = { top: 8, bottom: 8, left: 4 };
+const NEXT_SLOP = { top: 8, bottom: 8, right: 4 };
+/** The 32dp "This month" chip, 48dp tall to the touch. */
+const CHIP_SLOP = { top: 8, bottom: 8 };
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -129,8 +134,19 @@ const useStyles = makeStyles((t) => {
     modeSegment: { minHeight: 28, paddingHorizontal: space.sm, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     modeText: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.bold },
     modeTextActive: { color: c.onHero },
-    monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, overflow: "hidden", flexShrink: 1 },
-    monthArrow: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+    // No overflow clip (FrostedFill rounds itself): the arrows' slop reaches past the pill's edge.
+    monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, flexShrink: 1 },
+    monthArrow: { width: 44, height: 32, alignItems: "center", justifyContent: "center" },
+    thisMonthChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-end",
+      gap: space.xs,
+      minHeight: 32,
+      paddingHorizontal: space.md,
+      borderRadius: radius.round,
+      marginRight: space.xs
+    },
     monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
     /**
      * The calendar mode's chips and month, closer to the hero's edge than its top row (space.md
@@ -145,7 +161,6 @@ const useStyles = makeStyles((t) => {
     // The calendar's chosen chip (its flow): the hero's selected fill; the others dimmed.
     miniChipSelected: { ...StyleSheet.absoluteFillObject, borderRadius: radius.md, backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
     selectedFill: { backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
-    flexShrink: { flexShrink: 1 },
     pressed: { opacity: PRESSED_OPACITY },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
@@ -272,7 +287,9 @@ export function DashboardScreen({
   const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** -1: as tall as the content. */
   const heroHeight = useSharedValue(-1);
-  const heroHeightStyle = useAnimatedStyle(() => (heroHeight.value < 0 ? {} : { height: heroHeight.value }));
+  // Released with an explicit "auto": a key dropped from an animated style keeps its last value, which
+  // pinned the card at the switch's height (a 6-week month or the "This month" chip got cut off).
+  const heroHeightStyle = useAnimatedStyle(() => ({ height: heroHeight.value < 0 ? "auto" : heroHeight.value }));
   useEffect(() => () => {
     if (releaseTimer.current) clearTimeout(releaseTimer.current);
   }, []);
@@ -356,22 +373,14 @@ export function DashboardScreen({
             {calendarMode ? (
               <View style={styles.monthChip}>
                 <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-                <Pressable accessibilityRole="button" accessibilityLabel={t("Previous month")} hitSlop={4} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, -1))}>
+                {/* The arrows take the pill's ends and reach 48dp with their slop; the month between them does nothing, so a missed tap is harmless. */}
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Previous month")} hitSlop={PREV_SLOP} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, -1))}>
                   <Icon name="chevron-left" size={16} color={colors.onHero} />
                 </Pressable>
-                {/* Tapped away from this month: back to it. */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("This month")}
-                  disabled={calendarMonth === thisMonth}
-                  onPress={() => onCalendarMonthChange(thisMonth)}
-                  style={styles.flexShrink}
-                >
-                  <Text style={styles.monthText} numberOfLines={1}>
-                    {monthLabel(calendarMonth)}
-                  </Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={t("Next month")} hitSlop={4} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, 1))}>
+                <Text style={styles.monthText} numberOfLines={1}>
+                  {monthLabel(calendarMonth)}
+                </Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Next month")} hitSlop={NEXT_SLOP} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, 1))}>
                   <Icon name="chevron-right" size={16} color={colors.onHero} />
                 </Pressable>
               </View>
@@ -424,6 +433,16 @@ export function DashboardScreen({
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
               <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              {/* Back to this month: under the calendar, far from the arrows, only when another month is shown. */}
+              {calendarMonth !== thisMonth ? (
+                <Pressable accessibilityRole="button" hitSlop={CHIP_SLOP} style={({ pressed }) => [styles.thisMonthChip, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(thisMonth)}>
+                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                  <Icon name="calendar" size={15} color={colors.onHero} />
+                  <Text style={styles.periodText} numberOfLines={1}>
+                    {t("This month")}
+                  </Text>
+                </Pressable>
+              ) : null}
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
