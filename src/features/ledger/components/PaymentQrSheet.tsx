@@ -456,7 +456,7 @@ function describe(item: ParsedQr) {
  * Full-screen live scanner. Reports the first QR it sees, or a photo taken to read the account
  * details written on screen or paper when there is no QR.
  */
-function QrScanner({
+export function QrScanner({
   visible,
   onClose,
   onCode,

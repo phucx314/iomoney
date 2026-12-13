@@ -2893,12 +2893,14 @@ export function IOMoneyApp() {
       navigate("myAccounts");
     },
     leaveMyAccounts,
-    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number): Promise<string | null> => {
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft): Promise<string | null> => {
       try {
-        await saveAccountDetails(id, details, openingBalance);
+        // With a scanned QR the user wants to be paid into: added to My receiving accounts too, unless already there.
+        const outcome = await saveAccountDetails(id, details, openingBalance, receiving);
         await refresh();
         await refreshSubscriptions();
-        notify(t("Account saved."));
+        if (outcome === "added") await refreshMyAccounts();
+        notify(outcome === "added" ? t("Account saved. Also added to My receiving accounts.") : t("Account saved."));
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : t("Cannot save account");
@@ -3838,9 +3840,10 @@ export function IOMoneyApp() {
       <AccountSheet
         account={addAccountOpen ? null : undefined}
         subscriptions={subscriptions}
+        names={accountNames}
         onClose={() => finishAddAccount(null)}
-        onSave={async (details, openingBalance) => {
-          const error = await h.saveAccountDetails(null, details, openingBalance);
+        onSave={async (details, openingBalance, receiving) => {
+          const error = await h.saveAccountDetails(null, details, openingBalance, receiving);
           if (!error) finishAddAccount(details.name.trim());
           return error;
         }}
