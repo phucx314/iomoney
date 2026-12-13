@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.35.4",
+    date: "2026-12-13",
+    items: [
+      { en: "Adding an account now refuses a payment QR that carries a set amount or a transfer note, and asks for the account's receiving QR instead.", vi: "Khi thêm tài khoản, app không nhận mã QR thanh toán có sẵn số tiền hoặc nội dung chuyển khoản, và nhắc bạn quét mã nhận tiền của tài khoản." },
+    ]
+  },
+  {
     version: "2.35.3",
     date: "2026-12-13",
     items: [

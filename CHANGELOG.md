@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.35.4 · 2026-12-13
+
+- Adding an account now refuses a payment QR that carries a set amount or a transfer note, and asks for the account's receiving QR instead.
+  - Khi thêm tài khoản, app không nhận mã QR thanh toán có sẵn số tiền hoặc nội dung chuyển khoản, và nhắc bạn quét mã nhận tiền của tài khoản.
+
 ## 2.35.3 · 2026-12-13
 
 - The This month button now sits right beside the month switcher as a small round button, and the empty row at the bottom of the card is gone.
