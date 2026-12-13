@@ -8,6 +8,7 @@ import {
   categoryLeading,
   CategoryIcon,
   Field,
+  HintNote,
   Icon,
   MultiSelectButton,
   IconName,
@@ -148,7 +149,7 @@ const useStyles = makeStyles((t) => {
     notifyPay: { gap: space.sm, marginTop: space.sm },
     // A rows-card row: its own padding, no extra margin; the hint and button under it space.sm apart.
     reminders: { gap: space.sm },
-    blockedLine: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    blockedLine: { gap: space.sm },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     // Buttons flex in rows by default; in this column it sizes to its content.
     stackButton: { flex: 0, flexBasis: "auto" },
@@ -371,10 +372,13 @@ export function SettingsScreen({
           </View>
           {remindersBlocked ? (
             <>
-              <View style={styles.blockedLine}>
-                <Icon name="warning" size={16} color={colors.warning} />
-                <Text style={[common.hint, common.flex]}>{t("IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.")}</Text>
-              </View>
+              <HintNote
+                icon="warning"
+                iconSize={16}
+                color={colors.warning}
+                style={styles.blockedLine}
+                text={t("IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.")}
+              />
               <SecondaryButton icon="settings" text={t("Open Settings")} style={styles.stackButton} onPress={() => void Linking.openSettings().catch(() => undefined)} />
             </>
           ) : null}

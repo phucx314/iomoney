@@ -5,7 +5,7 @@ import { canRequestInto, myAccountAsCode } from "../../../domain/requestQr";
 import { MyAccount } from "../../../domain/types";
 import { groupAccountNumber } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
-import { BottomSheetModal, Card, EmptyState, Icon, IconButton, PrimaryButton, ScreenHeader, ScrollScreen, useCommonStyles } from "../../../shared/components";
+import { BottomSheetModal, Card, EmptyState, HintNote, Icon, IconButton, PrimaryButton, ScreenHeader, ScrollScreen, useCommonStyles } from "../../../shared/components";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { BankMark } from "../components/BankMark";
@@ -115,10 +115,7 @@ export function MyAccountsScreen({ accounts, displayName, requestFor, onBack, on
             })}
           </Card>
         )}
-        <View style={styles.note}>
-          <Icon name="info" size={14} color={colors.muted} />
-          <Text style={[common.hint, common.flex]}>{t("Only for receiving money. These accounts are not added to your contacts, and never leave this phone except in a QR you share.")}</Text>
-        </View>
+        <HintNote icon="info" style={styles.note} text={t("Only for receiving money. These accounts are not added to your contacts, and never leave this phone except in a QR you share.")} />
       </ScrollScreen>
 
       <BottomSheetModal visible={Boolean(chosen)} title={chosen ? chosen.accountName || paymentQrTitle(myAccountAsCode(chosen)) : ""} onClose={() => setChosen(null)}>
@@ -156,6 +153,6 @@ const useStyles = makeStyles((t) => {
     tagRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm, marginTop: space.xxs },
     tag: { paddingHorizontal: space.sm, borderRadius: radius.round, backgroundColor: c.accentSoft },
     tagText: { color: c.accent, fontSize: type.size.caption, lineHeight: Math.round(type.size.caption * TAG_LINE), fontFamily: f.bold },
-    note: { flexDirection: "row", alignItems: "flex-start", gap: space.xs, marginTop: space.md }
+    note: { marginTop: space.md }
   };
 });
