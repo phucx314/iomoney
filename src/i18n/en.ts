@@ -4,8 +4,6 @@
  */
 export const en: Record<string, string> = {
   "{{count}} plans in another currency have no rate yet and are left out._one": "{{count}} plan in another currency has no rate yet and is left out.",
-  "Renews in {{count}} days_one": "Renews tomorrow",
-  "Trial ends in {{count}} days_one": "Trial ends tomorrow",
   "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
   "{{count}} subscriptions_one": "{{count}} subscription",
   "{{count}} payments · {{amount}} in all_one": "{{count}} payment · {{amount}} in all",

@@ -54,9 +54,9 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
       ? t("{{name}} renewed: was it charged?", { name: due[0].name })
       : t("{{count}} renewals to check", { count: due.length })
     : trial
-      ? t("{{name}}: {{when}}", { name: trial.name, when: renewalText(renewalInfo(trial, today)).toLocaleLowerCase() })
+      ? t("{{name}}: {{when}}", { name: trial.name, when: renewalText(renewalInfo(trial, today), today).toLocaleLowerCase() })
       : next
-        ? t("{{name}}: {{when}}", { name: next.name, when: renewalText(renewalInfo(next, today)).toLocaleLowerCase() })
+        ? t("{{name}}: {{when}}", { name: next.name, when: renewalText(renewalInfo(next, today), today).toLocaleLowerCase() })
         : "";
 
   return (
