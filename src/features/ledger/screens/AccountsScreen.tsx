@@ -31,6 +31,7 @@ import {
   SelectButton,
   useCommonStyles
 } from "../../../shared/components";
+import { typeExpiryInput } from "../../../shared/expiryInput";
 import { formatSignedVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
@@ -267,6 +268,7 @@ export function AccountSheet({
             value={expiryInput}
             keyboardType="numeric"
             placeholder="MM/YY"
+            format={typeExpiryInput}
             onChangeText={(value) => {
               setExpiryInput(value);
               setProblem("");

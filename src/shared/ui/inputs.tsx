@@ -3,7 +3,7 @@ import { memo, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSt
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
-import { typeMoneyInput } from "../moneyInput";
+import { MoneyEdit, typeMoneyInput } from "../moneyInput";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
@@ -254,6 +254,14 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
  * same digit: once the new text is drawn, the caret is put back where the edit left it.
  */
 function useMoneyTyping(value: string, onChangeText: (value: string) => void, { enabled = true, decimals = false }: { enabled?: boolean; decimals?: boolean }) {
+  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined);
+}
+
+/**
+ * A box that formats itself while typing: `format` turns the box's text before and after an edit
+ * into the text to show and where the caret goes. Without `format`, text passes through.
+ */
+function useFormattedTyping(value: string, onChangeText: (value: string) => void, format?: (before: string, after: string) => MoneyEdit) {
   const ref = useRef<TextInput>(null);
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -266,8 +274,8 @@ function useMoneyTyping(value: string, onChangeText: (value: string) => void, { 
     else input?.setSelectionRange?.(at, at);
   });
   const change = (next: string) => {
-    if (!enabled) return onChangeText(next);
-    const edit = typeMoneyInput(value, next, { decimals });
+    if (!format) return onChangeText(next);
+    const edit = format(value, next);
     // Only when the text differs from what the keyboard left (a mark came or went) does the caret move.
     caret.current = edit.text !== next && edit.text !== value ? edit.caret : null;
     onChangeText(edit.text);
@@ -301,7 +309,8 @@ export function Field({
   secureTextEntry,
   labelAction,
   money,
-  decimals
+  decimals,
+  format
 }: {
   label: string;
   value: string;
@@ -312,6 +321,8 @@ export function Field({
   money?: boolean;
   /** With `money`: amounts that often have decimals (a USD price, a rate). */
   decimals?: boolean;
+  /** Formats the text while typing (e.g. typeExpiryInput): before and after an edit → text and caret. */
+  format?: (before: string, after: string) => MoneyEdit;
   hint?: string;
   /** A small control at the end of the label line (e.g. a "?" that explains the field). */
   labelAction?: ReactNode;
@@ -325,7 +336,7 @@ export function Field({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
-  const typing = useMoneyTyping(value, onChangeText, { enabled: Boolean(money), decimals });
+  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined));
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />
