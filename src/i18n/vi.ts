@@ -1834,6 +1834,8 @@ export const vi: Record<string, string> = {
   // 2.36: receiving accounts live in Accounts & cards
   "Receiving accounts are now in Accounts & cards": "Tài khoản nhận tiền đã chuyển vào Tài khoản & thẻ",
   "Merged {{merged}}, added {{added}} new, {{review}} to check.": "Đã gộp {{merged}}, thêm mới {{added}}, cần xem {{review}}.",
+  "Merged {{merged}}, added {{added}} new, {{review}} to check, {{skipped}} could not be moved (still in the backup).":
+    "Đã gộp {{merged}}, thêm mới {{added}}, cần xem {{review}}, {{skipped}} không chuyển được (vẫn còn trong bản sao lưu).",
   "Check now": "Xem ngay",
   "Show": "Xem",
   "Add the account number to receive money into it.": "Nhập số tài khoản để nhận tiền vào tài khoản này.",

@@ -769,7 +769,11 @@ export function IOMoneyApp() {
       setMergeSummary(null);
       requestConfirmation({
         title: t("Receiving accounts are now in Accounts & cards"),
-        message: t("Merged {{merged}}, added {{added}} new, {{review}} to check.", { merged: summary.merged, added: summary.added, review: summary.review }),
+        // Old accounts that could not be moved are named, never dropped quietly (they stay in the backup).
+        message:
+          summary.skipped > 0
+            ? t("Merged {{merged}}, added {{added}} new, {{review}} to check, {{skipped}} could not be moved (still in the backup).", { ...summary })
+            : t("Merged {{merged}}, added {{added}} new, {{review}} to check.", { merged: summary.merged, added: summary.added, review: summary.review }),
         confirmText: summary.review > 0 ? t("Check now") : t("Show"),
         cancelText: t("Done"),
         onConfirm: () => {

@@ -1,6 +1,6 @@
 import { accountLast4, cleanDetails, detailsProblem } from "../domain/accounts";
 import { freeAccountName } from "../domain/accountFromQr";
-import { matchReceiving, readReceiving, ReceivingMergeSummary, receivingCandidate, receivingQr, StoredReceiving } from "../domain/receiving";
+import { matchReceiving, readReceiving, ReceivingCandidate, ReceivingMergeSummary, receivingCandidate, receivingQr, StoredReceiving } from "../domain/receiving";
 import { t } from "../i18n";
 import { DbDetails, detailsFromDb } from "./accountRepository";
 import { database } from "./database";
@@ -16,9 +16,10 @@ import { writeSafetyBackup } from "./nativeBackup";
  * - Each old account goes onto the account it is (same kind, bank and full number; or the only one
  *   of that bank with just the same last 4, whose number is then filled in): receiving turns on with
  *   its QR and holder name. Its name, balance and records are not touched.
- * - One that is no account yet becomes a new account named after its bank ("Vietcombank 2" when the
- *   name is taken), opening balance 0. One that could be more than one account becomes a new entry
- *   marked to be checked: nothing is guessed.
+ * - One that is no account yet becomes a new account named after the user's label, else its bank
+ *   ("Luong 2" when the name is taken), opening balance 0. One that could be more than one account,
+ *   or whose bank the app does not know, becomes a new entry marked to be checked: nothing is
+ *   guessed. One with no number at all is counted as skipped (it stays in the backup).
  * - The default carries over. Everything happens in one transaction with the flag that says it is
  *   done, so it never runs twice. The old table stays as it is (unused) as a fallback.
  * Old backups with "my_payment_qr" rows are moved the same way when restored or imported.
@@ -56,23 +57,27 @@ async function liveAccountsInside(db: Db) {
 
 /**
  * Moves old receiving accounts (from the old table or an old backup) onto the accounts, in the
- * caller's transaction. Returns what it did. Running it again with the same accounts changes
- * nothing more: each one then matches the account it went onto.
+ * caller's transaction. Returns what it did. Nothing is dropped quietly: an account the app cannot
+ * fully read (an unknown bank, a label that looks like a card number) is added to be checked, and
+ * one with no number at all is counted as skipped (it stays in the backup taken before). Running it
+ * again with the same accounts changes nothing more: each one then matches the account it went onto.
  */
 export async function mergeReceivingInside(db: Db, records: MyAccountRecord[], now: string): Promise<ReceivingMergeSummary> {
-  const summary: ReceivingMergeSummary = { merged: 0, added: 0, review: 0 };
+  const summary: ReceivingMergeSummary = { merged: 0, added: 0, review: 0, skipped: 0 };
   let defaultId: number | null = null;
   for (const record of records) {
     const fields = oldReceivingFields(record);
     const candidate = fields ? receivingCandidate(fields, t("Bank account")) : null;
-    if (!fields || !candidate) continue;
+    if (!fields || !candidate) {
+      summary.skipped += 1;
+      continue;
+    }
     const scanned = fields.source === "scan" ? fields.payload : "";
     const accounts = await liveAccountsInside(db);
     const match = matchReceiving(candidate, accounts);
+    const target = match.type === "exact" || match.type === "last4" ? accounts.find((account) => account.id === match.id) : undefined;
     let id: number;
-    if (match.type === "exact" || match.type === "last4") {
-      const target = accounts.find((account) => account.id === match.id);
-      if (!target) continue;
+    if (target) {
       id = target.id;
       const number = match.type === "last4" ? candidate.accountNumber : target.accountNumber;
       if (match.type === "last4") await db.runAsync("UPDATE accounts SET account_number = ?, last4 = ?, updated_at = ? WHERE id = ?", [number, accountLast4(number), now, id]);
@@ -90,21 +95,19 @@ export async function mergeReceivingInside(db: Db, records: MyAccountRecord[], n
       }
       summary.merged += 1;
     } else {
-      // Every name is taken into account, a removed account's too (names are unique in the table).
-      const names = (await db.getAllAsync<{ name: string }>("SELECT name FROM accounts")).map((row) => row.name);
-      const details = cleanDetails({
-        name: freeAccountName(candidate.suggestedName, names),
-        kind: candidate.kind,
-        issuer: candidate.issuer,
-        bankId: candidate.bankId,
-        accountNumber: candidate.accountNumber,
-        last4: candidate.last4,
-        expiry: "",
-        status: "active"
-      });
-      if (detailsProblem(details)) continue;
+      // Several accounts it could be, or a bank the app does not know: added, for the user to check.
+      let review = match.type === "ambiguous" || !candidate.knownBank;
+      let details = newAccountDetails(candidate, candidate.suggestedName, candidate.issuer, await allNamesInside(db));
+      if (detailsProblem(details)) {
+        // A label or bank name that cannot be saved as it is (it looks like a card number): the bank's name, to be checked.
+        review = true;
+        details = newAccountDetails(candidate, candidate.knownBank ? candidate.issuer : t("Bank account"), candidate.knownBank ? candidate.issuer : "", await allNamesInside(db));
+      }
+      if (detailsProblem(details)) {
+        summary.skipped += 1;
+        continue;
+      }
       const qr = receivingQr(details, scanned) ?? { payload: fields.payload, source: fields.source };
-      const review = match.type === "ambiguous";
       const inserted = await db.runAsync(
         `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, account_number, last4, expiry, status, receiving, receive_payload, receive_source, holder_name, receive_default, needs_review, created_at, updated_at, deleted_at)
          VALUES (?, 0, ?, ?, ?, ?, ?, '', 'active', 1, ?, ?, ?, 0, ?, ?, ?, NULL)`,
@@ -123,11 +126,32 @@ export async function mergeReceivingInside(db: Db, records: MyAccountRecord[], n
   return summary;
 }
 
+/** Every name, a removed account's too (names are unique in the table). */
+async function allNamesInside(db: Db) {
+  return (await db.getAllAsync<{ name: string }>("SELECT name FROM accounts")).map((row) => row.name);
+}
+
+/** A new account for an old receiving account: a free name ("Luong 2" when "Luong" is taken), active. */
+function newAccountDetails(candidate: ReceivingCandidate, name: string, issuer: string, names: string[]) {
+  return cleanDetails({
+    name: freeAccountName(name.trim() || t("Bank account"), names),
+    kind: candidate.kind,
+    issuer,
+    bankId: candidate.bankId,
+    accountNumber: candidate.accountNumber,
+    last4: candidate.last4,
+    expiry: "",
+    status: "active"
+  });
+}
+
 /** Keeps the summary to show once; an earlier one not shown yet is added to. */
 export async function keepMergeSummaryInside(db: Db, summary: ReceivingMergeSummary, now: string) {
-  if (summary.merged + summary.added + summary.review === 0) return;
+  if (summary.merged + summary.added + summary.review + summary.skipped === 0) return;
   const before = readMergeSummary(await getSettingInside(db, RECEIVING_MERGE_SUMMARY_SETTING));
-  const total = before ? { merged: before.merged + summary.merged, added: before.added + summary.added, review: before.review + summary.review } : summary;
+  const total = before
+    ? { merged: before.merged + summary.merged, added: before.added + summary.added, review: before.review + summary.review, skipped: before.skipped + summary.skipped }
+    : summary;
   await setSettingInside(db, RECEIVING_MERGE_SUMMARY_SETTING, JSON.stringify(total), now);
 }
 
@@ -136,7 +160,7 @@ export function readMergeSummary(raw: string | null): ReceivingMergeSummary | nu
   try {
     const value = JSON.parse(raw) as Partial<ReceivingMergeSummary>;
     const count = (n: unknown) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
-    return { merged: count(value.merged), added: count(value.added), review: count(value.review) };
+    return { merged: count(value.merged), added: count(value.added), review: count(value.review), skipped: count(value.skipped) };
   } catch {
     return null;
   }

@@ -138,6 +138,10 @@ const summarySetting = () => h.raw().prepare("SELECT value FROM settings WHERE k
     assert.deepEqual(rc.matchReceiving(candidate("mb", MB), accounts), { type: "none" });
     // Another number at the same bank is another account.
     assert.deepEqual(rc.matchReceiving(candidate("vietcombank", "1111117890"), accounts), { type: "none" });
+    // A new account's name: the user's label, else the bank's (a label that is the bank's name counts as none).
+    const named = (label, bankId) => rc.receivingCandidate({ payload: "", source: "typed", bankId, accountNumber: VCB, accountName: "", label, isDefault: false }, "Bank account").suggestedName;
+    assert.deepEqual([named("Lương", "vietcombank"), named("  ", "vietcombank"), named("VIETCOMBANK", "vietcombank"), named("", null)], ["Lương", "Vietcombank", "Vietcombank", "Bank account"]);
+    assert.equal(rc.receivingCandidate({ payload: "", source: "typed", bankId: null, accountNumber: "778899", accountName: "", label: "Test Credit Union", isDefault: false }, "Bank account").knownBank, false);
     const wallet = rc.receivingCandidate({ payload: v.buildVietQr("970454", "99MM24000000123"), source: "scan", bankId: "vietcapital", accountNumber: "99MM24000000123", accountName: "", label: "MoMo", isDefault: false }, "Bank account");
     assert.deepEqual([wallet.kind, wallet.bankId, wallet.accountNumber], ["ewallet", "momo", ""]);
   });
@@ -272,8 +276,8 @@ const summarySetting = () => h.raw().prepare("SELECT value FROM settings WHERE k
   await test("the default carries over; the summary is kept to show once; the old table is left as it was", async () => {
     assert.deepEqual(h.raw().prepare("SELECT name FROM accounts WHERE receive_default = 1").all().map((item) => item.name), ["BIDV"]);
     assert.equal((await db.listMyAccounts())[0].label, "BIDV");
-    assert.deepEqual(JSON.parse(summarySetting()), { merged: 2, added: 1, review: 1 });
-    assert.deepEqual(await db.takeMergeSummary(), { merged: 2, added: 1, review: 1 });
+    assert.deepEqual(JSON.parse(summarySetting()), { merged: 2, added: 1, review: 1, skipped: 0 });
+    assert.deepEqual(await db.takeMergeSummary(), { merged: 2, added: 1, review: 1, skipped: 0 });
     assert.equal(await db.takeMergeSummary(), null, "once only");
     assert.deepEqual(oldRows(), before);
   });
@@ -286,8 +290,36 @@ const summarySetting = () => h.raw().prepare("SELECT value FROM settings WHERE k
     // Run by hand once more (as an old backup with the same accounts would): every one matches, nothing is added.
     const sqlite = await require(path.join(BUILD, "data/database.js")).database();
     const summary = await merge.mergeReceivingInside(sqlite, await me.oldMyAccountRecordsInside(sqlite), new Date().toISOString());
-    assert.deepEqual(summary, { merged: 4, added: 0, review: 0 });
+    assert.deepEqual(summary, { merged: 4, added: 0, review: 0, skipped: 0 });
     assert.equal(h.raw().prepare("SELECT COUNT(*) AS n FROM accounts WHERE deleted_at IS NULL").get().n, accountsBefore.length);
+  });
+
+  await test("new accounts keep the user's label; nothing is dropped quietly (unknown bank, card-like label, no number)", async () => {
+    h.freshDb();
+    await db.initDb();
+    // The label the user typed names the new account; a second one with it is "Luong 2".
+    oldAccount({ label: "Lương", bank_id: "vietcombank", account_number: VCB, payload: v.buildVietQr("970436", VCB), is_default: 1 });
+    oldAccount({ label: "Lương", bank_id: "bidv", account_number: BIDV, payload: v.buildVietQr("970418", BIDV) });
+    // A label that only names the bank (as a scanned wallet code says "MoMo") gives the bank's name.
+    oldAccount({ label: "acb", bank_id: "acb", account_number: ACB, payload: v.buildVietQr("970416", ACB) });
+    // A bank the app does not know: kept, with the label as its bank, to be checked.
+    oldAccount({ label: "Test Credit Union", bank_id: null, account_number: "778899" });
+    // A label that looks like a card number cannot be a name: the bank's name, to be checked.
+    oldAccount({ label: "4111 1111 1111 1111", bank_id: "mb", account_number: MB, payload: v.buildVietQr("970422", MB) });
+    // No number at all, and a typed number a QR cannot hold: they cannot become accounts.
+    oldAccount({ source: "scan", payload: "hello there", label: "Note" });
+    oldAccount({ label: "Broken", bank_id: "techcombank", account_number: "not a number!" });
+    notMovedYet();
+    await db.initDb();
+    assert.deepEqual([row("Lương").bank_id, row("Lương").receiving, row("Lương").receive_default, row("Lương").needs_review], ["vietcombank", 1, 1, 0]);
+    assert.deepEqual([row("Lương 2").bank_id, row("Lương 2").needs_review], ["bidv", 0]);
+    assert.equal(row("ACB").account_number, ACB);
+    const unknown = row("Test Credit Union");
+    assert.deepEqual([unknown.kind, unknown.issuer, unknown.bank_id, unknown.account_number, unknown.receiving, unknown.needs_review], ["bank", "Test Credit Union", "", "778899", 1, 1]);
+    const mb = row("MB Bank");
+    assert.deepEqual([mb.account_number, mb.receiving, mb.needs_review], [MB, 1, 1]);
+    assert.equal(h.raw().prepare("SELECT COUNT(*) AS n FROM accounts WHERE name LIKE '%4111%' OR issuer LIKE '%4111%'").get().n, 0);
+    assert.deepEqual(await db.takeMergeSummary(), { merged: 0, added: 3, review: 2, skipped: 2 });
   });
 
   await test("a fresh install moves nothing and has nothing to show", async () => {
@@ -323,7 +355,7 @@ const summarySetting = () => h.raw().prepare("SELECT value FROM settings WHERE k
     await ab.restoreFromBackupText(text);
     assert.deepEqual([row("Salary").receiving, row("Salary").receive_payload, row("Salary").holder_name], [1, scanned, HOLDER]);
     assert.deepEqual([row("BIDV").account_number, row("BIDV").receiving, row("BIDV").receive_default], [BIDV, 1, 1]);
-    assert.deepEqual(await db.takeMergeSummary(), { merged: 1, added: 1, review: 0 });
+    assert.deepEqual(await db.takeMergeSummary(), { merged: 1, added: 1, review: 0, skipped: 0 });
     // The old table is not written again.
     assert.equal(h.raw().prepare("SELECT COUNT(*) AS n FROM my_payment_accounts").get().n, 0);
   });
@@ -343,7 +375,7 @@ const summarySetting = () => h.raw().prepare("SELECT value FROM settings WHERE k
     const summary = await db.importOldReceivingAccounts([
       { uid: "me-old", label: "", payload: "", source: "typed", bankId: "acb", accountNumber: ACB, accountName: "", isDefault: false, sortOrder: 0, createdAt: "", updatedAt: "" }
     ]);
-    assert.deepEqual(summary, { merged: 0, added: 1, review: 0 });
+    assert.deepEqual(summary, { merged: 0, added: 1, review: 0, skipped: 0 });
     assert.equal(row("ACB").receiving, 1);
   });
 })();

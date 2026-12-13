@@ -1,6 +1,7 @@
 import { ACCOUNT_NUMBER_MAX, AccountDetails, accountLast4, hasAccountNumber, sameBank } from "./accounts";
 import { accountFromQr } from "./accountFromQr";
 import { findBank } from "./banks";
+import { plainText } from "./subscriptions";
 import type { MyAccount } from "./types";
 import { cleanAccountNumber, isAccountNumber, parsePaymentQr, typedQrPayload } from "./vietqr";
 
@@ -91,18 +92,34 @@ export function asMyAccount(row: ReceivingAccountRow, order: number): MyAccount 
 /** An old receiving account (my_payment_accounts, or its "my_payment_qr" backup row). */
 export type OldReceiving = { payload: string; source: "scan" | "typed"; bankId: string | null; accountNumber: string; accountName: string; label: string; isDefault: boolean };
 
-/** What an old receiving account is as an account: kind, bank, full number (digits only, else ""), last 4, a name to start from. */
-export type ReceivingCandidate = Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4"> & { suggestedName: string };
+/**
+ * What an old receiving account is as an account: kind, bank, full number (digits only, else ""),
+ * last 4, and the name a new account for it gets: the user's own label ("Luong"), else the bank's.
+ * `knownBank` false when the bank is not one the app knows: it is kept, to be checked.
+ */
+export type ReceivingCandidate = Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4"> & { suggestedName: string; knownBank: boolean };
+
+/** The label the user typed, unless it only names the bank (a scanned wallet's code says "MoMo"). */
+function ownLabel(label: string, bankId: string) {
+  const text = label.trim();
+  const bank = findBank(bankId);
+  if (!text || (bank && [bank.shortName, bank.id, bank.name].some((name) => plainText(name) === plainText(text)))) return "";
+  return text;
+}
 
 /**
  * Reads an old receiving account the way a scan fills the account form (accountFromQr: a MoMo or
  * ZaloPay wallet paid through a bank's code is the wallet), else from its saved bank and number.
- * Null when it names no number at all. `fallbackName` names an account of an unknown bank.
+ * Null when it names no number at all. `fallbackName` names an account with neither a label nor a
+ * known bank.
  */
 export function receivingCandidate(item: OldReceiving, fallbackName: string): ReceivingCandidate | null {
   const read = item.source === "scan" && item.payload ? parsePaymentQr(item.payload) : null;
   const fill = read ? accountFromQr(read) : null;
-  if (fill) return { kind: fill.kind, bankId: fill.bankId, issuer: fill.issuer, accountNumber: fill.accountNumber, last4: fill.last4, suggestedName: fill.suggestedName };
+  if (fill) {
+    const name = ownLabel(item.label, fill.bankId) || fill.suggestedName;
+    return { kind: fill.kind, bankId: fill.bankId, issuer: fill.issuer, accountNumber: fill.accountNumber, last4: fill.last4, suggestedName: name, knownBank: true };
+  }
   const number = cleanAccountNumber(item.accountNumber);
   if (!number) return null;
   const bank = findBank(item.bankId);
@@ -114,7 +131,8 @@ export function receivingCandidate(item: OldReceiving, fallbackName: string): Re
     issuer,
     accountNumber: digits,
     last4: accountLast4(number),
-    suggestedName: issuer || fallbackName
+    suggestedName: ownLabel(item.label, bank?.id ?? "") || bank?.shortName || fallbackName,
+    knownBank: Boolean(bank)
   };
 }
 
@@ -138,8 +156,12 @@ export function matchReceiving(candidate: ReceivingCandidate, accounts: Array<Pi
   return partial.length > 1 ? { type: "ambiguous" } : { type: "none" };
 }
 
-/** What the move did, for the one summary shown after it: merged into accounts, added as new, added and to be checked. */
-export type ReceivingMergeSummary = { merged: number; added: number; review: number };
+/**
+ * What the move did, for the one summary shown after it: merged into accounts, added as new, added
+ * and to be checked, and old accounts that could not become an account at all (no number), which
+ * stay in the backup taken before.
+ */
+export type ReceivingMergeSummary = { merged: number; added: number; review: number; skipped: number };
 
 /** The receiving columns of an `accounts` row as stored (missing on rows read before 2.36). */
 export type StoredReceiving = {
