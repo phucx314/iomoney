@@ -54,13 +54,26 @@ const useStyles = makeStyles((theme) => {
  * icon in), which leaves the top row's room to the period. Each segment is 44dp tall to the touch
  * and keeps its full name for screen readers; reduce-motion swaps at once.
  */
-export function HeroModeSwitch({ mode, onChange, solidBase }: { mode: DashboardHeroMode; onChange: (mode: DashboardHeroMode) => void; solidBase: string }) {
+export function HeroModeSwitch({
+  mode,
+  onChange,
+  solidBase,
+  iconsOnly = false
+}: {
+  mode: DashboardHeroMode;
+  onChange: (mode: DashboardHeroMode) => void;
+  solidBase: string;
+  /** Icons only, with no words phase: the top row has no room for them (the "This month" button is out). */
+  iconsOnly?: boolean;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   /** 1: words, 0: icons. */
-  const shown = useSharedValue(1);
+  const shown = useSharedValue(iconsOnly ? 0 : 1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const iconsOnlyRef = useRef(iconsOnly);
+  iconsOnlyRef.current = iconsOnly;
 
   const move = useCallback(
     (to: number) => {
@@ -69,15 +82,26 @@ export function HeroModeSwitch({ mode, onChange, solidBase }: { mode: DashboardH
     [reduceMotion, shown]
   );
 
-  // On mount and on every switch (from here or elsewhere): words back, then fold after the hold.
+  // On mount and on every switch (from here or elsewhere): words back, then fold after the hold;
+  // icons right away while iconsOnly.
   useEffect(() => {
-    move(1);
     if (timer.current) clearTimeout(timer.current);
+    if (iconsOnlyRef.current) {
+      move(0);
+      return;
+    }
+    move(1);
     timer.current = setTimeout(() => move(0), LABEL_HOLD_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
   }, [mode, move]);
+  // Room taken mid-hold: fold now. Room given back: stay folded (no words for nothing being switched).
+  useEffect(() => {
+    if (!iconsOnly) return;
+    if (timer.current) clearTimeout(timer.current);
+    move(0);
+  }, [iconsOnly, move]);
 
   return (
     <View style={styles.wrap}>

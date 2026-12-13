@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedStyle, ZoomIn, ZoomOut, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
@@ -95,8 +95,13 @@ const DUE_SOON_DAYS = 14;
 /** Month arrows: 44dp wide in the 32dp pill, so these make a 48dp square (outward and up/down only: inward is the month). */
 const PREV_SLOP = { top: 8, bottom: 8, left: 4 };
 const NEXT_SLOP = { top: 8, bottom: 8, right: 4 };
-/** The 32dp "This month" chip, 48dp tall to the touch. */
-const CHIP_SLOP = { top: 8, bottom: 8 };
+/**
+ * The 32dp "This month" button, 44dp to the touch: up/down and outward only (right). Its left edge
+ * stays clear of the next-month arrow's slop, so a missed arrow tap does not jump.
+ */
+const TODAY_SLOP = { top: 6, bottom: 6, right: 12 };
+/** Its pop in and out. */
+const TODAY_POP_MS = 160;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -133,16 +138,8 @@ const useStyles = makeStyles((t) => {
     // No overflow clip (FrostedFill rounds itself): the arrows' slop reaches past the pill's edge.
     monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, flexShrink: 1 },
     monthArrow: { width: 44, height: 32, alignItems: "center", justifyContent: "center" },
-    thisMonthChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-end",
-      gap: space.xs,
-      minHeight: 32,
-      paddingHorizontal: space.md,
-      borderRadius: radius.round,
-      marginRight: space.xs
-    },
+    // Beside the month pill with a clear gap (the row's gap plus this), so it is not taken for the arrow.
+    todayButton: { marginLeft: space.sm },
     monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
     /**
      * The calendar mode's chips and month, closer to the hero's edge than its top row (space.md
@@ -283,7 +280,7 @@ export function DashboardScreen({
   /** -1: as tall as the content. */
   const heroHeight = useSharedValue(-1);
   // Released with an explicit "auto": a key dropped from an animated style keeps its last value, which
-  // pinned the card at the switch's height (a 6-week month or the "This month" chip got cut off).
+  // pinned the card at the switch's height (a 6-week month got cut off).
   const heroHeightStyle = useAnimatedStyle(() => ({ height: heroHeight.value < 0 ? "auto" : heroHeight.value }));
   useEffect(() => () => {
     if (releaseTimer.current) clearTimeout(releaseTimer.current);
@@ -322,6 +319,8 @@ export function DashboardScreen({
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
   const thisMonth = calendarToday().month;
+  // Back to this month: beside the month pill, only when another month is shown.
+  const showToday = calendarMode && calendarMonth !== thisMonth;
   /**
    * Calendar mode's small Net / Income / Expense chip, the calendar month's totals: a tap shows only
    * that flow on the calendar (again, or Net: both), held down it opens the Ledger on that month.
@@ -397,8 +396,27 @@ export function DashboardScreen({
             ) : null}
               </>
             )}
+            {showToday ? (
+              <Animated.View
+                style={styles.todayButton}
+                entering={reduceMotion ? undefined : ZoomIn.duration(TODAY_POP_MS)}
+                exiting={reduceMotion ? undefined : ZoomOut.duration(TODAY_POP_MS)}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("This month")}
+                  hitSlop={TODAY_SLOP}
+                  style={({ pressed }) => [styles.resetChip, pressed && styles.pressed]}
+                  onPress={() => onCalendarMonthChange(thisMonth)}
+                >
+                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                  <Icon name="calendar-today" size={16} color={colors.onHero} />
+                </Pressable>
+              </Animated.View>
+            ) : null}
             {/* Only what the hero shows: the period stays as it is (hidden, not reset, in calendar mode). */}
-            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} />
+            {/* With the "This month" button out, the row has no room for the switch's words. */}
+            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} iconsOnly={showToday} />
           </View>
           {calendarMode ? (
             <Animated.View key="calendar" entering={switchFade} style={styles.calendarBlock}>
@@ -408,16 +426,6 @@ export function DashboardScreen({
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
               <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
-              {/* Back to this month: under the calendar, far from the arrows, only when another month is shown. */}
-              {calendarMonth !== thisMonth ? (
-                <Pressable accessibilityRole="button" hitSlop={CHIP_SLOP} style={({ pressed }) => [styles.thisMonthChip, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(thisMonth)}>
-                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-                  <Icon name="calendar" size={15} color={colors.onHero} />
-                  <Text style={styles.periodText} numberOfLines={1}>
-                    {t("This month")}
-                  </Text>
-                </Pressable>
-              ) : null}
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
