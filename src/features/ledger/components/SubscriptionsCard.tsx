@@ -5,30 +5,48 @@ import { t } from "../../../i18n";
 import { Card, GhostButton, Icon, NavRow, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { formatVnd, maskAmount } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
-import { makeStyles, softTint, useTheme } from "../../../theme";
+import { makeStyles, useTheme } from "../../../theme";
 import { SubscriptionIcon } from "./brandIconLook";
-import { renewalText } from "./subscriptionText";
+import { renewalText, renewalUrgency } from "./subscriptionText";
 
-/** How many plans show as icons on the card, and their size. */
+/** How many plans show as icons on the card, their size and how much each tucks under the one before. */
 const CARD_ICONS = 3;
-const CARD_ICON = 24;
+const CARD_ICON = 22;
+const ICON_OVERLAP = 7;
+/** The ring around each icon in the stack, in the card's colour, so overlapped icons stay apart. */
+const ICON_RING = 2;
 
 const useStyles = makeStyles((theme) => {
-  const { space, radius, typography: type } = theme;
+  const { space, radius, colors: c, typography: type } = theme;
   return {
-    // Same frame as a NavRow: leading tile level with the first line, the chevron centred on the row.
-    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     pressed: { opacity: PRESSED_OPACITY },
-    lead: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-    // "3 subscriptions" with the plans' icons at its end, so the amount gets a line of its own.
-    topLine: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: CARD_ICON },
-    count: { flex: 1, marginTop: 0 },
-    icons: { flexDirection: "row", alignItems: "center", gap: space.xs },
-    amount: { fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.3), marginTop: 2 },
-    chevron: { alignSelf: "center" }
+    // The summary: the plans and their count, then the monthly amount; the chevron centred on it.
+    summary: { flexDirection: "row", alignItems: "center", gap: space.md },
+    countLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    count: { flexShrink: 1, marginTop: 0 },
+    stack: { flexDirection: "row", alignItems: "center" },
+    stackIcon: { borderRadius: radius.round, borderWidth: ICON_RING, borderColor: c.surface },
+    stackIconTucked: { marginLeft: -ICON_OVERLAP },
+    // The same figure as the Debts tiles below it.
+    amountLine: { flexDirection: "row", alignItems: "baseline", marginTop: space.xs },
+    amount: {
+      flexShrink: 1,
+      fontSize: type.size.title + 1,
+      fontFamily: type.fontFamily.numeric,
+      fontVariant: ["lining-nums" as const],
+      letterSpacing: type.letterSpacing.tight,
+      includeFontPadding: false
+    },
+    perMonth: { marginTop: 0, marginLeft: 2 },
+    // What comes next, under a divider: quiet unless it is near or waiting for an answer.
+    footer: { paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.divider },
+    footerLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    footerText: { flexShrink: 1, marginTop: 0 },
+    // Today, tomorrow or waiting for an answer: a small tag, as in the Subscriptions list.
+    footerTag: { alignSelf: "flex-start", paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.round },
+    footerTagText: { fontFamily: type.fontFamily.bold }
   };
 });
-
 
 /**
  * The Home section for subscriptions: a header that opens the Subscriptions page, then a card with
@@ -59,30 +77,30 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   onSettle: (item: Subscription) => void;
 }) {
   const common = useCommonStyles();
-  const theme = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme();
   // Hidden with the other totals (the header's eye button).
   const money = (value: number) => maskAmount(formatVnd(value), masked);
   const costs = fixedCosts(subscriptions, rates);
   const due = subscriptions.filter((item) => isDue(item, today));
   const trial = subscriptions.find((item) => trialEndingSoon(item, today));
   const next = nextUp(subscriptions, today);
-  const tint = due.length ? colors.warning : colors.accent;
   // Nothing running: "0 subscriptions · 0đ/month" says nothing, so invite instead. A renewal still
   // waiting for an answer (an active one) keeps the normal card.
   const idle = costs.count === 0 && due.length === 0;
   const shownPlans = subscriptions.filter(isCounted).slice(0, CARD_ICONS);
   const styles = useStyles();
 
+  // The line under the divider and how much it stands out (renewalUrgency, as in the Subscriptions list).
+  const upcoming = trial ?? next;
+  const urgency = due.length ? "now" : upcoming ? renewalUrgency(renewalInfo(upcoming, today)) : null;
   const line = due.length
     ? due.length === 1
       ? t("{{name}} renewed: was it charged?", { name: due[0].name })
       : t("{{count}} renewals to check", { count: due.length })
-    : trial
-      ? t("{{name}}: {{when}}", { name: trial.name, when: renewalText(renewalInfo(trial, today), today).toLocaleLowerCase() })
-      : next
-        ? t("{{name}}: {{when}}", { name: next.name, when: renewalText(renewalInfo(next, today), today).toLocaleLowerCase() })
-        : "";
+    : upcoming
+      ? t("{{name}}: {{when}}", { name: upcoming.name, when: renewalText(renewalInfo(upcoming, today), today).toLocaleLowerCase() })
+      : "";
+  const lineColor = urgency ? colors.warning : colors.muted;
 
   return (
     <>
@@ -106,32 +124,45 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
       ) : (
         <Card style={common.rowsCard}>
           <Pressable
-            style={({ pressed }) => [common.rowsCardRow, styles.row, pressed && styles.pressed]}
+            style={({ pressed }) => pressed && styles.pressed}
             accessibilityRole="button"
             accessibilityLabel={due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
             onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
           >
-            <View style={[styles.lead, { backgroundColor: softTint(theme, tint) }]}>
-              <Icon name={due.length ? "warning" : "repeat"} size={20} color={tint} />
-            </View>
-            <View style={common.flex}>
-              <View style={styles.topLine}>
-                <Text style={[common.rowMeta, styles.count]} numberOfLines={1}>
-                  {t("{{count}} subscriptions", { count: costs.count })}
-                </Text>
-                {/* The plans in use, as their icons. */}
-                <View style={styles.icons}>
-                  {shownPlans.map((plan) => (
-                    <SubscriptionIcon key={plan.uid} plan={plan} size={CARD_ICON} />
-                  ))}
+            <View style={[common.rowsCardRow, styles.summary]}>
+              <View style={common.flex}>
+                <View style={styles.countLine}>
+                  {/* The plans in use, as a small stack of their icons. */}
+                  <View style={styles.stack}>
+                    {shownPlans.map((plan, index) => (
+                      <View key={plan.uid} style={[styles.stackIcon, index > 0 && styles.stackIconTucked, { zIndex: CARD_ICONS - index }]}>
+                        <SubscriptionIcon plan={plan} size={CARD_ICON} />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={[common.rowMeta, styles.count]} numberOfLines={1}>
+                    {t("{{count}} subscriptions", { count: costs.count })}
+                  </Text>
+                </View>
+                <View style={styles.amountLine}>
+                  <Text style={[styles.amount, { color: masked ? colors.muted : colors.text }]} numberOfLines={1}>
+                    {money(myFixedCosts(subscriptions, members, rates).monthly)}
+                  </Text>
+                  <Text style={[common.rowMeta, styles.perMonth]}>{t("/month")}</Text>
                 </View>
               </View>
-              <Text style={[common.rowTitle, styles.amount]} numberOfLines={1}>
-                {t("{{amount}}/month", { amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
-              </Text>
-              {line ? <Text style={common.rowMeta}>{line}</Text> : null}
+              <Icon name="chevron-right" size={18} color={colors.muted} />
             </View>
-            <Icon name="chevron-right" size={18} color={colors.muted} style={styles.chevron} />
+            {line ? (
+              <View style={styles.footer}>
+                <View style={[styles.footerLine, urgency === "now" && [styles.footerTag, { backgroundColor: colors.warningSoft }]]}>
+                  <Icon name={due.length ? "repeat" : "clock"} size={14} color={lineColor} />
+                  <Text style={[common.rowMeta, styles.footerText, { color: lineColor }, urgency === "now" && styles.footerTagText]} numberOfLines={2}>
+                    {line}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
           </Pressable>
         </Card>
       )}
