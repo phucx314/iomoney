@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.34.0",
+    date: "2026-12-13",
+    items: [
+      { en: "Accounts & cards can now scan a payment QR or read one from a photo to fill in the bank, type and last 4 digits, and can also save it to your receiving accounts.", vi: "Tài khoản & thẻ giờ quét được mã QR hoặc đọc QR từ ảnh để tự điền ngân hàng, loại và 4 số cuối, và có thể lưu luôn vào Tài khoản nhận tiền." },
+      { en: "Info icons in hint notes now line up with the first line of text.", vi: "Icon ⓘ trong các dòng ghi chú giờ nằm ngang dòng chữ đầu tiên, không còn lệch." },
+    ]
+  },
+  {
     version: "2.33.2",
     date: "2026-12-13",
     items: [

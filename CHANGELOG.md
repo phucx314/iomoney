@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.34.0 · 2026-12-13
+
+- Accounts & cards can now scan a payment QR or read one from a photo to fill in the bank, type and last 4 digits, and can also save it to your receiving accounts.
+  - Tài khoản & thẻ giờ quét được mã QR hoặc đọc QR từ ảnh để tự điền ngân hàng, loại và 4 số cuối, và có thể lưu luôn vào Tài khoản nhận tiền.
+- Info icons in hint notes now line up with the first line of text.
+  - Icon ⓘ trong các dòng ghi chú giờ nằm ngang dòng chữ đầu tiên, không còn lệch.
+
 ## 2.33.2 · 2026-12-13
 
 - Back now returns to the page you came from (for example from Accounts & cards back to Subscriptions), and closes open sheets before leaving a page.
