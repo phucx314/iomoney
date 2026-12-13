@@ -121,12 +121,7 @@ export function SubscriptionsScreen({
               </Text>
               {foreign && totalHelp ? (
                 <View style={styles.cardHint}>
-                  <HelpNote
-                    lines={[
-                      t("A plan in another currency counts at its last real charge: the bank's rate, tax and fees, scaled to today's price."),
-                      t("Before its first payment: the price at the exchange rate, without tax or fees.")
-                    ]}
-                  />
+                  <HelpNote lines={[t("Foreign plans count at their last real charge.")]} />
                 </View>
               ) : null}
             </Card>

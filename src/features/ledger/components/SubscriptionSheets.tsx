@@ -46,9 +46,6 @@ import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchang
 
 /** Payments shown in a subscription's history before the rest are summed up. */
 const HISTORY_ROWS = 6;
-/** The usual card fee for paying abroad, for the help text (percent). */
-const CARD_FEE_MIN = 1;
-const CARD_FEE_MAX = 4;
 
 /** A subscription's status as the shared Pill, in its status role's pair. */
 export function StatusPill({ subscription }: { subscription: Pick<Subscription, "status"> }) {
@@ -223,14 +220,7 @@ export function SubscriptionEditorSheet({
           }}
         />
         {currency !== "VND" && help === "price" ? (
-          <HelpNote
-            lines={[
-              t("Enter the price as the store shows it, with tax if it is shown that way."),
-              t("Your bank may take more: VAT on digital services, your card's fee for paying abroad (often {{min}} to {{max}}%) and its own rate.", { min: CARD_FEE_MIN, max: CARD_FEE_MAX }),
-              t("After the first real charge the app learns what this plan really costs."),
-              t("For the first period, just correct the amount when you confirm the renewal.")
-            ]}
-          />
+          <HelpNote lines={[t("The app works out tax and card fees after the first real charge.")]} />
         ) : null}
         {currency !== "VND" ? (
           <AmountField
@@ -273,15 +263,7 @@ export function SubscriptionEditorSheet({
           </View>
         ) : null}
         {currency !== "VND" && help === "rate" ? (
-          <HelpNote
-            lines={[
-              fetchedRates
-                ? t("Filled in from Vietcombank's sell rate when there is network; last updated {{time}}.", { time: fetchedAtText(fetchedRates.fetchedAt) })
-                : t("Type the rate yourself. With automatic rates on in Settings, it is filled in from Vietcombank when there is network."),
-              fetchedRates ? t("Type your own rate to use it instead; clear the field to go back to the automatic one.") : "",
-              t("Used for plans with nothing paid yet, and to compare each payment with the list price.")
-            ].filter(Boolean)}
-          />
+          <HelpNote lines={[fetchedRates ? t("Updated by itself when online; type another number if you prefer.") : t("Type it, or turn on automatic rates in Settings.")]} />
         ) : null}
         <View style={styles.cycleRow}>
           <View style={common.flex}>
@@ -562,7 +544,7 @@ export function SubscriptionDetailSheet({
             {anyGap ? <HelpButton open={gapHelp} onPress={() => setGapHelp((open) => !open)} label={t("What is the difference to the list price?")} /> : null}
           </View>
           {anyGap && gapHelp ? (
-            <HelpNote lines={[t("How much more (or less) your bank took than the list price at your estimated rate: tax, card fees and the bank's own rate.")]} />
+            <HelpNote lines={[t("The difference comes from tax, card fees and the bank's rate.")]} />
           ) : null}
           {history.rise ? (
             <View style={styles.hintRow}>
