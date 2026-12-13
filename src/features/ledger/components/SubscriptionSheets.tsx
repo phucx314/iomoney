@@ -13,7 +13,8 @@ import {
   SUBSCRIPTION_CURRENCIES,
   SUBSCRIPTION_UNITS,
   suggestKeywords,
-  toVnd,
+  forecastVnd,
+  listPriceGap,
   SubscriptionCycleUnit,
   SubscriptionPayment
 } from "../../../domain/subscriptions";
@@ -40,9 +41,13 @@ import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
 import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
+import { HelpButton, HelpNote } from "./HelpTip";
 
 /** Payments shown in a subscription's history before the rest are summed up. */
 const HISTORY_ROWS = 6;
+/** The usual card fee for paying abroad, for the help text (percent). */
+const CARD_FEE_MIN = 1;
+const CARD_FEE_MAX = 4;
 
 /** A subscription's status as the shared Pill, in its status role's pair. */
 export function StatusPill({ subscription }: { subscription: Pick<Subscription, "status"> }) {
@@ -69,7 +74,7 @@ function FormProblem({ text }: { text: string }) {
 
 const emptyDraft = (account: string, category: string): SubscriptionDraft => {
   const today = dateOf(new Date());
-  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [] };
+  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [], feePercent: 0 };
 };
 
 const draftOf = (item: Subscription): SubscriptionDraft => ({
@@ -85,7 +90,8 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   trial: item.status === "trial",
   trialEnd: item.trialEnd,
   currency: item.currency,
-  merchantKeywords: item.merchantKeywords
+  merchantKeywords: item.merchantKeywords,
+  feePercent: item.feePercent
 });
 
 /**
@@ -123,6 +129,9 @@ export function SubscriptionEditorSheet({
   const [problem, setProblem] = useState("");
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
+  const [feeText, setFeeText] = useState("");
+  const [help, setHelp] = useState<"rate" | "fee" | null>(null);
+  const toggleHelp = (which: "rate" | "fee") => setHelp((open) => (open === which ? null : which));
 
   useEffect(() => {
     if (!visible) return;
@@ -131,9 +140,13 @@ export function SubscriptionEditorSheet({
     setAmountText(next.amount > 0 ? formatMoneyInput(next.amount) : "");
     setCountText(String(next.cycleCount));
     setKeywordsText((next.merchantKeywords ?? []).join(", "));
+    setFeeText(next.feePercent ? formatMoneyInput(next.feePercent) : "");
+    setHelp(null);
     setProblem("");
   }, [visible, subscription?.id]);
   const currency = draft.currency ?? "VND";
+  // What the plan's last charge taught, while it is still in that currency.
+  const learned = subscription && subscription.currency === currency ? subscription.learnedRate ?? null : null;
   useEffect(() => {
     if (visible) setRateText(rates[currency] ? formatMoneyInput(rates[currency]) : "");
   }, [visible, currency]);
@@ -199,8 +212,9 @@ export function SubscriptionEditorSheet({
         {currency !== "VND" ? (
           <AmountField
             label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
+            labelAction={<HelpButton open={help === "rate"} onPress={() => toggleHelp("rate")} label={t("What is the estimated rate?")} />}
             value={rateText}
-            hint={vndEstimate({ amount: draft.amount, currency }, rates) || undefined}
+            hint={vndEstimate({ amount: draft.amount, currency, feePercent: draft.feePercent, learnedRate: learned }, rates) || undefined}
             onChangeText={(value) => {
               setRateText(value);
               onRateChange(currency, Math.abs(parseMoneyInput(value)));
@@ -211,6 +225,32 @@ export function SubscriptionEditorSheet({
               setRateText(rate > 0 ? formatMoneyInput(rate) : "");
               onRateChange(currency, rate);
             }}
+          />
+        ) : null}
+        {currency !== "VND" && help === "rate" ? (
+          <HelpNote lines={[t("Your own estimate: nothing is looked up online."), t("Used for plans with nothing paid yet, and to compare each payment with the list price.")]} />
+        ) : null}
+        {currency !== "VND" ? (
+          <Field
+            label={t("Tax + fees (%)")}
+            labelAction={<HelpButton open={help === "fee"} onPress={() => toggleHelp("fee")} label={t("What do tax + fees cover?")} />}
+            value={feeText}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            onChangeText={(value) => {
+              setFeeText(value);
+              change({ feePercent: Math.abs(parseMoneyInput(value)) });
+            }}
+            onBlur={() => setFeeText(draft.feePercent ? formatMoneyInput(draft.feePercent) : "")}
+            hint={learned ? t("Now using your last charge: 1 {{currency}} = {{amount}}", { currency, amount: formatVnd(Math.round(learned)) }) : undefined}
+          />
+        ) : null}
+        {currency !== "VND" && help === "fee" ? (
+          <HelpNote
+            lines={[
+              t("VAT on digital services when it is not in the price, plus your card's fee for paying abroad (often {{min}}-{{max}}%).", { min: CARD_FEE_MIN, max: CARD_FEE_MAX }),
+              t("After the first payment the app learns the real rate from what your bank took, and uses it instead.")
+            ]}
           />
         ) : null}
         <View style={styles.cycleRow}>
@@ -308,7 +348,7 @@ export function SubscriptionDueSheet({
 
   useEffect(() => {
     if (!subscription) return;
-    const start = charged ?? toVnd(subscription.amount, subscription.currency, rates) ?? 0;
+    const start = charged ?? forecastVnd(subscription, rates) ?? 0;
     setAmount(start);
     setAmountText(start > 0 ? formatMoneyInput(start) : "");
     setAccount(subscription.account || accounts[0] || "");
@@ -441,6 +481,9 @@ export function SubscriptionDetailSheet({
   const { colors } = useTheme();
   const item = subscription;
   const history = paymentHistory(item ? payments.filter((payment) => payment.subscriptionUid === item.uid) : []);
+  const [gapHelp, setGapHelp] = useState(false);
+  const gaps = new Map(history.payments.map((payment) => [payment.uid, listPriceGap(payment, rates)]));
+  const anyGap = [...gaps.values()].some((gap) => gap !== null);
   const act = (run: (value: Subscription) => void) => () => {
     if (!item) return;
     onClose();
@@ -484,7 +527,13 @@ export function SubscriptionDetailSheet({
             </>
           ) : null}
 
-          <Text style={[common.label, styles.groupLabel]}>{t("Payments")}</Text>
+          <View style={[styles.groupLine, styles.groupLabel]}>
+            <Text style={[common.label, common.flex]}>{t("Payments")}</Text>
+            {anyGap ? <HelpButton open={gapHelp} onPress={() => setGapHelp((open) => !open)} label={t("What is the difference to the list price?")} /> : null}
+          </View>
+          {anyGap && gapHelp ? (
+            <HelpNote lines={[t("How much more (or less) your bank took than the list price at your estimated rate: tax, card fees and the bank's own rate.")]} />
+          ) : null}
           {history.rise ? (
             <View style={styles.hintRow}>
               <Icon name="trending-up" size={16} color={colors.danger} />
@@ -498,7 +547,7 @@ export function SubscriptionDetailSheet({
           ) : (
             <View>
               {history.payments.slice(0, HISTORY_ROWS).map((payment, index, shown) => (
-                <DetailRow
+                <PaymentRow
                   key={payment.uid}
                   label={[
                     payment.dueDate,
@@ -507,6 +556,7 @@ export function SubscriptionDetailSheet({
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                  gap={gaps.get(payment.uid) ?? null}
                   value={formatVnd(payment.amount)}
                   last={index === shown.length - 1}
                 />
@@ -533,6 +583,22 @@ export function SubscriptionDetailSheet({
   );
 }
 
+/** One paid renewal: date and price on the left, the VND taken on the right; under a foreign one, how far it was from the list price. */
+function PaymentRow({ label, gap, value, last }: { label: string; gap: number | null; value: string; last: boolean }) {
+  const common = useCommonStyles();
+  if (gap === null) return <DetailRow label={label} value={value} last={last} />;
+  const percent = `${gap > 0 ? "+" : ""}${gap}%`;
+  return (
+    <View style={[common.detailRow, last && common.detailRowLast]}>
+      <View style={common.flex}>
+        <Text style={common.detailLabel}>{label}</Text>
+        <Text style={common.hint}>{t("{{percent}} vs list price", { percent })}</Text>
+      </View>
+      <Text style={common.detailValue}>{value}</Text>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
@@ -549,6 +615,8 @@ const useStyles = makeStyles((t) => {
     total: { marginTop: space.sm },
     // A group of its own (Shared with, Payments, the actions): more room above than between fields.
     groupLabel: { marginTop: space.sm },
+    // A group's label with a "?" at its end.
+    groupLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     // Each action its own soft card, space.sm apart (as in the other action sheets).
     actions: { gap: space.sm },
     deleteAction: { marginTop: space.sm }

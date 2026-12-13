@@ -1,6 +1,6 @@
 import { RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { currencyDecimals, Rates, toVnd } from "../../../domain/subscriptions";
+import { currencyDecimals, forecastVnd, Rates } from "../../../domain/subscriptions";
 import { formatNumber, formatVnd } from "../../../shared/format";
 import type { ThemeTokens } from "../../../theme";
 
@@ -37,10 +37,13 @@ export function priceText(subscription: Pick<Subscription, "amount" | "cycleCoun
   return `${formatPrice(subscription.amount, subscription.currency ?? "VND")} ${cycleText(subscription)}`;
 }
 
-/** "≈ 331.000đ" for a price in another currency at the user's rate; "" for VND or with no rate. */
-export function vndEstimate(subscription: Pick<Subscription, "amount" | "currency">, rates: Rates) {
+/**
+ * "≈ 331.000đ" for a price in another currency: its forecast (the last real charge's rate, or the
+ * user's rate plus tax + fees); "" for VND; "no rate set" with neither.
+ */
+export function vndEstimate(subscription: Pick<Subscription, "amount" | "currency"> & Partial<Pick<Subscription, "feePercent" | "learnedRate">>, rates: Rates) {
   if ((subscription.currency ?? "VND") === "VND") return "";
-  const vnd = toVnd(subscription.amount, subscription.currency, rates);
+  const vnd = forecastVnd(subscription, rates);
   return vnd === null ? t("no rate set") : `≈ ${formatVnd(vnd)}`;
 }
 

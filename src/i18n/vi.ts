@@ -1698,6 +1698,25 @@ export const vi: Record<string, string> = {
   "{{count}} plans in another currency have no rate yet and are left out.": "{{count}} gói tính bằng ngoại tệ chưa có tỷ giá nên chưa được cộng vào.",
   "Subscription reminders": "Nhắc gói đăng ký",
   "A notice on the phone when a plan renews or a trial is about to end": "Hiện thông báo trên điện thoại khi gói gia hạn hoặc sắp hết dùng thử",
+  "Tax + fees (%)": "Thuế + phí (%)",
+  "Tax + fees must be between 0 and {{max}}%.": "Thuế + phí phải từ 0 đến {{max}}%.",
+  "What is the estimated rate?": "Tỷ giá ước tính là gì?",
+  "Your own estimate: nothing is looked up online.": "Tỷ giá do bạn tự nhập, app không tra trên mạng.",
+  "Used for plans with nothing paid yet, and to compare each payment with the list price.": "Dùng cho gói chưa trả lần nào, và để so mỗi lần trả với giá niêm yết.",
+  "What do tax + fees cover?": "Thuế + phí gồm những gì?",
+  "Now using your last charge: 1 {{currency}} = {{amount}}": "Đang dùng lần trừ tiền gần nhất: 1 {{currency}} = {{amount}}",
+  "VAT on digital services when it is not in the price, plus your card's fee for paying abroad (often {{min}}-{{max}}%).":
+    "VAT dịch vụ số khi chưa có trong giá, cộng phí thanh toán nước ngoài của thẻ (thường {{min}}-{{max}}%).",
+  "After the first payment the app learns the real rate from what your bank took, and uses it instead.":
+    "Sau lần trả đầu tiên, app tự học tỷ giá thật từ số tiền ngân hàng đã trừ và dùng tỷ giá đó.",
+  "What is the difference to the list price?": "Chênh lệch so với giá niêm yết là gì?",
+  "How much more (or less) your bank took than the list price at your estimated rate: tax, card fees and the bank's own rate.":
+    "Ngân hàng đã trừ nhiều (hoặc ít) hơn giá niêm yết theo tỷ giá ước tính bao nhiêu: thuế, phí thẻ và tỷ giá riêng của ngân hàng.",
+  "{{percent}} vs list price": "{{percent}} so với giá niêm yết",
+  "How are plans in another currency counted?": "Gói ngoại tệ được tính thế nào?",
+  "A plan in another currency counts at its last real charge: the bank's rate, tax and fees, scaled to today's price.":
+    "Gói ngoại tệ tính theo lần trừ tiền thật gần nhất (tỷ giá ngân hàng, thuế và phí), quy theo giá hiện tại.",
+  "Before its first payment: your estimated rate plus the plan's tax + fees.": "Trước lần trả đầu tiên: tỷ giá ước tính cộng thuế + phí của gói.",
   "IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.": "IOMoney chưa được phép hiện thông báo. Hãy cho phép trong Cài đặt của điện thoại rồi bật lại.",
   "IOMoney cannot show notifications now, so a matched transfer is only shown when you open the app.": "IOMoney đang không được hiện thông báo, nên khoản chuyển khớp mã chỉ hiện khi bạn mở app.",
   "Allow notifications": "Cho phép thông báo"

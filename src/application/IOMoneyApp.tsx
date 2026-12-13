@@ -3640,7 +3640,7 @@ export function IOMoneyApp() {
         onShare={h.shareSubscription}
         sharing={(() => {
           const item = findSubscription(detailSubscriptionId);
-          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts) : [];
+          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts, subscriptionRates) : [];
           return rows.length ? <SubscriptionMemberRows rows={rows} people={counterparties} onRequest={h.requestShare} /> : null;
         })()}
       />
@@ -3649,6 +3649,7 @@ export function IOMoneyApp() {
         members={subscriptionMembers}
         people={counterparties}
         busy={busy}
+        rates={subscriptionRates}
         onClose={() => setSharingSubscriptionId(null)}
         onSave={h.saveMembers}
       />

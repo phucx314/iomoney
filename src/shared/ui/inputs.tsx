@@ -21,6 +21,10 @@ const useStyles = makeStyles((t) => {
     backgroundColor: c.surfaceSoft
   };
   return {
+    // The action may be taller than the label: it overlaps the gap above the box instead of growing the line.
+    labelLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+    labelText: { flexShrink: 1 },
+    labelAction: { marginVertical: -space.sm },
     input: {
       ...control,
       paddingHorizontal: space.md + 2,
@@ -238,6 +242,19 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
   );
 }
 
+/** A field's label; with an action, the action sits at the end of the line without making it taller. */
+function FieldLabel({ label, style, action }: { label: string; style: StyleProp<any>; action?: ReactNode }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  if (!action) return <Text style={[common.fieldLabel, style]}>{label}</Text>;
+  return (
+    <View style={styles.labelLine}>
+      <Text style={[common.fieldLabel, style, styles.labelText]}>{label}</Text>
+      <View style={styles.labelAction}>{action}</View>
+    </View>
+  );
+}
+
 export function Field({
   label,
   value,
@@ -248,7 +265,8 @@ export function Field({
   error,
   placeholder,
   multiline,
-  secureTextEntry
+  secureTextEntry,
+  labelAction
 }: {
   label: string;
   value: string;
@@ -256,6 +274,8 @@ export function Field({
   onBlur?: () => void;
   keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
   hint?: string;
+  /** A small control at the end of the label line (e.g. a "?" that explains the field). */
+  labelAction?: ReactNode;
   /** Shown under the field in red; the field keeps its red outline even while focused. */
   error?: string;
   placeholder?: string;
@@ -268,7 +288,7 @@ export function Field({
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
   return (
     <View style={common.field}>
-      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FieldLabel label={label} style={focus.label} action={labelAction} />
       <FocusFrame tone={focus.tone} radius={radius.lg}>
         <TextInput
           value={value}
@@ -722,7 +742,8 @@ export function AmountField({
   sign,
   hint,
   error,
-  autoFocus
+  autoFocus,
+  labelAction
 }: {
   label: string;
   value: string;
@@ -736,6 +757,8 @@ export function AmountField({
   error?: string;
   /** Opens the keyboard on the amount right away (e.g. the person is already filled in). */
   autoFocus?: boolean;
+  /** A small control at the end of the label line (e.g. a "?" that explains the field). */
+  labelAction?: ReactNode;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -743,7 +766,7 @@ export function AmountField({
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
   return (
     <View style={common.field}>
-      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FieldLabel label={label} style={focus.label} action={labelAction} />
       <FocusFrame tone={focus.tone} radius={radius.lg}>
         <View style={[styles.amountRow, focus.box(colors.surfaceSoft)]}>
           {sign ? <View style={[styles.amountSign, focus.tone ? { borderRightColor: withAlpha(focus.tone, 0.4) } : null]}>{sign}</View> : null}

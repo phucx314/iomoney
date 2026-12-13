@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   fixedCosts,
+  isCounted,
   isDue,
   myFixedCosts,
   Rates,
@@ -31,6 +32,7 @@ import {
 import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
+import { HelpButton, HelpNote } from "../components/HelpTip";
 import { StatusPill } from "../components/SubscriptionSheets";
 import { dueQuestion, priceText, renewalText, statusLabel, vndEstimate } from "../components/subscriptionText";
 
@@ -68,6 +70,8 @@ export function SubscriptionsScreen({
   const styles = useStyles();
   const { colors, sizing } = useTheme();
   const [filter, setFilter] = useState<Filter>("all");
+  const [totalHelp, setTotalHelp] = useState(false);
+  const foreign = subscriptions.some((item) => isCounted(item) && item.currency !== "VND");
   const costs = fixedCosts(subscriptions, rates);
   const mine = myFixedCosts(subscriptions, members, rates);
   const shared = members.some((member) => subscriptions.some((item) => item.uid === member.subscriptionUid));
@@ -95,7 +99,10 @@ export function SubscriptionsScreen({
         ) : (
           <>
             <Card>
-              <Text style={common.label}>{shared ? t("Your fixed costs a month") : t("Fixed costs a month")}</Text>
+              <View style={styles.labelLine}>
+                <Text style={[common.label, common.flex]}>{shared ? t("Your fixed costs a month") : t("Fixed costs a month")}</Text>
+                {foreign ? <HelpButton open={totalHelp} onPress={() => setTotalHelp((open) => !open)} label={t("How are plans in another currency counted?")} /> : null}
+              </View>
               <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit>
                 {formatVnd(shared ? mine.monthly : costs.monthly)}
               </Text>
@@ -112,6 +119,16 @@ export function SubscriptionsScreen({
                   .filter(Boolean)
                   .join(" ")}
               </Text>
+              {foreign && totalHelp ? (
+                <View style={styles.cardHint}>
+                  <HelpNote
+                    lines={[
+                      t("A plan in another currency counts at its last real charge: the bank's rate, tax and fees, scaled to today's price."),
+                      t("Before its first payment: your estimated rate plus the plan's tax + fees.")
+                    ]}
+                  />
+                </View>
+              ) : null}
             </Card>
 
             {/* One callout, however many renewals wait: it opens the first; trials ending show in their rows. */}
@@ -168,6 +185,8 @@ const useStyles = makeStyles((t) => {
   const { space, colors: c, typography: type } = t;
   return {
     cardHint: { marginTop: space.xs },
+    // The card's label with a "?" at its end.
+    labelLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     renewalLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
     renewalText: { flexShrink: 1, marginTop: 0 },
     total: { color: c.text, fontSize: type.size.display, fontFamily: type.fontFamily.extraBold, includeFontPadding: false, marginVertical: space.xs },

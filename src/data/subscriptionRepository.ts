@@ -2,7 +2,9 @@ import {
   compareDates,
   dateOf,
   findRenewalRow,
+  forecastVnd,
   isDate,
+  MAX_FEE_PERCENT,
   isDue,
   LedgerRow,
   addDays,
@@ -20,7 +22,8 @@ import {
   SubscriptionCycleUnit,
   SubscriptionPayment,
   SubscriptionStatus,
-  trialEndingSoon
+  trialEndingSoon,
+  withLearnedRates
 } from "../domain/subscriptions";
 import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
@@ -114,6 +117,7 @@ type DbSubscription = {
   auto_debts: number;
   currency: string;
   merchant_keywords: string;
+  fee_percent: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -155,6 +159,7 @@ function fromDb(row: DbSubscription): Subscription {
     autoDebts: row.auto_debts !== 0,
     currency: row.currency || "VND",
     merchantKeywords: parseKeywords(row.merchant_keywords ?? ""),
+    feePercent: row.fee_percent ?? 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -179,15 +184,28 @@ function makeUid(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Live subscriptions, by id. */
+/** Live subscriptions, by id, each with its learned rate (from its paid renewals). */
 export async function listSubscriptions(): Promise<Subscription[]> {
   const db = await database();
-  return (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL ORDER BY id")).map(fromDb);
+  const rows = (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL ORDER BY id")).map(fromDb);
+  return withLearnedRates(rows, await foreignPaymentsInside(db));
+}
+
+/** Paid renewals in another currency whose ledger row is still there: what learned rates come from. */
+async function foreignPaymentsInside(db: Db) {
+  const rows = await db.getAllAsync<DbPayment>(
+    `SELECT p.* FROM subscription_payments p
+     JOIN transactions t ON t.uid = p.transaction_uid AND t.deleted_at IS NULL
+     WHERE p.deleted_at IS NULL AND p.currency <> 'VND' AND p.original_amount > 0`
+  );
+  return rows.map(paymentFromDb);
 }
 
 async function getInside(db: Db, id: number) {
   const row = await db.getFirstAsync<DbSubscription>("SELECT * FROM subscriptions WHERE id = ?", [id]);
-  return row ? fromDb(row) : null;
+  if (!row) return null;
+  const item = fromDb(row);
+  return item.currency === "VND" ? item : withLearnedRates([item], await foreignPaymentsInside(db))[0];
 }
 
 export async function getSubscription(id: number) {
@@ -228,6 +246,8 @@ export type SubscriptionDraft = {
   /** "VND" when left out. */
   currency?: string;
   merchantKeywords?: string[];
+  /** Tax + fees in percent for a foreign plan; 0 when left out (always 0 for VND). */
+  feePercent?: number;
 };
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
@@ -239,12 +259,15 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
   if (!isDate(draft.nextRenewal)) throw new Error(t("Choose the next renewal date."));
   if (draft.trial && !isDate(draft.trialEnd)) throw new Error(t("Choose when the trial ends."));
   const currency = draft.currency || "VND";
+  const feePercent = currency === "VND" ? 0 : draft.feePercent ?? 0;
+  if (!(feePercent >= 0 && feePercent <= MAX_FEE_PERCENT)) throw new Error(t("Tax + fees must be between 0 and {{max}}%.", { max: MAX_FEE_PERCENT }));
   return {
     ...draft,
     name,
     currency,
     amount: roundPrice(draft.amount, currency),
     cycleCount: Math.round(draft.cycleCount),
+    feePercent: Math.round(feePercent * 100) / 100,
     note: draft.note.trim(),
     merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(","))
   };
@@ -256,8 +279,8 @@ export async function createSubscription(input: SubscriptionDraft) {
   const now = new Date().toISOString();
   const result = await db.runAsync(
     `INSERT INTO subscriptions
-       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, NULL)`,
+       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, fee_percent, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("sub"),
       draft.name,
@@ -274,6 +297,7 @@ export async function createSubscription(input: SubscriptionDraft) {
       draft.trial ? draft.trialEnd : "",
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
+      draft.feePercent ?? 0,
       now,
       now
     ]
@@ -294,7 +318,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
-       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, updated_at = ? WHERE id = ?`,
+       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, fee_percent = ?, updated_at = ? WHERE id = ?`,
     [
       draft.name,
       draft.amount,
@@ -310,6 +334,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       status === "trial" ? draft.trialEnd : saved.trialEnd,
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
+      draft.feePercent ?? 0,
       new Date().toISOString(),
       id
     ]
@@ -495,7 +520,7 @@ export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise
   const rates = await getSubscriptionRates();
   await db.withTransactionAsync(async () => {
     const now = new Date().toISOString();
-    const rows = (await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map(fromDb);
+    const rows = withLearnedRates((await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map(fromDb), await foreignPaymentsInside(db));
     for (const item of rows) {
       const next = statusOn(item, today);
       if (!next) continue;
@@ -634,7 +659,9 @@ export async function saveSubscriptionMembers(subscriptionId: number, members: M
     if (!saved) throw new Error("subscription not found");
     const unique = members.filter((member, index) => member.counterpartyUid && members.findIndex((other) => other.counterpartyUid === member.counterpartyUid) === index);
     const shares = unique.map((member, index) => ({ uid: String(index), counterpartyUid: member.counterpartyUid, share: member.share === null ? null : Math.max(0, Math.round(member.share)) }));
-    if (!splitShares(saved.amount, shares).valid) throw new Error(t("The set amounts are more than the price."));
+    // Set amounts are VND: checked against the price in VND (a foreign plan with no forecast is not checked).
+    const price = forecastVnd(saved, await getSubscriptionRates());
+    if (price !== null && !splitShares(price, shares).valid) throw new Error(t("The set amounts are more than the price."));
     const current = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND deleted_at IS NULL", [saved.uid])).map(memberFromDb);
     for (const member of current) {
       if (!shares.some((item) => item.counterpartyUid === member.counterpartyUid)) {
@@ -813,9 +840,9 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords,
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, fee_percent, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, fee_percent = excluded.fee_percent,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -839,6 +866,8 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
         item.autoDebts === false ? 0 : 1,
         item.currency || "VND",
         (item.merchantKeywords ?? []).join(", "),
+        // Older backups have none; out-of-range values are not kept.
+        typeof item.feePercent === "number" && item.feePercent >= 0 && item.feePercent <= MAX_FEE_PERCENT ? item.feePercent : 0,
         item.createdAt,
         item.updatedAt,
         item.deletedAt

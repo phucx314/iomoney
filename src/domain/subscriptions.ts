@@ -44,6 +44,17 @@ export type Subscription = {
   endDate: string;
   /** When a renewal is paid, each member's part becomes a debt they owe me (on by default). */
   autoDebts: boolean;
+  /**
+   * Tax and card fees on top of the list price, in percent, for a plan in another currency (0 when
+   * not set). Only used until a renewal was paid: then the plan's learned rate is used instead.
+   */
+  feePercent: number;
+  /**
+   * VND the bank really took per unit of the plan's currency at its latest paid renewal (tax and
+   * fees included). Worked out from the payments when the list is read (never stored); null or left
+   * out while nothing was paid yet, and for VND plans.
+   */
+  learnedRate?: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -97,6 +108,58 @@ export function toVnd(amount: number, currency: string, rates: Rates) {
   if (currency === "VND") return amount;
   const rate = rates[currency];
   return rate && rate > 0 ? Math.round(amount * rate) : null;
+}
+
+/** The most a plan's tax + fees may be, in percent. */
+export const MAX_FEE_PERCENT = 100;
+const PERCENT = 100;
+
+type Priced = Pick<Subscription, "amount"> & { currency?: string; feePercent?: number; learnedRate?: number | null };
+
+/**
+ * What the bank should really take for one renewal, whole VND: a VND price as it is; a foreign one
+ * at the plan's learned rate (its latest real charge), so a new list price still scales; before any
+ * payment, at the user's rate plus the plan's tax + fees. Null when there is neither a learned rate
+ * nor a rate for the currency.
+ */
+export function forecastVnd(subscription: Priced, rates: Rates) {
+  const currency = subscription.currency ?? "VND";
+  if (currency === "VND") return subscription.amount;
+  const learned = subscription.learnedRate;
+  if (learned && learned > 0) return Math.round(subscription.amount * learned);
+  const rate = rates[currency];
+  if (!rate || rate <= 0) return null;
+  const fee = Math.min(MAX_FEE_PERCENT, Math.max(0, subscription.feePercent ?? 0));
+  return Math.round(subscription.amount * rate * (1 + fee / PERCENT));
+}
+
+/**
+ * The VND per unit of a foreign plan's currency at its latest paid renewal in that currency (the
+ * real charge over the list price then). Null for VND plans and while none was paid.
+ */
+export function learnedRate(subscription: Pick<Subscription, "uid" | "currency">, payments: SubscriptionPayment[]) {
+  const currency = subscription.currency ?? "VND";
+  if (currency === "VND") return null;
+  const latest = payments
+    .filter((item) => item.subscriptionUid === subscription.uid && item.currency === currency && item.amount > 0 && (item.originalAmount ?? 0) > 0)
+    .sort((a, b) => compareDates(b.dueDate, a.dueDate) || b.id - a.id)[0];
+  return latest ? latest.amount / (latest.originalAmount as number) : null;
+}
+
+/** The subscriptions with their learned rates (learnedRate) from these payments. */
+export function withLearnedRates<T extends Subscription>(subscriptions: T[], payments: SubscriptionPayment[]): T[] {
+  return subscriptions.map((item) => ({ ...item, learnedRate: learnedRate(item, payments) }));
+}
+
+/**
+ * How far a foreign payment was from the list price at the user's rate, in whole percent (+13 when
+ * tax and fees made it 13% more). Null for VND, without the price then, or with no rate.
+ */
+export function listPriceGap(payment: Pick<SubscriptionPayment, "amount" | "currency" | "originalAmount">, rates: Rates) {
+  if (payment.currency === "VND" || !payment.originalAmount || payment.originalAmount <= 0) return null;
+  const rate = rates[payment.currency];
+  if (!rate || rate <= 0) return null;
+  return Math.round((payment.amount / (payment.originalAmount * rate) - 1) * PERCENT);
 }
 
 /** A price kept with its currency's digits (12.99 USD, 260000 VND). */
@@ -211,14 +274,15 @@ export function isCounted(subscription: Pick<Subscription, "status">) {
 }
 
 /**
- * What the counted subscriptions cost: a month and a year, whole VND (other currencies at the
- * user's rate). `unpriced`: counted plans whose currency has no rate yet (left out of the sums).
+ * What the counted subscriptions cost: a month and a year, whole VND (other currencies at their
+ * forecast, forecastVnd). `unpriced`: counted plans in another currency with no rate and nothing
+ * paid yet (left out of the sums).
  */
 export function fixedCosts(subscriptions: Subscription[], rates: Rates = {}) {
   let monthly = 0;
   let unpriced = 0;
   for (const item of subscriptions.filter(isCounted)) {
-    const vnd = toVnd(monthlyAmount(item), item.currency ?? "VND", rates);
+    const vnd = forecastVnd({ ...item, amount: monthlyAmount(item) }, rates);
     if (vnd === null) unpriced += 1;
     else monthly += vnd;
   }
@@ -319,12 +383,12 @@ export type LedgerRow = { uid: string; note: string; amount: number; date: strin
 /**
  * A ledger expense that is this renewal: its note holds the subscription's name or one of its
  * merchant words, its amount is within MATCH_AMOUNT_SHARE of the price in VND (MATCH_FOREIGN_SHARE
- * for another currency, at the user's rate) and its date within MATCH_DAYS of the renewal. Rows
+ * around the forecast for another currency, forecastVnd) and its date within MATCH_DAYS of the renewal. Rows
  * already linked to a renewal (`taken`) are not used twice. The closest in date wins. Null when none,
- * or when a foreign price has no rate.
+ * or when a foreign price has no forecast.
  */
 export function findRenewalRow(
-  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords">>,
+  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords" | "feePercent" | "learnedRate">>,
   dueDate: string,
   rows: LedgerRow[],
   taken: Set<string>,
@@ -332,7 +396,7 @@ export function findRenewalRow(
 ) {
   const words = [subscription.name, ...(subscription.merchantKeywords ?? [])].map(plainText).filter(Boolean);
   const currency = subscription.currency ?? "VND";
-  const price = toVnd(subscription.amount, currency, rates);
+  const price = forecastVnd(subscription, rates);
   if (words.length === 0 || price === null) return null;
   const margin = price * (currency === "VND" ? MATCH_AMOUNT_SHARE : MATCH_FOREIGN_SHARE);
   const matches = rows.filter((row) => {
@@ -399,15 +463,15 @@ export function splitShares(amount: number, members: Pick<SubscriptionMember, "u
 }
 
 /**
- * My part of a month in VND: the price (at the user's rate) less what members pay of it (their even
- * parts follow the price). Null when the plan's currency has no rate.
+ * My part of a month in VND: the forecast price (forecastVnd) less what members pay of it (their
+ * even parts follow the price). Null when the plan has no forecast.
  */
 export function myMonthlyAmount(
-  subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit" | "currency">,
+  subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit" | "currency"> & Partial<Pick<Subscription, "feePercent" | "learnedRate">>,
   members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[],
   rates: Rates = {}
 ) {
-  const price = toVnd(subscription.amount, subscription.currency ?? "VND", rates);
+  const price = forecastVnd(subscription, rates);
   if (price === null) return null;
   const mine = members.length === 0 ? price : Math.max(0, splitShares(price, members).mine);
   return monthlyAmount({ ...subscription, amount: mine });

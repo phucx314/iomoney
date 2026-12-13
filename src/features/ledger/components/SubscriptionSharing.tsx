@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import type { MemberDraft, ShareDebt } from "../../../data/subscriptionRepository";
 import { nameDisambiguators, personLabel } from "../../../domain/people";
-import { splitShares, Subscription, SubscriptionMember, SubscriptionPayment, compareDates } from "../../../domain/subscriptions";
+import { forecastVnd, Rates, splitShares, Subscription, SubscriptionMember, SubscriptionPayment, compareDates } from "../../../domain/subscriptions";
 import { Counterparty, DebtSummary } from "../../../domain/types";
 import { t } from "../../../i18n";
 import {
@@ -35,6 +35,7 @@ export function SubscriptionMembersSheet({
   members,
   people,
   busy,
+  rates,
   onClose,
   onSave
 }: {
@@ -42,6 +43,8 @@ export function SubscriptionMembersSheet({
   members: SubscriptionMember[];
   people: Counterparty[];
   busy: boolean;
+  /** For a foreign plan's price in VND (forecastVnd): parts are VND. */
+  rates: Rates;
   onClose: () => void;
   onSave: (members: MemberDraft[], autoDebts: boolean) => Promise<string | null>;
 }) {
@@ -80,7 +83,9 @@ export function SubscriptionMembersSheet({
     setProblem("");
   };
   const drafts: MemberDraft[] = rows.map((row) => ({ counterpartyUid: row.counterpartyUid, share: row.mode === "fixed" ? row.amount : null }));
-  const split = splitShares(subscription?.amount ?? 0, drafts.map((draft) => ({ uid: draft.counterpartyUid, counterpartyUid: draft.counterpartyUid, share: draft.share })));
+  // Parts are VND, so a foreign price is split at its forecast; with none, no preview and no check.
+  const price = subscription ? forecastVnd(subscription, rates) : null;
+  const split = splitShares(price ?? 0, drafts.map((draft) => ({ uid: draft.counterpartyUid, counterpartyUid: draft.counterpartyUid, share: draft.share })));
   const choices = [NOBODY, ...live.filter((person) => !rows.some((row) => row.counterpartyUid === person.uid)).map((person) => person.uid)];
 
   const save = async () => {
@@ -96,7 +101,7 @@ export function SubscriptionMembersSheet({
       footer={
         <>
           <SecondaryButton icon="close" text={t("Cancel")} onPress={onClose} />
-          <PrimaryButton icon="save" text={t("Save")} onPress={() => void save()} disabled={busy || !split.valid} />
+          <PrimaryButton icon="save" text={t("Save")} onPress={() => void save()} disabled={busy || (price !== null && !split.valid)} />
         </>
       }
     >
@@ -140,7 +145,7 @@ export function SubscriptionMembersSheet({
             }}
             label={(uid) => (uid ? nameOf(uid) : t("Choose a person"))}
           />
-          {rows.length > 0 ? (
+          {rows.length > 0 && price !== null ? (
             <View>
               {split.shares.map((share) => (
                 <Text key={share.counterpartyUid} style={common.rowMeta}>
@@ -171,10 +176,18 @@ export type MemberStatus =
   | { kind: "owes"; remaining: number; debt: DebtSummary };
 
 /** Each member's part and whether they paid it for the latest paid renewal. */
-export function memberStatuses(subscription: Subscription, members: SubscriptionMember[], payments: SubscriptionPayment[], shareDebts: ShareDebt[], debts: DebtSummary[]) {
+export function memberStatuses(
+  subscription: Subscription,
+  members: SubscriptionMember[],
+  payments: SubscriptionPayment[],
+  shareDebts: ShareDebt[],
+  debts: DebtSummary[],
+  rates: Rates = {}
+) {
   const mine = members.filter((member) => member.subscriptionUid === subscription.uid);
   const latest = payments.filter((payment) => payment.subscriptionUid === subscription.uid).sort((a, b) => compareDates(b.dueDate, a.dueDate))[0];
-  const { shares } = splitShares(latest?.amount ?? subscription.amount, mine);
+  // Before the first paid renewal, parts of the forecast price (VND); 0 when it has none.
+  const { shares } = splitShares(latest?.amount ?? forecastVnd(subscription, rates) ?? 0, mine);
   return mine.map((member) => {
     const link = latest ? shareDebts.find((item) => item.paymentUid === latest.uid && item.memberUid === member.uid) : undefined;
     const debt = link ? debts.find((item) => item.uid === link.debtUid && !item.deletedAt) : undefined;
