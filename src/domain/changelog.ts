@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.34.1",
+    date: "2026-12-13",
+    items: [
+      { en: "Bank and e-wallet accounts in Accounts & cards now keep the full account number, with a copy button; cards still keep only the last 4 digits.", vi: "Tài khoản ngân hàng và ví trong Tài khoản & thẻ giờ lưu đủ số tài khoản, có nút sao chép; thẻ vẫn chỉ lưu 4 số cuối." },
+      { en: "Adding an account that is already saved now tells you its name instead of making a duplicate.", vi: "Thêm một tài khoản đã lưu rồi thì app báo tên tài khoản đó thay vì tạo bản trùng." },
+    ]
+  },
+  {
     version: "2.34.0",
     date: "2026-12-13",
     items: [

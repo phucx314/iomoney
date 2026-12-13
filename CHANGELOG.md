@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.34.1 · 2026-12-13
+
+- Bank and e-wallet accounts in Accounts & cards now keep the full account number, with a copy button; cards still keep only the last 4 digits.
+  - Tài khoản ngân hàng và ví trong Tài khoản & thẻ giờ lưu đủ số tài khoản, có nút sao chép; thẻ vẫn chỉ lưu 4 số cuối.
+- Adding an account that is already saved now tells you its name instead of making a duplicate.
+  - Thêm một tài khoản đã lưu rồi thì app báo tên tài khoản đó thay vì tạo bản trùng.
+
 ## 2.34.0 · 2026-12-13
 
 - Accounts & cards can now scan a payment QR or read one from a photo to fill in the bank, type and last 4 digits, and can also save it to your receiving accounts.
