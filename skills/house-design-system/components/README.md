@@ -1,6 +1,6 @@
 # Components
 
-44 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
+47 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
 
 Web: include `tokens.css`, `components.css` and the icon sprite. A browsable version with live demos is `docs/index.html`.
 
@@ -15,8 +15,10 @@ Things the user taps to act.
 | [Pill button](pill-button.md) | A small rounded action, usually beside a section title ("+ Add", "All"). |
 | [FAB (main action)](fab.md) | The 64px round accent button at the end of the tab bar. Creates the app's main object or opens the Action menu. |
 | [Action menu](action-menu.md) | A compact frosted panel that grows out of the FAB's corner, one row per kind of thing to create. |
+| [Action list](action-list.md) | Soft rows of actions inside a bottom sheet: a round tinted icon and a bold label, 56 high, 8 apart. The destructive one is red and stands apart at the end. |
 | [App launcher row](app-launcher.md) | Buttons that hand the user over to another app on the device: the two opened last, by short name, then a compact "Other…" that opens a pick sheet. |
 | [Copy button](copy-button.md) | A small round button right after a value people paste elsewhere (a code, an ID); it shows a check for 2.5 s after copying. |
+| [Help button](help-button.md) | A small "?" beside a field label or a section title. It opens a small bottom sheet: the title is the question, the body answers it in one short sentence. |
 
 ## Inputs
 
@@ -32,7 +34,7 @@ Controls that take or change a value.
 | [Checkbox](checkbox.md) | A 24px rounded square with a label row (min height 52), and a round selection mark for multi-select lists. |
 | [Switch](switch.md) | An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform. |
 | [Segmented control](segmented-control.md) | 2-4 equal segments in a round track; exactly one is active. |
-| [Chip](chip.md) | Small round buttons in a wrapping group: choice chips pick one or many options; suggestion chips fill a field with a known value. |
+| [Chip](chip.md) | Small round buttons in a wrapping group or on one scrolling line: choice chips pick one or many options; suggestion chips fill a field with a known value. |
 | [Filter button](filter-button.md) | A 54px card-like button that shows a filter's name and current value, with an optional square Reset button beside it. |
 | [Keypad](keypad.md) | A calculator-style number pad in a sheet: a display (expression and result) over a 4-column grid of keys. |
 
@@ -75,6 +77,7 @@ Telling the user what happened or is happening.
 | [Empty state](empty-state.md) | A centered small illustration, a title saying what is missing and one line saying how to fill it, with an optional action. |
 | [Toast](toast.md) | A short accent message above the tab bar with an Undo action, gone after about 5 seconds. |
 | [Callout](callout.md) | A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page. |
+| [Hint note](hint-note.md) | A hint with a small icon in front. The icon sits centred on the hint's first line and stays there when the text wraps. |
 | [Spinner](spinner.md) | An indeterminate circular indicator for short waits, in the accent color. |
 
 ## Overlays
@@ -102,21 +105,23 @@ Page and form structure.
 Each page lists these under "Not from the reference app". In short:
 
 - **Button:** Loading state and its spinner (the app only disables the button while busy). Keyboard focus ring (the app is touch-only).
-- **Icon button:** Plain and small variants (the app draws 28px helper buttons inline, not as this component). Selected (toggle) look.
+- **Icon button:** Plain and small variants (the app draws its 28px helpers inline, not as this component; the 22px label-line buttons are the Help button). Selected (toggle) look.
 - **FAB (main action):** The 45° rotation as a CSS transition (the app animates the plus into an X its own way).
 - **Action menu:** Menu/menuitem roles and keyboard behaviour (the app is touch-only).
+- **Action list:** Pressed look, button role and focus ring (the app's ActionOption has no pressed style and no role).
 - **App launcher row:** Focus ring and the error toast.
 - **Copy button:** Focus outline, error toast and the "Copied" announcement.
+- **Help button:** Focus ring and focus return on the web.
 - **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
-- **Select:** Loading state; placeholder style for an empty choice. The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
+- **Select:** Loading state; placeholder style for an empty choice. Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it). The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
 - **Date field:** Time and datetime modes (the app only picks dates).
 - **Search field:** Loading spinner in place of the icon.
 - **Checkbox:** Error look; keyboard focus ring.
 - **Switch:** The web switch size (44 x 26 track, 20 thumb) and thumb shadow; the app uses the platform switch.
-- **Chip:** Multi-select mode (the app's choice chips pick one).
+- **Chip:** Multi-select mode (the app's choice chips pick one). Pressed look on wrapping choice chips (the app's ChipGroup has none; its scrolling line and suggestions use 0.82).
 - **Keypad:** Exact key layout above (the app's order may differ).
 - **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
-- **Feature card:** Focus and loading looks. 44 tap areas on the view switch segments (the app adds 4 around a 28 segment, 36 in all) and on the month arrows (32 + 4 on each side, 40).
+- **Feature card:** Focus and loading looks.
 - **Month calendar:** The card variant. Focus outline, loading and error behaviour.
 - **Tile:** Loading and selected looks.
 - **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).

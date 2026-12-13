@@ -15,7 +15,7 @@ An on/off toggle for settings that take effect at once. Colors come from the sys
 ## Anatomy
 
 - Track: 44 x 26 round; off `controlStrong`, on `accent`
-- Thumb: 20 circle `surfaceRaised` with a small shadow
+- Thumb: 20 circle with a small shadow; on `surfaceRaised`, off `muted` (a raised-surface thumb on the off track all but vanished in dark themes; `muted` stands out 4.4–7:1 against the surface)
 - Placed at the end of a nav-style row, centered vertically; the row text explains the effect
 
 ## Variants
@@ -34,7 +34,7 @@ An on/off toggle for settings that take effect at once. Colors come from the sys
 
 | State | Look and behaviour |
 |---|---|
-| default | Off: `controlStrong` track. |
+| default | Off: `controlStrong` track, `muted` thumb. |
 | pressed | Track opacity 0.82. |
 | focus | Web: accent ring. |
 | disabled | Opacity 0.45. |

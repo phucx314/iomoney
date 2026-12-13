@@ -19,6 +19,8 @@ A label, a 48px soft input box and an optional hint or error. Single or multi-li
 - Box: min height 48, radius `lg`, 1px `border`, `surfaceSoft`
 - Text: 15 medium, padding 0 x `space.inset` (14); placeholder `placeholder`
 - Hint: 12/17 `muted`, 4 below; error replaces it in `dangerText`
+- Label action (optional): a Help button or another 22 label-line button at the end of the label line, gap 8; the line stays as tall as the label (16) and the label gives way first
+- Formatting while typing (optional): the box rewrites what is typed into a fixed shape and keeps the caret after the same character
 
 ## Variants
 
@@ -26,6 +28,8 @@ A label, a 48px soft input box and an optional hint or error. Single or multi-li
 |---|---|
 | single line | Default. |
 | multiline | Min height 112, top padding 12, text starts at the top. |
+| formatted | A fixed format filled in while typing. Expiry MM/YY: 1 → 1, 12 → 12/, 1226 → 12/26; 4 → 04/ (2–9 can only be a month), 13 → 01/3, 00 drops the second 0; Backspace after the slash takes the digit before it too; a paste ("12/26", "1226", "12-2026") becomes 12/26, and text that is no date stays as pasted, for the save to explain. Amounts: see Number field. |
+| link / email | `url` or `email` keyboard: no capital first letter, no autocorrect. |
 
 ## Sizes
 
@@ -58,8 +62,11 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `hint` | `string` | — |  |
 | `error` | `string` | — | Replaces the hint |
 | `multiline` | `boolean` | false |  |
-| `keyboard` | `'default' \| 'numeric' \| 'email' \| 'phone'` | 'default' |  |
+| `keyboard` | `'default' \| 'numeric' \| 'decimal' \| 'email' \| 'phone' \| 'url'` | 'default' | Links and emails: no auto-capital, no autocorrect |
 | `secure` | `boolean` | false | Password entry |
+| `labelAction` | `ReactNode` | — | A 22 button at the end of the label line (Help button, copy) |
+| `format` | `(before, after) => { text, caret }` | — | Rewrites the text while typing (expiry MM/YY) |
+| `money` | `boolean` | false | Groups thousands while typing, as Number field |
 
 ## Tokens
 
@@ -73,9 +80,12 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Keep 12 between one field's box (or hint) and the next label.
-- **Do:** Use placeholders as examples ("What needs doing?").
+- **Do:** Use placeholders as examples ("What needs doing?"; "MM/YY" for a formatted field).
+- **Do:** Format while typing only where the shape is fixed (dates such as MM/YY, amounts), and keep the caret where the user is.
 - **Don't:** Hide the label inside the box.
 - **Don't:** Put the label right under the field above it.
+- **Don't:** Let a label-line button make the label line taller or touch the box under it.
+- **Don't:** Guess when a paste does not fit the format: leave it and say what is wrong on save.
 
 ## Web
 
@@ -92,6 +102,10 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     <label class="ds-field__label" for="f-notes">Notes</label>
     <textarea class="ds-textarea" id="f-notes" placeholder="Anything else to remember"></textarea>
   </div>
+  <div class="ds-field">
+    <div class="ds-field__label-line"><label class="ds-field__label" for="f-exp">Valid until</label><button class="ds-help-btn" aria-label="Why month and year only?" aria-expanded="false"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-help"/></svg></button></div>
+    <input class="ds-input" id="f-exp" inputmode="numeric" placeholder="MM/YY" value="12/2">
+  </div>
 </div>
 ```
 
@@ -100,6 +114,8 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 ```tsx
 <TextField label="Title" value={title} onChange={setTitle}
   placeholder="What needs doing?" hint="Keep it short; add details below." error={titleError} />
+<TextField label="Valid until" value={expiry} onChange={setExpiry} keyboard="numeric" placeholder="MM/YY"
+  format={typeExpiry} labelAction={<HelpButton open={help} onPress={toggleHelp} label="Why month and year only?" />} />
 ```
 
-Reference: IOMoney src/shared/ui/inputs.tsx (Field, useFieldFocus, FocusFrame), src/shared/ui/common.ts (field, fieldLabel, hint).
+Reference: IOMoney src/shared/ui/inputs.tsx (Field, FieldLabel, useFormattedTyping, useFieldFocus, FocusFrame), src/shared/ui/common.ts (field, fieldLabel, hint, HINT_LINE), src/shared/expiryInput.ts (typeExpiryInput).

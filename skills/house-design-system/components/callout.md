@@ -54,7 +54,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `icon` | `IconName` | — |  |
 | `title` | `string` | — |  |
 | `text` | `string` | — |  |
-| `onPress` | `() => void` | — |  |
+| `onPress` | `() => void` | — | Makes it tappable: chevron, button role, named "title. text" |
 
 ## Tokens
 
@@ -63,9 +63,11 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Accessibility
 
 - Warnings use `role="status"` or `alert` only when they appear after an action.
+- A tappable callout is one button named with its title and text.
 
 ## Do and don't
 
+- **Do:** Give the callout itself the tap (`onPress`), rather than wrapping it in another pressable.
 - **Do:** Lead with the fact, then what to do.
 - **Do:** Show that a callout is tappable: a chevron, or an action pill under the text.
 - **Do:** Pick the tone from the status roles (`warning`, `danger`, `positive`), not from money roles such as income or expense.
@@ -90,4 +92,4 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 <Callout tone="warning" icon="warning" title="Backup needs attention" text="The last backup is 12 days old." onPress={openBackup} />
 ```
 
-Reference: IOMoney src/shared/ui/layout.tsx (SignalCard).
+Reference: IOMoney src/shared/ui/layout.tsx (SignalCard, onPress: chevron, accessibilityLabel, PRESSED_OPACITY).

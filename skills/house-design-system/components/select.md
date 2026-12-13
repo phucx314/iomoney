@@ -21,6 +21,9 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 - Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider
 - Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20
 - Recent group (long lists): label "Recent" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label "All" and the full list
+- Search (optional): a Search field under the dropdown header, padding 0 16 8, empty each time the dropdown opens; it matches labels ignoring case and accent marks ("vietcom" finds "Vietcombank"); pinned options stay whatever is typed; the Recent group hides while searching
+- Leading item: one box width for every option (a logo plate, an icon tile, the add icon), so the labels line up
+- Add new (optional): the last option, "Add …" with an `add` icon tile in the same box, pinned; it opens the item's own sheet over the form and picks the new item once saved
 
 ## Variants
 
@@ -29,6 +32,9 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 | plain | Value only. |
 | with leading | Icon tile or avatar in front of the value. |
 | with recent | 7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too. |
+| searchable | Long lists of known names (providers, icons): a search box, plus pinned options such as "Other" (type a name yourself). |
+| with add new | Pickers of the user's own things: "Add …" at the end, so nobody leaves a form to create one. |
+| many | Several choices (MultiSelectButton): the button shows a short summary of the chosen ones ("Home, Work") or "None"; options get a check box; with nothing to choose, a hint says what to create first. |
 
 ## Sizes
 
@@ -59,9 +65,11 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `value` | `T` | — |  |
 | `onChange` | `(value: T) => void` | — |  |
 | `getLabel` | `(value: T) => string` | String |  |
-| `leading` | `(value: T) => ReactNode` | — |  |
+| `leading` | `(value: T, size) => ReactNode` | — | One box width for all options |
 | `placeholder` | `string` | — | Shown when nothing is chosen |
 | `emptyText` | `string` | 'No options.' |  |
+| `searchable` | `boolean` | false | A search box over the labels |
+| `pinned` | `T[]` | — | Options kept while searching ("Other", "Add …") |
 
 ## Tokens
 
@@ -76,8 +84,12 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 - **Do:** Keep the dropdown title the same as the field label.
 - **Do:** Show Recent only when the list is long (7+) and there is history; order it by when an option was last used, not by the item's date.
+- **Do:** Search without accent marks or case, so people can type the way they type.
+- **Do:** Pick the item the user just created through "Add …".
 - **Don't:** Use a native select styled differently from the field.
 - **Don't:** Give recent options their own look: same option rows, only the group label tells them apart.
+- **Don't:** Filter away the way out: "Other" and "Add …" stay while searching.
+- **Don't:** Send people out of a form to create the thing they want to pick.
 
 ## Web
 
@@ -111,6 +123,15 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-option__label">Reading</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
   </ul>
 </div>
+<div class="ds-dropdown" role="listbox" aria-label="Library">
+  <div class="ds-dropdown__header"><h3 class="ds-dropdown__title">Library</h3><button class="ds-icon-btn ds-icon-btn--plain" aria-label="Close"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-close"/></svg></button></div>
+  <div class="ds-dropdown__search"><label class="ds-search"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-search"/></svg><input class="ds-search__input" value="north" aria-label="Search"></label></div>
+  <ul class="ds-dropdown__list">
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-option__label">North Street Library</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-option__label">Northgate Reading Room</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-add"/></svg></span><span class="ds-option__label">Add library</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg></button></li>
+  </ul>
+</div>
 ```
 
 ## React Native
@@ -125,6 +146,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 House defaults added here; the reference implementation has no such value:
 
 - Loading state; placeholder style for an empty choice.
+- Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it).
 - The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
 
-Reference: IOMoney src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group).
+Reference: IOMoney src/shared/ui/inputs.tsx (SelectButton: searchable, pinned, plainSearch; MultiSelectButton), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group), src/features/**/accountLook.tsx (ADD_ACCOUNT, AccountMark, requestAddAccount).

@@ -56,7 +56,7 @@ module.exports = [
     avoid: ["Actions whose meaning is not obvious from the icon: use a Button with a label.", "The main action of a screen: use Button or FAB."],
     anatomy: ["Container: 42 x 42 circle", "Icon: 20, `text` color (or a given tint)", "Hit area: extends 6 beyond the circle (54 total)"],
     variants: [["soft", "`surfaceSoft` fill (default)."], ["bordered", "Frosted fill (`frosted` + blur) with 1px `floatingBorder`. Used on headers over decoration."], ["plain", "Transparent; inside toasts, chips and dense rows."]],
-    sizes: [["default", "42, icon 20"], ["small", "28, icon 16 (inline helpers such as an info button)"]],
+    sizes: [["default", "42, icon 20"], ["small", "28, icon 16 (an inline helper on a colored surface, such as the \"?\" beside the feature card's figure). Beside a field label or a section title, use the Help button (22)"]],
     states: { default: "As the variant.", pressed: "Opacity 0.7.", focus: "Web: 3px accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable (swap the icon for a 16 spinner if an action runs in place).", error: "Not applicable.", selected: "Toggle buttons: `accentSoft` fill, `accent` icon, `aria-pressed=\"true\"`." },
     props: [["icon", "IconName", "—", ""], ["label", "string", "—", "Required accessible name (not shown)"], ["variant", "'soft' | 'bordered' | 'plain'", "'soft'", ""], ["size", "'default' | 'small'", "'default'", ""], ["color", "string", "colors.text", "Icon color"], ["selected", "boolean", "—", "Makes it a toggle"], ["onPress", "() => void", "—", ""]],
     tokens: ["size.iconButton", "surfaceSoft", "frosted", "floatingBorder", "text", "accentSoft", "accent", "radius.round"],
@@ -71,7 +71,7 @@ module.exports = [
 </div>`,
     statesDemo: [["Default", `<button class="ds-icon-btn ds-icon-btn--bordered" aria-label="Settings">${I("settings")}</button>`], ["Pressed", `<button class="ds-icon-btn ds-icon-btn--bordered is-pressed" aria-label="Settings">${I("settings")}</button>`], ["Focus", `<button class="ds-icon-btn ds-icon-btn--bordered" style="box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-accent) var(--ds-focus-ring-alpha),transparent)" aria-label="Settings">${I("settings")}</button>`], ["Disabled", `<button class="ds-icon-btn" disabled aria-label="Edit">${I("edit")}</button>`], ["Selected", `<button class="ds-icon-btn is-selected" aria-pressed="true" aria-label="Pin">${I("star-filled")}</button>`]],
     rn: `<IconButton icon="settings" label="Settings" variant="bordered" onPress={openSettings} />`,
-    invented: ["Plain and small variants (the app draws 28px helper buttons inline, not as this component).", "Selected (toggle) look."]
+    invented: ["Plain and small variants (the app draws its 28px helpers inline, not as this component; the 22px label-line buttons are the Help button).", "Selected (toggle) look."]
   },
   {
     id: "pill-button",
@@ -155,6 +155,49 @@ module.exports = [
 
   // ============================ INPUTS ============================
   {
+    id: "action-list",
+    name: "Action list",
+    group: "Actions",
+    source: "src/features/**/BulkActionsToolbar.tsx (ActionOption, useSelectionStyles option / optionDanger / optionIcon), used by the item, account, contact, backup and selection sheets",
+    summary: "Soft rows of actions inside a bottom sheet: a round tinted icon and a bold label, 56 high, 8 apart. The destructive one is red and stands apart at the end.",
+    use: ["The actions on one item, in its detail or options sheet (Edit, Share, Pause, Delete).", "Actions on a selection (Move, Mark, Delete)."],
+    avoid: ["Creating new things from the FAB: use Action menu.", "Choosing a value: use Select or Chip.", "Going to another page: use List row (nav)."],
+    anatomy: [
+      "List: a column, gap `space.sm` 8, a group of its own after the sheet's other content",
+      "Row: min height 56, radius `lg`, padding 0 × `space.md` 12, gap 12, `surfaceSoft`",
+      "Icon: 36 circle, the tone (default `accent`) mixed over the row's own fill (12% light, 20% dark), icon 19 in the tone",
+      "Label: 14/20 bold `text`, up to 2 lines",
+      "Trailing (optional): chevron 18 `muted` when the action opens something else; check 20 `accent` on the active option",
+      "Destructive: `dangerSoft` row, icon `danger` tinted over `dangerSoft` (a deeper red, not brown), label `dangerText`; last, 8 further apart"
+    ],
+    variants: [["default", "Soft row, accent icon."], ["toned", "Icon in another tone (`warning` for \"Mark important\", `muted` for taking it back)."], ["destructive", "Delete, Remove: the red row, last and apart."], ["active", "The current choice among the actions: `selection` row and fill under the icon, check."], ["leading", "A logo or avatar in place of the icon (choosing an app)."]],
+    sizes: [["default", "56 min, full width"]],
+    states: { default: "As the variant.", pressed: "`opacity.pressed` 0.82.", focus: "Web: accent ring.", disabled: "Opacity 0.45, not tappable (an action that needs a selection).", loading: "Not applicable: the sheet closes and the action runs.", error: "Not applicable.", selected: "Active: `selection` row, check 20 `accent`." },
+    props: [["icon", "IconName", "—", ""], ["text", "string", "—", ""], ["iconColor", "string", "accent (danger when destructive)", ""], ["trailing", "boolean", "false", "Chevron"], ["destructive", "boolean", "false", ""], ["active", "boolean", "false", ""], ["disabled", "boolean", "false", ""], ["leading", "ReactNode", "—", "Replaces the icon"], ["onPress", "() => void", "—", "Usually closes the sheet first"]],
+    tokens: ["surfaceSoft", "accent", "danger", "dangerSoft", "dangerText", "selection", "muted", "text", "radius.lg", "radius.round", "space.sm", "space.md", "tint 12/20%"],
+    a11y: ["Each row is a button named by its label; the active one is marked selected.", "Destructive actions confirm with a Dialog or offer Undo."],
+    dos: ["Tint the icon circle over the row's own fill.", "Put the destructive action last, a little apart.", "Close the sheet before the action runs."],
+    donts: ["Put an accent icon on a red row.", "Have more than one destructive row.", "Mix action rows and list rows in one sheet."],
+    html: `<div class="ds-sheet" style="animation:none">
+  <div class="ds-sheet__header"><h2 class="ds-sheet__title">Book club</h2><div class="ds-sheet__actions"><button class="ds-icon-btn" aria-label="Close">${I("close")}</button></div></div>
+  <div class="ds-sheet__body">
+    <div class="ds-action-list">
+      <button class="ds-action"><span class="ds-action__icon">${I("edit")}</span><span class="ds-action__text">Edit</span>${I("chevron-right")}</button>
+      <button class="ds-action"><span class="ds-action__icon">${I("share")}</span><span class="ds-action__text">Share with others</span>${I("chevron-right")}</button>
+      <button class="ds-action" style="--ds-action-tone:var(--ds-warning)"><span class="ds-action__icon">${I("pause")}</span><span class="ds-action__text">Pause for now</span></button>
+      <button class="ds-action ds-action--danger ds-action-list__apart"><span class="ds-action__icon">${I("trash")}</span><span class="ds-action__text">Delete</span></button>
+    </div>
+  </div>
+</div>`,
+    statesDemo: [["Default", `<button class="ds-action"><span class="ds-action__icon">${I("edit")}</span><span class="ds-action__text">Edit</span></button>`], ["Pressed", `<button class="ds-action is-pressed"><span class="ds-action__icon">${I("edit")}</span><span class="ds-action__text">Edit</span></button>`], ["Active", `<button class="ds-action is-active"><span class="ds-action__icon">${I("list")}</span><span class="ds-action__text">Show as list</span>${I("check")}</button>`], ["Disabled", `<button class="ds-action" disabled><span class="ds-action__icon">${I("folder")}</span><span class="ds-action__text">Move to list</span></button>`], ["Destructive", `<button class="ds-action ds-action--danger"><span class="ds-action__icon">${I("trash")}</span><span class="ds-action__text">Delete</span></button>`]],
+    rn: `<ActionList>
+  <ActionOption icon="edit" text="Edit" trailing onPress={edit} />
+  <ActionOption icon="pause" text="Pause for now" iconColor={colors.warning} onPress={pause} />
+  <ActionOption icon="trash" text="Delete" destructive onPress={remove} />
+</ActionList>`,
+    invented: ["Pressed look, button role and focus ring (the app's ActionOption has no pressed style and no role)."]
+  },
+  {
     id: "app-launcher",
     name: "App launcher row",
     group: "Actions",
@@ -218,7 +261,7 @@ Takes shared text: ShareActivity</p>
     id: "copy-button",
     name: "Copy button",
     group: "Actions",
-    source: "src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied)",
+    source: "src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied), src/features/**/HelpTip.tsx (LabelIconButton), src/features/**/AccountsScreen.tsx (copyNumber)",
     summary: "A small round button right after a value people paste elsewhere (a code, an ID); it shows a check for 2.5 s after copying.",
     use: ["A copyable value on a card, including cards that are also shared as an image."],
     avoid: ["Copy as the main action of a screen: use Pill button or Button with the text \"Copy ...\".", "Copying something the user cannot see."],
@@ -228,8 +271,8 @@ Takes shared text: ShareActivity</p>
       "After copying: icon `check` for 2.5 s, then `copy` again",
       "On a card captured as an image: hidden while capturing, keeping its place so nothing moves"
     ],
-    variants: [["inline", "Round icon button after the value."], ["with text", "Pill button: `copy` \"Copy ID\", then `check` \"Copied\" for 2.5 s."]],
-    sizes: [["default", "30 drawn, 46 to tap"]],
+    variants: [["inline", "Round icon button after the value."], ["with text", "Pill button: `copy` \"Copy ID\", then `check` \"Copied\" for 2.5 s."], ["beside a field label", "In a form, for the value typed in a field: the Help button's 22 circle at the end of the label line (`surfaceSoft`, `copy` 14 `muted`, 44 to tap), shown only when the field has a value. The field's hint says \"Copied\" until the value changes (Label icon button)."]],
+    sizes: [["default", "30 drawn, 46 to tap"], ["label line", "22 drawn, 44 to tap, no taller than the label line"]],
     states: { default: "Ink at 20% with the copy icon.", pressed: "Opacity 0.82.", focus: "Web: 2px outline in the ink color.", disabled: "While the card is captured: invisible, place kept, not tappable.", loading: "Not applicable.", error: "If copying fails, a Toast says so (house default).", selected: "Copied: check icon for 2.5 s." },
     props: [["onCopy", "() => void", "—", "Copies and starts the 2.5 s check"], ["copied", "boolean", "false", ""], ["hidden", "boolean", "false", "While the surface is captured"], ["ink", "color", "`text`", "The card's text color"]],
     tokens: ["text", "radius.round", "space.sm"],
@@ -246,22 +289,73 @@ Takes shared text: ShareActivity</p>
     invented: ["Focus outline, error toast and the \"Copied\" announcement."]
   },
   {
+    id: "help-button",
+    name: "Help button",
+    group: "Actions",
+    source: "src/features/**/HelpTip.tsx (HelpButton, HelpNote, LabelIconButton, HELP_BUTTON, LABEL_LINE), src/shared/ui/inputs.tsx (FieldLabel, labelAction), src/shared/ui/sheets.tsx (two-line title)",
+    summary: "A small \"?\" beside a field label or a section title. It opens a small bottom sheet: the title is the question, the body answers it in one short sentence.",
+    use: ["A term or a figure that needs one sentence of explanation (an estimate, why only part of an ID is kept).", "The same 22 circle holds another label-line action, such as copying the field's value (label action)."],
+    avoid: ["Saying how to fill the field: that is the hint under it.", "Anything the user must read to go on: put it in the hint or a callout.", "Long help: link to a help page."],
+    anatomy: [
+      "Button: 22 circle `surfaceSoft`, icon `help` 14 `muted` (`accent` while its sheet is open). It takes only the label line's 16 of height (−3 above and below), so the row stays as tall as its text and the circle keeps clear of the box under the label; 44 to tap",
+      "Place: at the end of a field's label line (gap 8; the label gives way first), or right after a section title or a figure's caption",
+      "Help sheet: a Bottom sheet without footer. Title: the button's name, a whole question, up to 2 lines. Body: 1–2 sentences, 14/21 medium `subtle`, gap 8, 8 below",
+      "Over another sheet it opens on top (as the Keypad does); close, backdrop, swipe or Back closes only the help",
+      "One help at a time: opening another closes the first"
+    ],
+    variants: [["help", "`help` icon; opens the help sheet."], ["label action", "The same circle with another icon (`copy`) acting on the field's value; shown only when it can act (there is a value to copy). Its feedback goes in the field's hint (\"Copied\")."]],
+    sizes: [["default", "22 drawn, icon 14, 44 to tap, 16 of layout height"]],
+    states: { default: "`muted` icon on `surfaceSoft`.", pressed: "`opacity.pressed` 0.82.", focus: "Web: accent ring.", disabled: "Not applicable: leave the \"?\" out when there is nothing to explain.", loading: "Not applicable.", error: "Not applicable.", selected: "Open: icon `accent`, `aria-expanded=\"true\"`." },
+    props: [["label", "string", "—", "The question: the button's name and the sheet's title"], ["open", "boolean", "—", "The screen keeps the open state"], ["onPress", "() => void", "—", "Toggles; closing the sheet calls it too"], ["lines", "string[]", "—", "Help sheet: the answer, one sentence each"], ["icon", "IconName", "'help'", "Label action variant"]],
+    tokens: ["surfaceSoft", "muted", "accent", "subtle", "radius.round", "radius.sheet", "text.body", "space.sm"],
+    a11y: ["Named after the question (\"What is the estimated time?\"), with `aria-expanded` while open.", "The sheet is a dialog labelled by its title; focus returns to the button on close.", "A 44 target from a 22 circle: 11 of hit slop on each side."],
+    dos: ["Write the label as the question people would ask (\"Why only 4 digits?\").", "Answer in one short sentence that says one thing, and do not repeat the field's hint.", "Show the \"?\" only when there is something to explain (an estimate, another currency)."],
+    donts: ["Point a bubble at the \"?\": it covers what it explains.", "Make the label line taller than the label, or let the circle touch the box under it.", "Put a help on every field."],
+    demoHeight: 460,
+    html: `<div style="padding:16px">
+<div class="ds-card ds-stack">
+  <div class="ds-field">
+    <div class="ds-field__label-line"><label class="ds-field__label" for="hb-time">Estimated time (min)</label><button class="ds-help-btn" aria-label="What is the estimated time?" aria-expanded="true">${I("help")}</button></div>
+    <input class="ds-input" id="hb-time" inputmode="numeric" value="45">
+    <div class="ds-field__hint">About 3 hours a week.</div>
+  </div>
+  <div class="ds-field">
+    <div class="ds-field__label-line"><label class="ds-field__label" for="hb-id">Member ID</label><button class="ds-help-btn" aria-label="Copy member ID">${I("copy")}</button></div>
+    <input class="ds-input" id="hb-id" inputmode="numeric" value="4821093766">
+    <div class="ds-field__hint">Copied</div>
+  </div>
+</div>
+</div>
+<div class="ds-scrim">
+  <div class="ds-sheet" role="dialog" aria-modal="true" aria-labelledby="hb-t">
+    <div class="ds-sheet__handle"></div>
+    <div class="ds-sheet__header"><h2 class="ds-sheet__title" id="hb-t">What is the estimated time?</h2><div class="ds-sheet__actions"><button class="ds-icon-btn" aria-label="Close">${I("close")}</button></div></div>
+    <div class="ds-sheet__body"><div class="ds-help-lines"><p>Worked out from your last five times; type another number if you prefer.</p></div></div>
+  </div>
+</div>`,
+    statesDemo: [["Default", `<button class="ds-help-btn" aria-label="Help">${I("help")}</button>`], ["Pressed", `<button class="ds-help-btn is-pressed" aria-label="Help">${I("help")}</button>`], ["Open", `<button class="ds-help-btn" aria-expanded="true" aria-label="Help">${I("help")}</button>`], ["Label action", `<button class="ds-help-btn" aria-label="Copy">${I("copy")}</button>`], ["Beside a section title", `<div class="ds-section-header__title-line"><h3 class="ds-section-header__title">This month</h3><button class="ds-help-btn" aria-label="How is this month counted?">${I("help")}</button></div>`]],
+    rn: `<TextField label="Estimated time (min)" value={minutes} onChange={setMinutes}
+  labelAction={<HelpButton open={help} onPress={() => setHelp(!help)} label="What is the estimated time?" />} />
+{help ? <HelpSheet lines={["Worked out from your last five times; type another number if you prefer."]} /> : null}`,
+    invented: ["Focus ring and focus return on the web."]
+  },
+  {
     id: "text-field",
     name: "Text field",
     group: "Inputs",
-    source: "src/shared/ui/inputs.tsx (Field, useFieldFocus, FocusFrame), src/shared/ui/common.ts (field, fieldLabel, hint)",
+    source: "src/shared/ui/inputs.tsx (Field, FieldLabel, useFormattedTyping, useFieldFocus, FocusFrame), src/shared/ui/common.ts (field, fieldLabel, hint, HINT_LINE), src/shared/expiryInput.ts (typeExpiryInput)",
     summary: "A label, a 48px soft input box and an optional hint or error. Single or multi-line.",
     use: ["Free text: titles, names, notes."],
     avoid: ["Choosing from a list: use Select.", "Numbers that matter: use Number field."],
-    anatomy: ["Label: 12/16 bold `subtle`, `space.label` (6) above the box", "Box: min height 48, radius `lg`, 1px `border`, `surfaceSoft`", "Text: 15 medium, padding 0 x `space.inset` (14); placeholder `placeholder`", "Hint: 12/17 `muted`, 4 below; error replaces it in `dangerText`"],
-    variants: [["single line", "Default."], ["multiline", "Min height 112, top padding 12, text starts at the top."]],
+    anatomy: ["Label: 12/16 bold `subtle`, `space.label` (6) above the box", "Box: min height 48, radius `lg`, 1px `border`, `surfaceSoft`", "Text: 15 medium, padding 0 x `space.inset` (14); placeholder `placeholder`", "Hint: 12/17 `muted`, 4 below; error replaces it in `dangerText`", "Label action (optional): a Help button or another 22 label-line button at the end of the label line, gap 8; the line stays as tall as the label (16) and the label gives way first", "Formatting while typing (optional): the box rewrites what is typed into a fixed shape and keeps the caret after the same character"],
+    variants: [["single line", "Default."], ["multiline", "Min height 112, top padding 12, text starts at the top."], ["formatted", "A fixed format filled in while typing. Expiry MM/YY: 1 → 1, 12 → 12/, 1226 → 12/26; 4 → 04/ (2–9 can only be a month), 13 → 01/3, 00 drops the second 0; Backspace after the slash takes the digit before it too; a paste (\"12/26\", \"1226\", \"12-2026\") becomes 12/26, and text that is no date stays as pasted, for the save to explain. Amounts: see Number field."], ["link / email", "`url` or `email` keyboard: no capital first letter, no autocorrect."]],
     sizes: [["default", "48 min height (grows with large text)"]],
     states: { default: "`surfaceSoft` box, `border` line.", pressed: "Not applicable.", focus: "Border `accent`, background mixed 6% accent (12% dark), 3px ring outside at 24% (42% dark), label turns `accent`.", disabled: "Opacity 0.45.", loading: "Not applicable.", error: "Same as focus in `danger`; label and message in `dangerText`. Error wins over focus.", selected: "Not applicable." },
-    props: [["label", "string", "—", "Always visible above the box"], ["value", "string", "—", ""], ["onChange", "(text: string) => void", "—", ""], ["placeholder", "string", "—", "An example, never the label"], ["hint", "string", "—", ""], ["error", "string", "—", "Replaces the hint"], ["multiline", "boolean", "false", ""], ["keyboard", "'default' | 'numeric' | 'email' | 'phone'", "'default'", ""], ["secure", "boolean", "false", "Password entry"]],
+    props: [["label", "string", "—", "Always visible above the box"], ["value", "string", "—", ""], ["onChange", "(text: string) => void", "—", ""], ["placeholder", "string", "—", "An example, never the label"], ["hint", "string", "—", ""], ["error", "string", "—", "Replaces the hint"], ["multiline", "boolean", "false", ""], ["keyboard", "'default' | 'numeric' | 'decimal' | 'email' | 'phone' | 'url'", "'default'", "Links and emails: no auto-capital, no autocorrect"], ["secure", "boolean", "false", "Password entry"], ["labelAction", "ReactNode", "—", "A 22 button at the end of the label line (Help button, copy)"], ["format", "(before, after) => { text, caret }", "—", "Rewrites the text while typing (expiry MM/YY)"], ["money", "boolean", "false", "Groups thousands while typing, as Number field"]],
     tokens: ["surfaceSoft", "border", "text", "subtle", "muted", "placeholder", "accent", "danger", "dangerText", "radius.lg", "size.control", "space.label", "space.inset", "space.xs", "focus ring"],
     a11y: ["`<label for>` tied to the input; hint and error via `aria-describedby`; set `aria-invalid` on error.", "Height 48 meets the touch target."],
-    dos: ["Keep 12 between one field's box (or hint) and the next label.", "Use placeholders as examples (\"What needs doing?\")."],
-    donts: ["Hide the label inside the box.", "Put the label right under the field above it."],
+    dos: ["Keep 12 between one field's box (or hint) and the next label.", "Use placeholders as examples (\"What needs doing?\"; \"MM/YY\" for a formatted field).", "Format while typing only where the shape is fixed (dates such as MM/YY, amounts), and keep the caret where the user is."],
+    donts: ["Hide the label inside the box.", "Put the label right under the field above it.", "Let a label-line button make the label line taller or touch the box under it.", "Guess when a paste does not fit the format: leave it and say what is wrong on save."],
     html: `<div class="ds-card">
   <div class="ds-field">
     <label class="ds-field__label" for="f-title">Title</label>
@@ -272,29 +366,35 @@ Takes shared text: ShareActivity</p>
     <label class="ds-field__label" for="f-notes">Notes</label>
     <textarea class="ds-textarea" id="f-notes" placeholder="Anything else to remember"></textarea>
   </div>
+  <div class="ds-field">
+    <div class="ds-field__label-line"><label class="ds-field__label" for="f-exp">Valid until</label><button class="ds-help-btn" aria-label="Why month and year only?" aria-expanded="false">${I("help")}</button></div>
+    <input class="ds-input" id="f-exp" inputmode="numeric" placeholder="MM/YY" value="12/2">
+  </div>
 </div>`,
     statesDemo: [["Default", `<div class="ds-field"><label class="ds-field__label">Title</label><input class="ds-input" value="Water the plants"></div>`], ["Focus", `<div class="ds-field is-focused"><label class="ds-field__label">Title</label><input class="ds-input is-focused" value="Water the plants"></div>`], ["Error", `<div class="ds-field is-error"><label class="ds-field__label">Title</label><input class="ds-input" aria-invalid="true" value=""><div class="ds-field__error">Add a title first.</div></div>`], ["Disabled", `<div class="ds-field is-disabled"><label class="ds-field__label">Title</label><input class="ds-input" disabled value="Locked"></div>`]],
     rn: `<TextField label="Title" value={title} onChange={setTitle}
-  placeholder="What needs doing?" hint="Keep it short; add details below." error={titleError} />`,
+  placeholder="What needs doing?" hint="Keep it short; add details below." error={titleError} />
+<TextField label="Valid until" value={expiry} onChange={setExpiry} keyboard="numeric" placeholder="MM/YY"
+  format={typeExpiry} labelAction={<HelpButton open={help} onPress={toggleHelp} label="Why month and year only?" />} />`,
     invented: []
   },
   {
     id: "number-field",
     name: "Number field",
     group: "Inputs",
-    source: "src/shared/ui/inputs.tsx (AmountField), src/shared/ui/calculator.tsx (trigger)",
+    source: "src/shared/ui/inputs.tsx (AmountField, useMoneyTyping, AMOUNT_ROW_HEIGHT_EXTRA, CALCULATOR_BUTTON), src/shared/moneyInput.ts (typeMoneyInput, parseMoneyInput, formatMoneyInput), src/shared/ui/calculator.tsx (trigger)",
     summary: "A 56px field for a key figure (quantity, duration, score), with an optional leading toggle (sign or unit) and a trailing tool button (e.g. open a Keypad).",
     use: ["Numbers the user will scan later and that may have a direction (+/-)."],
     avoid: ["IDs, phone numbers, codes: use Text field with a numeric keyboard."],
-    anatomy: ["Label + hint as in Text field", "Box: min height 56, radius `lg`, `surfaceSoft`, 1px `border`", "Leading segment (optional): 48 wide, 1px `border` divider, holding a 36 round toggle", "Input: 20, figures style, lining numerals, padding 0 x 12", "Trailing tool (optional): 42 square, radius `md`, `accentSoft`, icon 20 `accent`"],
-    variants: [["plain", "Input only."], ["signed", "Leading +/- toggle: `positiveSoft`/`positive` or `negativeSoft`/`negative`, icon 20 stroke 2.6."], ["with tool", "Trailing button opens a Keypad or a picker."]],
+    anatomy: ["Label + hint as in Text field", "Box: min height 56, radius `lg`, `surfaceSoft`, 1px `border`", "Leading segment (optional): 48 wide, 1px `border` divider, holding a 36 round toggle", "Input: 20, figures style, lining numerals, padding 0 x 12", "Trailing tool (optional): 42 square, radius `md`, `accentSoft`, icon 20 `accent`; 6 from the right edge, the same as from the top and bottom ((56 − 2 − 42) ÷ 2)", "Grouping while typing: thousands marks in the user's language (1,000 / 1.000) appear as digits are typed (1 → 10 → 100 → 1,000), and the caret stays after the same digit. The grouping key does nothing; Backspace on a mark deletes the digit before it; a paste is read whole, in either mark style; a leading minus stays"],
+    variants: [["plain", "Input only."], ["signed", "Leading +/- toggle: `positiveSoft`/`positive` or `negativeSoft`/`negative`, icon 20 stroke 2.6."], ["with tool", "Trailing button opens a Keypad or a picker."], ["with decimals", "Prices in another currency, rates: the decimal mark starts the decimals (once); on a keyboard with only the grouping key, that key typed at the end starts them too."], ["in a plain field", "A secondary amount (a limit, an opening balance) can be a 48 Text field with `money`: same grouping, no toggle or tool."]],
     sizes: [["default", "56 (control + 8)"]],
     states: { default: "As Text field.", pressed: "Toggle and tool: opacity 0.82.", focus: "As Text field; the leading divider turns accent at 40%.", disabled: "Opacity 0.45; a locked sign toggle alone can be disabled.", loading: "Not applicable.", error: "As Text field.", selected: "Toggle shows the current sign." },
-    props: [["label", "string", "—", ""], ["value", "string", "—", "Formatted in the user's language on blur"], ["onChange", "(text) => void", "—", ""], ["sign", "'positive' | 'negative'", "—", "Shows the toggle"], ["onSignChange", "(sign) => void", "—", ""], ["tool", "{ icon, label, onPress }", "—", "Trailing button"], ["hint / error", "string", "—", ""]],
+    props: [["label", "string", "—", ""], ["value", "string", "—", "Grouped in the user's language while typing"], ["onChange", "(text) => void", "—", ""], ["decimals", "boolean", "false", "Amounts that often have decimals"], ["labelAction", "ReactNode", "—", "As Text field"], ["sign", "'positive' | 'negative'", "—", "Shows the toggle"], ["onSignChange", "(sign) => void", "—", ""], ["tool", "{ icon, label, onPress }", "—", "Trailing button"], ["hint / error", "string", "—", ""]],
     tokens: ["surfaceSoft", "border", "positive", "positiveSoft", "negative", "negativeSoft", "accentSoft", "accent", "text.heading", "font display", "radius.lg", "radius.md"],
     a11y: ["Toggle has a name describing the result (\"Switch to negative\").", "Use `inputmode=\"decimal\"` on the web."],
-    dos: ["Group digits on blur in the user's language."],
-    donts: ["Rely on color alone for the sign: the toggle shows + or -."],
+    dos: ["Group digits while typing, in the user's language, and keep the caret after the same digit.", "Read a pasted amount in either mark style (\"1.000,5\" and \"1,000.5\")."],
+    donts: ["Rely on color alone for the sign: the toggle shows + or -.", "Move the caret to the end after each digit, or make the grouping key insert a mark."],
     html: `<div class="ds-card">
   <div class="ds-field">
     <label class="ds-field__label" for="f-qty">Change</label>
@@ -314,19 +414,19 @@ Takes shared text: ShareActivity</p>
     id: "select",
     name: "Select",
     group: "Inputs",
-    source: "src/shared/ui/inputs.tsx (SelectButton, dropdown sheet, option rows), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group)",
+    source: "src/shared/ui/inputs.tsx (SelectButton: searchable, pinned, plainSearch; MultiSelectButton), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group), src/features/**/accountLook.tsx (ADD_ACCOUNT, AccountMark, requestAddAccount)",
     summary: "A field-shaped button showing the current choice; tapping it opens a centered dropdown sheet of options.",
     use: ["One choice from 5+ options, or options with long labels or icons."],
     avoid: ["2-4 short options: use Segmented control.", "Several choices at once: use Chips."],
-    anatomy: ["Label above (`space.label`, 6)", "Button: field box, padding 0 x `space.inset` (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`", "Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`", "Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider", "Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20", "Recent group (long lists): label \"Recent\" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label \"All\" and the full list"],
-    variants: [["plain", "Value only."], ["with leading", "Icon tile or avatar in front of the value."], ["with recent", "7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too."]],
+    anatomy: ["Label above (`space.label`, 6)", "Button: field box, padding 0 x `space.inset` (14), optional leading item (icon tile 28), value 15 semiBold, chevron-down 18 `muted`", "Dropdown: scrim `overlay`, card radius `xl`, max 72% height, `shadow.floating`", "Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider", "Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20", "Recent group (long lists): label \"Recent\" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label \"All\" and the full list", "Search (optional): a Search field under the dropdown header, padding 0 16 8, empty each time the dropdown opens; it matches labels ignoring case and accent marks (\"vietcom\" finds \"Vietcombank\"); pinned options stay whatever is typed; the Recent group hides while searching", "Leading item: one box width for every option (a logo plate, an icon tile, the add icon), so the labels line up", "Add new (optional): the last option, \"Add …\" with an `add` icon tile in the same box, pinned; it opens the item's own sheet over the form and picks the new item once saved"],
+    variants: [["plain", "Value only."], ["with leading", "Icon tile or avatar in front of the value."], ["with recent", "7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too."], ["searchable", "Long lists of known names (providers, icons): a search box, plus pinned options such as \"Other\" (type a name yourself)."], ["with add new", "Pickers of the user's own things: \"Add …\" at the end, so nobody leaves a form to create one."], ["many", "Several choices (MultiSelectButton): the button shows a short summary of the chosen ones (\"Home, Work\") or \"None\"; options get a check box; with nothing to choose, a hint says what to create first."]],
     sizes: [["default", "48 button, 50 options"]],
     states: { default: "Field box with value.", pressed: "Box darkens slightly (4% text mix).", focus: "As Text field while the dropdown is open.", disabled: "Opacity 0.45.", loading: "Chevron replaced by a 16 spinner while options load.", error: "As Text field.", selected: "Option row: `selection` background, `accent` bold, check icon." },
-    props: [["label", "string", "—", ""], ["options", "T[]", "—", ""], ["value", "T", "—", ""], ["onChange", "(value: T) => void", "—", ""], ["getLabel", "(value: T) => string", "String", ""], ["leading", "(value: T) => ReactNode", "—", ""], ["placeholder", "string", "—", "Shown when nothing is chosen"], ["emptyText", "string", "'No options.'", ""]],
+    props: [["label", "string", "—", ""], ["options", "T[]", "—", ""], ["value", "T", "—", ""], ["onChange", "(value: T) => void", "—", ""], ["getLabel", "(value: T) => string", "String", ""], ["leading", "(value: T, size) => ReactNode", "—", "One box width for all options"], ["placeholder", "string", "—", "Shown when nothing is chosen"], ["emptyText", "string", "'No options.'", ""], ["searchable", "boolean", "false", "A search box over the labels"], ["pinned", "T[]", "—", "Options kept while searching (\"Other\", \"Add …\")"]],
     tokens: ["surfaceSoft", "border", "muted", "overlay", "surface", "selection", "accent", "divider", "radius.lg", "radius.xl", "size.sheetHeader", "shadow.floating"],
     a11y: ["Button: `aria-haspopup=\"listbox\"`, `aria-expanded`; dropdown: role `listbox`, options `option` with `aria-selected`.", "Return focus to the button on close."],
-    dos: ["Keep the dropdown title the same as the field label.", "Show Recent only when the list is long (7+) and there is history; order it by when an option was last used, not by the item's date."],
-    donts: ["Use a native select styled differently from the field.", "Give recent options their own look: same option rows, only the group label tells them apart."],
+    dos: ["Keep the dropdown title the same as the field label.", "Show Recent only when the list is long (7+) and there is history; order it by when an option was last used, not by the item's date.", "Search without accent marks or case, so people can type the way they type.", "Pick the item the user just created through \"Add …\"."],
+    donts: ["Use a native select styled differently from the field.", "Give recent options their own look: same option rows, only the group label tells them apart.", "Filter away the way out: \"Other\" and \"Add …\" stay while searching.", "Send people out of a form to create the thing they want to pick."],
     html: `<div class="ds-field">
   <span class="ds-field__label" id="l-list">List</span>
   <button class="ds-select" aria-haspopup="listbox" aria-labelledby="l-list">
@@ -353,11 +453,20 @@ Takes shared text: ShareActivity</p>
     <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-1)">${I("sprout")}</span><span class="ds-option__label">Garden</span>${I("check")}</button></li>
     <li><button class="ds-option" role="option" aria-selected="true"><span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-3)">${I("book")}</span><span class="ds-option__label">Reading</span>${I("check")}</button></li>
   </ul>
+</div>
+<div class="ds-dropdown" role="listbox" aria-label="Library">
+  <div class="ds-dropdown__header"><h3 class="ds-dropdown__title">Library</h3><button class="ds-icon-btn ds-icon-btn--plain" aria-label="Close">${I("close")}</button></div>
+  <div class="ds-dropdown__search"><label class="ds-search">${I("search")}<input class="ds-search__input" value="north" aria-label="Search"></label></div>
+  <ul class="ds-dropdown__list">
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)">${I("book")}</span><span class="ds-option__label">North Street Library</span>${I("check")}</button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)">${I("book")}</span><span class="ds-option__label">Northgate Reading Room</span>${I("check")}</button></li>
+    <li><button class="ds-option" role="option" aria-selected="false"><span class="ds-icon-tile ds-icon-tile--28 ds-icon-tile--round" style="--ds-tile-color:var(--ds-accent)">${I("add")}</span><span class="ds-option__label">Add library</span>${I("check")}</button></li>
+  </ul>
 </div>`,
     statesDemo: [["Default", `<button class="ds-select"><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`], ["Placeholder", `<button class="ds-select"><span class="ds-select__value is-placeholder">Choose a list</span>${I("chevron-down")}</button>`], ["Focus", `<button class="ds-select is-focused"><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`], ["Loading", `<button class="ds-select" aria-busy="true"><span class="ds-select__value">Home</span><span class="ds-spinner ds-spinner--sm"></span></button>`], ["Disabled", `<button class="ds-select" disabled><span class="ds-select__value">Home</span>${I("chevron-down")}</button>`]],
     rn: `<Select label="List" options={lists} value={list} onChange={setList}
   getLabel={(l) => l.name} leading={(l) => <IconTile icon={l.icon} color={l.color} size={28} />} />`,
-    invented: ["Loading state; placeholder style for an empty choice.", "The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12)."]
+    invented: ["Loading state; placeholder style for an empty choice.", "Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it).", "The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12)."]
   },
   {
     id: "date-field",
@@ -448,10 +557,10 @@ Takes shared text: ShareActivity</p>
     summary: "An on/off toggle for settings that take effect at once. Colors come from the system; the shape follows the platform.",
     use: ["Settings rows (Dark mode, Notifications)."],
     avoid: ["Form options saved with a Save button: use Checkbox."],
-    anatomy: ["Track: 44 x 26 round; off `controlStrong`, on `accent`", "Thumb: 20 circle `surfaceRaised` with a small shadow", "Placed at the end of a nav-style row, centered vertically; the row text explains the effect"],
+    anatomy: ["Track: 44 x 26 round; off `controlStrong`, on `accent`", "Thumb: 20 circle with a small shadow; on `surfaceRaised`, off `muted` (a raised-surface thumb on the off track all but vanished in dark themes; `muted` stands out 4.4–7:1 against the surface)", "Placed at the end of a nav-style row, centered vertically; the row text explains the effect"],
     variants: [["default", ""]],
     sizes: [["default", "44 x 26 on the web; native platforms keep their own switch size"]],
-    states: { default: "Off: `controlStrong` track.", pressed: "Track opacity 0.82.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable (apply instantly; revert with a toast on failure).", error: "Not applicable.", selected: "On: `accent` track, thumb moved right." },
+    states: { default: "Off: `controlStrong` track, `muted` thumb.", pressed: "Track opacity 0.82.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable (apply instantly; revert with a toast on failure).", error: "Not applicable.", selected: "On: `accent` track, thumb moved right." },
     props: [["value", "boolean", "—", ""], ["onChange", "(value) => void", "—", ""], ["label", "string", "—", "Accessible name if no visible row text is linked"], ["disabled", "boolean", "false", ""]],
     tokens: ["accent", "controlStrong", "surfaceRaised"],
     a11y: ["`role=\"switch\"` with `aria-checked` (or a checkbox input with role switch); 44 min hit height."],
@@ -506,19 +615,19 @@ Takes shared text: ShareActivity</p>
     id: "chip",
     name: "Chip",
     group: "Inputs",
-    source: "src/shared/ui/inputs.tsx (ChoiceChips, SuggestionChips)",
-    summary: "Small round buttons in a wrapping group: choice chips pick one or many options; suggestion chips fill a field with a known value.",
+    source: "src/shared/ui/inputs.tsx (ChipGroup, ChipScroller, SuggestionChips)",
+    summary: "Small round buttons in a wrapping group or on one scrolling line: choice chips pick one or many options; suggestion chips fill a field with a known value.",
     use: ["Many short options (tags, filters).", "Recent or suggested values under a field."],
     avoid: ["2-4 exclusive options: use Segmented control.", "Read-only status: use Pill (tag)."],
-    anatomy: ["Group: wrap, gap 8", "Choice chip: min height 36, round, padding 0 x `space.inset` (14), 1px `border`, `surface`, 13 bold `subtle`, one line with ellipsis", "Suggestion chip: min height 34, padding 0 x 12, `accentSoft`, 13 bold `accent`, optional icon 14 (gap `space.label`, 6)"],
-    variants: [["choice", "Outlined; active = `segmentActive` fill and border, `onSegmentActive` text."], ["suggestion", "Soft accent; tapping fills the related field."]],
-    sizes: [["default", "36 (choice), 34 (suggestion); max width 100%"]],
-    states: { default: "As the variant.", pressed: "Opacity 0.75.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable.", error: "Not applicable.", selected: "Choice chip filled with `segmentActive`." },
-    props: [["options", "T[]", "—", ""], ["value", "T | T[]", "—", "One or many"], ["onChange", "(value) => void", "—", ""], ["multiple", "boolean", "false", ""], ["icon", "IconName", "—", "Suggestion chips"], ["onPick", "(value) => void", "—", "Suggestion chips"]],
+    anatomy: ["Group: wrap, gap 8", "Choice chip: min height 36, round, padding 0 x `space.inset` (14), 1px `border`, `surface`, 13 bold `subtle`, one line with ellipsis", "Suggestion chip: min height 34, padding 0 x 12, `accentSoft`, 13 bold `accent`, optional icon 14 (gap `space.label`, 6)", "Scrolling line (optional): one row, gap 8, no scroll bar, running to the screen's (or sheet's) edges: the container's side padding is taken back with a negative margin and given to the content, so the first chip lines up with the page and the last ends with the same room", "Suggestions above or below a field may get a hint line first (12/17 `muted`, 4 above the chips) saying where they come from (\"To a linked account:\")"],
+    variants: [["choice", "Outlined; active = `segmentActive` fill and border, `onSegmentActive` text."], ["suggestion", "Soft accent; tapping fills the related field."], ["choice, scrolling", "A page's filter row (status: All, Active, Paused…): one line edge to edge; the chosen chip scrolls into view, only as far as needed and keeping the side room, also when it changes from elsewhere."], ["suggestion, scrolling", "Presets that would wrap onto three lines or more (links, templates): one line edge to edge."]],
+    sizes: [["default", "36 (choice), 34 (suggestion); max width 100%"], ["scrolling", "Each chip hugs its label; the line is as wide as the screen"]],
+    states: { default: "As the variant.", pressed: "Opacity 0.82 (`opacity.pressed`); a chosen choice chip does not dim.", focus: "Web: accent ring.", disabled: "Opacity 0.45.", loading: "Not applicable.", error: "Not applicable.", selected: "Choice chip filled with `segmentActive`." },
+    props: [["options", "T[]", "—", ""], ["value", "T | T[]", "—", "One or many"], ["onChange", "(value) => void", "—", ""], ["multiple", "boolean", "false", ""], ["icon", "IconName", "—", "Suggestion chips"], ["onPick", "(value) => void", "—", "Suggestion chips"], ["scroll", "boolean", "false", "One line that scrolls sideways"], ["inset", "number", "the container's side padding", "Scrolling: how far the line reaches past the container"]],
     tokens: ["border", "surface", "subtle", "segmentActive", "onSegmentActive", "accentSoft", "accent", "radius.round", "space.inset", "space.label", "space.sm"],
-    a11y: ["Choice chips: `aria-pressed` (many) or radio semantics (one). Group gets a label."],
-    dos: ["Truncate long labels inside the chip; the icon never shrinks."],
-    donts: ["Wrap chip labels onto two lines."],
+    a11y: ["Choice chips: `aria-pressed` (many) or radio semantics (one). Group gets a label.", "Every chip is a button; suggestion chips are named by their text."],
+    dos: ["Truncate long labels inside the chip; the icon never shrinks.", "Put a page's filter chips on one scrolling line that bleeds to the screen edges.", "Keep the chosen chip in view when it changes."],
+    donts: ["Wrap chip labels onto two lines.", "Let a filter row wrap onto several lines, or stop the scrolling line at the page padding (it looks cut off)."],
     html: `<div class="ds-chip-group" role="group" aria-label="Tags">
   <button class="ds-chip" aria-pressed="true"><span class="ds-chip__label">Home</span></button>
   <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Work</span></button>
@@ -528,11 +637,21 @@ Takes shared text: ShareActivity</p>
 <div class="ds-chip-group">
   <button class="ds-chip ds-chip--suggestion">${I("sparkles")}<span class="ds-chip__label">Water the plants</span></button>
   <button class="ds-chip ds-chip--suggestion">${I("sparkles")}<span class="ds-chip__label">Call Lan</span></button>
+</div>
+<div class="ds-chip-scroller" role="group" aria-label="Status">
+  <button class="ds-chip is-selected" aria-pressed="true"><span class="ds-chip__label">All</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Active</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Trial</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Paused</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Not renewing</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Ended</span></button>
 </div>`,
     statesDemo: [["Default", `<button class="ds-chip"><span class="ds-chip__label">Work</span></button>`], ["Selected", `<button class="ds-chip is-selected"><span class="ds-chip__label">Work</span></button>`], ["Pressed", `<button class="ds-chip is-pressed"><span class="ds-chip__label">Work</span></button>`], ["Disabled", `<button class="ds-chip" disabled><span class="ds-chip__label">Work</span></button>`]],
     rn: `<ChoiceChips options={tags} value={selected} onChange={setSelected} multiple />
-<SuggestionChips items={recent} icon="sparkles" onPick={setTitle} />`,
-    invented: ["Multi-select mode (the app's choice chips pick one)."]
+<SuggestionChips items={recent} icon="sparkles" onPick={setTitle} />
+<ChipScroller options={statuses} value={status} onChange={setStatus} label={statusLabel} />
+<SuggestionChips items={presets} icon="link" onPick={setLink} scroll />`,
+    invented: ["Multi-select mode (the app's choice chips pick one).", "Pressed look on wrapping choice chips (the app's ChipGroup has none; its scrolling line and suggestions use 0.82)."]
   },
   {
     id: "filter-button",

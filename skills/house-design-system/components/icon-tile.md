@@ -28,6 +28,9 @@ A rounded square (or circle) tinted with a solid soft mix of a color, holding a 
 | square | Default. |
 | round | Avatars, menu icons, tile icons. |
 | small (28) | Inside select values. |
+| brand | A known brand's glyph (56% of the tile) on a soft tint of the brand color. The glyph keeps the brand color, moved toward `text` only as far as it takes to reach 3:1 on the tint, in light and dark. |
+| letters | No brand known: 1–3 letters (38% of the tile, extra-bold) in a label-palette color hashed from the name, on its tint. Never a hand-drawn logo. |
+| logo plate | A provider's own logo on a white plate, the same in every theme: about 1.9 : 1, radius 26% of its height, 1px `border`; letters in the brand's color when no logo is bundled. In rows it takes a box as wide as the plate (see List row). |
 
 ## Sizes
 
@@ -73,7 +76,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Pick the color by hashing the label so it stays stable.
+- **Do:** Check a brand glyph's contrast on its tint and move it toward the text color only as far as needed.
 - **Don't:** Use translucent fills; they let decoration show through.
+- **Don't:** Draw a brand's logo by hand: use the brand's published glyph, or letters.
 
 ## Web
 
@@ -86,6 +91,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
   <span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-6)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg><span class="ds-icon-tile__badge" style="background:var(--ds-negative)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-minus"/></svg></span></span>
   <span class="ds-icon-tile ds-icon-tile--round" style="--ds-tile-color:var(--ds-label-8)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-people"/></svg></span>
   <span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-9)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-home"/></svg></span>
+  <span class="ds-icon-tile ds-icon-tile--letters" style="--ds-tile-color:var(--ds-label-5)" aria-hidden="true">NS</span>
 </div>
 ```
 
@@ -95,4 +101,4 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 <IconTile icon="book" color={labelColor("Reading")} badge="check" badgeTone="positive" />
 ```
 
-Reference: IOMoney src/shared/ui/ledger.tsx (CategoryIcon), src/theme/color.ts (softTint).
+Reference: IOMoney src/shared/ui/ledger.tsx (CategoryIcon), src/theme/color.ts (softTint, contrastRatio), src/features/**/brandIconLook.tsx (BrandTile, readableGlyph), src/features/**/BankMark.tsx (BankPlate, BankMark).

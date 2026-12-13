@@ -38,19 +38,19 @@ module.exports = [
     id: "toast",
     name: "Toast",
     group: "Feedback",
-    source: "src/shared/ui/undoToast.tsx (UndoToast)",
+    source: "src/shared/ui/undoToast.tsx (UndoToast), src/application/undoNotice.ts (makeShowUndo: toast + notification)",
     summary: "A short accent message above the tab bar with an Undo action, gone after about 5 seconds.",
     use: ["Confirming something that just happened and can be undone (deleted, archived, moved)."],
     avoid: ["Errors that need a decision: use Dialog.", "Information that must stay: use Callout."],
-    anatomy: ["Bar: left/right 16, above the tab bar, min height 52, radius `lg`, padding 8 x 12, gap 8, `accent`, `shadow.raised`", "Icon: check-circle 18 `onAccent`", "Message: 14 semiBold `onAccent`, up to 2 lines", "Action: undo icon 16 + 14 extra-bold, padding 4 x 8, hit area +8"],
+    anatomy: ["Bar: left/right 16, above the tab bar, min height 52, radius `lg`, padding 8 x 12, gap 8, `accent`, `shadow.raised`", "Icon: check-circle 18 `onAccent`", "Message: 14 semiBold `onAccent`, up to 2 lines", "Action: undo icon 16 + 14 extra-bold, padding 4 x 8, hit area +8", "Also kept: the same message goes to the notification list (the bell), linked to the item when there is one, so it can be found after the toast is gone; an undo writes its own \"… undone\" notice"],
     variants: [["success / undo", "`accent`."], ["danger", "`danger` background for failures (house default)."]],
     sizes: [["default", "52 min"]],
     states: { default: "Fades in over 160ms; hides after 5s.", pressed: "Action opacity 0.7.", focus: "Web: ring on the action.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger variant.", selected: "Not applicable." },
     props: [["message", "string", "—", ""], ["actionLabel", "string", "'Undo'", ""], ["onAction", "() => void", "—", ""], ["duration", "number (ms)", "5000", ""], ["tone", "'accent' | 'danger'", "'accent'", ""]],
     tokens: ["accent", "onAccent", "danger", "onSignal", "radius.lg", "shadow.raised", "size.tabBase"],
     a11y: ["Polite live region (`role=\"status\"`); keep it up while focused or hovered; the action must also be reachable some other way for slow users."],
-    dos: ["Write what happened in past tense (\"Task deleted\")."],
-    donts: ["Stack several toasts; replace the old one."],
+    dos: ["Write what happened in past tense (\"Task deleted\").", "Send every undo toast through one helper that also writes the notification, so none is missed."],
+    donts: ["Stack several toasts; replace the old one.", "Let the only trace of a change be a toast that disappears."],
     demoHeight: 140,
     html: `<div class="ds-toast" role="status" style="bottom:72px">${I("check-circle")}<span class="ds-toast__message">Task deleted</span><button class="ds-toast__action">${I("undo")}Undo</button></div>
 <div class="ds-toast ds-toast--danger" role="status" style="bottom:12px">${I("warning")}<span class="ds-toast__message">Cannot save this task</span><button class="ds-toast__action">Retry</button></div>`,
@@ -61,7 +61,7 @@ module.exports = [
     id: "callout",
     name: "Callout",
     group: "Feedback",
-    source: "src/shared/ui/layout.tsx (SignalCard)",
+    source: "src/shared/ui/layout.tsx (SignalCard, onPress: chevron, accessibilityLabel, PRESSED_OPACITY)",
     summary: "A tinted card with a round icon, a title and a sentence: tips, warnings and insights inside a page.",
     use: ["Something the user should notice on this page (a warning, a tip, a status that needs attention)."],
     avoid: ["Transient confirmations: use Toast.", "Blocking decisions: use Dialog."],
@@ -69,10 +69,10 @@ module.exports = [
     variants: [["info / positive / negative / warning / danger / tertiary / accent", "Tone sets icon, background and border."], ["needs an answer", "A tappable warning callout for something waiting on the user (a renewal or a charge to confirm): a trailing chevron 18 in `muted`, centered; the tap opens the sheet that settles it. Several waiting items make one callout with a count (\"3 renewals to check\") that opens the list, never one callout each."]],
     sizes: [["default", ""]],
     states: { default: "Static.", pressed: "Tappable callouts: `opacity.pressed` 0.82.", focus: "Web: accent ring.", disabled: "Not applicable.", loading: "Not applicable.", error: "Danger or negative tone.", selected: "Not applicable." },
-    props: [["tone", "status tone", "'info'", ""], ["icon", "IconName", "—", ""], ["title", "string", "—", ""], ["text", "string", "—", ""], ["onPress", "() => void", "—", ""]],
+    props: [["tone", "status tone", "'info'", ""], ["icon", "IconName", "—", ""], ["title", "string", "—", ""], ["text", "string", "—", ""], ["onPress", "() => void", "—", "Makes it tappable: chevron, button role, named \"title. text\""]],
     tokens: ["status colors", "tint", "surface", "text", "subtle", "radius.card"],
-    a11y: ["Warnings use `role=\"status\"` or `alert` only when they appear after an action."],
-    dos: ["Lead with the fact, then what to do.", "Show that a callout is tappable: a chevron, or an action pill under the text.", "Pick the tone from the status roles (`warning`, `danger`, `positive`), not from money roles such as income or expense."],
+    a11y: ["Warnings use `role=\"status\"` or `alert` only when they appear after an action.", "A tappable callout is one button named with its title and text."],
+    dos: ["Give the callout itself the tap (`onPress`), rather than wrapping it in another pressable.", "Lead with the fact, then what to do.", "Show that a callout is tappable: a chevron, or an action pill under the text.", "Pick the tone from the status roles (`warning`, `danger`, `positive`), not from money roles such as income or expense."],
     donts: ["Use more than one callout in a row: merge them, or move the extra ones into the list as rows with a status pill."],
     html: `<div class="ds-stack">
   <div class="ds-callout ds-callout--warning ds-callout--action" role="button" tabindex="0"><span class="ds-callout__icon">${I("repeat")}</span><div class="ds-callout__body"><div class="ds-callout__title">2 renewals to check</div><div class="ds-callout__text">Cloud storage renewed today. Was it charged?</div></div>${I("chevron-right", 18, " ds-callout__chevron")}</div>
@@ -81,6 +81,32 @@ module.exports = [
   <div class="ds-callout"><span class="ds-callout__icon">${I("info")}</span><div class="ds-callout__body"><div class="ds-callout__title">Shared lists</div><div class="ds-callout__text">People you invite can add and finish tasks.</div></div></div>
 </div>`,
     rn: `<Callout tone="warning" icon="warning" title="Backup needs attention" text="The last backup is 12 days old." onPress={openBackup} />`,
+    invented: []
+  },
+  {
+    id: "hint-note",
+    name: "Hint note",
+    group: "Feedback",
+    source: "src/shared/ui/layout.tsx (HintNote), src/shared/ui/common.ts (hint, HINT_LINE)",
+    summary: "A hint with a small icon in front. The icon sits centred on the hint's first line and stays there when the text wraps.",
+    use: ["A footnote under a list or a card that states a rule or a limit.", "A side note on a setting that needs a signal, such as a blocked permission (warning icon)."],
+    avoid: ["A field's hint: plain hint, no icon.", "Something to act on now: use Callout."],
+    anatomy: ["Row: icon box, then the text; gap `space.xs` 4, top-aligned", "Icon box: one hint line tall (17) with the hint's 4 top margin, so the icon (14; 16 for a warning) centres on line one; `muted`, or a status tone when it carries one", "Text: the hint style, 12/17 regular `muted`, wraps"],
+    variants: [["info", "`info` icon, `muted`."], ["warning", "`warning` icon 16 in `warning`; the text stays `muted`. Often followed by a button that fixes it (\"Open settings\")."]],
+    sizes: [["default", "icon 14 in a 17 box"]],
+    states: { default: "Static.", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Not applicable.", loading: "Not applicable.", error: "Warning variant.", selected: "Not applicable." },
+    props: [["icon", "IconName", "—", ""], ["text", "string", "—", ""], ["color", "string", "muted", "The icon's color only"], ["iconSize", "number", "14", ""]],
+    tokens: ["muted", "warning", "text.label", "space.xs"],
+    a11y: ["The icon is decorative; when it carries a state (warning), the text says it too."],
+    dos: ["Keep the tone on the icon and the text `muted`: small colored text reads poorly.", "Centre the icon on the first line by giving it a box one line tall."],
+    donts: ["Centre the icon on the whole block: over two lines it floats between them.", "Top-align a bare icon beside text that has a top margin: it sits above the first line."],
+    html: `<div class="ds-card ds-stack">
+  <div class="ds-hint-note"><span class="ds-hint-note__icon">${I("info")}</span><p class="ds-hint-note__text">Only for sharing. These codes stay on this phone, except in a picture you send.</p></div>
+  <div class="ds-hint-note" style="--ds-hint-note-color:var(--ds-warning)"><span class="ds-hint-note__icon">${I("warning", 16)}</span><p class="ds-hint-note__text">Reminders are not allowed to show. Allow notifications in the phone's settings, then turn this on again.</p></div>
+  <button class="ds-btn ds-btn--secondary">${I("settings")}<span class="ds-btn__label">Open settings</span></button>
+</div>`,
+    rn: `<HintNote icon="info" text="Only for sharing. These codes stay on this phone." />
+<HintNote icon="warning" iconSize={16} color={colors.warning} text="Reminders are not allowed to show…" />`,
     invented: []
   },
   {
@@ -119,15 +145,15 @@ module.exports = [
     summary: "A panel that slides up from the bottom for short tasks: pick, filter, edit a few fields. Drag the handle down or tap outside to close.",
     use: ["1-3 fields, a list to pick from, filters, item actions."],
     avoid: ["Long forms: use Page modal.", "Yes/no decisions: use Dialog."],
-    anatomy: ["Scrim: `overlay` (or the screen blurred and dimmed by `blurBackdrop`)", "Sheet: `surface`, top corners `sheet` 28, max 90% height, `shadow.floating`", "Handle: 44 x 5, `controlStrong`, 10 from the top", "Header: min 58, padding left 20 / right 12, title 20 extra-bold, actions gap 4 + close", "Body: padding 4 / 20 / 20, gap 16, scrolls", "Footer (optional): hairline top divider, padding 12 / 20 / 16 + safe area, buttons gap 12"],
-    variants: [["default", ""], ["with footer", ""]],
+    anatomy: ["Scrim: `overlay` (or the screen blurred and dimmed by `blurBackdrop`)", "Sheet: `surface`, top corners `sheet` 28, max 90% height, `shadow.floating`", "Handle: 44 x 5, `controlStrong`, 10 from the top", "Header: min 58, padding left 20 / right 12, title 20 extra-bold up to 2 lines then \"…\" (a help sheet's title is a whole question), actions gap 4 + close", "Body: padding 4 / 20 / 20, gap 16, scrolls", "Footer (optional): hairline top divider, padding 12 / 20 / 16 + safe area, buttons gap 12"],
+    variants: [["default", ""], ["with footer", ""], ["ask", "Before something costly that is not destructive (a large download, one on mobile data): the title is the question (\"Download on mobile data?\"), one line on what and how big, an optional \"Don't ask again\" checkbox, footer Cancel + the action's verb. The remembered choice is also a switch in Settings, so it can be turned back."], ["help", "A Help button's answer: no footer, 1–2 short lines (see Help button)."]],
     sizes: [["content height", "up to 90%"]],
     states: { default: "Slides up (220ms).", pressed: "Not applicable.", focus: "Focus moves into the sheet and is trapped there.", disabled: "Not applicable.", loading: "Body shows a Spinner; footer buttons loading.", error: "Field errors inside; Callout for sheet-level errors.", selected: "Not applicable." },
     props: [["open", "boolean", "—", ""], ["title", "string", "—", ""], ["onClose", "() => void", "—", ""], ["headerAction", "ReactNode", "—", ""], ["footer", "ReactNode", "—", ""], ["children", "node", "—", ""]],
     tokens: ["surface", "overlay", "blurBackdrop", "controlStrong", "divider", "radius.sheet", "size.sheetHeader", "shadow.floating"],
-    a11y: ["`role=\"dialog\"` + `aria-modal` + `aria-labelledby` the title; Escape and Back close it; focus returns to the opener."],
-    dos: ["Keep the footer visible above the keyboard."],
-    donts: ["Open a sheet from a sheet; replace its content instead."],
+    a11y: ["`role=\"dialog\"` + `aria-modal` + `aria-labelledby` the title; Escape and Back close it; focus returns to the opener.", "The phone's Back closes the open sheet first (asking about unsaved changes where there are any), and only then leaves the page."],
+    dos: ["Keep the footer visible above the keyboard.", "Open a small helper on top of a sheet when it returns to it: a help sheet, the Keypad, or the sheet behind a picker's \"Add …\" (the new item is picked once saved). Back closes only the top one."],
+    donts: ["Open a sheet from a sheet for anything else; replace its content instead.", "Offer \"Don't ask again\" for something large or destructive."],
     demoHeight: 420,
     html: `<div class="ds-scrim">
   <div class="ds-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
@@ -186,7 +212,7 @@ module.exports = [
     source: "src/shared/ui/sheets.tsx (ConfirmDialog)",
     summary: "A centered card asking for one decision, with an icon, a question, the consequence and two buttons.",
     use: ["Confirming destructive or irreversible actions.", "A decision that must be made before going on."],
-    avoid: ["Information only: use Callout or Toast."],
+    avoid: ["Information only: use Callout or Toast.", "A question that shows a size or remembers the answer (\"Don't ask again\"): use a Bottom sheet (ask)."],
     anatomy: ["Scrim: `confirmOverlay` (or blur + `blurBackdrop`), padding 20", "Card: radius `xl` 24, padding 20, gap 12, `shadow.floating`, max width 420", "Icon: 48 circle, tone mixed 14% over surface, icon 22 in the tone (warning for destructive, check otherwise)", "Title 20 extra-bold; message 14/20 `subtle`", "Actions: Secondary (Cancel) + Primary or Danger, gap 12, 8 above"],
     variants: [["confirm", "Accent tone, Primary button."], ["destructive", "Danger tone, Danger button."]],
     sizes: [["default", "max 420 wide"]],
@@ -268,19 +294,19 @@ module.exports = [
     id: "form",
     name: "Form",
     group: "Layout",
-    source: "src/features/**/EditorModal.tsx (add-entry form), src/shared/ui/common.ts (field)",
+    source: "src/features/**/EditorModal.tsx (add-entry form), src/features/**/AccountsScreen.tsx (AccountSheet: scan row, fold row), src/features/**/SubscriptionSheets.tsx (FormProblem), src/shared/ui/common.ts (field)",
     summary: "The fixed rhythm for every form: fields grouped in cards, label `space.label` (6) above control, `space.md` (12) between fields, 16 between cards, sticky Cancel + action.",
     use: ["Any create, edit or settings form."],
     avoid: ["Free layouts with ad-hoc spacing."],
-    anatomy: ["Cards by topic, 16 apart; each: padding 16, gap 12", "Field: label → `space.label` 6 → control → (`space.xs` 4 → hint)", "Group heading: field label 8 above its first field; fields under it 12 apart", "Two short fields may share a row (equal width, gap 12)", "Checkbox rows and suggestion chips count as fields in the 12 rhythm", "Footer: Cancel (secondary) + action (primary), equal width, gap 12"],
-    variants: [["page modal form", ""], ["sheet form", "1-3 fields, body gap 16."]],
+    anatomy: ["Cards by topic, 16 apart; each: padding 16, gap 12", "Field: label → `space.label` 6 → control → (`space.xs` 4 → hint)", "Group heading: field label 8 above its first field; fields under it 12 apart", "Two short fields may share a row (equal width, gap 12)", "Checkbox rows and suggestion chips count as fields in the 12 rhythm", "Footer: Cancel (secondary) + action (primary), equal width, gap 12", "Form error (when saving fails for the whole form): first in the body, an `alert` icon 16 `danger` + 12/17 text in `dangerText`, icon on the first line as in Hint note; an error about one field goes under that field", "Fill from a scan (optional): first in the form, two Secondary buttons in a wrapping row (gap 8, each at least 40% wide): scan with the camera, pick a photo. What is read fills the fields and stays editable; a code that cannot be used leaves the form as it was, with a short message", "Optional part, folded: a fold row (14/20 bold `text`, chevron 18 `muted` down / up, 4 above and below, gap 8; `aria-expanded`) shows the fields under it. Nothing in it is asked for, and a saved value stays unless it is changed there", "Fields that apply only to some choices (a number only for some kinds) show and hide with that choice"],
+    variants: [["page modal form", ""], ["sheet form", "1-3 fields, body gap 16."], ["with scan", "A scan row first, for forms a code can fill (an account from its QR)."]],
     sizes: [["—", ""]],
     states: { default: "", pressed: "Not applicable.", focus: "One field focused at a time; the page scrolls it above the keyboard.", disabled: "Save disabled until valid (or validate on Save).", loading: "Save loading; fields read-only.", error: "Each field shows its error; scroll to the first.", selected: "Not applicable." },
     props: [["—", "", "", "A layout recipe; compose Card, Field, Select, Checkbox, Button"]],
     tokens: ["space.lg", "space.md", "space.sm", "space.xs"],
     a11y: ["Every control has a visible label; errors are linked with `aria-describedby`; required fields say so in text."],
-    dos: ["Put the most important field first (title, quantity, name)."],
-    donts: ["Place a label directly under the control above it."],
+    dos: ["Put the most important field first (title, quantity, name).", "Fold optional fields that most people skip, and say \"(optional)\" in the fold row."],
+    donts: ["Place a label directly under the control above it.", "Ask for a value the app does not need; fold it instead."],
     html: `<div class="ds-form" style="max-width:360px">
   <section class="ds-card">
     <div class="ds-field"><label class="ds-field__label" for="fm-1">Title</label><input class="ds-input" id="fm-1" value="Book the dentist"><div class="ds-field__hint">Keep it short; add details below.</div></div>
@@ -297,6 +323,9 @@ module.exports = [
         <label class="ds-check" style="min-height:0"><input class="ds-check__input" type="checkbox"><span class="ds-check__box"></span><span class="ds-check__label">One hour before</span></label>
       </div>
     </div>
+  </section>
+  <section class="ds-card">
+    <button class="ds-fold" aria-expanded="false"><span>Starting count (optional)</span>${I("chevron-down")}</button>
   </section>
   <div class="ds-btn-row"><button class="ds-btn ds-btn--secondary">Cancel</button><button class="ds-btn ds-btn--primary">Save</button></div>
 </div>`,

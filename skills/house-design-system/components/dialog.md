@@ -12,6 +12,7 @@ A centered card asking for one decision, with an icon, a question, the consequen
 ## When not to use
 
 - Information only: use Callout or Toast.
+- A question that shows a size or remembers the answer ("Don't ask again"): use a Bottom sheet (ask).
 
 ## Anatomy
 

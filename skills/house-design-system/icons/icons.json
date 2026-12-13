@@ -19,7 +19,7 @@
   "people & family",
   "domain: finance"
  ],
- "count": 136,
+ "count": 139,
  "icons": [
   {
    "name": "add",
@@ -778,6 +778,28 @@
    "group": "everyday",
    "tags": [
     "calendar"
+   ]
+  },
+  {
+   "name": "eye",
+   "group": "everyday",
+   "tags": [
+    "eye"
+   ]
+  },
+  {
+   "name": "eye-off",
+   "group": "everyday",
+   "tags": [
+    "eye",
+    "off"
+   ]
+  },
+  {
+   "name": "clock",
+   "group": "everyday",
+   "tags": [
+    "clock"
    ]
   },
   {

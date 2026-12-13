@@ -160,6 +160,31 @@
 .ds-field__hint { margin-top: -2px; font: 400 var(--ds-text-label)/17px var(--ds-font-sans); color: var(--ds-muted); }
 .ds-field__error { margin-top: -2px; font: 400 var(--ds-text-label)/17px var(--ds-font-sans); color: var(--ds-danger-text); }
 .ds-field-row { display: flex; gap: var(--ds-space-md); }
+/* A label with a 22px action at its end: the line stays as tall as the label. */
+.ds-field__label-line { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-sm); min-height: 16px; }
+.ds-field__label-line > .ds-field__label { flex: 0 1 auto; min-width: 0; }
+.ds-field.is-focused .ds-field__label-line > .ds-field__label, .ds-field:focus-within .ds-field__label-line > .ds-field__label { color: var(--ds-accent); }
+
+/* ---------- Help button ("?" beside a label) and label icon button ---------- */
+.ds-help-btn {
+  position: relative; width: 22px; height: 22px; margin: -3px 0; flex-shrink: 0; padding: 0; border: 0; cursor: pointer;
+  display: inline-grid; place-items: center; border-radius: var(--ds-radius-round);
+  background: var(--ds-surface-soft); color: var(--ds-muted);
+}
+.ds-help-btn::after { content: ""; position: absolute; inset: -11px; } /* 44 to tap */
+.ds-help-btn .ds-icon { width: 14px; height: 14px; }
+.ds-help-btn[aria-expanded="true"] { color: var(--ds-accent); }
+.ds-help-btn:active, .ds-help-btn.is-pressed { opacity: var(--ds-opacity-pressed); }
+.ds-help-btn:focus-visible { outline: none; box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); }
+.ds-section-header__title-line { display: flex; align-items: center; gap: var(--ds-space-sm); }
+.ds-help-lines { display: flex; flex-direction: column; gap: var(--ds-space-sm); padding-bottom: var(--ds-space-sm); }
+.ds-help-lines > p { margin: 0; font: 500 var(--ds-text-body)/21px var(--ds-font-sans); color: var(--ds-subtle); }
+
+/* ---------- Hint note (icon + hint) ---------- */
+.ds-hint-note { display: flex; align-items: flex-start; gap: var(--ds-space-xs); }
+.ds-hint-note__icon { height: 17px; margin-top: var(--ds-space-xs); display: flex; align-items: center; flex-shrink: 0; color: var(--ds-hint-note-color, var(--ds-muted)); }
+.ds-hint-note__icon .ds-icon { width: 14px; height: 14px; }
+.ds-hint-note__text { flex: 1; margin: var(--ds-space-xs) 0 0; font: 400 var(--ds-text-label)/17px var(--ds-font-sans); color: var(--ds-muted); }
 .ds-field-row > .ds-field { flex: 1; }
 
 .ds-input, .ds-textarea, .ds-select, .ds-number-field {
@@ -269,8 +294,9 @@
 }
 .ds-switch__track::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
-  background: var(--ds-surface-raised); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .15s;
+  background: var(--ds-muted); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .15s, background-color .15s;
 }
+.ds-switch__input:checked + .ds-switch__track::after, .ds-switch.is-selected .ds-switch__track::after { background: var(--ds-surface-raised); }
 .ds-switch__input:checked + .ds-switch__track, .ds-switch.is-selected .ds-switch__track { background: var(--ds-accent); }
 .ds-switch__input:checked + .ds-switch__track::after, .ds-switch.is-selected .ds-switch__track::after { transform: translateX(18px); }
 .ds-switch__input:focus-visible + .ds-switch__track, .ds-switch.is-focused .ds-switch__track { box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); }
@@ -293,6 +319,14 @@
 
 /* ---------- Chips ---------- */
 .ds-chip-group { display: flex; flex-wrap: wrap; gap: var(--ds-space-sm); }
+/* One scrolling line, edge to edge: the container's side padding (--ds-chip-inset) is taken back and given to the content. */
+.ds-chip-scroller {
+  --ds-chip-inset: var(--ds-space-lg);
+  display: flex; gap: var(--ds-space-sm); overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--ds-chip-inset)); padding: 0 var(--ds-chip-inset);
+}
+.ds-chip-scroller::-webkit-scrollbar { display: none; }
+.ds-chip-scroller > .ds-chip { flex-shrink: 0; max-width: none; }
 .ds-chip {
   max-width: 100%; min-height: 36px; padding: 0 var(--ds-space-inset);
   display: inline-flex; align-items: center; gap: var(--ds-space-label);
@@ -411,42 +445,63 @@
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); cursor: pointer;
 }
 .ds-feature__reset .ds-icon { width: 15px; height: 15px; }
-/* View switch: two labeled segments on a frosted track. */
+/* View switch: two segments (icon + label) on a frosted track. The labels show when it appears and
+   after every switch, then fold away (.is-folded) toward the right end, so nothing else moves. */
 .ds-feature__switch {
   margin-left: auto; flex-shrink: 0; padding: 2px; display: flex;
   border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .ds-feature__segment {
-  min-height: 28px; padding: 0 var(--ds-space-sm); border: 0; position: relative; border-radius: var(--ds-radius-round);
+  min-height: 28px; min-width: 44px; padding: 0 var(--ds-space-sm); border: 0; position: relative; border-radius: var(--ds-radius-round);
+  display: inline-flex; align-items: center; justify-content: center;
   background: transparent; color: var(--ds-on-hero-muted); cursor: pointer; white-space: nowrap;
   font: 700 var(--ds-text-label)/16px var(--ds-font-sans);
 }
+.ds-feature__segment .ds-icon { width: 15px; height: 15px; flex-shrink: 0; }
+.ds-feature__segment-label {
+  display: inline-block; max-width: 6em; margin-left: var(--ds-space-xs); overflow: hidden; opacity: 1;
+  transition: max-width var(--ds-motion-fold) cubic-bezier(.33, 1, .68, 1), margin-left var(--ds-motion-fold) cubic-bezier(.33, 1, .68, 1), opacity var(--ds-motion-fold) cubic-bezier(.33, 1, .68, 1);
+}
+.ds-feature__switch.is-folded .ds-feature__segment-label { max-width: 0; margin-left: 0; opacity: 0; }
 .ds-feature__segment::before { content: ""; position: absolute; inset: -8px 0; } /* 44 to tap */
 .ds-feature__segment[aria-pressed="true"], .ds-feature__segment.is-selected { background: color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-selected), transparent); color: var(--ds-on-hero); }
-/* Month navigator (calendar mode): ‹ month ›, the label returns to this month. */
+/* Month navigator (calendar mode): ‹ month ›. The arrows take the pill's ends, 44 wide, and reach
+   48 x 48 with their slop (outward and up/down only); the month between them does nothing. */
 .ds-feature__month {
   min-height: 32px; min-width: 0; flex-shrink: 1; display: flex; align-items: center;
   border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
 .ds-feature__month-arrow {
-  width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; position: relative;
+  width: 44px; height: 32px; flex-shrink: 0; padding: 0; border: 0; position: relative;
   display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--ds-on-hero); cursor: pointer;
 }
-.ds-feature__month-arrow::before { content: ""; position: absolute; inset: -6px; } /* 44 to tap */
+.ds-feature__month-arrow::before { content: ""; position: absolute; inset: -8px 0; } /* 48 to tap */
+.ds-feature__month-arrow:first-child::before { left: -4px; }
+.ds-feature__month-arrow:last-child::before { right: -4px; }
 .ds-feature__month-arrow .ds-icon { width: 16px; height: 16px; }
 .ds-feature__month-label {
-  min-width: 64px; flex-shrink: 1; padding: 0; border: 0; background: transparent; color: var(--ds-on-hero); cursor: pointer;
+  min-width: 64px; flex-shrink: 1; color: var(--ds-on-hero);
   font: 700 calc(var(--ds-text-label) + 1px)/16px var(--ds-font-sans); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ds-feature__month-label:disabled { cursor: default; }
+/* Back to this month: under the calendar at the right, only when another month is shown. */
+.ds-feature__today {
+  align-self: flex-end; margin-right: var(--ds-space-xs); min-height: 32px; padding: 0 var(--ds-space-md); border: 0; position: relative;
+  display: inline-flex; align-items: center; gap: var(--ds-space-xs); cursor: pointer;
+  border-radius: var(--ds-radius-round); background: var(--ds-hero-frosted); color: var(--ds-on-hero);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  font: 700 calc(var(--ds-text-label) + 1px)/16px var(--ds-font-sans);
+}
+.ds-feature__today::before { content: ""; position: absolute; inset: -8px 0; } /* 48 to tap */
+.ds-feature__today .ds-icon { width: 15px; height: 15px; }
 /* Calendar mode: the filter chips and the month sit 12 from the card's edge (not 20) for wider
    days; their radius md nests in the card's xl (24 - 12). */
 .ds-feature__calendar { margin: 0 calc(var(--ds-space-md) - var(--ds-space-xl)); display: flex; flex-direction: column; gap: var(--ds-space-md); }
-/* Switching views: the new content fades in (the height follows on native). Add .is-switched
-   only after a switch, never on the first render; nothing moves with reduced motion. */
-.ds-feature__view.is-switched { animation: ds-fade-in var(--ds-motion-switch) ease-in-out; }
+/* Switching views: the card's height eases to the new content's (native) and the new content fades
+   in a fifth of the duration late. Add .is-switched only after a switch, never on the first render;
+   nothing moves with reduced motion. */
+.ds-feature__view.is-switched { animation: ds-fade-in var(--ds-motion-switch) cubic-bezier(.33, 1, .68, 1) calc(var(--ds-motion-switch) / 5) both; }
 /* Three filter chips with the month's totals: one is chosen (selected fill), the others dimmed. */
 .ds-feature__minis { display: flex; gap: var(--ds-space-sm); }
 .ds-feature__mini {
@@ -461,24 +516,25 @@
 .ds-feature__mini-label { font: 700 var(--ds-text-micro)/13px var(--ds-font-sans); text-transform: uppercase; letter-spacing: var(--ds-tracking-wide); color: var(--ds-on-hero-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-feature__mini-value { font-size: var(--ds-text-body); line-height: 19px; white-space: nowrap; overflow: hidden; }
 .ds-feature__chip:active, .ds-feature__reset:active, .ds-feature__stat:active, .ds-feature__mini:active,
-.ds-feature__segment:active, .ds-feature__month-arrow:active, .ds-feature__month-label:not(:disabled):active,
-.ds-feature__mini.is-pressed, .ds-feature__segment.is-pressed, .ds-feature__month-arrow.is-pressed { opacity: var(--ds-opacity-pressed); }
+.ds-feature__segment:active, .ds-feature__month-arrow:active, .ds-feature__today:active,
+.ds-feature__mini.is-pressed, .ds-feature__segment.is-pressed, .ds-feature__month-arrow.is-pressed, .ds-feature__today.is-pressed { opacity: var(--ds-opacity-pressed); }
 
 /* ---------- Month calendar (heat cells) ---------- */
-/* Default: inside the feature card on a frosted panel (radius md: 12 in from the card's xl 24).
-   A tinted day takes its tone (data-tone: the palette's positive / negative, not the on-hero
-   text colors), deepened 15% toward the dark end
-   of the surface, mixed over the panel at 55 / 70 / 85 / 100% for heat 1 to 4. Its text color
-   is picked by contrast (light or dark, the one that reads better: readableOn). */
+/* Default: inside the feature card, no panel: the grid sits on the card, its edges in line with
+   the filter chips (12 in from the card's edge). Every day is solid, so the card's art never shows
+   through: a quiet day is the text color at 7% flattened on the card's middle color; a tinted day
+   takes its tone (data-tone: the palette's positive / negative, not the on-hero text colors),
+   deepened 15% toward the dark end of the surface, laid at 55 / 70 / 85 / 100% (heat 1 to 4) over
+   the card's frosted tone, flattened too. Its text color is picked by contrast (readableOn). */
 .ds-cal {
   --ds-cal-text: var(--ds-on-hero); --ds-cal-muted: var(--ds-on-hero-muted);
   --ds-cal-positive: var(--ds-on-hero-positive); --ds-cal-negative: var(--ds-on-hero-negative);
   --ds-cal-tone-positive: var(--ds-positive); --ds-cal-tone-negative: var(--ds-negative);
   --ds-cal-deep: var(--ds-hero-start); --ds-cal-ink: var(--ds-on-hero);
   --ds-cal-quiet: color-mix(in srgb, var(--ds-on-hero) var(--ds-fill-quiet), transparent);
-  padding: var(--ds-space-xs); display: flex; flex-direction: column; gap: var(--ds-space-xs);
-  border-radius: var(--ds-radius-md); background: var(--ds-hero-frosted);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  --ds-cal-solid: color-mix(in srgb, var(--ds-hero-start), var(--ds-hero-end));
+  --ds-cal-heat-base: linear-gradient(var(--ds-hero-frosted), var(--ds-hero-frosted)), var(--ds-cal-solid);
+  display: flex; flex-direction: column; gap: var(--ds-space-xs);
 }
 .ds-cal__week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-xs); }
 .ds-cal__weekday { padding: var(--ds-space-xxs) 0; text-align: center; font: 700 var(--ds-text-caption)/14px var(--ds-font-sans); color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
@@ -486,7 +542,8 @@
 .ds-cal__day {
   --ds-cal-tone: var(--ds-cal-tone-positive);
   min-width: 0; padding: 0 1px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ds-space-xxs);
-  border-radius: var(--ds-radius-xs); background: var(--ds-cal-quiet); color: var(--ds-cal-text); cursor: pointer;
+  border-radius: var(--ds-radius-sm); color: var(--ds-cal-text); cursor: pointer;
+  background: linear-gradient(var(--ds-cal-quiet), var(--ds-cal-quiet)), var(--ds-cal-solid);
 }
 .ds-cal__num { font: 700 var(--ds-text-label)/14px var(--ds-font-sans); color: var(--ds-cal-text); }
 .ds-cal__net { max-width: 100%; font: 700 var(--ds-text-micro)/12px var(--ds-font-sans); font-variant-numeric: lining-nums tabular-nums; color: var(--ds-cal-muted); white-space: nowrap; overflow: hidden; }
@@ -494,9 +551,9 @@
 .ds-cal__net--negative { color: var(--ds-cal-negative); }
 .ds-cal__day[data-tone="negative"] { --ds-cal-tone: var(--ds-cal-tone-negative); }
 .ds-cal__day[data-heat] { --ds-cal-deep-tone: color-mix(in srgb, var(--ds-cal-tone) 85%, var(--ds-cal-deep)); }
-.ds-cal__day[data-heat="1"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 55%, transparent); }
-.ds-cal__day[data-heat="2"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 70%, transparent); }
-.ds-cal__day[data-heat="3"] { background: color-mix(in srgb, var(--ds-cal-deep-tone) 85%, transparent); }
+.ds-cal__day[data-heat="1"] { --ds-cal-heat: color-mix(in srgb, var(--ds-cal-deep-tone) 55%, transparent); background: linear-gradient(var(--ds-cal-heat), var(--ds-cal-heat)), var(--ds-cal-heat-base); }
+.ds-cal__day[data-heat="2"] { --ds-cal-heat: color-mix(in srgb, var(--ds-cal-deep-tone) 70%, transparent); background: linear-gradient(var(--ds-cal-heat), var(--ds-cal-heat)), var(--ds-cal-heat-base); }
+.ds-cal__day[data-heat="3"] { --ds-cal-heat: color-mix(in srgb, var(--ds-cal-deep-tone) 85%, transparent); background: linear-gradient(var(--ds-cal-heat), var(--ds-cal-heat)), var(--ds-cal-heat-base); }
 .ds-cal__day[data-heat="4"] { background: var(--ds-cal-deep-tone); }
 /* On a tint the number and the amount both take the contrast-picked text color. */
 .ds-cal__day[data-heat] .ds-cal__num, .ds-cal__day[data-heat] .ds-cal__net { color: var(--ds-cal-ink); }
@@ -509,7 +566,8 @@
   --ds-cal-positive: var(--ds-positive); --ds-cal-negative: var(--ds-negative);
   --ds-cal-deep: var(--ds-text); --ds-cal-ink: var(--ds-on-accent);
   --ds-cal-quiet: color-mix(in srgb, var(--ds-text) var(--ds-fill-quiet), transparent);
-  border-radius: var(--ds-radius-lg); background: var(--ds-surface-soft); -webkit-backdrop-filter: none; backdrop-filter: none;
+  --ds-cal-solid: var(--ds-surface-soft); --ds-cal-heat-base: var(--ds-surface-soft);
+  padding: var(--ds-space-xs); border-radius: calc(var(--ds-radius-sm) + var(--ds-space-xs)); background: var(--ds-surface-soft);
 }
 
 /* ---------- App launcher row (open with another app) ---------- */
@@ -793,7 +851,8 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 }
 .ds-sheet__handle { width: 44px; height: 5px; border-radius: 999px; background: var(--ds-control-strong); align-self: center; margin-top: calc(var(--ds-space-sm) + 2px); flex-shrink: 0; }
 .ds-sheet__header { min-height: var(--ds-size-sheet-header); padding: 0 var(--ds-space-md) 0 var(--ds-space-xl); display: flex; align-items: center; gap: var(--ds-space-sm); flex-shrink: 0; }
-.ds-sheet__title { flex: 1; min-width: 0; margin: 0; font: var(--ds-font-display-weight) var(--ds-text-heading)/26px var(--ds-font-display); letter-spacing: var(--ds-tracking-tight); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Up to two lines before "…": a help sheet's title is a whole question. */
+.ds-sheet__title { flex: 1; min-width: 0; margin: 0; font: var(--ds-font-display-weight) var(--ds-text-heading)/26px var(--ds-font-display); letter-spacing: var(--ds-tracking-tight); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ds-sheet__actions { display: flex; align-items: center; gap: var(--ds-space-xs); }
 .ds-sheet__body { padding: var(--ds-space-xs) var(--ds-space-xl) var(--ds-space-xl); display: flex; flex-direction: column; gap: var(--ds-space-lg); overflow: auto; }
 .ds-sheet__footer { padding: var(--ds-space-md) var(--ds-space-xl) max(var(--ds-space-lg), env(safe-area-inset-bottom)); display: flex; gap: var(--ds-space-md); border-top: var(--ds-border-hairline) solid var(--ds-divider); background: var(--ds-surface); flex-shrink: 0; }
@@ -817,6 +876,7 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 .ds-dropdown__header { min-height: var(--ds-size-sheet-header); padding: 0 var(--ds-space-sm) 0 var(--ds-space-lg); display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-sm); border-bottom: var(--ds-border-hairline) solid var(--ds-divider); flex-shrink: 0; }
 .ds-dropdown__title { margin: 0; font: var(--ds-font-display-weight) var(--ds-text-title)/22px var(--ds-font-display); }
 .ds-dropdown__list { overflow: auto; padding: 0; margin: 0; list-style: none; }
+.ds-dropdown__search { padding: 0 var(--ds-space-lg) var(--ds-space-sm); flex-shrink: 0; }
 .ds-option { min-height: 50px; width: 100%; padding: 0 var(--ds-space-lg); display: flex; align-items: center; gap: var(--ds-space-md); border: 0; background: transparent; text-align: left; cursor: pointer; font: 500 var(--ds-text-body-large)/20px var(--ds-font-sans); color: var(--ds-text); }
 .ds-option__label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-option > .ds-icon:last-child { width: 20px; height: 20px; color: var(--ds-accent); visibility: hidden; }
@@ -843,5 +903,48 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 @media (prefers-reduced-motion: reduce) {
   .ds-spinner { animation-duration: 2.4s; }
   .ds-menu, .ds-sheet, .ds-page-modal, .ds-toast, .ds-scrim, .ds-feature__view, .ds-progress.is-indeterminate .ds-progress__bar { animation: none; }
-  .ds-fab .ds-icon, .ds-switch__track, .ds-switch__track::after, .ds-progress__bar { transition: none; }
+  .ds-fab .ds-icon, .ds-switch__track, .ds-switch__track::after, .ds-progress__bar, .ds-feature__segment-label { transition: none; }
 }
+
+/* ---------- Action list (actions in a sheet) ---------- */
+.ds-action-list { display: flex; flex-direction: column; gap: var(--ds-space-sm); }
+.ds-action-list__apart { margin-top: var(--ds-space-sm); }
+.ds-action {
+  --ds-action-tone: var(--ds-accent); --ds-action-base: var(--ds-surface);
+  width: 100%; min-height: 56px; padding: 0 var(--ds-space-md); border: 0; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: var(--ds-space-md);
+  border-radius: var(--ds-radius-lg); background: var(--ds-surface-soft);
+}
+.ds-action__icon {
+  width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--ds-radius-round);
+  color: var(--ds-action-tone); background: color-mix(in srgb, var(--ds-action-tone) var(--ds-tint), var(--ds-action-base));
+}
+.ds-action__icon .ds-icon { width: 19px; height: 19px; }
+.ds-action__text { flex: 1; min-width: 0; font: 700 var(--ds-text-body)/20px var(--ds-font-sans); color: var(--ds-text); }
+.ds-action > .ds-icon:last-child { width: 18px; height: 18px; color: var(--ds-muted); flex-shrink: 0; }
+.ds-action--danger { --ds-action-tone: var(--ds-danger); --ds-action-base: var(--ds-danger-soft); background: var(--ds-danger-soft); }
+.ds-action--danger .ds-action__text { color: var(--ds-danger-text); }
+.ds-action.is-active { --ds-action-base: var(--ds-selection); background: var(--ds-selection); }
+.ds-action.is-active > .ds-icon:last-child { width: 20px; height: 20px; color: var(--ds-accent); }
+.ds-action:active, .ds-action.is-pressed { opacity: var(--ds-opacity-pressed); }
+.ds-action:disabled { opacity: .45; cursor: default; }
+.ds-action:focus-visible { outline: none; box-shadow: 0 0 0 var(--ds-focus-ring) color-mix(in srgb, var(--ds-accent) var(--ds-focus-ring-alpha), transparent); }
+
+/* ---------- Fold row (an optional part of a form, folded away) ---------- */
+.ds-fold {
+  width: 100%; padding: var(--ds-space-xs) 0; border: 0; background: none; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: var(--ds-space-sm); font: 700 var(--ds-text-body)/20px var(--ds-font-sans); color: var(--ds-text);
+}
+.ds-fold > span { flex: 1; min-width: 0; }
+.ds-fold > .ds-icon { width: 18px; height: 18px; color: var(--ds-muted); }
+.ds-fold:active, .ds-fold.is-pressed { opacity: var(--ds-opacity-pressed); }
+
+/* ---------- Due line (a date in a row's meta that gets closer) ---------- */
+.ds-due { display: flex; align-items: center; gap: var(--ds-space-xs); margin-top: 2px; min-width: 0; font: 500 var(--ds-text-label)/16px var(--ds-font-sans); color: var(--ds-muted); }
+.ds-due > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-due .ds-icon { width: 14px; height: 14px; flex-shrink: 0; }
+.ds-due--soon { color: var(--ds-warning); }
+.ds-due--now { align-self: flex-start; width: fit-content; margin-top: var(--ds-space-xs); padding: 2px var(--ds-space-sm); border-radius: var(--ds-radius-round); background: var(--ds-warning-soft); color: var(--ds-warning); font-weight: 700; }
+
+/* Icon tile with letters: no brand glyph known (1-3 letters, 38% of the tile, extra-bold). */
+.ds-icon-tile--letters { font: 800 16px/1 var(--ds-font-sans); letter-spacing: -.3px; }

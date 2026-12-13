@@ -25,6 +25,18 @@ empty states ("Nothing growing yet", "Your shelf is empty", "Clear skies today")
   yet." / "Add one above, or import a list."
 - **Hints** go under the field, one sentence, explaining a rule or a side effect: "Leave empty
   to keep it undated."
+- **Help behind a "?"**: the button's name is the question people would ask, and it is also the
+  help sheet's title: "What is the estimated time?", "Why only 4 digits?". The answer is one
+  short sentence that says one thing and does not repeat the hint under the field: "Worked out
+  from your last five times; type another number if you prefer."
+- **Name a tap after what it does** when that differs from the title: a row titled "Book club"
+  that opens a renewal check is read as "Check Book club renewal".
+- **Dates in lists** show day and month within this year and add the year otherwise
+  ("16/11/2027"). Near dates are words: "today", "tomorrow" ("Renews tomorrow"), never "in 1 day".
+- **Ask before a cost** that is not destructive with the question and the size: "Download on
+  mobile data?" / "Icon pack: about 2 MB." The remembered answer is "Don't ask again", and the
+  same choice is a switch in Settings.
+- **Hidden amounts**: the eye button says what it will do, "Hide amounts" / "Show amounts".
 - **Reassure about data**: say where it lives and what is not touched: "Clears data on this
   device only. Your exported files are not touched." Warn when a file holds personal details.
 - **Counts use placeholders** with plural forms: "{{count}} items this week".

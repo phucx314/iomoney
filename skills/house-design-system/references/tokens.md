@@ -78,7 +78,7 @@ center; on the web this is the default.
 | sheet | 28 | 18 | Bottom-sheet top corners |
 | round | 999 | 999 | Buttons, chips, pills, search, segment track, tab bar, icon buttons |
 
-Nested corners: an inner block takes the outer radius minus its inset, rounded to the scale. The feature card (xl 24) holds its calendar block 12 in, so the block takes md 12; the calendar days sit 4 inside that panel and take xs 6 (about 12 − 4).
+Nested corners: an inner block takes the outer radius minus its inset, rounded to the scale. The feature card (xl 24) holds its calendar block 12 in, so the chips in that block take md 12. The calendar days sit there too, with no panel; md would nest exactly, but they take one step smaller, sm 10, so a 40-wide day still reads as a square.
 
 Buttons are always fully rounded (pill). Text inputs are not: they use `lg`. (In the reference
 app the slate theme also tightens corners to card 14 / lg 12 / xl 18 / sheet 24; the house
@@ -114,7 +114,8 @@ Named constants in the reference app's `src/shared/ui/common.ts`; CSS `--ds-opac
 | opacity.dimmed | 0.6 | The unchosen options beside a chosen one (the feature card's filter chips). Pressed, it multiplies: 0.6 x 0.82, dimmer, never lit |
 | fill.selected | 0.2 | The text color (`onHero`) over a chosen segment or chip on a colored surface: the feature card's view switch and filter chips |
 | fill.quiet | 0.07 | The text color over a cell without data, so a grid still reads as cells (Month calendar days) |
-| motion.switchMs | 200 | A view switch inside a card: the new content fades in and the height follows, ease-in-out. Skipped on the first render and with reduced motion |
+| motion.switchMs | 250 | A view switch inside a card: the card's height eases from the old to the new content's (ease-out cubic) and the new content fades in, a fifth of the duration late. Skipped on the first render and with reduced motion |
+| motion.foldMs | 280 | A control that folds its labels away to icons (the feature card's view switch, 3 s after it appears or is used): label width, gap and opacity, ease-out cubic. Instant with reduced motion |
 
 Disabled stays 0.45 (buttons). On a colored tint, pick the text color by contrast, not by eye:
 of the light and the dark text, the one with the higher WCAG contrast ratio on that color

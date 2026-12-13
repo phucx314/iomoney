@@ -26,12 +26,14 @@ A small round button right after a value people paste elsewhere (a code, an ID);
 |---|---|
 | inline | Round icon button after the value. |
 | with text | Pill button: `copy` "Copy ID", then `check` "Copied" for 2.5 s. |
+| beside a field label | In a form, for the value typed in a field: the Help button's 22 circle at the end of the label line (`surfaceSoft`, `copy` 14 `muted`, 44 to tap), shown only when the field has a value. The field's hint says "Copied" until the value changes (Label icon button). |
 
 ## Sizes
 
 | Size | Spec |
 |---|---|
 | default | 30 drawn, 46 to tap |
+| label line | 22 drawn, 44 to tap, no taller than the label line |
 
 ## States
 
@@ -95,4 +97,4 @@ House defaults added here; the reference implementation has no such value:
 
 - Focus outline, error toast and the "Copied" announcement.
 
-Reference: IOMoney src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied).
+Reference: IOMoney src/features/**/BankQrCard.tsx (onCopyNumber, numberCopied, copyHidden), src/features/**/paymentQrInfo.ts (useCopied), src/features/**/HelpTip.tsx (LabelIconButton), src/features/**/AccountsScreen.tsx (copyNumber).

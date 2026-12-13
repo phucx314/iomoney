@@ -33,7 +33,7 @@ A 42px round button holding one icon. For compact, well-known actions in headers
 | Size | Spec |
 |---|---|
 | default | 42, icon 20 |
-| small | 28, icon 16 (inline helpers such as an info button) |
+| small | 28, icon 16 (an inline helper on a colored surface, such as the "?" beside the feature card's figure). Beside a field label or a section title, use the Help button (22) |
 
 ## States
 
@@ -98,7 +98,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 
 House defaults added here; the reference implementation has no such value:
 
-- Plain and small variants (the app draws 28px helper buttons inline, not as this component).
+- Plain and small variants (the app draws its 28px helpers inline, not as this component; the 22px label-line buttons are the Help button).
 - Selected (toggle) look.
 
 Reference: IOMoney src/shared/ui/buttons.tsx (IconButton).

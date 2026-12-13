@@ -122,9 +122,10 @@ Decoration is optional. When a product uses it:
 
 ## Motion
 
-- Interface motion is short and plain: a view switch inside a card fades the new content in
-  over 200ms while the height follows (`motion.switchMs`); never on the first render, never
-  with reduced motion.
+- Interface motion is short and plain: a view switch inside a card eases the card's height to
+  the new content over 250ms (ease-out cubic) while the new content fades in
+  (`motion.switchMs`); a labelled switch folds to icons over 280ms (`motion.foldMs`). Never on
+  the first render; with reduced motion, changes happen at once.
 
 - Decorative motion is off by default; the user turns it on.
 - Only small loose pieces of the decoration move (falling flakes, drifting dots, twinkling

@@ -25,6 +25,7 @@ Read-only labels: a status pill (colored text on its soft tint) and a quieter ro
 |---|---|
 | pill: positive / negative / warning / info / tertiary / neutral |  |
 | tag |  |
+| due line | A date in a row's meta that gets closer: later than 7 days, plain meta; within 7 days, a `clock` 14 and the meta text in `warning`; today or tomorrow, the same as a small `warningSoft` tag (round, padding 2 × 8, 4 above) with bold text. Dates keep their year when it is not this year ("16/11/2027"); "today" and "tomorrow" are words. |
 
 ## Sizes
 
@@ -32,6 +33,7 @@ Read-only labels: a status pill (colored text on its soft tint) and a quieter ro
 |---|---|
 | pill | 24 |
 | tag | ~17 |
+| due line | one meta line; the today/tomorrow tag ~20 |
 
 ## States
 
@@ -76,6 +78,12 @@ Neutral props for any implementation (React Native names shown; map them to your
 Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, inlined or same-origin).
 
 ```html
+<div class="ds-stack">
+<div class="ds-card ds-card--list">
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Renews tomorrow</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Renews in 5 days</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-repeat"/></svg><span>Renews 16/11/2027</span></div></div></div>
+</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px">
   <span class="ds-pill ds-pill--positive"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Done</span>
   <span class="ds-pill ds-pill--negative">Overdue</span>
@@ -89,6 +97,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
   <span class="ds-tag" style="--ds-tag-color:var(--ds-warning)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-calendar"/></svg>Upcoming</span>
   <span class="ds-tag" style="--ds-tag-color:var(--ds-subtle)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-lock"/></svg>Private</span>
 </div>
+</div>
 ```
 
 ## React Native
@@ -96,6 +105,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 ```tsx
 <Pill tone="positive" icon="check" label="Done" />
 <Tag icon="repeat" label="Weekly" color={theme.colors.accent} />
+<DueLine date={renewsOn} today={today} text={renewalText} />
 ```
 
 Reference: IOMoney src/shared/ui/layout.tsx (Pill), src/shared/ui/ledger.tsx (row Tag).

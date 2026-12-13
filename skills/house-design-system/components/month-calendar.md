@@ -16,15 +16,16 @@ A month as a Monday-first grid: each day shows its number and a compact signed a
 
 ## Anatomy
 
-- Panel: frosted `heroFrosted` inside the Feature card, radius `md` 12 (the block sits 12 inside the card's radius 24), padding `space.xs` 4, gap `space.xs` 4
+- Grid: straight on the Feature card, no panel, its edges in line with the filter chips (12 in from the card's edge); weekday row and weeks `space.xs` 4 apart
 - Month: its own, chosen with the Feature card's month navigator (not the screen's filter); this month at each start. Filter: the Feature card's chosen chip (Net shows both)
 - Weekday row: 7 columns, Monday to Sunday, caption 11 bold `onHeroMuted`, `space.xxs` 2 above and below
-- Weeks: 4 to 6 rows of 7 cells, `space.xs` 4 between cells and between rows (the same as the padding, so the grid reads even); bare blank cells before the 1st and after the last day
-- Day cell: height `size.calendarCell` 44 (about 39 wide at 360), radius `xs` 6 (about 12 − 4: radii nest); a quiet fill (`onHero` at `fill.quiet` 7%) even without data, so the grid reads as days. Centered, gap 2: day number `label` 12 bold `onHero`, then the amount. Every day is tappable
+- Weeks: 4 to 6 rows of 7 cells, `space.xs` 4 between cells and between rows; bare blank cells before the 1st and after the last day
+- Day cell: height `size.calendarCell` 44 (about 40 wide at 360), radius `sm` 10 (`md` would nest exactly in the card's `xl` from 12 in; one step smaller keeps a 40 day square, not a pebble); a quiet fill even without data, so the grid reads as days: `onHero` at `fill.quiet` 7% flattened onto the card's middle color, solid, so the card's art never shows through a day. Centered, gap 2: day number `label` 12 bold `onHero`, then the amount. Every day is tappable
 - Amount: `micro` 10 bold, lining figures, signed and compact ("+3", "−1.2k"): `onHeroPositive` / `onHeroNegative` by sign, `onHeroMuted` at zero ("0"). A blank line when there is nothing, so every day number sits at the same height. Shrinks to fit (down to 80%), never wraps
 - Tone: Net mode by the sign of the day's net (gained green, lost red); a single-measure filter shows only its days, in its color
 - Heat: each tone ranked on its own (rankHeat): its days sorted by amount, smallest first, cut into four equal shares (level = ceil(rank ÷ n × 4)); equal amounts share the level of the group's highest rank; a lone day is the strongest. So one huge day does not leave every other day pale
-- Tint: the tone color deepened 15% toward `heroStart`, laid over the panel at 55 / 70 / 85 / 100% for levels 1 to 4 (never fainter than 55%: a faint red over a teal or green surface reads grey-brown)
+- Tint: the tone color deepened 15% toward `heroStart`, laid at 55 / 70 / 85 / 100% for levels 1 to 4 over the card's frosted tone flattened onto its middle color (the tints keep the colors they had on the old frosted panel; never fainter than 55%: a faint red over a teal or green surface reads grey-brown)
+- Hidden amounts: days keep their number and tint and lose the amount line (its place is kept)
 - Text on a tint: the number and the amount both take `onHero` or `heroStart`, whichever has the higher contrast on that tint (readableOn; 3.4:1 or more in every reference palette)
 - Today: 1.5 `onHero` outline inside the cell
 
@@ -32,15 +33,15 @@ A month as a Monday-first grid: each day shows its number and a compact signed a
 
 | Variant | Description |
 |---|---|
-| on the feature card | Frosted panel and on-hero roles (the reference app). |
-| on a card | `ds-cal--card`: `surfaceSoft` panel, radius `lg`, `text` / `muted`, tones `positive` / `negative` deepened toward `text`, quiet fill `text` at 7%; tinted text picked by contrast (the demo uses `onAccent`). |
+| on the feature card | No panel, solid days, on-hero roles (the reference app). |
+| on a card | `ds-cal--card`: `surfaceSoft` panel, padding 4, radius 14 (the day's 10 + 4), `text` / `muted`, tones `positive` / `negative` deepened toward `text`, quiet fill `text` at 7%; tinted text picked by contrast (the demo uses `onAccent`). |
 
 ## Sizes
 
 | Size | Spec |
 |---|---|
 | cell | 44 high, a seventh of the width |
-| panel | about 236 / 284 / 332 high for 4 / 5 / 6 weeks |
+| grid | about 228 / 276 / 324 high for 4 / 5 / 6 weeks |
 
 ## States
 
@@ -69,7 +70,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 ## Tokens
 
-`heroFrosted`, `heroStart`, `onHero`, `onHeroMuted`, `onHeroPositive`, `onHeroNegative`, `radius.md`, `radius.xs`, `space.xxs`, `space.xs`, `text.label`, `text.micro`, `text.caption`, `size.calendarCell`, `fill.quiet`, `opacity.pressed`
+`heroFrosted`, `heroStart`, `heroEnd`, `onHero`, `onHeroMuted`, `onHeroPositive`, `onHeroNegative`, `radius.sm`, `space.xxs`, `space.xs`, `text.label`, `text.micro`, `text.caption`, `size.calendarCell`, `fill.quiet`, `opacity.pressed`
 
 ## Accessibility
 
@@ -83,6 +84,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 - **Do:** Start the week on Monday unless the audience's week starts on Sunday.
 - **Do:** Read the month only while it is shown.
 - **Do:** Rank each tone on its own.
+- **Do:** Make every day's fill solid, so decoration behind the card never shows through.
 - **Don't:** Use more than four heat levels, or tints fainter than 55%.
 - **Don't:** Scale the heat by the month's biggest day: one outlier leaves the rest pale.
 - **Don't:** Pick the text color on a tint by eye: compare contrast.
@@ -112,4 +114,4 @@ House defaults added here; the reference implementation has no such value:
 - The card variant.
 - Focus outline, loading and error behaviour.
 
-Reference: IOMoney src/features/**/HeroCalendar.tsx (HeroCalendar, HEAT_MIX, TONE_DEPTH, useMonthCalendar), src/domain/monthCalendar.ts (monthGrid, rankHeat, monthCalendar, CalendarFlow), src/theme/color.ts (mixColor, contrastRatio, readableOn), src/shared/ui/common.ts (QUIET_FILL, PRESSED_OPACITY).
+Reference: IOMoney src/features/**/HeroCalendar.tsx (HeroCalendar, HEAT_MIX, TONE_DEPTH, opaqueColor base and quiet, useMonthCalendar), src/domain/monthCalendar.ts (monthGrid, rankHeat, monthCalendar, CalendarFlow), src/theme/color.ts (mixColor, contrastRatio, readableOn), src/shared/ui/common.ts (QUIET_FILL, PRESSED_OPACITY).

@@ -18,7 +18,7 @@ A panel that slides up from the bottom for short tasks: pick, filter, edit a few
 - Scrim: `overlay` (or the screen blurred and dimmed by `blurBackdrop`)
 - Sheet: `surface`, top corners `sheet` 28, max 90% height, `shadow.floating`
 - Handle: 44 x 5, `controlStrong`, 10 from the top
-- Header: min 58, padding left 20 / right 12, title 20 extra-bold, actions gap 4 + close
+- Header: min 58, padding left 20 / right 12, title 20 extra-bold up to 2 lines then "…" (a help sheet's title is a whole question), actions gap 4 + close
 - Body: padding 4 / 20 / 20, gap 16, scrolls
 - Footer (optional): hairline top divider, padding 12 / 20 / 16 + safe area, buttons gap 12
 
@@ -28,6 +28,8 @@ A panel that slides up from the bottom for short tasks: pick, filter, edit a few
 |---|---|
 | default |  |
 | with footer |  |
+| ask | Before something costly that is not destructive (a large download, one on mobile data): the title is the question ("Download on mobile data?"), one line on what and how big, an optional "Don't ask again" checkbox, footer Cancel + the action's verb. The remembered choice is also a switch in Settings, so it can be turned back. |
+| help | A Help button's answer: no footer, 1–2 short lines (see Help button). |
 
 ## Sizes
 
@@ -67,11 +69,14 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Accessibility
 
 - `role="dialog"` + `aria-modal` + `aria-labelledby` the title; Escape and Back close it; focus returns to the opener.
+- The phone's Back closes the open sheet first (asking about unsaved changes where there are any), and only then leaves the page.
 
 ## Do and don't
 
 - **Do:** Keep the footer visible above the keyboard.
-- **Don't:** Open a sheet from a sheet; replace its content instead.
+- **Do:** Open a small helper on top of a sheet when it returns to it: a help sheet, the Keypad, or the sheet behind a picker's "Add …" (the new item is picked once saved). Back closes only the top one.
+- **Don't:** Open a sheet from a sheet for anything else; replace its content instead.
+- **Don't:** Offer "Don't ask again" for something large or destructive.
 
 ## Web
 

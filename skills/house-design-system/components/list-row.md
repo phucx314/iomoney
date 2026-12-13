@@ -23,14 +23,17 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 - Tags (optional): Row tags, 4 above
 - Trailing: figure 14 (never wraps) or Pill, both on the title's first line; chevron 18 (or a switch) centered vertically; small marker below the figure (gap 3)
 - Divider: 1px `divider` between rows
+- Leading box for logos: when some rows lead with a wide logo plate (about 1.9 : 1) and others with a round icon, every row gets a box as wide as the plate, so the titles line up
+- Needs attention (optional): the title takes the state's text color (`warning` soon, `dangerText` past or blocked) and one more meta line under the first says why (12/16 in the same color); the leading icon fades (`opacity.dimmed`) for an item that is closed
 
 ## Variants
 
 | Variant | Description |
 |---|---|
 | item row | As above. |
-| nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. |
-| detail row | Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. |
+| nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (one renewal due opens its check), name the row after the tap ("Check Cloud storage renewal"). |
+| detail row | Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. Leave out rows with no value instead of showing "-". |
+| needs attention | Title in the state color plus a reason line, as above. |
 
 ## Sizes
 
@@ -58,7 +61,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 | Prop | Type | Default | Notes |
 |---|---|---|---|
 | `title` | `string` | — |  |
-| `meta` | `string[]` | — | Joined with a dot, one line |
+| `meta` | `string[]` | — | Joined with a dot, one line, ellipsis at the end |
+| `attention` | `{ tone: 'warning' \| 'danger', reason: string }` | — | Title color and a reason line |
+| `accessibilityLabel` | `string` | title + meta | Nav rows whose tap differs from the title |
 | `subtitle` | `string` | — | Free text under the title; may wrap |
 | `leading` | `ReactNode` | — | IconTile, Avatar or SelectionMark |
 | `trailing` | `ReactNode` | — | Figure, Pill or chevron |
@@ -81,6 +86,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 - **Do:** Let the title wrap and keep the trailing figure whole.
 - **Do:** Keep the same 16 on top, bottom and both sides, whatever the content height.
 - **Do:** Top-align the leading icon with the title; center only the chevron (or switch) at the end.
+- **Do:** Keep a meta line to one line: shorten a list in it ("linked North Bank, Card ••21 +1") and let the end ellipsize.
 - **Don't:** Put two trailing figures in one row.
 - **Don't:** Add a min-height that makes the top and bottom larger than the sides.
 - **Don't:** Center the leading icon vertically: with a two-line subtitle it drifts away from the title.
@@ -136,4 +142,4 @@ House defaults added here; the reference implementation has no such value:
 
 - Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 
-Reference: IOMoney src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts.
+Reference: IOMoney src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts, src/features/**/AccountsScreen.tsx (account rows: warning title, link line), src/features/**/accountLook.tsx (AccountMark box).

@@ -90,7 +90,11 @@ const constant = (name) => {
 };
 const opacity = { pressed: constant("PRESSED_OPACITY"), dimmed: constant("DIMMED_OPACITY") };
 const fill = { selected: constant("SELECTED_FILL"), quiet: constant("QUIET_FILL") };
-const motion = { switchMs: constant("SWITCH_DURATION_MS") };
+// The label fold of the hero's view switch is a component constant (HeroModeSwitch.tsx, LABEL_MS).
+const switchSrc = fs.readFileSync(path.join(repo, "src/features/ledger/components/HeroModeSwitch.tsx"), "utf8");
+const foldMatch = switchSrc.match(/const LABEL_MS = (\d+);/);
+if (!foldMatch) throw new Error("No LABEL_MS in HeroModeSwitch.tsx");
+const motion = { switchMs: constant("SWITCH_DURATION_MS"), foldMs: +foldMatch[1] };
 const shadowSpecs = {};
 for (const m of baseSrc.matchAll(/(card|raised|floating): make\((\d+), (\d+), ([\d.]+), (\d+)\)/g)) {
   shadowSpecs[m[1]] = { y: +m[2], blur: +m[3], opacity: +m[4], androidElevation: +m[5] };
@@ -170,7 +174,7 @@ const json = {
     ...fill
   },
   motion: {
-    _note: "Durations in ms. switchMs: a view switch inside a card (the new content fades in, the height follows, ease-in-out). Not played with reduced motion or on the first render.",
+    _note: "Durations in ms. switchMs: a view switch inside a card (the height eases to the new content, ease-out cubic, and the new content fades in). foldMs: a labelled switch folding to icons. Not played with reduced motion or on the first render.",
     ...motion
   },
   shadow: {
@@ -247,6 +251,7 @@ for (const [k, v] of Object.entries(sizing)) css += `  --ds-size-${kebab(k)}: ${
 for (const [k, v] of Object.entries(opacity)) css += `  --ds-opacity-${k}: ${v};\n`;
 for (const [k, v] of Object.entries(fill)) css += `  --ds-fill-${k}: ${+(v * 100).toFixed(2)}%;\n`;
 css += `  --ds-motion-switch: ${motion.switchMs}ms;\n`;
+css += `  --ds-motion-fold: ${motion.foldMs}ms;\n`;
 css += `  --ds-border-hairline: 1px; /* 1 physical pixel on native; 0.5px matches it on 2x screens */\n`;
 css += `  --ds-focus-ring: 3px;\n`;
 css += `  --ds-icon-stroke: ${def.iconStroke};\n`;

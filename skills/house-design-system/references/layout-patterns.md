@@ -13,7 +13,11 @@ there without horizontal scroll or clipped figures. Wider phones get the same co
 - Scroll pages: 12 on top under the header, `pageBottom` 112 (+ safe area) at the bottom when a
   floating tab bar is present.
 - Cards stack with 12 between them (20 for a looser group); form pages use 16.
-- Section header: 24 above, 12 below (8 above the first).
+- Section header: 24 above, 12 below (8 above the first). Every block on a main screen sits under
+  one, a single card too (a summary card with an Open action): nothing hangs under the block
+  above without a title.
+- A block with nothing to show invites instead of showing zeros: a short title ("No plans
+  yet"), one hint line and one action ("Add a plan").
 - Two-up tiles: half width each, gap 12 (8 inside the feature card). Three-up stat tiles:
   `flexBasis 30%`, gap 8, wrapping when they do not fit.
 - Web and tablets: keep app-like screens as one centered column (about 480-560 wide) instead of
@@ -24,7 +28,7 @@ Vertical rhythm of a typical main screen at 360:
 ```
 App header 64
   12
-Feature card (min 210; calendar mode about 430: top row, 3 filter chips, month grid, footnote)
+Feature card (min 210; calendar mode about 420: top row, 3 filter chips, month grid, footnote)
   24  Section header (ornament 20 + title 18/24 + pill button)
   12
 List card (rows padded 16 on every side, 1px dividers)
@@ -48,6 +52,13 @@ Every form follows the same rhythm.
 - A checkbox row (min height 52) counts as one field in the 12 rhythm.
 - Suggestion chips go right under the field they fill, inside the same rhythm.
 - Two short fields may share a row (equal width, gap 12).
+- A small action that belongs to one field (a "?" that explains it, copying its value) sits at
+  the end of its label line, 22 round, and never makes the label line taller (Help button).
+- Optional fields most people skip are folded under a fold row ("Opening count (optional)")
+  that opens them in place.
+- A form a code can fill starts with a scan row: two secondary buttons (camera, photo).
+- A failed save is said once, first in the body (alert icon + `dangerText`); an error about one
+  field goes under that field.
 - Sticky footer: Cancel (secondary) + the primary action, equal width, gap 12.
 
 ```
@@ -69,6 +80,19 @@ Card ┌────────────────────────
        16
 Card ┌ ...
 ```
+
+## Navigation and Back
+
+- One history of pages: opening a page remembers where it was opened from, and Back (the
+  header's arrow and the phone's) returns there, even when the page can be reached from several
+  places. A page already in the history is returned to rather than stacked again, so there are
+  no loops; keep about 20 at most.
+- The bottom tab bar starts the history over on a main tab. With no history, a page goes to its
+  usual parent (Settings for its sub-pages, otherwise Home), and Back on Home asks to leave.
+- The phone's Back closes what is open first: a help sheet over a sheet, then the sheet (asking
+  about unsaved changes where there are any), then the page.
+- A picker's "Add …" opens the new item's sheet over the form and returns to the form with the
+  new item picked, so nobody leaves a form to create what they want to pick.
 
 ## Key figures
 
@@ -129,4 +153,5 @@ ratings.
   platform's date formatting.
 
 Reference: IOMoney `src/shared/ui/layout.tsx`, `src/shared/ui/sheets.tsx`,
-`src/shared/ui/fitText.tsx`, and its add-entry form `EditorModal.tsx` (the form rhythm).
+`src/shared/ui/fitText.tsx`, its add-entry form `EditorModal.tsx` (the form rhythm), the account
+sheet in `AccountsScreen.tsx` (scan row, fold row) and `src/domain/navigation.ts` (the history).

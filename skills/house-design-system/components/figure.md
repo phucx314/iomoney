@@ -25,6 +25,7 @@ A key number: 800 weight, tabular lining numerals, tight tracking, one line. Shr
 | plain | `text`. |
 | positive / negative | Signed, in `positive` / `negative`. |
 | neutral / warning |  |
+| hidden | When the user hides amounts: "••••••" (six dots) in a neutral color (`muted` on surfaces, `onHero` on the feature card), no sign and no sign color. The line keeps its height and the fit does not shrink the mask. Counts, names and dates stay. |
 
 ## Sizes
 
@@ -55,10 +56,11 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `size` | `number` | 14 |  |
 | `minSize` | `number` | — | Floor |
 | `tone` | `'plain' \| 'positive' \| 'negative' \| 'neutral' \| 'warning'` | 'plain' |  |
+| `masked` | `boolean` | false | Shows the mask |
 
 ## Tokens
 
-`font display`, `tracking.tight`, `positive`, `negative`, `text sizes`
+`font display`, `tracking.tight`, `positive`, `negative`, `muted`, `text sizes`
 
 ## Accessibility
 
@@ -67,7 +69,10 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Write the sign whenever there is a direction.
+- **Do:** Hide every amount on a screen together, and keep the layout still while hidden.
+- **Do:** Read a hidden amount as "hidden" to screen readers, not as dots.
 - **Don't:** Color without a sign; break a figure across lines.
+- **Don't:** Leave a sign or a green/red color on a hidden amount: it gives the figure away.
 
 ## Web
 
@@ -94,4 +99,4 @@ House defaults added here; the reference implementation has no such value:
 
 - Loading placeholder.
 
-Reference: IOMoney src/shared/ui/fitText.tsx (FitText), src/shared/ui/common.ts (figure styles).
+Reference: IOMoney src/shared/ui/fitText.tsx (FitText), src/shared/ui/common.ts (figure styles), src/shared/format.ts (maskAmount, AMOUNT_MASK), src/shared/ui/ledger.tsx (Metric masked).
