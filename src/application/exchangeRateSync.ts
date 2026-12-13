@@ -16,17 +16,24 @@ let running: Promise<FetchedRates | null> | null = null;
 /** When a request was last sent (ms), worked or not: "Update now" waits after it. */
 let lastRequestAt: number | null = null;
 
-/** On start and on coming back: the rates to use (new or kept), null when there are none. */
-export function refreshExchangeRates(now = new Date()): Promise<FetchedRates | null> {
-  running ??= refreshIfOld(now).finally(() => {
+/** About how big Vietcombank's list is, for the download policy. */
+export const RATES_BYTES = 3_000;
+
+/**
+ * On start and on coming back: the rates to use (new or kept), null when there are none.
+ * `mayFetch` is the download policy for automatic downloads (downloadGate); always yes in tests.
+ */
+export function refreshExchangeRates(now = new Date(), mayFetch: () => Promise<boolean> = async () => true): Promise<FetchedRates | null> {
+  running ??= refreshIfOld(now, mayFetch).finally(() => {
     running = null;
   });
   return running;
 }
 
-async function refreshIfOld(now: Date) {
+async function refreshIfOld(now: Date, mayFetch: () => Promise<boolean>) {
   const kept = await getFetchedRates();
   if (!(await autoRatesOn()) || !needsRefresh(kept, now)) return kept;
+  if (!(await mayFetch().catch(() => false))) return kept;
   return (await fetchOnce(now)) ?? kept;
 }
 

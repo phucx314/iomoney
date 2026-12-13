@@ -221,7 +221,12 @@ import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
-import { refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
+import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
+import { DownloadQuestion, gateTappedDownload, mayDownloadAutomatically } from "./downloadGate";
+import { configureNetInfo } from "./networkState";
+import { getDownloadSettings, saveDownloadSettings } from "../data/downloadSettingsRepository";
+import { DEFAULT_DOWNLOAD_SETTINGS, DownloadSettings } from "../domain/downloadPolicy";
+import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
 import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
 import { accountUsage, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus } from "../data/accountRepository";
@@ -298,6 +303,10 @@ const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
 const TOTALS_HIDDEN_SETTING = "totalsHidden";
 /** The main tabs with totals at the top, where the header shows the eye button. */
 const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
+
+
+// Before any network check: NetInfo never pings Google to test reachability (netInfoConfig.ts).
+configureNetInfo();
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
@@ -381,6 +390,10 @@ export function IOMoneyApp() {
   /** Rates fetched from Vietcombank (estimates only); the user's own rates win over them. */
   const [fetchedRates, setFetchedRates] = useState<FetchedRates | null>(null);
   const [autoRates, setAutoRatesState] = useState(true);
+  /** Downloads on mobile data (Settings > Downloads, and the confirm sheet's "Don't ask again"). */
+  const [downloadSettings, setDownloadSettingsState] = useState<DownloadSettings>(DEFAULT_DOWNLOAD_SETTINGS);
+  /** A tapped download waiting for the user's yes or no. */
+  const [downloadAsk, setDownloadAsk] = useState<{ question: DownloadQuestion; what: string; resolve: (yes: boolean) => void } | null>(null);
   const estimateRates = useMemo(() => effectiveRates(subscriptionRates, fetchedRates), [subscriptionRates, fetchedRates]);
   const [subscriptionsBackTab, setSubscriptionsBackTab] = useState<Tab>("dashboard");
   /** undefined: closed; null: a new one. */
@@ -1890,11 +1903,24 @@ export function IOMoneyApp() {
     await syncBackgroundWork();
   };
 
+  /** Asks before a tapped download (DownloadConfirmSheet); "Don't ask again" is saved like the Settings switch. */
+  const askDownload = (question: DownloadQuestion, what: string) => new Promise<boolean>((resolve) => setDownloadAsk({ question, what, resolve }));
+  const answerDownload = (download: boolean, dontAskAgain: boolean) => {
+    const asked = downloadAsk;
+    setDownloadAsk(null);
+    if (dontAskAgain) {
+      const next = { ...downloadSettings, askOnMobile: false };
+      setDownloadSettingsState(next);
+      void saveDownloadSettings(next).catch(() => undefined);
+    }
+    asked?.resolve(download);
+  };
+
   /** Off: no network call for rates at all; the last fetched rates stay as they are. */
   const changeAutoRates = async (on: boolean) => {
     setAutoRatesState(on);
     await setAutoRates(on).catch(() => undefined);
-    if (on) setFetchedRates(await refreshExchangeRates().catch(() => null));
+    if (on) setFetchedRates(await refreshExchangeRates(undefined, () => mayDownloadAutomatically(RATES_BYTES)).catch(() => null));
   };
 
   /** From the quick pay notice setting: asks to show notifications, or opens the phone's settings when it no longer asks. */
@@ -2642,10 +2668,15 @@ export function IOMoneyApp() {
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
     subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
+  // Downloads: the settings (Settings > Downloads, and the confirm sheet's "Don't ask again").
+  useEffect(() => {
+    if (!ready) return;
+    getDownloadSettings().then(setDownloadSettingsState).catch(() => undefined);
+  }, [ready]);
   // Exchange rates for estimates: the last good ones at once, then fetched again when old (on start and on coming back).
   useEffect(() => {
     if (!ready) return;
-    const refreshRates = () => void refreshExchangeRates().then(setFetchedRates).catch(() => undefined);
+    const refreshRates = () => void refreshExchangeRates(undefined, () => mayDownloadAutomatically(RATES_BYTES)).then(setFetchedRates).catch(() => undefined);
     autoRatesOn().then(setAutoRatesState).catch(() => undefined);
     getFetchedRates()
       .then(setFetchedRates)
@@ -2815,7 +2846,14 @@ export function IOMoneyApp() {
     shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
     changeSubscriptionReminders,
     changeAutoRates,
+    changeDownloadSettings: (settings: DownloadSettings) => {
+      setDownloadSettingsState(settings);
+      void saveDownloadSettings(settings).catch(() => undefined);
+    },
     updateRatesNow: async () => {
+      const gate = await gateTappedDownload(RATES_BYTES, (question) => askDownload(question, t("Exchange rates")));
+      if (gate === "cancelled") return "cancelled" as const;
+      if (gate === "offline") return "failed" as const;
       const result = await refreshExchangeRatesNow();
       if (result.fetched) setFetchedRates(result.fetched);
       return result.kind;
@@ -3487,6 +3525,8 @@ export function IOMoneyApp() {
           }
           onExchangeRatesAutoChange={h.changeAutoRates}
           onUpdateRatesNow={h.updateRatesNow}
+          downloadSettings={downloadSettings}
+          onDownloadSettingsChange={h.changeDownloadSettings}
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
@@ -3776,6 +3816,7 @@ export function IOMoneyApp() {
         }}
       />
       <RequestPaidSheet prompt={requestPrompt} busy={busy} onRecord={h.recordRequestPaid} onSkip={h.skipRequestPaid} />
+      <DownloadConfirmSheet question={downloadAsk?.question ?? null} what={downloadAsk?.what ?? ""} onAnswer={answerDownload} />
       {/* "+ Add account" in any account picker: the new account is picked once saved. */}
       <AccountSheet
         account={addAccountOpen ? null : undefined}

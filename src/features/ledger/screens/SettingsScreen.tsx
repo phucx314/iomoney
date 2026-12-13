@@ -1,3 +1,4 @@
+import type { DownloadSettings } from "../../../domain/downloadPolicy";
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
@@ -116,7 +117,11 @@ type SettingsScreenProps = {
   exchangeRatesStatus: string;
   onExchangeRatesAutoChange: (on: boolean) => void;
   /** Fetches rates now, whatever their age or the switch; "recent" when a request went out a moment ago. */
-  onUpdateRatesNow: () => Promise<"updated" | "recent" | "failed">;
+  onUpdateRatesNow: () => Promise<"updated" | "recent" | "failed" | "cancelled">;
+  /** Downloads on mobile data (domain/downloadPolicy.ts): both switches, kept in sync with the confirm sheet. */
+  downloadSettings: DownloadSettings;
+  onDownloadSettingsChange: (settings: DownloadSettings) => void;
+
   /** Asks to show notifications (quick pay notices need them too). */
   onAllowNotices: () => void;
   /** The installed version, shown under "What's new". */
@@ -232,6 +237,8 @@ export function SettingsScreen({
   exchangeRatesStatus,
   onExchangeRatesAutoChange,
   onUpdateRatesNow,
+  downloadSettings,
+  onDownloadSettingsChange,
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
@@ -248,7 +255,8 @@ export function SettingsScreen({
   const [themesOpen, setThemesOpen] = useState(false);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [ratesBusy, setRatesBusy] = useState(false);
-  const [ratesResult, setRatesResult] = useState<"updated" | "recent" | "failed" | null>(null);
+  const [ratesResult, setRatesResult] = useState<"updated" | "recent" | "failed" | "cancelled" | null>(null);
+
   const updateRatesNow = async () => {
     setRatesBusy(true);
     setRatesResult(null);
@@ -376,6 +384,32 @@ export function SettingsScreen({
           {ratesResult === "failed" ? <Text style={[common.hint, { color: colors.dangerText }]}>{t("Could not update. Check the network.")}</Text> : null}
         </View>
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
+      </Card>
+
+      <SectionHeader title={t("Downloads")} />
+      <Card style={common.rowsCard}>
+        <View style={[common.rowsCardRow, common.rowDivider, styles.switchLine]}>
+          <View style={common.flex}>
+            <Text style={common.rowTitle}>{t("Allow automatic downloads on mobile data")}</Text>
+            <Text style={common.rowMeta}>{t("Otherwise rates and icons update on Wi-Fi only.")}</Text>
+          </View>
+          <ToggleSwitch
+            value={downloadSettings.autoOnMobile}
+            onValueChange={(autoOnMobile) => onDownloadSettingsChange({ ...downloadSettings, autoOnMobile })}
+            accessibilityLabel={t("Allow automatic downloads on mobile data")}
+          />
+        </View>
+        <View style={[common.rowsCardRow, styles.switchLine]}>
+          <View style={common.flex}>
+            <Text style={common.rowTitle}>{t("Ask before downloading on mobile data")}</Text>
+            <Text style={common.rowMeta}>{t("Large downloads always ask.")}</Text>
+          </View>
+          <ToggleSwitch
+            value={downloadSettings.askOnMobile}
+            onValueChange={(askOnMobile) => onDownloadSettingsChange({ ...downloadSettings, askOnMobile })}
+            accessibilityLabel={t("Ask before downloading on mobile data")}
+          />
+        </View>
       </Card>
 
       <SectionHeader title={t("Appearance")} />
