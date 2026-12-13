@@ -1632,6 +1632,7 @@ export const vi: Record<string, string> = {
   "Renewal to check": "Kỳ gia hạn cần xác nhận",
   "All subscriptions": "Tất cả gói",
   "{{count}} subscriptions": "{{count}} gói",
+  "{{amount}}/month": "{{amount}}/tháng",
   "Enter a price.": "Nhập giá.",
   "Enter how often it renews.": "Nhập chu kỳ gia hạn.",
   "Choose the next renewal date.": "Chọn ngày gia hạn tới.",
