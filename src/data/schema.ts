@@ -5,6 +5,7 @@ import { REQUEST_CODES_TABLE_SQL } from "./requestCodeRepository";
 import { SUBSCRIPTIONS_TABLE_SQL } from "./subscriptionRepository";
 import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
+import { ACCOUNT_LINKS_TABLE_SQL } from "./accountLinkRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
@@ -229,6 +230,8 @@ export async function initDb() {
   // 2.35: the full number of a bank account or e-wallet (not secret: it is shared to get paid). Always
   // '' for cards, which keep last4 only (accountRepository enforces it). Existing rows keep their last4.
   await ensureColumn("accounts", "account_number", "TEXT NOT NULL DEFAULT ''");
+  // 2.35: e-wallets linked to bank accounts and cards, by account id. A new, empty table.
+  await db.execAsync(ACCOUNT_LINKS_TABLE_SQL);
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

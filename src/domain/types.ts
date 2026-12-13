@@ -384,6 +384,10 @@ export type AccountBalance = {
   bankId: string;
   /** Full number of a bank account or e-wallet; "" for cards and older rows. */
   accountNumber: string;
+  /** A wallet's linked bank accounts and cards, by name (domain/walletLinks.ts). */
+  linkedTo: string[];
+  /** The wallets linked to this bank account or card, by name. */
+  linkedBy: string[];
   last4: string;
   expiry: string;
   status: AccountStatus;

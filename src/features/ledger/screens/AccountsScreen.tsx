@@ -22,6 +22,7 @@ import { BANKS, findBank } from "../../../domain/banks";
 import type { Subscription } from "../../../domain/subscriptions";
 import { AccountBalance } from "../../../domain/types";
 import { parsePaymentQr } from "../../../domain/vietqr";
+import { canLink, shortLinkNames, walletWarnings, WalletWarning } from "../../../domain/walletLinks";
 import { t } from "../../../i18n";
 import {
   BottomSheetModal,
@@ -31,6 +32,7 @@ import {
   Field,
   Icon,
   IconButton,
+  MultiSelectButton,
   PrimaryButton,
   ScreenHeader,
   ScrollScreen,
@@ -45,7 +47,7 @@ import { formatSignedVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
-import { AccountKindIcon, AccountMark } from "../components/accountLook";
+import { AccountKindIcon, AccountMark, useAccountLook } from "../components/accountLook";
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
 import { HelpButton, HelpNote, LabelIconButton } from "../components/HelpTip";
@@ -58,7 +60,7 @@ type AccountsScreenProps = {
   today: string;
   onBack: () => void;
   /** Saves details (id null: a new account), and the opening balance when it was changed; returns an error to show, or null once saved. */
-  onSave: (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft) => Promise<string | null>;
+  onSave: (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]) => Promise<string | null>;
   /** Deletes an unused account, or offers to mark a used one closed. */
   onDelete: (account: AccountBalance) => void;
   scrollOffset: number;
@@ -79,14 +81,19 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
   const { colors } = useTheme();
   /** undefined: closed; null: a new account. */
   const [editing, setEditing] = useState<AccountBalance | null | undefined>(undefined);
+  const look = useAccountLook();
   const groups = useMemo(
     () => ACCOUNT_KINDS.map((kind) => ({ kind, items: accounts.filter((account) => account.kind === kind) })).filter((group) => group.items.length > 0),
     [accounts]
   );
+  // A wallet whose linked card or bank account needs attention shows it on its own row.
+  const linkWarnings = useMemo(() => new Map(walletWarnings(accounts, today).map((warning) => [warning.wallet, warning])), [accounts, today]);
 
   const titleColor = (account: AccountBalance) => {
     if (account.status === "closed") return colors.muted;
     if (account.status === "locked") return colors.warning;
+    const linked = linkWarnings.get(account.name);
+    if (linked) return linked.reason === "expired" ? colors.dangerText : colors.warning;
     const state = account.kind === "card" ? expiryState(account.expiry, today) : null;
     return state === "expired" ? colors.dangerText : state === "soon" ? colors.warning : undefined;
   };
@@ -106,7 +113,14 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
             <Card style={common.rowsCard}>
               {group.items.map((account, index) => {
                 const plans = plansPaidFrom(account.name, subscriptions).length;
-                const meta = [account.issuer && account.issuer !== account.name ? account.issuer : "", plans ? t("{{count}} plans", { count: plans }) : ""].filter(Boolean).join(" · ");
+                const linked = linkWarnings.get(account.name);
+                const meta = [
+                  account.issuer && account.issuer !== account.name ? account.issuer : "",
+                  account.kind === "ewallet" && account.linkedTo.length ? t("linked {{names}}", { names: shortLinkNames(account.linkedTo, look.details) }) : "",
+                  plans ? t("{{count}} plans", { count: plans }) : ""
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 const color = titleColor(account);
                 return (
                   <Pressable
@@ -121,7 +135,12 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
                     </View>
                     <View style={common.flex}>
                       <Text style={[common.rowTitle, color ? { color } : null]}>{accountLabel(account)}</Text>
-                      {meta ? <Text style={common.rowMeta}>{meta}</Text> : null}
+                      {meta ? (
+                        <Text style={common.rowMeta} numberOfLines={1}>
+                          {meta}
+                        </Text>
+                      ) : null}
+                      {linked ? <Text style={[common.rowMeta, { color: color ?? colors.warning }]}>{linkWarningText(linked, look.label(linked.account))}</Text> : null}
                     </View>
                     <Icon name="chevron-right" size={18} color={colors.muted} />
                   </Pressable>
@@ -134,10 +153,10 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
       <AccountSheet
         account={editing}
         subscriptions={subscriptions}
-        names={accounts.map((item) => item.name)}
+        accounts={accounts}
         onClose={() => setEditing(undefined)}
-        onSave={async (details, openingBalance, receiving) => {
-          const error = await onSave(editing ? editing.id : null, details, openingBalance, receiving);
+        onSave={async (details, openingBalance, receiving, links) => {
+          const error = await onSave(editing ? editing.id : null, details, openingBalance, receiving, links);
           if (!error) setEditing(undefined);
           return error;
         }}
@@ -148,6 +167,14 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
       />
     </View>
   );
+}
+
+/** A wallet's row when a linked card or bank account needs attention: which one and why. */
+export function linkWarningText(warning: WalletWarning, account: string) {
+  if (warning.reason === "expired") return t("Linked card has expired: {{name}}", { name: account });
+  if (warning.reason === "soon") return t("Linked card expires soon: {{name}}", { name: account });
+  if (warning.reason === "locked") return t("Linked account is locked: {{name}}", { name: account });
+  return t("Linked account is closed: {{name}}", { name: account });
 }
 
 const emptyDetails = (): AccountDetails => ({ name: "", kind: "bank", issuer: "", bankId: "", accountNumber: "", last4: "", expiry: "", status: "active" });
@@ -164,23 +191,28 @@ const bankOptionLabel = (id: string) => findBank(id)?.shortName ?? t("Other");
 export function AccountSheet({
   account,
   subscriptions,
-  names,
+  accounts,
   onClose,
   onSave,
   onDelete
 }: {
   account: AccountBalance | null | undefined;
   subscriptions: Subscription[];
-  /** Every account's name, so a name suggested from a QR is a free one. */
-  names: string[];
+  /** Every account: a name suggested from a QR is a free one, and a wallet picks its links from them. */
+  accounts: AccountBalance[];
   onClose: () => void;
-  /** `receiving`: the scanned QR, when the user also wants it in My receiving accounts. */
-  onSave: (details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft) => Promise<string | null>;
+  /**
+   * `receiving`: the scanned QR, when the user also wants it in My receiving accounts. `links`: a
+   * wallet's linked accounts by id (undefined for other kinds).
+   */
+  onSave: (details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]) => Promise<string | null>;
   onDelete?: (account: AccountBalance) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
+  const look = useAccountLook();
+  const names = accounts.map((item) => item.name);
   const visible = account !== undefined;
   const [details, setDetails] = useState<AccountDetails>(emptyDetails);
   const [expiryInput, setExpiryInput] = useState("");
@@ -196,6 +228,8 @@ export function AccountSheet({
   const [receiving, setReceiving] = useState<PaymentQrDraft | null>(null);
   const [alsoReceive, setAlsoReceive] = useState(true);
   const [copied, setCopied] = useState(false);
+  // A wallet's linked bank accounts and cards, by name while editing (saved by id).
+  const [links, setLinks] = useState<string[]>([]);
 
   useEffect(() => {
     if (!visible) return;
@@ -224,6 +258,7 @@ export function AccountSheet({
     setReceiving(null);
     setAlsoReceive(true);
     setCopied(false);
+    setLinks(account?.linkedTo ?? []);
   }, [visible, account?.id]);
 
   /**
@@ -299,11 +334,15 @@ export function AccountSheet({
     const error = await onSave(
       { ...details, expiry },
       balanceChanged ? parseMoneyInput(balanceText) : undefined,
-      receiving && alsoReceive && details.kind !== "card" ? receiving : undefined
+      receiving && alsoReceive && details.kind !== "card" ? receiving : undefined,
+      details.kind === "ewallet" ? linkable.filter((item) => links.includes(item.name)).map((item) => item.id) : undefined
     );
     if (error) setProblem(error);
   };
   const plans = account ? plansPaidFrom(account.name, subscriptions) : [];
+  // What this wallet may be linked to: the user's bank accounts and cards that are not closed.
+  const linkable = accounts.filter((item) => item.id !== account?.id && canLink({ ...details, name: details.name || "\u0000" }, item));
+  const linkNames = linkable.map((item) => item.name);
   const isCard = details.kind === "card";
   const numbered = hasAccountNumber(details.kind);
   // An older bank account or wallet with only its last 4: shown until the full number is typed.
@@ -393,6 +432,21 @@ export function AccountSheet({
               setProblem("");
             }}
           />
+        ) : null}
+        {details.kind === "ewallet" ? (
+          <MultiSelectButton
+            title={t("Linked to")}
+            options={linkNames}
+            values={links.filter((name) => linkNames.includes(name))}
+            onChange={setLinks}
+            label={look.label}
+            leading={look.leading}
+            summary={links.some((name) => linkNames.includes(name)) ? shortLinkNames(links.filter((name) => linkNames.includes(name)), look.details) : t("Not linked")}
+            empty={t("Add a bank account or card first.")}
+          />
+        ) : null}
+        {account && account.kind !== "ewallet" && account.linkedBy.length > 0 ? (
+          <Text style={common.hint}>{t("Linked to {{names}}", { names: account.linkedBy.join(", ") })}</Text>
         ) : null}
         {receiving && details.kind !== "card" ? (
           <CheckboxRow

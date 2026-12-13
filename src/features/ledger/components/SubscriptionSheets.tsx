@@ -606,7 +606,13 @@ export function SubscriptionDetailSheet({
                     <Text style={common.detailLabel}>{detail.label}</Text>
                     <View style={styles.paidFrom}>
                       <AccountMark details={look.details(item.account)} size={PAID_FROM_MARK} />
-                      <Text style={[common.detailValue, styles.paidFromText]}>{detail.value}</Text>
+                      <View style={styles.paidFromText}>
+                        <Text style={common.detailValue}>{detail.value}</Text>
+                        {/* A wallet: the card or bank account behind it. */}
+                        {look.linkedTo(item.account).length > 0 ? (
+                          <Text style={common.rowMeta}>{t("Linked to {{names}}", { names: look.linkedTo(item.account).map(look.label).join(", ") })}</Text>
+                        ) : null}
+                      </View>
                     </View>
                   </View>
                 ) : (

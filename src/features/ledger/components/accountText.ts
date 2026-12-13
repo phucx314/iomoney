@@ -52,5 +52,6 @@ export function cardWarningTitle(warning: CardWarning) {
 
 /** The plans, for under the title. */
 export function cardWarningPlans(warning: CardWarning) {
-  return warning.plans.map((plan) => plan.name).join(", ");
+  const plans = warning.plans.map((plan) => plan.name).join(", ");
+  return warning.via.length > 0 ? `${plans} · ${t("via {{name}}", { name: warning.via.join(", ") })}` : plans;
 }
