@@ -6,7 +6,7 @@ Buttons that hand the user over to another app on the device: the two opened las
 
 ## When to use
 
-- Finishing a task in another installed app (pay, navigate, message), where the user has a favourite among several.
+- Finishing a task in another installed app (navigate, message, read), where the user has a favourite among several.
 
 ## When not to use
 

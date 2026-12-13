@@ -31,7 +31,7 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 | Variant | Description |
 |---|---|
 | item row | As above. |
-| nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (one renewal due opens its check), name the row after the tap ("Check Cloud storage renewal"). |
+| nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (a summary row that opens the only item waiting), name the row after the tap ("Review the Book club invite"). |
 | detail row | Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. Leave out rows with no value instead of showing "-". |
 | needs attention | Title in the state color plus a reason line, as above. |
 
@@ -86,7 +86,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 - **Do:** Let the title wrap and keep the trailing figure whole.
 - **Do:** Keep the same 16 on top, bottom and both sides, whatever the content height.
 - **Do:** Top-align the leading icon with the title; center only the chevron (or switch) at the end.
-- **Do:** Keep a meta line to one line: shorten a list in it ("linked North Bank, Card ••21 +1") and let the end ellipsize.
+- **Do:** Keep a meta line to one line: shorten a list in it ("shared with Lan, Minh +2") and let the end ellipsize.
 - **Don't:** Put two trailing figures in one row.
 - **Don't:** Add a min-height that makes the top and bottom larger than the sides.
 - **Don't:** Center the leading icon vertically: with a two-line subtitle it drifts away from the title.
@@ -142,4 +142,4 @@ House defaults added here; the reference implementation has no such value:
 
 - Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
 
-Reference: IOMoney src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts, src/features/**/AccountsScreen.tsx (account rows: warning title, link line), src/features/**/accountLook.tsx (AccountMark box).
+Reference: IOMoney src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts, src/features/**/AccountsScreen.tsx (rows with a warning title and a reason line), src/features/**/accountLook.tsx (AccountMark box).

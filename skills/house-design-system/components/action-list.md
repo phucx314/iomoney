@@ -120,4 +120,4 @@ House defaults added here; the reference implementation has no such value:
 
 - Pressed look, button role and focus ring (the app's ActionOption has no pressed style and no role).
 
-Reference: IOMoney src/features/**/BulkActionsToolbar.tsx (ActionOption, useSelectionStyles option / optionDanger / optionIcon), used by the item, account, contact, backup and selection sheets.
+Reference: IOMoney src/features/**/BulkActionsToolbar.tsx (ActionOption, useSelectionStyles option / optionDanger / optionIcon), used by many item and selection sheets.

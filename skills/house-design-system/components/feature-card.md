@@ -29,7 +29,7 @@ The one gradient surface: the headline figure of a main screen with a filter chi
 - Filter chips: one is always chosen (Net by default): `onHero` at `fill.selected` 20% over the frost; the others at `opacity.dimmed` 0.6. Tap a chip to show only that on the calendar, tap the chosen one again to go back to Net; long press opens the list on that month and filter
 - Footnote 12 medium `onHeroMuted`, both modes: the count for what is shown ("18 items in this period" / "18 items in this month")
 - Switching views: the card's height runs from the old to the new content's height over `motion.switchMs` 250, ease-out cubic, then lets go ("auto") so later content changes are not cut off; the new content fades in a fifth of the duration late. The gradient and art fill the card at any height. Not on the first render, not with reduced motion
-- Hidden amounts (optional, from the App header's eye button): every amount on the card shows as "••••••" in `onHero`, without sign or sign color; counts and dates stay; each line keeps its height
+- Hidden values (optional, from the App header's eye button): every figure on the card shows as "••••••" in `onHero`, without sign or sign color; counts and dates stay; each line keeps its height
 
 ## Variants
 
@@ -80,7 +80,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `onOpenMonth` | `(key, month) => void` | — | Long press on a chip |
 | `calendar` | `MonthCalendar props` | — | Calendar mode |
 | `footnote` | `string` | — |  |
-| `masked` | `boolean` | false | Hidden amounts |
+| `masked` | `boolean` | false | Hidden values |
 | `decor` | `ReactNode` | — |  |
 
 ## Tokens
@@ -151,7 +151,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
   month={calendarMonth} onMonthChange={setCalendarMonth}
   miniStats={[{ key: "all", label: "Net", value: "+26", tone: "positive" }, { key: "done", label: "Done", value: "+44", tone: "positive" }, { key: "missed", label: "Missed", value: "−18", tone: "negative" }]}
   calendarFilter={calendarFilter} onCalendarFilterChange={setCalendarFilter} onOpenMonth={openMonth}
-  calendar={{ days, onOpenDay }} footnote={mode === "calendar" ? "62 tasks in this month" : "18 tasks in this period"} masked={amountsHidden} />
+  calendar={{ days, onOpenDay }} footnote={mode === "calendar" ? "62 tasks in this month" : "18 tasks in this period"} masked={valuesHidden} />
 ```
 
 ## Not from the reference app

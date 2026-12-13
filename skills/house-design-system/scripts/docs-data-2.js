@@ -121,7 +121,7 @@ module.exports = [
       "Filter chips: one is always chosen (Net by default): `onHero` at `fill.selected` 20% over the frost; the others at `opacity.dimmed` 0.6. Tap a chip to show only that on the calendar, tap the chosen one again to go back to Net; long press opens the list on that month and filter",
       "Footnote 12 medium `onHeroMuted`, both modes: the count for what is shown (\"18 items in this period\" / \"18 items in this month\")",
       "Switching views: the card's height runs from the old to the new content's height over `motion.switchMs` 250, ease-out cubic, then lets go (\"auto\") so later content changes are not cut off; the new content fades in a fifth of the duration late. The gradient and art fill the card at any height. Not on the first render, not with reduced motion",
-      "Hidden amounts (optional, from the App header's eye button): every amount on the card shows as \"••••••\" in `onHero`, without sign or sign color; counts and dates stay; each line keeps its height"
+      "Hidden values (optional, from the App header's eye button): every figure on the card shows as \"••••••\" in `onHero`, without sign or sign color; counts and dates stay; each line keeps its height"
     ],
     variants: [
       ["numbers mode", "Filter chip, headline figure and two sub-figures (the default)."],
@@ -147,7 +147,7 @@ module.exports = [
       ["onOpenMonth", "(key, month) => void", "—", "Long press on a chip"],
       ["calendar", "MonthCalendar props", "—", "Calendar mode"],
       ["footnote", "string", "—", ""],
-      ["masked", "boolean", "false", "Hidden amounts"],
+      ["masked", "boolean", "false", "Hidden values"],
       ["decor", "ReactNode", "—", ""]
     ],
     tokens: ["heroStart", "heroEnd", "onHero", "onHeroMuted", "heroFrosted", "onHeroPositive", "onHeroNegative", "radius.xl", "radius.lg", "radius.md", "radius.round", "space.label", "space.sm", "space.xs", "space.md", "text.micro", "shadow.raised", "text.hero", "opacity.pressed", "opacity.dimmed", "fill.selected", "motion.switchMs", "motion.foldMs"],
@@ -180,13 +180,13 @@ module.exports = [
   <div class="ds-feature__foot">A range: short dates, one line; the chip gives way, never the switch (folded here, as it rests after 3 s).</div>
 </section>
 </div>`,
-    statesDemo: [["Filter chips: Missed chosen, Done pressed", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__calendar" style="margin-top:0">${MINIS("missed", "done")}</div></section>`], ["View switch: labelled, then folded after 3 s", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__top">${SWITCH("numbers")}</div><div class="ds-feature__top">${SWITCH("numbers", true)}</div></section>`], ["Hidden amounts", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__label">Tasks done</div><div class="ds-figure ds-feature__value">••••••</div></section>`]],
+    statesDemo: [["Filter chips: Missed chosen, Done pressed", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__calendar" style="margin-top:0">${MINIS("missed", "done")}</div></section>`], ["View switch: labelled, then folded after 3 s", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__top">${SWITCH("numbers")}</div><div class="ds-feature__top">${SWITCH("numbers", true)}</div></section>`], ["Hidden values", `<section class="ds-feature" style="min-height:0"><div class="ds-feature__label">Tasks done</div><div class="ds-figure ds-feature__value">••••••</div></section>`]],
     rn: `<FeatureCard mode={mode} onModeChange={setMode} filter={{ icon: "calendar", label: "This week", onPress: pickPeriod }}
   label="Tasks done" value="12 / 18" stats={stats}
   month={calendarMonth} onMonthChange={setCalendarMonth}
   miniStats={[{ key: "all", label: "Net", value: "+26", tone: "positive" }, { key: "done", label: "Done", value: "+44", tone: "positive" }, { key: "missed", label: "Missed", value: "−18", tone: "negative" }]}
   calendarFilter={calendarFilter} onCalendarFilterChange={setCalendarFilter} onOpenMonth={openMonth}
-  calendar={{ days, onOpenDay }} footnote={mode === "calendar" ? "62 tasks in this month" : "18 tasks in this period"} masked={amountsHidden} />`,
+  calendar={{ days, onOpenDay }} footnote={mode === "calendar" ? "62 tasks in this month" : "18 tasks in this period"} masked={valuesHidden} />`,
     invented: ["Focus and loading looks."]
   },
   {
@@ -207,7 +207,7 @@ module.exports = [
       "Tone: Net mode by the sign of the day's net (gained green, lost red); a single-measure filter shows only its days, in its color",
       "Heat: each tone ranked on its own (rankHeat): its days sorted by amount, smallest first, cut into four equal shares (level = ceil(rank ÷ n × 4)); equal amounts share the level of the group's highest rank; a lone day is the strongest. So one huge day does not leave every other day pale",
       "Tint: the tone color deepened 15% toward `heroStart`, laid at 55 / 70 / 85 / 100% for levels 1 to 4 over the card's frosted tone flattened onto its middle color (the tints keep the colors they had on the old frosted panel; never fainter than 55%: a faint red over a teal or green surface reads grey-brown)",
-      "Hidden amounts: days keep their number and tint and lose the amount line (its place is kept)",
+      "Hidden values: days keep their number and tint and lose the amount line (its place is kept)",
       "Text on a tint: the number and the amount both take `onHero` or `heroStart`, whichever has the higher contrast on that tint (readableOn; 3.4:1 or more in every reference palette)",
       "Today: 1.5 `onHero` outline inside the cell"
     ],
@@ -262,18 +262,18 @@ module.exports = [
     id: "list-row",
     name: "List row",
     group: "Display",
-    source: "src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts, src/features/**/AccountsScreen.tsx (account rows: warning title, link line), src/features/**/accountLook.tsx (AccountMark box)",
+    source: "src/shared/ui/ledger.tsx (item row), src/shared/ui/layout.tsx (NavRow, DetailRow), src/shared/ui/common.ts, src/features/**/AccountsScreen.tsx (rows with a warning title and a reason line), src/features/**/accountLook.tsx (AccountMark box)",
     summary: "The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron.",
     use: ["Lists of items inside a list card.", "Settings and navigation (nav row).", "Label/value details (detail row)."],
     avoid: ["Rows outside a card (they lose their dividers and surface)."],
     anatomy: ["Row: padding `space.lg` 16 on **all four sides**, gap 12, `surface`; height = content + 32 (74 with a 42 tile), no min-height", "Leading: Icon tile 42 (optional badge), Avatar, or Selection mark, **top-aligned**: its top edge is level with the title's top edge, however many lines the title or subtitle take", "Title: 14/19 bold, up to 2 lines", "Meta: 12/16 medium `muted`, one line, parts joined by a 3px `placeholder` dot, 3 above; or a Subtitle (12/16 `muted`, 2 above) that may wrap to several lines", "Tags (optional): Row tags, 4 above", "Trailing: figure 14 (never wraps) or Pill, both on the title's first line; chevron 18 (or a switch) centered vertically; small marker below the figure (gap 3)", "Divider: 1px `divider` between rows", "Leading box for logos: when some rows lead with a wide logo plate (about 1.9 : 1) and others with a round icon, every row gets a box as wide as the plate, so the titles line up", "Needs attention (optional): the title takes the state's text color (`warning` soon, `dangerText` past or blocked) and one more meta line under the first says why (12/16 in the same color); the leading icon fades (`opacity.dimmed`) for an item that is closed"],
-    variants: [["item row", "As above."], ["nav row", "Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (one renewal due opens its check), name the row after the tap (\"Check Cloud storage renewal\")."], ["detail row", "Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. Leave out rows with no value instead of showing \"-\"."], ["needs attention", "Title in the state color plus a reason line, as above."]],
+    variants: [["item row", "As above."], ["nav row", "Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (a summary row that opens the only item waiting), name the row after the tap (\"Review the Book club invite\")."], ["detail row", "Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. Leave out rows with no value instead of showing \"-\"."], ["needs attention", "Title in the state color plus a reason line, as above."]],
     sizes: [["item / nav", "content + 32 (74 with a 42 tile)"], ["detail", "46 min"]],
     states: { default: "`surface`.", pressed: "`surfaceSoft` background.", focus: "Web: accent ring inside the card.", disabled: "Opacity 0.45.", loading: "Not applicable (load the list, not rows).", error: "Not applicable (use a tag or status pill).", selected: "`selection` background; selection mark leads the row in selection mode." },
     props: [["title", "string", "—", ""], ["meta", "string[]", "—", "Joined with a dot, one line, ellipsis at the end"], ["attention", "{ tone: 'warning' | 'danger', reason: string }", "—", "Title color and a reason line"], ["accessibilityLabel", "string", "title + meta", "Nav rows whose tap differs from the title"], ["subtitle", "string", "—", "Free text under the title; may wrap"], ["leading", "ReactNode", "—", "IconTile, Avatar or SelectionMark"], ["trailing", "ReactNode", "—", "Figure, Pill or chevron"], ["tags", "{ icon, label, color }[]", "—", ""], ["selected", "boolean", "false", ""], ["last", "boolean", "false", "No divider"], ["onPress / onLongPress", "() => void", "—", ""]],
     tokens: ["surface", "surfaceSoft", "selection", "divider", "text", "muted", "placeholder", "size.row", "space.md", "space.lg"],
     a11y: ["The row is one button; its name is the title plus meta and trailing value.", "Long-press actions must also be reachable another way (a menu)."],
-    dos: ["Let the title wrap and keep the trailing figure whole.", "Keep the same 16 on top, bottom and both sides, whatever the content height.", "Top-align the leading icon with the title; center only the chevron (or switch) at the end.", "Keep a meta line to one line: shorten a list in it (\"linked North Bank, Card ••21 +1\") and let the end ellipsize."],
+    dos: ["Let the title wrap and keep the trailing figure whole.", "Keep the same 16 on top, bottom and both sides, whatever the content height.", "Top-align the leading icon with the title; center only the chevron (or switch) at the end.", "Keep a meta line to one line: shorten a list in it (\"shared with Lan, Minh +2\") and let the end ellipsize."],
     donts: ["Put two trailing figures in one row.", "Add a min-height that makes the top and bottom larger than the sides.", "Center the leading icon vertically: with a two-line subtitle it drifts away from the title."],
     html: ROWS + `
 <div class="ds-card ds-card--list">
@@ -384,13 +384,13 @@ module.exports = [
     props: [["label", "string", "—", ""], ["tone", "'positive' | 'negative' | 'warning' | 'info' | 'tertiary' | 'neutral' | 'accent'", "'accent'", ""], ["icon", "IconName", "—", ""]],
     tokens: ["status colors", "tint", "surfaceSoft", "border", "subtle", "text.caption"],
     a11y: ["Plain text; never rely on its color alone."],
-    dos: ["One or two words.", "Status of something with a lifecycle (a plan, a subscription, a membership): in use `positive`, trial `warning`, not renewing / ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.", "Use the shared Pill: a screen-made badge drifts in height and padding."],
+    dos: ["One or two words.", "Status of something with a lifecycle (a membership, a booking, a trial): active `positive`, trial `warning`, ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.", "Use the shared Pill: a screen-made badge drifts in height and padding."],
     donts: ["Uppercase pill text.", "Grey a status with `muted` on a tint of `muted`: it reads under 4.5:1 in light palettes; `neutral` on `neutralSoft` is the quiet pair."],
     html: `<div class="ds-stack">
 <div class="ds-card ds-card--list">
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)">${I("book")}</span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now">${I("clock", 14)}<span>Renews tomorrow</span></div></div></div>
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)">${I("music")}</span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon">${I("clock", 14)}<span>Renews in 5 days</span></div></div></div>
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)">${I("sprout")}</span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due">${I("repeat", 14)}<span>Renews 16/11/2027</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)">${I("book")}</span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now">${I("clock", 14)}<span>Due tomorrow</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)">${I("music")}</span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon">${I("clock", 14)}<span>Due in 5 days</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)">${I("sprout")}</span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due">${I("repeat", 14)}<span>Due 16/11/2027</span></div></div></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px">
   <span class="ds-pill ds-pill--positive">${I("check")}Done</span>
@@ -408,7 +408,7 @@ module.exports = [
 </div>`,
     rn: `<Pill tone="positive" icon="check" label="Done" />
 <Tag icon="repeat" label="Weekly" color={theme.colors.accent} />
-<DueLine date={renewsOn} today={today} text={renewalText} />`,
+<DueLine date={dueOn} today={today} text={dueText} />`,
     invented: []
   },
   {
@@ -446,14 +446,14 @@ module.exports = [
     use: ["Counts, totals, scores, durations, prices anywhere they are scanned or compared."],
     avoid: ["Numbers inside sentences (dates, versions): plain text."],
     anatomy: ["Text: figures font (display face, weight 800), `tabular-nums lining-nums`, tracking tight", "Sizes: 14 (rows), 15 (chips), 18 (tiles), 20 (stats, inputs), 32 (feature card)", "Fit: shrink down to a floor (32→12, 18→14, 15→12), then show the compact fallback (1.5K, 2.4M)"],
-    variants: [["plain", "`text`."], ["positive / negative", "Signed, in `positive` / `negative`."], ["neutral / warning", ""], ["hidden", "When the user hides amounts: \"••••••\" (six dots) in a neutral color (`muted` on surfaces, `onHero` on the feature card), no sign and no sign color. The line keeps its height and the fit does not shrink the mask. Counts, names and dates stay."]],
+    variants: [["plain", "`text`."], ["positive / negative", "Signed, in `positive` / `negative`."], ["neutral / warning", ""], ["hidden", "When the user hides values: \"••••••\" (six dots) in a neutral color (`muted` on surfaces, `onHero` on the feature card), no sign and no sign color. The line keeps its height and the fit does not shrink the mask. Counts, names and dates stay."]],
     sizes: [["14 / 15 / 18 / 20 / 32", "see anatomy"]],
     states: { default: "One line.", pressed: "Not applicable.", focus: "Not applicable.", disabled: "Not applicable.", loading: "\"—\" placeholder (house default).", error: "Not applicable.", selected: "Not applicable." },
     props: [["value", "string", "—", "Already formatted"], ["compact", "string", "—", "Fallback below the floor"], ["size", "number", "14", ""], ["minSize", "number", "—", "Floor"], ["tone", "'plain' | 'positive' | 'negative' | 'neutral' | 'warning'", "'plain'", ""], ["masked", "boolean", "false", "Shows the mask"]],
     tokens: ["font display", "tracking.tight", "positive", "negative", "muted", "text sizes"],
     a11y: ["Screen readers get the full value (`aria-label`) when the compact form is shown."],
-    dos: ["Write the sign whenever there is a direction.", "Hide every amount on a screen together, and keep the layout still while hidden.", "Read a hidden amount as \"hidden\" to screen readers, not as dots."],
-    donts: ["Color without a sign; break a figure across lines.", "Leave a sign or a green/red color on a hidden amount: it gives the figure away."],
+    dos: ["Write the sign whenever there is a direction.", "Hide every value on a screen together, and keep the layout still while hidden.", "Read a hidden value as \"hidden\" to screen readers, not as dots."],
+    donts: ["Color without a sign; break a figure across lines.", "Leave a sign or a green/red color on a hidden value: it gives the figure away."],
     html: `<div style="display:flex;flex-direction:column;gap:8px">
   <span class="ds-figure ds-figure--hero">1,248</span>
   <span class="ds-figure ds-figure--md ds-figure--positive">+12</span>
@@ -501,15 +501,15 @@ module.exports = [
     summary: "The header of main tabs only: avatar, a two-line greeting and bordered icon buttons, over optional decoration.",
     use: ["Top of each main tab."],
     avoid: ["Sub-pages: use Screen header."],
-    anatomy: ["Bar: height 64, padding 0 x 16, gap 12", "Avatar 46 (button to the profile)", "Greeting: 12/15 semiBold `muted` over 18/22 extra-bold", "Actions: bordered Icon buttons, gap 8: an optional eye / eye-off (\"Hide amounts\" / \"Show amounts\") on tabs that show totals, notifications with a count Badge, settings", "Decoration behind, in the top-right corner"],
+    anatomy: ["Bar: height 64, padding 0 x 16, gap 12", "Avatar 46 (button to the profile)", "Greeting: 12/15 semiBold `muted` over 18/22 extra-bold", "Actions: bordered Icon buttons, gap 8: an optional eye / eye-off (\"Hide values\" / \"Show values\") on tabs that show totals, notifications with a count Badge, settings", "Decoration behind, in the top-right corner"],
     variants: [["default", ""]],
     sizes: [["default", "64"]],
     states: { default: "Static.", pressed: "Avatar and actions as Icon button.", focus: "As Icon button.", disabled: "Not applicable.", loading: "Not applicable.", error: "Not applicable.", selected: "Not applicable." },
     props: [["greeting", "string", "—", "Small line"], ["title", "string", "—", "Name or screen title"], ["avatar", "ReactNode", "—", ""], ["actions", "ReactNode", "—", "Icon buttons"], ["decor", "ReactNode", "—", ""]],
     tokens: ["size.appHeader", "muted", "text", "floatingBorder", "frosted", "highlight"],
     a11y: ["`<header>` landmark; the greeting is not a heading, the screen title is (visually hidden if needed)."],
-    dos: ["Keep at most three actions.", "One hide-amounts state for every tab with the eye: switching it on one hides the totals on all of them; it is remembered."],
-    donts: ["Put search or tabs into it.", "Show the eye on a tab without amounts."],
+    dos: ["Keep at most three actions.", "One hide-values state for every tab with the eye: switching it on one hides the totals on all of them; it is remembered."],
+    donts: ["Put search or tabs into it.", "Show the eye on a tab without totals."],
     html: `<header class="ds-app-header">
   <span class="ds-avatar" style="--ds-avatar-color:var(--ds-label-1)">S</span>
   <div class="ds-app-header__greeting"><span class="ds-app-header__small">Good morning,</span><span class="ds-app-header__name">Sam</span></div>

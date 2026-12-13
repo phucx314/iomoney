@@ -28,7 +28,7 @@ A label, a 48px soft input box and an optional hint or error. Single or multi-li
 |---|---|
 | single line | Default. |
 | multiline | Min height 112, top padding 12, text starts at the top. |
-| formatted | A fixed format filled in while typing. Expiry MM/YY: 1 → 1, 12 → 12/, 1226 → 12/26; 4 → 04/ (2–9 can only be a month), 13 → 01/3, 00 drops the second 0; Backspace after the slash takes the digit before it too; a paste ("12/26", "1226", "12-2026") becomes 12/26, and text that is no date stays as pasted, for the save to explain. Amounts: see Number field. |
+| formatted | A short, fixed format filled in while typing. Month/year MM/YY: 1 → 1, 12 → 12/, 1226 → 12/26; 4 → 04/ (2–9 can only be a month), 13 → 01/3, 00 drops the second 0; Backspace after the slash takes the digit before it too; a paste ("12/26", "1226", "12-2026") becomes 12/26, and text that is no date stays as pasted, for the save to explain. Amounts: see Number field. |
 | link / email | `url` or `email` keyboard: no capital first letter, no autocorrect. |
 
 ## Sizes
@@ -65,8 +65,8 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `keyboard` | `'default' \| 'numeric' \| 'decimal' \| 'email' \| 'phone' \| 'url'` | 'default' | Links and emails: no auto-capital, no autocorrect |
 | `secure` | `boolean` | false | Password entry |
 | `labelAction` | `ReactNode` | — | A 22 button at the end of the label line (Help button, copy) |
-| `format` | `(before, after) => { text, caret }` | — | Rewrites the text while typing (expiry MM/YY) |
-| `money` | `boolean` | false | Groups thousands while typing, as Number field |
+| `format` | `(before, after) => { text, caret }` | — | Rewrites the text while typing (MM/YY) |
+| `grouped` | `boolean` | false | Groups thousands while typing, as Number field |
 
 ## Tokens
 

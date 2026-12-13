@@ -28,8 +28,8 @@ A 56px field for a key figure (quantity, duration, score), with an optional lead
 | plain | Input only. |
 | signed | Leading +/- toggle: `positiveSoft`/`positive` or `negativeSoft`/`negative`, icon 20 stroke 2.6. |
 | with tool | Trailing button opens a Keypad or a picker. |
-| with decimals | Prices in another currency, rates: the decimal mark starts the decimals (once); on a keyboard with only the grouping key, that key typed at the end starts them too. |
-| in a plain field | A secondary amount (a limit, an opening balance) can be a 48 Text field with `money`: same grouping, no toggle or tool. |
+| with decimals | Values that often have decimals (measurements, rates): the decimal mark starts the decimals (once); on a keyboard with only the grouping key, that key typed at the end starts them too. |
+| in a plain field | A secondary number (a limit, a starting count) can be a 48 Text field with `grouped`: same grouping, no toggle or tool. |
 
 ## Sizes
 
@@ -58,7 +58,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `label` | `string` | — |  |
 | `value` | `string` | — | Grouped in the user's language while typing |
 | `onChange` | `(text) => void` | — |  |
-| `decimals` | `boolean` | false | Amounts that often have decimals |
+| `decimals` | `boolean` | false | Values that often have decimals |
 | `labelAction` | `ReactNode` | — | As Text field |
 | `sign` | `'positive' \| 'negative'` | — | Shows the toggle |
 | `onSignChange` | `(sign) => void` | — |  |
@@ -77,7 +77,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Group digits while typing, in the user's language, and keep the caret after the same digit.
-- **Do:** Read a pasted amount in either mark style ("1.000,5" and "1,000.5").
+- **Do:** Read a pasted number in either mark style ("1.000,5" and "1,000.5").
 - **Don't:** Rely on color alone for the sign: the toggle shows + or -.
 - **Don't:** Move the caret to the end after each digit, or make the grouping key insert a mark.
 

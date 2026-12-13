@@ -25,7 +25,7 @@ A month as a Monday-first grid: each day shows its number and a compact signed a
 - Tone: Net mode by the sign of the day's net (gained green, lost red); a single-measure filter shows only its days, in its color
 - Heat: each tone ranked on its own (rankHeat): its days sorted by amount, smallest first, cut into four equal shares (level = ceil(rank ÷ n × 4)); equal amounts share the level of the group's highest rank; a lone day is the strongest. So one huge day does not leave every other day pale
 - Tint: the tone color deepened 15% toward `heroStart`, laid at 55 / 70 / 85 / 100% for levels 1 to 4 over the card's frosted tone flattened onto its middle color (the tints keep the colors they had on the old frosted panel; never fainter than 55%: a faint red over a teal or green surface reads grey-brown)
-- Hidden amounts: days keep their number and tint and lose the amount line (its place is kept)
+- Hidden values: days keep their number and tint and lose the amount line (its place is kept)
 - Text on a tint: the number and the amount both take `onHero` or `heroStart`, whichever has the higher contrast on that tint (readableOn; 3.4:1 or more in every reference palette)
 - Today: 1.5 `onHero` outline inside the cell
 

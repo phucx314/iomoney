@@ -17,7 +17,7 @@ The header of main tabs only: avatar, a two-line greeting and bordered icon butt
 - Bar: height 64, padding 0 x 16, gap 12
 - Avatar 46 (button to the profile)
 - Greeting: 12/15 semiBold `muted` over 18/22 extra-bold
-- Actions: bordered Icon buttons, gap 8: an optional eye / eye-off ("Hide amounts" / "Show amounts") on tabs that show totals, notifications with a count Badge, settings
+- Actions: bordered Icon buttons, gap 8: an optional eye / eye-off ("Hide values" / "Show values") on tabs that show totals, notifications with a count Badge, settings
 - Decoration behind, in the top-right corner
 
 ## Variants
@@ -67,9 +67,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Keep at most three actions.
-- **Do:** One hide-amounts state for every tab with the eye: switching it on one hides the totals on all of them; it is remembered.
+- **Do:** One hide-values state for every tab with the eye: switching it on one hides the totals on all of them; it is remembered.
 - **Don't:** Put search or tabs into it.
-- **Don't:** Show the eye on a tab without amounts.
+- **Don't:** Show the eye on a tab without totals.
 
 ## Web
 

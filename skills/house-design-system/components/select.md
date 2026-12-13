@@ -21,7 +21,7 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 - Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider
 - Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20
 - Recent group (long lists): label "Recent" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label "All" and the full list
-- Search (optional): a Search field under the dropdown header, padding 0 16 8, empty each time the dropdown opens; it matches labels ignoring case and accent marks ("vietcom" finds "Vietcombank"); pinned options stay whatever is typed; the Recent group hides while searching
+- Search (optional): a Search field under the dropdown header, padding 0 16 8, empty each time the dropdown opens; it matches labels ignoring case and accent marks ("sao paulo" finds "São Paulo"); pinned options stay whatever is typed; the Recent group hides while searching
 - Leading item: one box width for every option (a logo plate, an icon tile, the add icon), so the labels line up
 - Add new (optional): the last option, "Add …" with an `add` icon tile in the same box, pinned; it opens the item's own sheet over the form and picks the new item once saved
 

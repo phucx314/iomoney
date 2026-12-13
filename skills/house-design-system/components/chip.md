@@ -20,7 +20,7 @@ Small round buttons in a wrapping group or on one scrolling line: choice chips p
 - Choice chip: min height 36, round, padding 0 x `space.inset` (14), 1px `border`, `surface`, 13 bold `subtle`, one line with ellipsis
 - Suggestion chip: min height 34, padding 0 x 12, `accentSoft`, 13 bold `accent`, optional icon 14 (gap `space.label`, 6)
 - Scrolling line (optional): one row, gap 8, no scroll bar, running to the screen's (or sheet's) edges: the container's side padding is taken back with a negative margin and given to the content, so the first chip lines up with the page and the last ends with the same room
-- Suggestions above or below a field may get a hint line first (12/17 `muted`, 4 above the chips) saying where they come from ("To a linked account:")
+- Suggestions above or below a field may get a hint line first (12/17 `muted`, 4 above the chips) saying where they come from ("From your recent places:")
 
 ## Variants
 
@@ -28,7 +28,7 @@ Small round buttons in a wrapping group or on one scrolling line: choice chips p
 |---|---|
 | choice | Outlined; active = `segmentActive` fill and border, `onSegmentActive` text. |
 | suggestion | Soft accent; tapping fills the related field. |
-| choice, scrolling | A page's filter row (status: All, Active, Paused…): one line edge to edge; the chosen chip scrolls into view, only as far as needed and keeping the side room, also when it changes from elsewhere. |
+| choice, scrolling | A page's filter row (status: All, Active, Paused, Archived…): one line edge to edge; the chosen chip scrolls into view, only as far as needed and keeping the side room, also when it changes from elsewhere. |
 | suggestion, scrolling | Presets that would wrap onto three lines or more (links, templates): one line edge to edge. |
 
 ## Sizes
@@ -102,7 +102,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
   <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Active</span></button>
   <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Trial</span></button>
   <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Paused</span></button>
-  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Not renewing</span></button>
+  <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Archived</span></button>
   <button class="ds-chip" aria-pressed="false"><span class="ds-chip__label">Ended</span></button>
 </div>
 ```

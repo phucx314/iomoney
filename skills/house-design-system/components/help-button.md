@@ -6,7 +6,7 @@ A small "?" beside a field label or a section title. It opens a small bottom she
 
 ## When to use
 
-- A term or a figure that needs one sentence of explanation (an estimate, why only part of an ID is kept).
+- A term or a figure that needs one sentence of explanation (an estimate, how a score is worked out).
 - The same 22 circle holds another label-line action, such as copying the field's value (label action).
 
 ## When not to use
@@ -72,9 +72,9 @@ Neutral props for any implementation (React Native names shown; map them to your
 
 ## Do and don't
 
-- **Do:** Write the label as the question people would ask ("Why only 4 digits?").
+- **Do:** Write the label as the question people would ask ("How is this score worked out?").
 - **Do:** Answer in one short sentence that says one thing, and do not repeat the field's hint.
-- **Do:** Show the "?" only when there is something to explain (an estimate, another currency).
+- **Do:** Show the "?" only when there is something to explain (an estimate, an unusual unit).
 - **Don't:** Point a bubble at the "?": it covers what it explains.
 - **Don't:** Make the label line taller than the label, or let the circle touch the box under it.
 - **Don't:** Put a help on every field.

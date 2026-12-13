@@ -25,7 +25,7 @@ A key number: 800 weight, tabular lining numerals, tight tracking, one line. Shr
 | plain | `text`. |
 | positive / negative | Signed, in `positive` / `negative`. |
 | neutral / warning |  |
-| hidden | When the user hides amounts: "••••••" (six dots) in a neutral color (`muted` on surfaces, `onHero` on the feature card), no sign and no sign color. The line keeps its height and the fit does not shrink the mask. Counts, names and dates stay. |
+| hidden | When the user hides values: "••••••" (six dots) in a neutral color (`muted` on surfaces, `onHero` on the feature card), no sign and no sign color. The line keeps its height and the fit does not shrink the mask. Counts, names and dates stay. |
 
 ## Sizes
 
@@ -69,10 +69,10 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Write the sign whenever there is a direction.
-- **Do:** Hide every amount on a screen together, and keep the layout still while hidden.
-- **Do:** Read a hidden amount as "hidden" to screen readers, not as dots.
+- **Do:** Hide every value on a screen together, and keep the layout still while hidden.
+- **Do:** Read a hidden value as "hidden" to screen readers, not as dots.
 - **Don't:** Color without a sign; break a figure across lines.
-- **Don't:** Leave a sign or a green/red color on a hidden amount: it gives the figure away.
+- **Don't:** Leave a sign or a green/red color on a hidden value: it gives the figure away.
 
 ## Web
 

@@ -16,8 +16,8 @@ there without horizontal scroll or clipped figures. Wider phones get the same co
 - Section header: 24 above, 12 below (8 above the first). Every block on a main screen sits under
   one, a single card too (a summary card with an Open action): nothing hangs under the block
   above without a title.
-- A block with nothing to show invites instead of showing zeros: a short title ("No plans
-  yet"), one hint line and one action ("Add a plan").
+- A block with nothing to show invites instead of showing zeros: a short title ("No trips
+  yet"), one hint line and one action ("Add a trip").
 - Two-up tiles: half width each, gap 12 (8 inside the feature card). Three-up stat tiles:
   `flexBasis 30%`, gap 8, wrapping when they do not fit.
 - Web and tablets: keep app-like screens as one centered column (about 480-560 wide) instead of
@@ -153,5 +153,5 @@ ratings.
   platform's date formatting.
 
 Reference: IOMoney `src/shared/ui/layout.tsx`, `src/shared/ui/sheets.tsx`,
-`src/shared/ui/fitText.tsx`, its add-entry form `EditorModal.tsx` (the form rhythm), the account
+`src/shared/ui/fitText.tsx`, its add-entry form `EditorModal.tsx` (the form rhythm), an editor
 sheet in `AccountsScreen.tsx` (scan row, fold row) and `src/domain/navigation.ts` (the history).

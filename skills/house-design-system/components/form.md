@@ -31,7 +31,7 @@ The fixed rhythm for every form: fields grouped in cards, label `space.label` (6
 |---|---|
 | page modal form |  |
 | sheet form | 1-3 fields, body gap 16. |
-| with scan | A scan row first, for forms a code can fill (an account from its QR). |
+| with scan | A scan row first, for forms a printed code can fill (a contact or a ticket from its code). |
 
 ## Sizes
 
@@ -112,4 +112,4 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 </PageModal>
 ```
 
-Reference: IOMoney src/features/**/EditorModal.tsx (add-entry form), src/features/**/AccountsScreen.tsx (AccountSheet: scan row, fold row), src/features/**/SubscriptionSheets.tsx (FormProblem), src/shared/ui/common.ts (field).
+Reference: IOMoney src/features/**/EditorModal.tsx (add-entry form), src/features/**/AccountsScreen.tsx (an editor sheet: scan row, fold row), src/features/**/SubscriptionSheets.tsx (FormProblem), src/shared/ui/common.ts (field).

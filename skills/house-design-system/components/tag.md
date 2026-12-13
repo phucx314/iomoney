@@ -68,7 +68,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** One or two words.
-- **Do:** Status of something with a lifecycle (a plan, a subscription, a membership): in use `positive`, trial `warning`, not renewing / ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.
+- **Do:** Status of something with a lifecycle (a membership, a booking, a trial): active `positive`, trial `warning`, ending `negative`, paused and ended `neutral`. Take the role's own pair (`positiveSoft`, `warningSoft`, `negativeSoft`, `neutralSoft` under the role color), not a tint computed in the screen.
 - **Do:** Use the shared Pill: a screen-made badge drifts in height and padding.
 - **Don't:** Uppercase pill text.
 - **Don't:** Grey a status with `muted` on a tint of `muted`: it reads under 4.5:1 in light palettes; `neutral` on `neutralSoft` is the quiet pair.
@@ -80,9 +80,9 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 ```html
 <div class="ds-stack">
 <div class="ds-card ds-card--list">
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Renews tomorrow</span></div></div></div>
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Renews in 5 days</span></div></div></div>
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-repeat"/></svg><span>Renews 16/11/2027</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Due tomorrow</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Due in 5 days</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-repeat"/></svg><span>Due 16/11/2027</span></div></div></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px">
   <span class="ds-pill ds-pill--positive"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Done</span>
@@ -105,7 +105,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 ```tsx
 <Pill tone="positive" icon="check" label="Done" />
 <Tag icon="repeat" label="Weekly" color={theme.colors.accent} />
-<DueLine date={renewsOn} today={today} text={renewalText} />
+<DueLine date={dueOn} today={today} text={dueText} />
 ```
 
 Reference: IOMoney src/shared/ui/layout.tsx (Pill), src/shared/ui/ledger.tsx (row Tag).
