@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.36.0",
+    date: "2026-12-14",
+    items: [
+      { en: "Receiving accounts now live in Accounts & cards: any bank or wallet account can be switched on to receive money, with its QR and holder name. Your old receiving accounts are moved over once, after a backup, and anything unclear is marked for you to check.", vi: "Tài khoản nhận tiền giờ nằm trong Tài khoản & thẻ: tài khoản ngân hàng hay ví nào cũng bật được \"Dùng để nhận tiền\", kèm mã QR và tên chủ tài khoản. Tài khoản nhận tiền cũ được chuyển sang một lần sau khi sao lưu, chỗ nào không chắc sẽ được đánh dấu để bạn xem." },
+    ]
+  },
+  {
     version: "2.35.4",
     date: "2026-12-13",
     items: [

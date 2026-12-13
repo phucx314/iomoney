@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.36.0 · 2026-12-14
+
+- Receiving accounts now live in Accounts & cards: any bank or wallet account can be switched on to receive money, with its QR and holder name. Your old receiving accounts are moved over once, after a backup, and anything unclear is marked for you to check.
+  - Tài khoản nhận tiền giờ nằm trong Tài khoản & thẻ: tài khoản ngân hàng hay ví nào cũng bật được "Dùng để nhận tiền", kèm mã QR và tên chủ tài khoản. Tài khoản nhận tiền cũ được chuyển sang một lần sau khi sao lưu, chỗ nào không chắc sẽ được đánh dấu để bạn xem.
+
 ## 2.35.4 · 2026-12-13
 
 - Adding an account now refuses a payment QR that carries a set amount or a transfer note, and asks for the account's receiving QR instead.
