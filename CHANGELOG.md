@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.33.2 · 2026-12-13
+
+- Back now returns to the page you came from (for example from Accounts & cards back to Subscriptions), and closes open sheets before leaving a page.
+  - Nút quay lại giờ về đúng trang bạn vừa đi (ví dụ từ Tài khoản & thẻ về lại Gói đăng ký), và đóng sheet đang mở trước khi rời trang.
+
 ## 2.33.1 · 2026-12-13
 
 - The card expiry box adds the slash for you as you type (1226 becomes 12/26).

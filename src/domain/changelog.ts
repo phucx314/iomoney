@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.33.2",
+    date: "2026-12-13",
+    items: [
+      { en: "Back now returns to the page you came from (for example from Accounts & cards back to Subscriptions), and closes open sheets before leaving a page.", vi: "Nút quay lại giờ về đúng trang bạn vừa đi (ví dụ từ Tài khoản & thẻ về lại Gói đăng ký), và đóng sheet đang mở trước khi rời trang." },
+    ]
+  },
+  {
     version: "2.33.1",
     date: "2026-12-13",
     items: [
