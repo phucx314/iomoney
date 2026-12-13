@@ -233,7 +233,7 @@ export function AccountsScreen({
           </View>
         ))}
         {receivingMode && canAnyReceive ? (
-          <HintNote icon="info" style={styles.note} text={t("Only for receiving money. These accounts are not added to your contacts, and never leave this phone except in a QR you share.")} />
+          <HintNote icon="info" style={styles.note} text={t("Account numbers only leave this phone in a QR you share.")} />
         ) : null}
       </ScrollScreen>
       <AccountSheet

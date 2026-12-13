@@ -1539,7 +1539,7 @@ export const vi: Record<string, string> = {
   Default: "Mặc định",
   "Show, edit or delete": "Xem, sửa hoặc xoá",
   "No QR: can only be copied": "Không có QR: chỉ sao chép được",
-  "Only for receiving money. These accounts are not added to your contacts, and never leave this phone except in a QR you share.": "Chỉ dùng để nhận tiền. Các tài khoản này không nằm trong danh bạ, và chỉ rời khỏi máy khi bạn chia sẻ mã QR.",
+  "Account numbers only leave this phone in a QR you share.": "Số tài khoản chỉ rời khỏi máy khi bạn chia sẻ mã QR.",
   "Use as default": "Đặt làm mặc định",
   Me: "Tôi",
   "Add the account people pay you back into": "Thêm tài khoản để người khác trả tiền vào",
