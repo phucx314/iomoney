@@ -1,3 +1,4 @@
+import { applyFunding } from "../../domain/walletLinks";
 import { useCallback, useState } from "react";
 import { isDdMmYyyy } from "../../data/csv";
 import { createRecurringRule, deleteTransaction, makeBlankTransaction, todayCsvDate, upsertTransaction } from "../../data/db";
@@ -92,7 +93,8 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
     });
   }, [closeEditor, draft, draftBaseline, recurrence, recurrenceBaseline, requestConfirmation]);
 
-  const saveDraft = async () => {
+  /** `fundedFrom`: a wallet's linked account picked in the editor; the row goes on that account (domain/walletLinks.applyFunding). */
+  const saveDraft = async (fundedFrom = "") => {
     if (!draft) return;
     if (!draft.note.trim()) {
       notify(t("Note is required."));
@@ -111,7 +113,8 @@ export function useTransactionEditor({ refresh, notify, requestConfirmation, set
       // The app is VND only; old rows in another currency are fixed on the Review old data screen.
       // No category chosen: "Other Expense" / "Other Income" by the sign (never a silent wrong preset).
       const category = draft.category.trim() || (draft.amount < 0 || Object.is(draft.amount, -0) ? "Other Expense" : "Other Income");
-      const normalized = { ...draft, note: draft.note.trim(), category, currency: editing ? draft.currency : "VND" };
+      const funded = applyFunding(draft, fundedFrom, t("via {{name}}", { name: draft.account }));
+      const normalized = { ...funded, note: funded.note.trim(), category, currency: editing ? draft.currency : "VND" };
       if (!editing && recurrence.enabled) {
         // Only the rule is saved. It adds each row on its day; upcoming ones show in Planning.
         const { firstTransactionId } = await createRecurringRule(normalized, recurrence);

@@ -126,7 +126,9 @@ function AddMenu({
   setTab,
   onTransaction,
   onTransfer,
-  onDebt
+  onDebt,
+  onSubscription,
+  onNote
 }: {
   open: boolean;
   tab: Tab;
@@ -136,6 +138,8 @@ function AddMenu({
   onTransaction: () => void;
   onTransfer: () => void;
   onDebt: () => void;
+  onSubscription: () => void;
+  onNote: () => void;
 }) {
   const styles = useStyles();
   const { space, sizing } = useTheme();
@@ -143,7 +147,9 @@ function AddMenu({
   const entries: Entry[] = [
     { key: "transaction", icon: "receipt", title: t("Transaction"), subtitle: t("Regular income or expense"), onPress: onTransaction },
     { key: "transfer", icon: "swap", title: t("Transfer"), subtitle: t("Between your own accounts"), onPress: onTransfer },
-    { key: "debt", icon: "people", title: t("Debt / loan"), subtitle: t("Money owed to you or by you"), onPress: onDebt }
+    { key: "debt", icon: "people", title: t("Debt / loan"), subtitle: t("Money owed to you or by you"), onPress: onDebt },
+    { key: "subscription", icon: "repeat", title: t("Subscription"), subtitle: t("A plan that renews on its own"), onPress: onSubscription },
+    { key: "note", icon: "sprout", title: t("Note"), subtitle: t("Capture first, review later"), onPress: onNote }
   ];
   // Same bottom padding as the tab bar, then the + button, then a small gap.
   const bottom = Math.max(space.md, bottomInset) + sizing.tabBase + space.sm + 2;

@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
@@ -10,6 +11,7 @@ import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { categoryLabel, debtAutoCategory, isDebtAutoCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
+import { useRecentCategories } from "../components/useRecentCategories";
 
 type DebtEditorModalProps = {
   visible: boolean;
@@ -117,6 +119,9 @@ export function DebtEditorModal({
     return () => clearTimeout(timeout);
   }, [draft?.note]);
 
+  // What a pay-later debt is for: its payments are expenses when I owe them, income when they owe me.
+  const recentCategories = useRecentCategories(visible, categories, draft?.direction === "they_owe_me" ? "income" : "expense");
+
   // People ordered by their latest debt.
   const recentPeople = useMemo(() => {
     const seen = new Set<number>();
@@ -134,6 +139,7 @@ export function DebtEditorModal({
   const extras = useMemo(() => nameDisambiguators(counterparties), [counterparties]);
   const label = (person: Counterparty) => personLabel(person, extras);
 
+  const look = useAccountLook();
   if (!draft) return null;
   const selected = draft.counterpartyId ? counterparties.find((item) => item.id === draft.counterpartyId) ?? null : null;
   const personQuery = selected?.name ?? draft.newCounterpartyName;
@@ -300,6 +306,7 @@ export function DebtEditorModal({
               }}
               label={categoryLabel}
               leading={categoryLeading}
+              recent={recentCategories}
             />
           ) : (
             <Field
@@ -312,7 +319,7 @@ export function DebtEditorModal({
             />
           )
         ) : (
-          <SelectButton title={t("Account")} options={accountOptions} value={draft.account} onChange={(account) => onChange({ ...draft, account })} />
+          <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
         )}
       </Card>
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LayoutChangeEvent, StyleProp, Pressable, Text, ViewStyle } from "react-native";
 import { makeStyles, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
+import { PRESSED_OPACITY } from "./common";
 import { FrostedFill } from "./frosted";
 
 type ButtonProps = {
@@ -89,7 +90,7 @@ function ButtonBase({ icon, text, onPress, disabled, compact, style, variant }: 
   return (
     <Pressable
       accessibilityRole="button"
-      style={({ pressed }) => [styles[variant], compact && styles.compact, disabled && styles.disabled, pressed && { opacity: 0.82 }, style]}
+      style={({ pressed }) => [styles[variant], compact && styles.compact, disabled && styles.disabled, pressed && { opacity: PRESSED_OPACITY }, style]}
       onPress={onPress}
       disabled={disabled}
     >

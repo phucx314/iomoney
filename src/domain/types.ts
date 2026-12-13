@@ -1,3 +1,4 @@
+import type { AccountKind, AccountStatus } from "./accounts";
 export type Transaction = {
   id: number;
   uid: string;
@@ -240,6 +241,27 @@ export type PaymentQrCode = {
   updatedAt: string;
 };
 
+/**
+ * One of the user's own accounts, to be paid back into (Settings > My receiving accounts). Kept apart
+ * from the people's codes (PaymentQrCode): it belongs to nobody in the contact book.
+ */
+export type MyAccount = {
+  id: number;
+  uid: string;
+  label: string;
+  /** Text inside the QR it was read from, or made from a typed account ("" when none can be made). */
+  payload: string;
+  source: "scan" | "typed";
+  bankId: string | null;
+  accountNumber: string;
+  accountName: string;
+  /** The account a request QR starts with (domain/requestQr.ts defaultMyAccount). */
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type DebtSummary = Debt & {
   counterpartyName: string;
   counterpartyType: CounterpartyType;
@@ -355,6 +377,20 @@ export type AccountBalance = {
   upcomingAmount: number;
   upcomingCount: number;
   transactionCount: number;
+  /** What the account is (domain/accounts.ts): kind, issuer, a card's last 4 and expiry, status. */
+  kind: AccountKind;
+  issuer: string;
+  /** The known bank or wallet (domain/banks.ts), stored or matched from the issuer; "" when unknown. */
+  bankId: string;
+  /** Full number of a bank account or e-wallet; "" for cards and older rows. */
+  accountNumber: string;
+  /** A wallet's linked bank accounts and cards, by name (domain/walletLinks.ts). */
+  linkedTo: string[];
+  /** The wallets linked to this bank account or card, by name. */
+  linkedBy: string[];
+  last4: string;
+  expiry: string;
+  status: AccountStatus;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -477,7 +513,7 @@ export type ImportResult = {
 };
 
 export type AppNotificationType = "success" | "warning" | "danger" | "sync" | "system";
-export type AppNotificationTargetType = "transaction" | "debt";
+export type AppNotificationTargetType = "transaction" | "debt" | "subscription";
 
 export type AppNotification = {
   id: number;
@@ -517,6 +553,7 @@ export type PeriodFilter =
 export type Tab =
   | "dashboard"
   | "transactions"
+  /** The People tab: Debts and Contacts (see domain/peopleTab). */
   | "debts"
   | "sync"
   | "settings"
@@ -530,6 +567,11 @@ export type Tab =
   | "undo"
   | "review"
   | "backup"
-  | "contacts"
   /** One person's page in the contact book. */
-  | "contact";
+  | "contact"
+  /** Settings > My receiving accounts. */
+  | "myAccounts"
+  /** Settings > Accounts & cards. */
+  | "accounts"
+  /** Subscriptions, from the Home card or Planning. */
+  | "subscriptions";

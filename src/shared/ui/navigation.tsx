@@ -121,6 +121,7 @@ export function TabBar({
         <FrostedFill intensity={50} live />
         <TabButton tab="dashboard" current={tab} setTab={setTab} icon="grid" label={t("Home")} />
         <TabButton tab="transactions" current={tab} setTab={setTab} icon="list" label={t("Ledger")} />
+        {/* Debts: holds Debts and Contacts (switched inside the tab); labelled by its main use. */}
         <TabButton tab="debts" current={tab} setTab={setTab} icon="people" label={t("Debts")} />
         <TabButton tab="smartNotes" current={tab} setTab={setTab} icon="sprout" label={t("Notes")} />
       </View>
@@ -169,13 +170,18 @@ export function AppHeader({
   unreadCount,
   onProfile,
   onNotifications,
-  onSettings
+  onSettings,
+  amountsHidden,
+  onToggleAmounts
 }: {
   displayName: string;
   unreadCount: number;
   onProfile: () => void;
   onNotifications: () => void;
   onSettings: () => void;
+  /** Tabs with totals (Home, Ledger, Debts): whether the totals are hidden, and the eye button that switches it. */
+  amountsHidden?: boolean;
+  onToggleAmounts?: () => void;
 }) {
   const styles = useStyles();
   const { artwork: art, sizing } = useTheme();
@@ -199,6 +205,9 @@ export function AppHeader({
         </Text>
       </View>
       <View style={styles.headerActions}>
+        {onToggleAmounts ? (
+          <IconButton icon={amountsHidden ? "eye-off" : "eye"} onPress={onToggleAmounts} label={amountsHidden ? t("Show amounts") : t("Hide amounts")} bordered />
+        ) : null}
         <View>
           <IconButton icon="bell" onPress={onNotifications} label={t("Notifications")} bordered />
           {unreadCount > 0 ? (

@@ -17,7 +17,8 @@ import { FIELD_KEYBOARD_GAP } from "../keyboard";
 import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
-import { useCommonStyles } from "./common";
+import { HINT_LINE, PRESSED_OPACITY, useCommonStyles } from "./common";
+import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
 import { t } from "../../i18n";
 
@@ -59,6 +60,9 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
+    hintNote: { flexDirection: "row", alignItems: "flex-start", gap: space.xs },
+    // Same top margin as the hint text beside it, and one hint line tall: the icon centres on line one.
+    hintNoteIcon: { height: HINT_LINE, marginTop: space.xs, justifyContent: "center" },
     empty: { alignItems: "center", justifyContent: "center", paddingVertical: space.xl, paddingHorizontal: space.lg, gap: space.xs },
     emptyTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.bold, textAlign: "center", marginTop: space.sm },
     emptyText: { color: c.muted, fontSize: type.size.label + 1, fontFamily: f.regular, textAlign: "center", lineHeight: 18, maxWidth: 260 },
@@ -76,7 +80,10 @@ const useStyles = makeStyles((t) => {
     pillIcon: { flexShrink: 0 },
     progressTrack: { height: 8, borderRadius: radius.round, backgroundColor: c.control, overflow: "hidden", marginTop: space.sm },
     progressFill: { height: "100%", borderRadius: radius.round },
-    navRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Leading icon at the top, level with the title, however long the subtitle; the trailing
+    // chevron (or switch) stays centred on the whole row.
+    navRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    navTrailing: { alignSelf: "center" },
     navIcon: {
       width: 42,
       height: 42,
@@ -96,7 +103,8 @@ const useStyles = makeStyles((t) => {
       gap: 2
     },
     statValue: { color: c.text, fontSize: type.size.heading, fontFamily: f.numeric, fontVariant: ["lining-nums" as const], letterSpacing: type.letterSpacing.tight },
-    statLabel: { color: c.muted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    // Fixed line box: a label FitText shrinks keeps the same height, so the values line up across tiles.
+    statLabel: { color: c.muted, fontSize: type.size.caption, lineHeight: Math.round(type.size.caption * 1.35), includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     statRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     checkboxRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },
     checkboxLabel: { color: c.text, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.bold },
@@ -131,7 +139,8 @@ const useStyles = makeStyles((t) => {
     },
     signalIcon: { width: 38, height: 38, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     signalTitle: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
-    signalText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.regular, lineHeight: 18, marginTop: 2 }
+    signalText: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: f.regular, lineHeight: 18, marginTop: 2 },
+    signalChevron: { alignSelf: "center" }
   };
 });
 
@@ -245,6 +254,24 @@ export function EmptyState({
   );
 }
 
+/**
+ * A small icon beside a hint. The icon sits in a box as tall as one line of the hint, so it is centred
+ * on the first line and stays there when the text wraps to more lines.
+ */
+export function HintNote({ icon, text, color, iconSize = 14, style }: { icon: IconName; text: string; color?: string; iconSize?: number; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.hintNote, style]}>
+      <View style={styles.hintNoteIcon}>
+        <Icon name={icon} size={iconSize} color={color ?? colors.muted} />
+      </View>
+      <Text style={[common.hint, common.flex]}>{text}</Text>
+    </View>
+  );
+}
+
 export function Pill({ text, color, background, icon }: { text: string; color: string; background: string; icon?: IconName }) {
   const styles = useStyles();
   return (
@@ -275,7 +302,8 @@ export function NavRow({
   onPress,
   tint,
   last,
-  trailing
+  trailing,
+  accessibilityLabel
 }: {
   icon: IconName;
   title: string;
@@ -284,6 +312,8 @@ export function NavRow({
   tint?: string;
   last?: boolean;
   trailing?: ReactNode;
+  /** When the tap does something other than the title says (e.g. "Check Netflix renewal"). */
+  accessibilityLabel?: string;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -295,6 +325,8 @@ export function NavRow({
       style={({ pressed }) => [common.rowsCardRow, styles.navRow, !last && common.rowDivider, pressed && onPress && { opacity: 0.7 }]}
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={accessibilityLabel}
     >
       <View style={[styles.navIcon, { backgroundColor: softTint(theme, color) }]}>
         <Icon name={icon} size={20} color={color} />
@@ -303,21 +335,21 @@ export function NavRow({
         <Text style={common.rowTitle}>{title}</Text>
         {subtitle ? <Text style={common.rowMeta}>{subtitle}</Text> : null}
       </View>
-      {trailing ?? (onPress ? <Icon name="chevron-right" size={18} color={colors.muted} /> : null)}
+      {trailing || onPress ? <View style={styles.navTrailing}>{trailing ?? <Icon name="chevron-right" size={18} color={colors.muted} />}</View> : null}
     </Pressable>
   );
 }
 
 export function StatTile({ label, value, color }: { label: string; value: string; color?: string }) {
   const styles = useStyles();
+  const { typography: type } = useTheme();
   return (
     <View style={styles.statTile}>
       <Text style={[styles.statValue, color ? { color } : null]} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={styles.statLabel} numberOfLines={1}>
-        {label}
-      </Text>
+      {/* Three tiles in an inset card leave ~70dp: a long label ("CATEGORIES") shrinks a little instead of ending in "…". */}
+      <FitText text={label} size={type.size.caption} minSize={9} letterSpacing={type.letterSpacing.wide} style={styles.statLabel} />
     </View>
   );
 }
@@ -378,13 +410,32 @@ export function SelectionMark({ selected }: { selected: boolean }) {
 }
 
 /** Tinted insight card with an icon, used for spending signals and tips. */
-export function SignalCard({ icon, color, title, text, style }: { icon: IconName; color: string; title: string; text: string; style?: StyleProp<ViewStyle> }) {
+export function SignalCard({
+  icon,
+  color,
+  title,
+  text,
+  style,
+  onPress
+}: {
+  icon: IconName;
+  color: string;
+  title: string;
+  text: string;
+  style?: StyleProp<ViewStyle>;
+  /**
+   * A callout that needs an answer (a renewal to confirm): tappable, with a trailing chevron, named
+   * after its title and text for screen readers.
+   */
+  onPress?: () => void;
+}) {
   const styles = useStyles();
   const theme = useTheme();
   // Solid colors: a translucent card would let the backdrop art show through.
   const background = softTint(theme, color, theme.colors.surface, 0.75);
-  return (
-    <View style={[styles.signal, { backgroundColor: background, borderColor: softTint(theme, color, theme.colors.surface, 2) }, style]}>
+  const card = { backgroundColor: background, borderColor: softTint(theme, color, theme.colors.surface, 2) };
+  const body = (
+    <>
       <View style={[styles.signalIcon, { backgroundColor: softTint(theme, color, background, 1.4) }]}>
         <Icon name={icon} size={20} color={color} />
       </View>
@@ -392,7 +443,19 @@ export function SignalCard({ icon, color, title, text, style }: { icon: IconName
         <Text style={styles.signalTitle}>{title}</Text>
         <Text style={styles.signalText}>{text}</Text>
       </View>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={[styles.signal, card, style]}>{body}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${text}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.signal, card, style, pressed && { opacity: PRESSED_OPACITY }]}
+    >
+      {body}
+      <Icon name="chevron-right" size={18} color={theme.colors.muted} style={styles.signalChevron} />
+    </Pressable>
   );
 }
 

@@ -1,0 +1,297 @@
+# Changelog
+
+Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
+
+## 2.35.0 · 2026-12-13
+
+- E-wallets can be linked to your bank accounts and cards: quick picks when moving money, a "Paid from" choice when recording spending, and warnings when a linked card is expiring or locked.
+  - Ví điện tử liên kết được với tài khoản ngân hàng và thẻ: chọn nhanh khi chuyển tiền, chọn "Trừ từ" khi ghi chi tiêu, và cảnh báo khi thẻ liên kết sắp hết hạn hoặc bị khoá.
+- The month arrows on Home are easier to hit; tapping the month no longer jumps back, and a separate This month chip does that instead.
+  - Mũi tên chuyển tháng ở Trang chủ dễ bấm hơn; chạm vào giữa không còn nhảy về tháng hiện tại, thay bằng nút "Tháng này" riêng.
+- The Totals | Calendar switch shows its labels for 3 seconds, then folds into icons.
+  - Nút Số liệu | Lịch hiện chữ 3 giây rồi thu gọn thành icon.
+
+## 2.34.1 · 2026-12-13
+
+- Bank and e-wallet accounts in Accounts & cards now keep the full account number, with a copy button; cards still keep only the last 4 digits.
+  - Tài khoản ngân hàng và ví trong Tài khoản & thẻ giờ lưu đủ số tài khoản, có nút sao chép; thẻ vẫn chỉ lưu 4 số cuối.
+- Adding an account that is already saved now tells you its name instead of making a duplicate.
+  - Thêm một tài khoản đã lưu rồi thì app báo tên tài khoản đó thay vì tạo bản trùng.
+
+## 2.34.0 · 2026-12-13
+
+- Accounts & cards can now scan a payment QR or read one from a photo to fill in the bank, type and last 4 digits, and can also save it to your receiving accounts.
+  - Tài khoản & thẻ giờ quét được mã QR hoặc đọc QR từ ảnh để tự điền ngân hàng, loại và 4 số cuối, và có thể lưu luôn vào Tài khoản nhận tiền.
+- Info icons in hint notes now line up with the first line of text.
+  - Icon ⓘ trong các dòng ghi chú giờ nằm ngang dòng chữ đầu tiên, không còn lệch.
+
+## 2.33.2 · 2026-12-13
+
+- Back now returns to the page you came from (for example from Accounts & cards back to Subscriptions), and closes open sheets before leaving a page.
+  - Nút quay lại giờ về đúng trang bạn vừa đi (ví dụ từ Tài khoản & thẻ về lại Gói đăng ký), và đóng sheet đang mở trước khi rời trang.
+
+## 2.33.1 · 2026-12-13
+
+- The card expiry box adds the slash for you as you type (1226 becomes 12/26).
+  - Ô hết hạn thẻ tự thêm dấu gạch chéo khi gõ (1226 thành 12/26).
+
+## 2.33.0 · 2026-12-13
+
+- Subscriptions get brand icons: 43 built in, and a fuller set of about 250 you can download. Pick one yourself or let the app match it by name or manage link.
+  - Gói đăng ký có icon thương hiệu: 43 icon có sẵn, cùng bộ đầy đủ khoảng 250 icon tải thêm. Tự chọn hoặc để app tự nhận theo tên hay link quản lý.
+- New Downloads settings: automatic updates (exchange rates, icons) run on Wi-Fi only unless you allow mobile data, and a manual download on mobile data asks first, with a Don't ask again option.
+  - Mục Tải dữ liệu mới trong Cài đặt: tự cập nhật (tỷ giá, icon) chỉ chạy khi có Wi-Fi trừ khi bạn cho phép dữ liệu di động; tải thủ công bằng dữ liệu di động sẽ hỏi trước, có tuỳ chọn Không hỏi lại.
+- Manage-link suggestions sit on one scrolling line.
+  - Gợi ý link quản lý gói nằm gọn trên một hàng cuộn ngang.
+
+## 2.32.1 · 2026-12-13
+
+- Fixed a crash when opening a debt to edit it, a transfer, or quick settle.
+  - Sửa lỗi văng app khi mở sửa khoản nợ, chuyển tiền hoặc tất toán nhanh.
+
+## 2.32.0 · 2026-12-13
+
+- New Accounts & cards screen in Settings: banks, e-wallets and cards with their logos, card expiry and status. Only the last 4 digits of a card are ever kept.
+  - Màn hình Tài khoản & thẻ mới trong Cài đặt: ngân hàng, ví điện tử và thẻ kèm logo, hạn thẻ và trạng thái. App chỉ giữ 4 số cuối của thẻ.
+- Link subscriptions to the card that pays them: see which plans use a card, and get a warning when that card is expiring, locked or closed.
+  - Liên kết gói với thẻ đang trả tiền: xem thẻ nào đang trả những gói nào, và được cảnh báo khi thẻ sắp hết hạn, bị khoá hoặc đã đóng.
+- Account pickers show logos and have an Add account entry; the old Accounts section in Planning moved to the new screen.
+  - Ô chọn tài khoản có logo và mục Thêm tài khoản; mục Tài khoản cũ ở Kế hoạch đã chuyển sang màn hình mới.
+- A subscription can keep a link to where you manage or cancel it (Google Play, App Store, Netflix…), opened from its details.
+  - Gói đăng ký có thể lưu link nơi quản lý hoặc huỷ gói (CH Play, App Store, Netflix…), mở ngay từ chi tiết gói.
+- Renewals and trials ending within 7 days stand out, and dates show the year when it isn't this year.
+  - Gói sắp gia hạn hoặc sắp hết dùng thử trong 7 ngày được tô nổi, ngày khác năm nay hiện kèm năm.
+- "?" help opens a small sheet. Settling debts and other actions with Undo now also appear in the notification bell.
+  - Nút "?" mở một sheet nhỏ. Tất toán nợ và các thao tác có Hoàn tác giờ cũng hiện trong chuông thông báo.
+
+## 2.31.0 · 2026-12-13
+
+- Exchange rates update themselves from Vietcombank's selling rate when you're online (about twice a day at most), with an Update now button in Settings. They're only used for estimates; recorded amounts are always what the bank took.
+  - Tỷ giá tự cập nhật theo giá bán ra của Vietcombank khi có mạng (tối đa khoảng 2 lần mỗi ngày), có nút Cập nhật ngay trong Cài đặt. Tỷ giá chỉ dùng để ước tính; số tiền ghi sổ luôn là số ngân hàng đã trừ.
+- The "Tax + fees (%)" field is gone: enter the price you see, and after the first charge each plan learns its real cost. Estimates before that are marked as provisional.
+  - Bỏ ô "Thuế + phí (%)": nhập giá bạn thấy, sau lần trừ tiền đầu tiên mỗi gói tự học chi phí thật. Trước đó số ước tính được ghi là tạm tính.
+- "?" help now opens a small bubble with one short sentence, without pushing the form down.
+  - Nút "?" giờ mở một bong bóng nhỏ với một câu ngắn, không đẩy form xuống.
+- Money fields group thousands as you type, and the calculator button sits evenly inside the field.
+  - Ô nhập tiền ngăn cách hàng nghìn ngay khi gõ, nút máy tính nằm cân đối trong ô.
+
+## 2.30.0 · 2026-12-13
+
+- Foreign-currency plans now forecast what you really pay: after the first charge each plan learns its own rate from what the bank took, tax and card fees included.
+  - Gói ngoại tệ giờ dự báo đúng số tiền thật: sau lần trừ tiền đầu tiên, mỗi gói tự học tỷ giá riêng từ số ngân hàng đã trừ, gồm cả thuế và phí thẻ.
+- New "Tax + fees (%)" field for a foreign plan's first period, and each payment shows how far it was from the list price.
+  - Thêm ô "Thuế + phí (%)" cho kỳ đầu của gói ngoại tệ, và mỗi lần trả hiện chênh lệch so với giá niêm yết.
+- "?" buttons explain the rate, tax and fee fields, the monthly fixed cost and payment differences.
+  - Nút "?" giải thích tỷ giá, ô thuế phí, chi cố định mỗi tháng và phần chênh lệch của từng lần trả.
+- The + menu can now add a subscription or a note.
+  - Nút + giờ thêm được gói đăng ký và ghi chú.
+- Home: the subscriptions card has its own section header, and a proper empty state with an add button.
+  - Trang chủ: thẻ gói đăng ký có tiêu đề mục riêng và giao diện trống gọn gàng kèm nút thêm gói.
+- Delete rows in action sheets show a red icon circle instead of a brown one.
+  - Dòng Xóa trong các bảng thao tác có vòng tròn icon màu đỏ thay vì nâu.
+
+## 2.29.0 · 2026-12-13
+
+- New Subscriptions page: track plans, trials and cancelled renewals, see your fixed costs per month and year, and confirm each renewal without double entries.
+  - Trang Gói đăng ký mới: theo dõi gói, dùng thử và gói đã huỷ gia hạn, xem chi cố định theo tháng và năm, xác nhận từng kỳ gia hạn mà không bị ghi trùng.
+- Share a plan with people: their parts become debts each period, with a QR to ask them to pay.
+  - Chia gói với người khác: phần của họ thành khoản nợ mỗi kỳ, kèm QR để đòi.
+- Plans in foreign currencies, renewal reminders on your phone, and bank notifications matched by merchant name.
+  - Gói trả bằng ngoại tệ, nhắc gia hạn trên điện thoại, và khớp thông báo ngân hàng theo tên dịch vụ.
+- An eye button hides the totals on Home, Ledger and Debts.
+  - Nút con mắt để che các số tổng ở Trang chủ, Sổ và Nợ.
+- Saving several things at once no longer fails, and light themes have more readable colors.
+  - Lưu nhiều thứ cùng lúc không còn bị lỗi; màu chữ ở theme sáng dễ đọc hơn.
+
+## 2.28.1 · 2026-12-10
+
+- Request with QR now shows what is left after this payment, or that it pays the debt off in full.
+  - QR nhận tiền giờ hiện số còn lại sau lần trả này, hoặc báo trả đủ khoản nợ.
+
+## 2.28.0 · 2026-12-09
+
+- Request with QR: show a QR with the amount owed so people can pay you back, or share it as an image. Add your receiving accounts in Settings.
+  - QR nhận tiền: hiện mã QR kèm số tiền để người khác trả nợ cho bạn, hoặc chia sẻ thành ảnh. Thêm tài khoản nhận tiền trong Cài đặt.
+- With bank notifications on, IOMoney notices when that money arrives and asks before recording the repayment.
+  - Khi bật đọc thông báo ngân hàng, IOMoney nhận ra khi khoản tiền đó về và hỏi bạn trước khi ghi nhận trả nợ.
+- A cleaner calendar without the panel, and the card resizes smoothly when switching to and from the calendar.
+  - Lịch gọn hơn, bỏ khung nền; card co giãn mượt khi chuyển qua lại giữa Số liệu và Lịch.
+
+## 2.27.2 · 2026-12-09
+
+- A roomier calendar with softer, matching corners.
+  - Lịch thoáng hơn, bo góc mềm và đồng bộ hơn.
+- Switching between Totals and Calendar now fades smoothly.
+  - Chuyển giữa Số liệu và Lịch giờ có hiệu ứng mượt.
+
+## 2.27.1 · 2026-12-09
+
+- Calendar colors now rank days within the month, so one big day no longer makes every other day look the same.
+  - Màu lịch giờ xếp hạng các ngày trong tháng, một ngày tiêu lớn không còn làm mọi ngày khác cùng một màu.
+- In Net, days that ended positive are green and negative days are red; empty days get a soft background.
+  - Ở chế độ Ròng, ngày dương tô xanh, ngày âm tô đỏ; ngày không có giao dịch có nền nhạt cho dễ nhìn.
+
+## 2.27.0 · 2026-12-09
+
+- In calendar mode, tap Income or Expense to show only that on the calendar; tap again or tap Net to show both.
+  - Ở chế độ Lịch, bấm Thu nhập hoặc Chi tiêu để lịch chỉ hiện khoản đó; bấm lại hoặc bấm Ròng để hiện cả hai.
+- Tapping a day opens the Ledger with the same filter; hold a chip to open that month in the Ledger.
+  - Bấm một ngày sẽ mở Sổ với đúng bộ lọc đó; nhấn giữ ô để mở cả tháng trong Sổ.
+
+## 2.26.0 · 2026-12-09
+
+- New Month range period: pick From month and To month to see income and spending across several months.
+  - Kiểu kỳ mới Nhiều tháng: chọn Từ tháng và Đến tháng để xem thu chi qua nhiều tháng.
+- The calendar has its own month arrows and no longer follows the period; switch with the clearer Totals | Calendar control.
+  - Lịch có nút chuyển tháng riêng, không còn đi theo kỳ; chuyển chế độ bằng công tắc Số liệu | Lịch rõ ràng hơn.
+- Tidier details: the top row stays on one line, warmer calendar colors, and consistent switches and buttons.
+  - Chỉnh chi tiết: hàng trên cùng luôn một dòng, màu lịch rõ hơn, công tắc và nút bấm đồng bộ hơn.
+
+## 2.25.0 · 2026-12-09
+
+- The month calendar now lives in the top card: tap the button next to the period to switch between totals and calendar. Your choice is remembered.
+  - Lịch tháng giờ nằm trong thẻ đầu trang: bấm nút cạnh chip kỳ để chuyển giữa số liệu và lịch. App nhớ lựa chọn của bạn.
+- The calendar follows the Dashboard period: one period control for everything; days outside a custom range are dimmed.
+  - Lịch theo kỳ của Tổng quan: chỉ một bộ chọn kỳ cho tất cả; ngày ngoài khoảng tuỳ chọn được làm mờ.
+
+## 2.24.2 · 2026-12-09
+
+- Paying a MoMo wallet with the MoMo button now just opens MoMo, since MoMo refuses its own QR as a bank transfer.
+  - Trả cho ví MoMo bằng nút MoMo giờ chỉ mở app MoMo, vì MoMo không nhận QR của chính nó dưới dạng chuyển ngân hàng.
+
+## 2.24.1 · 2026-12-09
+
+- Fixed a rare database error that could make adding or editing fail; the app now quietly tries again.
+  - Sửa lỗi database hiếm gặp khiến thêm hoặc sửa thỉnh thoảng thất bại; giờ app tự thử lại.
+
+## 2.24.0 · 2026-12-09
+
+- New month calendar on the Dashboard: each day shows its net, tinted by how much you spent, with the month totals below.
+  - Lịch tháng mới trên Tổng quan: mỗi ngày hiện số chênh lệch thu-chi, tô màu đậm nhạt theo mức chi, kèm tổng tháng bên dưới.
+- Tap a day to see that day in the Ledger.
+  - Bấm vào một ngày để xem các giao dịch của ngày đó trong Sổ.
+
+## 2.23.0 · 2026-12-08
+
+- Techcombank, MoMo and Zalopay buttons now send the QR picture straight in, opening the transfer with the account filled in.
+  - Nút Techcombank, MoMo và Zalopay giờ gửi thẳng ảnh QR vào app, mở màn chuyển tiền đã điền sẵn tài khoản.
+- If an app does not take the picture, it simply opens as before. Turn it off per app by long-pressing Other….
+  - Nếu app không nhận ảnh thì vẫn chỉ mở app như trước. Tắt cho từng app bằng cách nhấn giữ Khác….
+
+## 2.22.1 · 2026-12-08
+
+- The bank app row shows just your 2 most recently opened apps plus Other…, instead of growing with every pick; shorter names (TCB, STB, VTB…).
+  - Hàng app ngân hàng chỉ hiện 2 app bạn mở gần nhất cùng nút Khác…, không còn dài ra mỗi lần chọn; tên ngắn gọn (TCB, STB, VTB…).
+- The same QR is saved to your gallery only once, however many times you tap.
+  - Cùng một QR chỉ lưu vào thư viện một lần, bấm bao nhiêu lần cũng vậy.
+- Experimental: long-press Other… to see which banking apps accept a shared QR picture, and try sending it straight to them.
+  - Thử nghiệm: nhấn giữ Khác… để xem app ngân hàng nào nhận ảnh QR gửi thẳng vào, và bật thử cho từng app.
+
+## 2.22.0 · 2026-12-08
+
+- Pay sheets have an Other… button to open another banking app on the spot; it is added to your apps.
+  - Sheet trả tiền có nút Khác… để mở app ngân hàng khác ngay tại chỗ; app đó được thêm vào danh sách của bạn.
+- 12 more banking apps: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL.
+  - Thêm 12 app ngân hàng: Cake, Timo, MyVIB, HDBank, SHB SAHA, OCB OMNI, MSB mBank, SeAMobile, LPBank Plus, Eximbank EDigi, Nam A Bank, Shinhan SOL.
+- Copy the account number with the small icon next to it on the QR card.
+  - Sao chép số tài khoản bằng icon nhỏ ngay cạnh số trên thẻ QR.
+
+## 2.21.0 · 2026-12-08
+
+- Category lists show your 5 most recently used categories first, under Recent; the full A–Z list stays below.
+  - Danh sách danh mục hiện 5 danh mục bạn dùng gần nhất lên đầu, trong mục Gần đây; danh sách A–Z đầy đủ vẫn ở bên dưới.
+- Works when adding transactions, debts, and changing the category of several transactions.
+  - Áp dụng khi thêm giao dịch, thêm khoản nợ và đổi danh mục nhiều giao dịch cùng lúc.
+
+## 2.20.1 · 2026-12-08
+
+- Settle with a person: each account now has Open MB / Open MoMo… buttons, with the amount you actually owe after what they owe you.
+  - Tất toán với một người: mỗi tài khoản có nút Mở MB / Mở MoMo…, với đúng số tiền bạn còn phải trả sau khi trừ phần họ nợ bạn.
+- Back in the app, tap Transferred to settle those debts in one go, recorded once.
+  - Quay lại app, chọn Đã chuyển để tất toán các khoản đó luôn, chỉ ghi một lần.
+- Wallets like MoMo get the open-app buttons too.
+  - Ví như MoMo cũng có nút mở app.
+
+## 2.20.0 · 2026-12-07
+
+- Debts tab: the Pay sheet now has Open MB / Open MoMo… buttons under each account, so you can open your bank app with the amount left to pay.
+  - Tab Nợ: sheet Trả có luôn nút Mở MB / Mở MoMo… dưới mỗi tài khoản, mở app ngân hàng với đúng số tiền còn nợ.
+- When paying part of a debt, the bank app uses the amount you typed.
+  - Khi trả một phần, app ngân hàng dùng đúng số tiền bạn vừa nhập.
+
+## 2.19.0 · 2026-12-07
+
+- Quick pay opens your banking or wallet app in one tap: the QR is saved to your gallery and the note copied, then pick Scan QR → image.
+  - Trả nhanh mở app ngân hàng hoặc ví chỉ một chạm: QR được lưu vào thư viện, nội dung được sao chép, rồi chọn Quét QR → Ảnh.
+- Choose your apps in Settings → Defaults for new entries → Open with.
+  - Chọn app hay dùng ở Cài đặt → Mặc định khi thêm mới → Mở bằng app.
+
+## 2.18.0 · 2026-12-07
+
+- Pay a debt by QR: the QR carries the amount and transfer note; open it with Pay by QR on a bank card.
+  - Trả nợ bằng QR: QR có sẵn số tiền và nội dung; mở bằng nút Trả bằng QR trên thẻ ngân hàng.
+- After paying, the app asks if you transferred and records it in one tap.
+  - Chuyển xong quay lại, app hỏi đã chuyển chưa và ghi khoản trả chỉ với một chạm.
+- Experimental: spot the transfer in your bank notification and record it automatically (Settings → Defaults for new entries).
+  - Thử nghiệm: tự nhận ra khoản đã chuyển qua thông báo ngân hàng và ghi luôn (Cài đặt → Mặc định khi thêm mới).
+- Notes tab redesigned; short contact names sit centred on their avatar.
+  - Tab Ghi chú được làm lại; tên ngắn trong danh bạ nằm giữa avatar.
+
+## 2.17.0 · 2026-12-06
+
+- Note suggestions by first letters: type "bbxx" to get "bánh bao xá xíu". Notes containing what you typed still come first.
+  - Gợi ý ghi chú theo chữ cái đầu: gõ "bbxx" ra "bánh bao xá xíu". Ghi chú chứa đúng chữ bạn gõ vẫn hiện trước.
+- Note suggestions ignore Vietnamese marks: "banh" finds "bánh".
+  - Gợi ý ghi chú không cần gõ dấu: "banh" cũng ra "bánh".
+
+## 2.16.0 · 2026-12-06
+
+- What's new: see what changed after each update, and anytime in Settings.
+  - Có gì mới: xem thay đổi sau mỗi lần cập nhật, và bất cứ lúc nào trong Cài đặt.
+- The Import from phone button fits on one line.
+  - Nút Nhập từ điện thoại gọn trên một dòng.
+- The Debts tab keeps its name; Contacts sits inside it.
+  - Tab Nợ giữ tên cũ, Danh bạ nằm ngay bên trong.
+- Profile: name first, avatars in swipeable pages.
+  - Hồ sơ: tên ở trên, avatar chia trang để vuốt.
+
+## 2.15.0 · 2026-12-06
+
+- New Contacts view inside the Debts tab: switch between Debts and Contacts at the top.
+  - Danh bạ nằm ngay trong tab Nợ: chuyển giữa Nợ và Danh bạ ở trên cùng.
+- Settings reorganized: tools first, maintenance last; entry defaults open in a sheet.
+  - Cài đặt được sắp xếp lại: công cụ lên đầu, bảo trì xuống cuối; mặc định khi thêm mới mở trong một sheet.
+- Row icons line up with the title.
+  - Icon đầu dòng thẳng hàng với tiêu đề.
+
+## 2.14.3 · 2026-12-06
+
+- List rows have even padding on all sides.
+  - Các dòng trong danh sách có khoảng đệm đều bốn phía.
+
+## 2.14.2 · 2026-12-05
+
+- Tidier spacing in Settings → Defaults for new entries.
+  - Khoảng cách gọn hơn ở Cài đặt → Mặc định khi thêm mới.
+
+## 2.14.1 · 2026-12-05
+
+- Fixed the Filter button disappearing when opening Ledger from a Home card.
+  - Sửa lỗi nút Lọc biến mất khi mở Sổ từ thẻ ở Trang chủ.
+
+## 2.14.0 · 2026-12-05
+
+- New entries suggest a category from your past records.
+  - Giao dịch mới tự gợi ý danh mục theo các ghi chép cũ.
+
+## 2.13.0 · 2026-12-05
+
+- Set default values for new transactions and debts in Settings.
+  - Đặt giá trị mặc định cho giao dịch và khoản nợ mới trong Cài đặt.
+- Clearer debt wording.
+  - Cách gọi khoản nợ rõ ràng hơn.
+
+## 2.12.4 · 2026-12-05
+
+- Fixed Ledger sometimes showing old rows; fixed the Christmas tree art.
+  - Sửa lỗi Sổ đôi khi hiện dữ liệu cũ; sửa hình cây thông Noel.

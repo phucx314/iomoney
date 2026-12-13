@@ -1,3 +1,4 @@
+import { linksByAccountInside } from "./accountLinkRepository";
 import {
   AccountBalance,
   BackupSnapshot,
@@ -13,6 +14,7 @@ import { addDaysToCsvDate, csvDateToKeyLocal, nextOccurrenceAfter } from "../sha
 import { database } from "./database";
 import { todayCsvDate } from "./transactionsRepository";
 import { t } from "../i18n";
+import { hasAccountNumber, readBankId, readKind, readStatus } from "../domain/accounts";
 
 type DbBudget = {
   id: number;
@@ -34,6 +36,13 @@ type DbAccount = {
   upcoming_amount: number | null;
   upcoming_count: number | null;
   transaction_count: number;
+  kind: string | null;
+  issuer: string | null;
+  bank_id: string | null;
+  account_number: string | null;
+  last4: string | null;
+  expiry: string | null;
+  status: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -146,7 +155,8 @@ export async function listAccountBalances(): Promise<AccountBalance[]> {
      ORDER BY accounts.name COLLATE NOCASE`,
     [todayKey, todayKey, todayKey]
   );
-  return rows.map(accountFromDb);
+  const links = await linksByAccountInside(db);
+  return rows.map((row) => ({ ...accountFromDb(row), ...(links.get(row.id) ?? { linkedTo: [], linkedBy: [] }) }));
 }
 
 export async function saveAccount(name: string, openingBalance: number) {
@@ -426,7 +436,7 @@ function budgetFromDb(row: DbBudget): BudgetLimit {
   };
 }
 
-function accountFromDb(row: DbAccount): AccountBalance {
+function accountFromDb(row: DbAccount): Omit<AccountBalance, "linkedTo" | "linkedBy"> {
   return {
     id: row.id,
     name: row.name,
@@ -435,6 +445,14 @@ function accountFromDb(row: DbAccount): AccountBalance {
     upcomingAmount: row.upcoming_amount ?? 0,
     upcomingCount: row.upcoming_count ?? 0,
     transactionCount: row.transaction_count,
+    kind: readKind(row.kind, row.name),
+    issuer: row.issuer ?? "",
+    bankId: readBankId(row.bank_id, row.issuer ?? ""),
+    // Cards never carry one, even if an old file or a bug put one there.
+    accountNumber: hasAccountNumber(readKind(row.kind, row.name)) ? row.account_number ?? "" : "",
+    last4: row.last4 ?? "",
+    expiry: row.expiry ?? "",
+    status: readStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at

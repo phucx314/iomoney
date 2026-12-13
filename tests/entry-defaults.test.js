@@ -45,18 +45,24 @@ test("app defaults: Food & Beverage, I owe them, money moved, automatic accounts
     transactionAccount: "",
     debtDirection: "i_owe_them",
     debtKind: "cash",
-    debtAccount: ""
+    debtAccount: "",
+    transferNote: "{name} tra no",
+    bankApps: []
   });
   assert.deepEqual(d.parseEntryDefaults(null), d.APP_ENTRY_DEFAULTS);
 });
 
 test("a stored setting is read field by field; anything broken takes the app default", () => {
-  const chosen = { transactionCategory: "Groceries", transactionAccount: "Bank A", debtDirection: "they_owe_me", debtKind: "deferred", debtAccount: "Wallet" };
+  const chosen = { transactionCategory: "Groceries", transactionAccount: "Bank A", debtDirection: "they_owe_me", debtKind: "deferred", debtAccount: "Wallet", transferNote: "{to} {name}", bankApps: ["mb", "momo"] };
   assert.deepEqual(d.parseEntryDefaults(JSON.stringify(chosen)), chosen);
   assert.deepEqual(d.parseEntryDefaults("not json"), d.APP_ENTRY_DEFAULTS);
   assert.deepEqual(d.parseEntryDefaults("[1,2]"), d.APP_ENTRY_DEFAULTS);
   assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ debtKind: "maybe", debtDirection: 3, transactionCategory: "  " })), d.APP_ENTRY_DEFAULTS);
   assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ debtKind: "deferred" })), { ...d.APP_ENTRY_DEFAULTS, debtKind: "deferred" });
+  // Before 2.23 any number of apps were kept: the first two stay (the row shows two).
+  assert.deepEqual(d.parseEntryDefaults(JSON.stringify({ bankApps: ["vcb", "mb", "momo", "mb"] })).bankApps, ["vcb", "mb"]);
+  // An emptied transfer note stays empty (no note in the QR).
+  assert.equal(d.parseEntryDefaults(JSON.stringify({ transferNote: "" })).transferNote, "");
 });
 
 test("saved in the settings table and read back", async () => {

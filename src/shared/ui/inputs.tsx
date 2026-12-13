@@ -1,14 +1,20 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { memo, ReactNode, useCallback, useRef, useState } from "react";
-import { FlatList, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
+import { memo, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
+import { MoneyEdit, typeMoneyInput } from "../moneyInput";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
-import { useCommonStyles } from "./common";
+import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
+
+/** The amount box is this much taller than a plain field. */
+const AMOUNT_ROW_HEIGHT_EXTRA = 8;
+/** AmountCalculatorButton's size. */
+const CALCULATOR_BUTTON = 42;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -21,6 +27,9 @@ const useStyles = makeStyles((t) => {
     backgroundColor: c.surfaceSoft
   };
   return {
+    // The action (a HelpButton) takes no more height than the label line itself.
+    labelLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+    labelText: { flexShrink: 1 },
     input: {
       ...control,
       paddingHorizontal: space.md + 2,
@@ -78,6 +87,7 @@ const useStyles = makeStyles((t) => {
       overflow: "hidden",
       ...t.shadow.floating
     },
+    dropdownSearch: { paddingHorizontal: space.lg, paddingBottom: space.sm },
     dropdownHeader: {
       minHeight: sizing.sheetHeader,
       paddingLeft: space.lg,
@@ -101,6 +111,8 @@ const useStyles = makeStyles((t) => {
     optionText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.medium },
     optionTextActive: { color: c.accent, fontFamily: f.bold },
     emptyOptions: { padding: space.lg, color: c.muted, fontFamily: f.medium },
+    // "Recent" / "All" above the options of a SelectButton.
+    optionGroup: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
     filterButton: {
       minHeight: 54,
       borderRadius: radius.lg,
@@ -127,11 +139,12 @@ const useStyles = makeStyles((t) => {
     },
     amountRow: {
       ...control,
-      minHeight: sizing.control + 8,
+      minHeight: sizing.control + AMOUNT_ROW_HEIGHT_EXTRA,
       flexDirection: "row",
       alignItems: "center",
       overflow: "hidden",
-      paddingRight: space.xs
+      // The calculator button sits as far from the right edge as from the top and bottom.
+      paddingRight: (AMOUNT_ROW_HEIGHT_EXTRA + sizing.control - 2 - CALCULATOR_BUTTON) / 2
     },
     amountSign: {
       width: sizing.control,
@@ -166,6 +179,7 @@ const useStyles = makeStyles((t) => {
     suggestionWithIcon: { gap: space.xs + 2 },
     suggestionText: { flexShrink: 1, color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    chipLine: { flexDirection: "row", gap: space.sm },
     chipIcon: { flexShrink: 0 },
     chip: {
       maxWidth: "100%",
@@ -235,6 +249,53 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
   );
 }
 
+/**
+ * Thousands grouped while typing in an amount box (typeMoneyInput), with the caret kept after the
+ * same digit: once the new text is drawn, the caret is put back where the edit left it.
+ */
+function useMoneyTyping(value: string, onChangeText: (value: string) => void, { enabled = true, decimals = false }: { enabled?: boolean; decimals?: boolean }) {
+  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined);
+}
+
+/**
+ * A box that formats itself while typing: `format` turns the box's text before and after an edit
+ * into the text to show and where the caret goes. Without `format`, text passes through.
+ */
+function useFormattedTyping(value: string, onChangeText: (value: string) => void, format?: (before: string, after: string) => MoneyEdit) {
+  const ref = useRef<TextInput>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = caret.current;
+    if (at === null) return;
+    caret.current = null;
+    // Native: setSelection. Web (react-native-web): the DOM input's setSelectionRange.
+    const input = ref.current as (TextInput & { setSelectionRange?: (start: number, end: number) => void }) | null;
+    if (typeof input?.setSelection === "function") input.setSelection(at, at);
+    else input?.setSelectionRange?.(at, at);
+  });
+  const change = (next: string) => {
+    if (!format) return onChangeText(next);
+    const edit = format(value, next);
+    // Only when the text differs from what the keyboard left (a mark came or went) does the caret move.
+    caret.current = edit.text !== next && edit.text !== value ? edit.caret : null;
+    onChangeText(edit.text);
+  };
+  return { ref, onChangeText: change };
+}
+
+/** A field's label; with an action, the action sits at the end of the line without making it taller. */
+function FieldLabel({ label, style, action }: { label: string; style: StyleProp<any>; action?: ReactNode }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  if (!action) return <Text style={[common.fieldLabel, style]}>{label}</Text>;
+  return (
+    <View style={styles.labelLine}>
+      <Text style={[common.fieldLabel, style, styles.labelText]}>{label}</Text>
+      {action}
+    </View>
+  );
+}
+
 export function Field({
   label,
   value,
@@ -245,14 +306,26 @@ export function Field({
   error,
   placeholder,
   multiline,
-  secureTextEntry
+  secureTextEntry,
+  labelAction,
+  money,
+  decimals,
+  format
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
-  keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
+  keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address" | "url";
+  /** An amount: thousands are grouped while typing (see typeMoneyInput). */
+  money?: boolean;
+  /** With `money`: amounts that often have decimals (a USD price, a rate). */
+  decimals?: boolean;
+  /** Formats the text while typing (e.g. typeExpiryInput): before and after an edit → text and caret. */
+  format?: (before: string, after: string) => MoneyEdit;
   hint?: string;
+  /** A small control at the end of the label line (e.g. a "?" that explains the field). */
+  labelAction?: ReactNode;
   /** Shown under the field in red; the field keeps its red outline even while focused. */
   error?: string;
   placeholder?: string;
@@ -263,16 +336,21 @@ export function Field({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
+  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined));
   return (
     <View style={common.field}>
-      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FieldLabel label={label} style={focus.label} action={labelAction} />
       <FocusFrame tone={focus.tone} radius={radius.lg}>
         <TextInput
+          ref={typing.ref}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={typing.onChangeText}
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}
           keyboardType={keyboardType}
+          // Links and emails are typed as they are: no capital first letter, no autocorrect.
+          autoCapitalize={keyboardType === "url" || keyboardType === "email-address" ? "none" : undefined}
+          autoCorrect={keyboardType === "url" || keyboardType === "email-address" ? false : undefined}
           placeholder={placeholder}
           multiline={multiline}
           secureTextEntry={secureTextEntry}
@@ -382,10 +460,93 @@ export function ChipGroup<T extends string | number>({
   );
 }
 
+/**
+ * Choice chips on one line that scrolls sideways, for a page's filters. The row runs to the screen's
+ * edges: `inset` (the page's side padding, space.lg by default) is taken back with a negative margin
+ * and given to the content, so the first chip lines up with the page and the last one ends with the
+ * same room. The chosen chip scrolls into view, also when it changes from outside.
+ */
+export function ChipScroller<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+  inset,
+  style
+}: {
+  options: T[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: (value: T) => string;
+  inset?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  const { space } = useTheme();
+  const side = inset ?? space.lg;
+  const scrollRef = useRef<ScrollView>(null);
+  const chips = useRef(new Map<string, { x: number; width: number }>());
+  const view = useRef({ width: 0, x: 0 });
+
+  const reveal = (option: T | null, animated: boolean) => {
+    const chip = option === null ? undefined : chips.current.get(String(option));
+    const { width, x } = view.current;
+    if (!chip || width <= 0) return;
+    // Only as far as needed, keeping the page's side room around the chip.
+    if (chip.x - side < x) scrollRef.current?.scrollTo({ x: Math.max(0, chip.x - side), animated });
+    else if (chip.x + chip.width + side > x + width) scrollRef.current?.scrollTo({ x: chip.x + chip.width + side - width, animated });
+  };
+  useEffect(() => reveal(value, true), [value]);
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[{ marginHorizontal: -side }, style]}
+      contentContainerStyle={[styles.chipLine, { paddingHorizontal: side }]}
+      onLayout={(event) => {
+        view.current.width = event.nativeEvent.layout.width;
+        reveal(value, false);
+      }}
+      onScroll={(event) => {
+        view.current.x = event.nativeEvent.contentOffset.x;
+      }}
+      scrollEventThrottle={32}
+    >
+      {options.map((option) => {
+        const active = option === value;
+        return (
+          <Pressable
+            key={String(option)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && !active && { opacity: PRESSED_OPACITY }]}
+            onLayout={(event) => {
+              chips.current.set(String(option), { x: event.nativeEvent.layout.x, width: event.nativeEvent.layout.width });
+              if (active) reveal(option, false);
+            }}
+            onPress={() => onChange(option)}
+          >
+            <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+              {label(option)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 const plainLabel = (option: string) => option;
 
 /** Something drawn in front of an option's label (e.g. a category's icon), at the given size. */
 export type SelectLeading<T extends string> = (value: T, size: number) => ReactNode;
+
+/** Lower case without Vietnamese marks, for searching option labels ("vietcom" finds "Vietcombank"). */
+function plainSearch(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+}
 
 export function SelectButton<T extends string>({
   title,
@@ -393,7 +554,10 @@ export function SelectButton<T extends string>({
   value,
   onChange,
   label = plainLabel,
-  leading
+  leading,
+  recent,
+  searchable,
+  pinned
 }: {
   title: string;
   options: T[];
@@ -402,11 +566,23 @@ export function SelectButton<T extends string>({
   label?: (value: T) => string;
   /** Keep it a stable (module-level) function so the option rows stay memoized. */
   leading?: SelectLeading<T>;
+  /**
+   * Shown first under "Recent", then all options under "All" (the recent ones stay in the full list
+   * too). Nothing extra when empty.
+   */
+  recent?: T[];
+  /** A search box over the options' labels (long lists: banks, icons). */
+  searchable?: boolean;
+  /** Options that stay in the list whatever is searched ("Other", "Add account"). */
+  pinned?: T[];
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const wanted = plainSearch(query);
+  const shown = searchable && wanted ? options.filter((item) => pinned?.includes(item) || plainSearch(label(item)).includes(wanted)) : options;
   const backdrop = useModalBackdrop(open);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -421,7 +597,13 @@ export function SelectButton<T extends string>({
   return (
     <View style={common.field}>
       <Text style={common.fieldLabel}>{title}</Text>
-      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+      <Pressable
+        style={styles.select}
+        onPress={() => {
+          setQuery("");
+          setOpen(true);
+        }}
+      >
         {leading ? leading(value, 28) : null}
         <Text style={styles.selectText} numberOfLines={1}>
           {label(value)}
@@ -435,11 +617,88 @@ export function SelectButton<T extends string>({
               <Text style={styles.dropdownTitle}>{title}</Text>
               <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
             </View>
+            {searchable ? (
+              <View style={styles.dropdownSearch}>
+                <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+              </View>
+            ) : null}
+            <FlatList
+              data={shown}
+              keyboardShouldPersistTaps="handled"
+              keyExtractor={(item) => item}
+              renderItem={renderItem}
+              ListHeaderComponent={
+                recent && recent.length > 0 && !wanted ? (
+                  <>
+                    <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
+                    {recent.map((item) => (
+                      <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
+                    ))}
+                    <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
+                  </>
+                ) : null
+              }
+              ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+/**
+ * Like SelectButton, for several values: each option toggles, the dropdown stays open until closed.
+ * `summary` says what is chosen (shown in the field).
+ */
+export function MultiSelectButton<T extends string>({
+  title,
+  options,
+  values,
+  onChange,
+  label = plainLabel,
+  summary,
+  leading,
+  empty
+}: {
+  title: string;
+  options: T[];
+  values: T[];
+  onChange: (values: T[]) => void;
+  label?: (value: T) => string;
+  summary: string;
+  leading?: SelectLeading<T>;
+  /** Shown in the dropdown when there is nothing to choose. */
+  empty?: string;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const backdrop = useModalBackdrop(open);
+  const toggle = (item: T) => onChange(values.includes(item) ? values.filter((value) => value !== item) : [...values, item]);
+  return (
+    <View style={common.field}>
+      <Text style={common.fieldLabel}>{title}</Text>
+      <Pressable style={styles.select} onPress={() => setOpen(true)}>
+        {leading && values[0] ? leading(values[0], 28) : null}
+        <Text style={styles.selectText} numberOfLines={1}>
+          {summary}
+        </Text>
+        <Icon name="chevron-down" size={18} color={colors.muted} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
+          <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownTitle}>{title}</Text>
+              <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
+            </View>
             <FlatList
               data={options}
               keyExtractor={(item) => item}
-              renderItem={renderItem}
-              ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
+              renderItem={({ item }) => <SelectOption item={item} active={values.includes(item)} label={label} leading={leading} onPick={toggle} />}
+              ListEmptyComponent={<Text style={styles.emptyOptions}>{empty ?? t("No options.")}</Text>}
             />
           </Pressable>
         </Pressable>
@@ -564,12 +823,16 @@ export function AmountField({
   sign,
   hint,
   error,
-  autoFocus
+  autoFocus,
+  labelAction,
+  decimals
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** Amounts that often have decimals (a USD price, a rate): see typeMoneyInput. */
+  decimals?: boolean;
   calculatorValue: number;
   onCalculatorApply: (amount: number) => void;
   sign?: ReactNode;
@@ -578,21 +841,25 @@ export function AmountField({
   error?: string;
   /** Opens the keyboard on the amount right away (e.g. the person is already filled in). */
   autoFocus?: boolean;
+  /** A small control at the end of the label line (e.g. a "?" that explains the field). */
+  labelAction?: ReactNode;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
+  const typing = useMoneyTyping(value, onChangeText, { decimals });
   return (
     <View style={common.field}>
-      <Text style={[common.fieldLabel, focus.label]}>{label}</Text>
+      <FieldLabel label={label} style={focus.label} action={labelAction} />
       <FocusFrame tone={focus.tone} radius={radius.lg}>
         <View style={[styles.amountRow, focus.box(colors.surfaceSoft)]}>
           {sign ? <View style={[styles.amountSign, focus.tone ? { borderRightColor: withAlpha(focus.tone, 0.4) } : null]}>{sign}</View> : null}
           <TextInput
+            ref={typing.ref}
             value={value}
             keyboardType="decimal-pad"
-            onChangeText={onChangeText}
+            onChangeText={typing.onChangeText}
             onFocus={focus.onFocus}
             onBlur={focus.onBlur}
             autoFocus={autoFocus}
@@ -608,20 +875,81 @@ export function AmountField({
   );
 }
 
-export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPick: (value: string) => void; icon?: IconName }) {
+/**
+ * Chips that fill something in. They wrap onto more lines; with `scroll`, they stay on one line
+ * that scrolls sideways edge to edge, as ChipScroller does: the row reaches past the container's
+ * side room (`inset`, the sheet body's by default) and starts and ends with that room.
+ */
+export function SuggestionChips({
+  items,
+  onPick,
+  icon,
+  scroll,
+  inset
+}: {
+  items: string[];
+  onPick: (value: string) => void;
+  icon?: IconName;
+  scroll?: boolean;
+  inset?: number;
+}) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, space } = useTheme();
   if (items.length === 0) return null;
+  const chips = items.map((item) => (
+    <Pressable
+      key={item}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.suggestion, icon && styles.suggestionWithIcon, pressed && { opacity: PRESSED_OPACITY }]}
+      onPress={() => onPick(item)}
+    >
+      {icon ? <Icon name={icon} size={14} color={colors.accent} style={styles.chipIcon} /> : null}
+      <Text style={styles.suggestionText} numberOfLines={1}>
+        {item}
+      </Text>
+    </Pressable>
+  ));
+  if (!scroll) return <View style={styles.suggestions}>{chips}</View>;
+  const side = inset ?? space.xl;
   return (
-    <View style={styles.suggestions}>
-      {items.map((item) => (
-        <Pressable key={item} style={[styles.suggestion, icon && styles.suggestionWithIcon]} onPress={() => onPick(item)}>
-          {icon ? <Icon name={icon} size={14} color={colors.accent} style={styles.chipIcon} /> : null}
-          <Text style={styles.suggestionText} numberOfLines={1}>
-            {item}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -side, flexGrow: 0 }}
+      contentContainerStyle={[styles.chipLine, { paddingHorizontal: side }]}
+    >
+      {chips}
+    </ScrollView>
+  );
+}
+
+/**
+ * The house on/off switch: the theme's accent when on (Settings, the bank app check). Off, the thumb
+ * takes the muted text color, so the switch stands out at 3:1 or more on every theme's surfaces
+ * (a raised-surface thumb on a control-colored track all but vanished, in dark themes most of all).
+ */
+export function ToggleSwitch({
+  value,
+  onValueChange,
+  disabled,
+  accessibilityLabel
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+      trackColor={{ false: colors.controlStrong, true: colors.accent }}
+      thumbColor={value ? colors.surfaceRaised : colors.muted}
+      ios_backgroundColor={colors.controlStrong}
+    />
   );
 }

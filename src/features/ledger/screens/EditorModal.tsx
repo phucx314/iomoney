@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions, loadCategoryIndex } from "../../../data/db";
@@ -25,6 +26,7 @@ import {
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
+import { useRecentCategories } from "../components/useRecentCategories";
 import { t } from "../../../i18n";
 
 type EditorModalProps = {
@@ -32,6 +34,8 @@ type EditorModalProps = {
   draft: TransactionInput | null;
   categories: string[];
   categoryMetadata: CategoryMetadata[];
+  /** Accounts a new entry may pick (closed ones left out; the row's own stays). */
+  accounts: string[];
   busy: boolean;
   editing: boolean;
   recurrence: RecurrenceDraft;
@@ -39,7 +43,8 @@ type EditorModalProps = {
   onChange: (draft: TransactionInput) => void;
   onCreateCategory: (name: string, icon: AppIcon, defaultReportGroup: ReportGroup) => Promise<void>;
   onClose: () => void;
-  onSave: () => void;
+  /** `fundedFrom`: a wallet's linked account the money really moved on ("" = the wallet's own balance). */
+  onSave: (fundedFrom: string) => void;
 };
 
 export function EditorModal({
@@ -47,6 +52,7 @@ export function EditorModal({
   draft,
   categories,
   categoryMetadata,
+  accounts,
   busy,
   editing,
   recurrence,
@@ -56,6 +62,7 @@ export function EditorModal({
   onClose,
   onSave
 }: EditorModalProps) {
+  const look = useAccountLook();
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
@@ -76,6 +83,8 @@ export function EditorModal({
   metadataRef.current = categoryMetadata;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  // Recent ones follow the sign: an expense gets the categories last used for expenses.
+  const recentCategories = useRecentCategories(visible, categories, draft && (draft.amount < 0 || draft.reportGroup === "expense") ? "expense" : "income");
   const suggester = useRef<CategorySuggester | null>(null);
   if (!suggester.current) {
     suggester.current = new CategorySuggester({
@@ -126,7 +135,12 @@ export function EditorModal({
     return () => clearTimeout(timeout);
   }, [draft?.note]);
 
+  // A wallet with linked accounts: where the money really left (or came in). Starts at the wallet's own balance.
+  const [fundedFrom, setFundedFrom] = useState("");
+  useEffect(() => setFundedFrom(""), [visible, draft?.account]);
+
   if (!draft) return null;
+  const linkedAccounts = look.linkedTo(draft.account);
   const amountIsExpense = draft.amount < 0 || draft.reportGroup === "expense";
   const debtLinked = Boolean(draft.debtId);
   const categoryDefaultGroup = (category: string, amount: number, fallback?: ReportGroup | null) => {
@@ -164,6 +178,18 @@ export function EditorModal({
     setNewCategoryIcon(categoryIcon(draft.category || "Other"));
     setAddingCategory(true);
   };
+  const categoryOption = (category: string) => (
+    <ActionOption
+      key={category}
+      text={categoryLabel(category)}
+      active={category === draft.category}
+      leading={<CategoryIcon category={category} size={36} />}
+      onPress={() => {
+        updateCategory(category);
+        closeCategorySheet();
+      }}
+    />
+  );
   const closeCategorySheet = () => {
     setCategorySheetOpen(false);
     setAddingCategory(false);
@@ -189,7 +215,7 @@ export function EditorModal({
       footer={
         <>
           <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
-          <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={busy} />
+          <PrimaryButton text={t("Save")} icon="save" onPress={() => onSave(linkedAccounts.includes(fundedFrom) ? fundedFrom : "")} disabled={busy} />
         </>
       }
     >
@@ -258,7 +284,21 @@ export function EditorModal({
       </Card>
 
       <Card>
-        <Field label={t("Account")} value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
+        <SelectButton
+          title={t("Account")}
+          value={draft.account}
+          {...look.picker(Array.from(new Set([draft.account, ...accounts].filter(Boolean))), (account) => onChange({ ...draft, account }))}
+        />
+        {linkedAccounts.length > 0 && !debtLinked ? (
+          <SelectButton
+            title={amountIsExpense ? t("Taken from") : t("Received into")}
+            options={["", ...linkedAccounts]}
+            value={linkedAccounts.includes(fundedFrom) ? fundedFrom : ""}
+            onChange={setFundedFrom}
+            label={(name) => (name ? look.label(name) : t("Wallet balance"))}
+            leading={(name, size) => look.leading(name || draft.account, size)}
+          />
+        ) : null}
         <Field label={t("Event")} value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>
 
@@ -317,18 +357,14 @@ export function EditorModal({
             <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
-        {sortCategoriesByLabel(categories).map((category) => (
-          <ActionOption
-            key={category}
-            text={categoryLabel(category)}
-            active={category === draft.category}
-            leading={<CategoryIcon category={category} size={36} />}
-            onPress={() => {
-              updateCategory(category);
-              closeCategorySheet();
-            }}
-          />
-        ))}
+        {recentCategories.length > 0 ? (
+          <>
+            <Text style={[common.label, styles.categoryGroup]}>{t("Recent")}</Text>
+            {recentCategories.map(categoryOption)}
+            <Text style={[common.label, styles.categoryGroup]}>{t("All")}</Text>
+          </>
+        ) : null}
+        {sortCategoriesByLabel(categories).map(categoryOption)}
       </BottomSheetModal>
     </PageModal>
   );
@@ -399,6 +435,9 @@ const useStyles = makeStyles((t) => {
       textTransform: "uppercase",
       letterSpacing: type.letterSpacing.wide
     },
+    // "Recent" / "All" in the category sheet, lined up with the rows' text.
+    // "Recent" / "All": in line with the options below (16), 12 above.
+    categoryGroup: { paddingHorizontal: space.lg, marginTop: space.md },
     iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     iconChoice: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center" },
     iconChoiceActive: { backgroundColor: c.accent, borderColor: c.accent }

@@ -3,9 +3,12 @@ import { BackupSnapshot } from "../domain/types";
 import { localDateKey } from "../shared/date";
 import { upsertCategoryMetadataInside } from "./categoryRepository";
 import { iomoneyCsvVersion, parseIOMoneyCsv } from "./csv";
-import { database } from "./database";
+import { database, markDatabaseActivity } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
+import { importMyAccountsInside } from "./myAccountsRepository";
+import { importSubscriptionSharingInside, importSubscriptionsInside } from "./subscriptionRepository";
+import { importAccountDetailsInside } from "./accountRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
 import { importNativeTransactionsInside } from "./transactionsRepository";
@@ -151,7 +154,16 @@ async function dataStamp(db: Db) {
        (SELECT MAX(updated_at) FROM category_meta) AS m,
        (SELECT COUNT(*) FROM category_meta) AS mc,
        (SELECT MAX(updated_at) FROM payment_qr_codes) AS q,
-       (SELECT COUNT(*) FROM payment_qr_codes) AS qc`
+       (SELECT COUNT(*) FROM payment_qr_codes) AS qc,
+       (SELECT MAX(updated_at) FROM my_payment_accounts) AS a,
+       (SELECT COUNT(*) FROM my_payment_accounts) AS ac,
+       (SELECT MAX(updated_at) FROM subscriptions) AS s,
+       (SELECT COUNT(*) FROM subscriptions) AS sc,
+       (SELECT MAX(updated_at) FROM subscription_payments) AS sp,
+       (SELECT COUNT(*) FROM subscription_payments) AS spc,
+       (SELECT MAX(updated_at) FROM subscription_members) AS sm,
+       (SELECT COUNT(*) FROM subscription_members) AS smc,
+       (SELECT COUNT(*) FROM subscription_share_debts) AS ssc`
   );
   return JSON.stringify(row ?? {});
 }
@@ -176,6 +188,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
     return { at: now.toISOString(), status: "skipped", message: t("Another backup is running."), recordCount: 0 };
   }
   await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, now.toISOString());
+  markDatabaseActivity("backup", true);
   try {
     const stamp = await dataStamp(db);
     if (kind === "auto" && stamp === (await getSettingInside(db, AUTO_BACKUP_SETTINGS.lastStamp))) {
@@ -197,6 +210,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
   } catch (error) {
     return recordFailure(db, kind, error instanceof Error ? error.message : t("Backup failed."), now);
   } finally {
+    markDatabaseActivity("backup", false);
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.runningAt, "");
   }
 }
@@ -429,6 +443,13 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     await importNativeCounterpartiesInside(db, parsed.counterparties);
     // Keyed by the person's uid. Codes that are not in the file (older backups) stay.
     await importPaymentQrInside(db, parsed.paymentQr, true);
+    // My own receiving accounts; those not in the file (older backups) stay too.
+    await importMyAccountsInside(db, parsed.myAccounts, true);
+    // Subscriptions and their settled renewals; those not in the file (older backups) stay.
+    await importSubscriptionsInside(db, parsed.subscriptions, parsed.subscriptionPayments, true);
+    await importSubscriptionSharingInside(db, parsed.subscriptionMembers, parsed.subscriptionShares, true);
+    // Accounts' kinds and cards (older backups have none: the accounts stay as they are).
+    await importAccountDetailsInside(db, parsed.accountDetails);
     await importNativeDebtsInside(db, parsed.debts);
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);

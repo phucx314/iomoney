@@ -15,7 +15,8 @@ type CategoriesScreenProps = {
 };
 
 const useStyles = makeStyles((t) => ({
-  row: { flexDirection: "row", alignItems: "center", gap: t.space.md },
+  // Leading icon at the top, level with the title and its amount.
+  row: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
   rowHeader: { flexDirection: "row", alignItems: "center", gap: t.space.sm }
 }));
 

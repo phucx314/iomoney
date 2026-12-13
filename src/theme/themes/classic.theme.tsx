@@ -50,7 +50,7 @@ const classicTheme: ThemeDefinition = {
         expenseSoft: "#FEE2E2",
         neutral: "#334155",
         neutralSoft: "#E2E8F0",
-        warning: "#A16207",
+        warning: "#9C5F07",
         warningSoft: "#FEF3C7",
         debtReceivable: "#A16207",
         debtReceivableSoft: "#FEF3C7",

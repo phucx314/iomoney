@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { canSaveToGallery } from "../../../application/gallery";
 import { findBank } from "../../../domain/banks";
 import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
-import { groupAccountNumber, hasPaymentQr } from "../../../domain/vietqr";
+import { groupAccountNumber, hasPaymentQr, quickPayAccount } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconName, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
@@ -292,7 +292,8 @@ export function AccountActionsSheet({
   onEdit,
   onMove,
   onUsage,
-  onDelete
+  onDelete,
+  onPay
 }: {
   codes: PaymentQrCode[];
   code: PaymentQrCode | null;
@@ -302,6 +303,8 @@ export function AccountActionsSheet({
   onMove?: (code: PaymentQrCode, step: -1 | 1) => void;
   onUsage?: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDelete?: (code: PaymentQrCode) => void;
+  /** Pay by QR with an amount and note; only for accounts a QR can be made for. */
+  onPay?: (code: PaymentQrCode) => void;
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
@@ -332,6 +335,7 @@ export function AccountActionsSheet({
       </View>
       <View style={styles.options}>
         {hasPaymentQr(code) ? <ActionOption icon="qr" text={t("Show QR")} onPress={leave(onOpen)} /> : null}
+        {onPay && quickPayAccount(code) ? <ActionOption icon="hand-coins" text={t("Pay by QR")} onPress={leave(onPay)} /> : null}
         {hasPaymentQr(code) && canSaveToGallery ? (
           <ActionOption
             icon={image.state === "saved" ? "check" : "download"}

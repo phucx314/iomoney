@@ -99,7 +99,7 @@ export function MergePersonSheet({
               onPress={() => setTargetId(person.id)}
             >
               <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
-              <View style={common.flex}>
+              <View style={styles.text}>
                 <Text style={common.rowTitle}>{label(person)}</Text>
                 {person.phone || person.note ? (
                   <Text style={common.rowMeta} numberOfLines={1}>
@@ -107,7 +107,9 @@ export function MergePersonSheet({
                   </Text>
                 ) : null}
               </View>
-              <SelectionMark selected={person.id === targetId} />
+              <View style={styles.markCenter}>
+                <SelectionMark selected={person.id === targetId} />
+              </View>
             </Pressable>
           )}
         />
@@ -120,7 +122,11 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, typography: type } = t;
   return {
     question: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: type.fontFamily.bold },
-    row: { flexDirection: "row", alignItems: "center", gap: space.md },
+    // Avatar at the top, level with the name; the selection mark stays centred (markCenter).
+    row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    markCenter: { alignSelf: "center" },
+    // A name alone is shorter than the avatar (40): centred on it; taller text starts at the top.
+    text: { flex: 1, minHeight: 40, justifyContent: "center" },
     pressed: { opacity: 0.6 }
   };
 });

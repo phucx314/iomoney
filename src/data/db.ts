@@ -25,7 +25,7 @@ export {
   settleAllWithCounterparty,
   updateDebt
 } from "./debtRepository";
-export { getSetting, setSetting } from "./settingsRepository";
+export { getSetting, hasUserRecords, setSetting } from "./settingsRepository";
 export { guessCategory, loadCategoryIndex } from "./categoryHistory";
 export {
   allTransactionsForExport,
@@ -40,6 +40,7 @@ export {
   listCategories,
   listMonths,
   listNoteSuggestions,
+  listRecentCategoryUses,
   listTransactions,
   listTransactionsForPeriod,
   makeBlankTransaction,
@@ -55,6 +56,7 @@ export {
   getCategorySummary,
   getCategorySummaryForPeriod,
   getCashflowTrend,
+  getDailyTotals,
   getFullCategorySummaryForPeriod,
   getLedgerFilterSummary,
   getMonthlySummary,
@@ -136,3 +138,14 @@ export {
   undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "./paymentQrRepository";
+export {
+  addMyAccount,
+  allMyAccountsForExport,
+  deleteMyAccount,
+  importMyAccountsInside,
+  listMyAccounts,
+  MyAccountExistsError,
+  restoreMyAccount,
+  setDefaultMyAccount,
+  updateMyAccount
+} from "./myAccountsRepository";

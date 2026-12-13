@@ -1,11 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
   BottomSheetModal,
-  DateField,
   EmptyState,
   FitText,
   Icon,
@@ -17,18 +17,21 @@ import {
   ScrollScreen,
   SecondaryButton,
   SectionHeader,
-  SegmentedControl,
-  SelectButton,
   SignalCard,
   TransactionListItem,
   useCommonStyles
 } from "../../../shared/components";
+import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } from "../../../shared/ui/common";
 import { FrostedFill } from "../../../shared/ui/frosted";
+import { HeroModeSwitch } from "../components/HeroModeSwitch";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
-import { addDaysToCsvDate, currentMonthRange, pickerDateToCsvDate } from "../../../shared/date";
-import { compactVnd, formatSignedNumber, formatSignedVnd, monthLabel } from "../../../shared/format";
-import { makeStyles, mixColor, useTheme } from "../../../theme";
+import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
+import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
+import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
+import { HeroCalendar, useMonthCalendar } from "../components/HeroCalendar";
+import { PeriodFields } from "../components/PeriodFields";
+import { CalendarFlow, calendarToday, DashboardHeroMode, shiftMonth } from "../../../domain/monthCalendar";
 import { t } from "../../../i18n";
 
 type DashboardScreenProps = {
@@ -45,23 +48,55 @@ type DashboardScreenProps = {
   onOpenIncome: () => void;
   onOpenExpense: () => void;
   onOpenNet: () => void;
+  /** A day on the month calendar: the Ledger on that day (dd/MM/yyyy), showing the calendar's flow. */
+  onOpenDay: (date: string, flow: CalendarFlow) => void;
+  /** What the hero card shows: the period's totals, or a month as a calendar (remembered in Settings). */
+  heroMode: DashboardHeroMode;
+  onHeroModeChange: (mode: DashboardHeroMode) => void;
+  /**
+   * The calendar's month ("yyyy-mm"), its own: the period above is neither read nor changed by it
+   * (and hidden, not reset, while the calendar shows).
+   */
+  calendarMonth: string;
+  onCalendarMonthChange: (month: string) => void;
+  /**
+   * What the calendar shows (its Net / Income / Expense chips): its own filter, like its month; the
+   * period and the Ledger's filter neither change it nor are changed by it.
+   */
+  calendarFlow: CalendarFlow;
+  onCalendarFlowChange: (flow: CalendarFlow) => void;
+  /** A calendar chip held down: the Ledger on that month and flow (its own filter, not the period). */
+  onOpenMonth: (flow: CalendarFlow, month: string) => void;
   onOpenDebts: (direction?: "they_owe_me" | "i_owe_them") => void;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
   /** Items in old data waiting for the user's decision (Review old data). */
   reviewCount: number;
   onOpenReview: () => void;
+  /**
+   * The totals show as a mask (the header's eye button): the hero's net, income and expense (and
+   * the calendar's month chips), the two debt totals and the period's debt cashflow. Single records, days, due-soon tiles,
+   * charts and the breakdown sheets keep their amounts.
+   */
+  amountsHidden: boolean;
   /** Off: the "Debt cashflow in this period" block is hidden (Settings > Show debt cashflow). */
   showDebtCashflow: boolean;
   /** The daily backup keeps failing (or has not worked for a week). */
   backupUnhealthy: boolean;
   onOpenBackup: () => void;
+  /** The subscriptions card (SubscriptionsCard), drawn above Debts. */
+  subscriptionsCard?: ReactNode;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
 const DUE_SOON_DAYS = 14;
+/** Month arrows: 44dp wide in the 32dp pill, so these make a 48dp square (outward and up/down only: inward is the month). */
+const PREV_SLOP = { top: 8, bottom: 8, left: 4 };
+const NEXT_SLOP = { top: 8, bottom: 8, right: 4 };
+/** The 32dp "This month" chip, 48dp tall to the touch. */
+const CHIP_SLOP = { top: 8, bottom: 8 };
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -70,18 +105,21 @@ const useStyles = makeStyles((t) => {
     hero: { borderRadius: radius.xl, overflow: "hidden", marginTop: space.xs, ...t.shadow.raised },
     heroGradient: { padding: space.xl, gap: space.md, minHeight: 210 },
     heroArt: { ...StyleSheet.absoluteFillObject },
-    heroTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    // Always one line: the view switch and the reset chip keep their size, the period chip gives way.
+    heroTop: { flexDirection: "row", alignItems: "center", gap: space.xs + 2 },
+    noShrink: { flexShrink: 0 },
     periodChip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: space.xs + 2,
+      gap: space.xs,
       minHeight: 32,
-      paddingHorizontal: space.md,
+      paddingHorizontal: space.sm,
       borderRadius: radius.round,
-      overflow: "hidden"
+      overflow: "hidden",
+      flexShrink: 1
     },
-    periodText: { color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
-    resetChip: { width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+    periodText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold },
+    resetChip: { flexShrink: 0, width: 32, height: 32, borderRadius: radius.round, overflow: "hidden", alignItems: "center", justifyContent: "center" },
     heroLabel: { color: c.onHeroMuted, fontSize: type.size.label + 1, fontFamily: f.semiBold, marginTop: space.xs },
     heroValueRow: { flexDirection: "row", alignItems: "center", gap: space.sm, maxWidth: "84%" },
     heroValuePress: { flexShrink: 1 },
@@ -92,6 +130,33 @@ const useStyles = makeStyles((t) => {
     flowChipHeader: { flexDirection: "row", alignItems: "center", gap: space.xs },
     flowLabel: { flex: 1, color: c.onHeroMuted, fontSize: type.size.caption, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     flowValue: { color: c.onHeroPositive, fontSize: type.size.bodyLarge, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
+    // No overflow clip (FrostedFill rounds itself): the arrows' slop reaches past the pill's edge.
+    monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, flexShrink: 1 },
+    monthArrow: { width: 44, height: 32, alignItems: "center", justifyContent: "center" },
+    thisMonthChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-end",
+      gap: space.xs,
+      minHeight: 32,
+      paddingHorizontal: space.md,
+      borderRadius: radius.round,
+      marginRight: space.xs
+    },
+    monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
+    /**
+     * The calendar mode's chips and month, closer to the hero's edge than its top row (space.md
+     * from it instead of space.xl) for wider days; their radius.md nests in the hero's radius.xl.
+     */
+    calendarBlock: { marginHorizontal: -(space.xl - space.md), gap: space.md },
+    totalsBlock: { gap: space.md },
+    miniFlows: { flexDirection: "row", gap: space.sm },
+    miniChip: { flex: 1, borderRadius: radius.md, overflow: "hidden", paddingHorizontal: space.sm, paddingVertical: space.xs + 2, gap: 1 },
+    miniLabel: { color: c.onHeroMuted, fontSize: type.size.micro, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    miniValue: { color: c.onHeroPositive, fontSize: type.size.body, fontFamily: f.numeric, fontVariant: ["lining-nums" as const] },
+    // The calendar's chosen chip (its flow): the hero's selected fill; the others dimmed.
+    miniChipSelected: { ...StyleSheet.absoluteFillObject, borderRadius: radius.md, backgroundColor: withAlpha(c.onHero, SELECTED_FILL) },
+    pressed: { opacity: PRESSED_OPACITY },
     records: { color: c.onHeroMuted, fontSize: type.size.label, fontFamily: f.medium },
     viewAll: {
       minHeight: 48,
@@ -124,6 +189,14 @@ export function DashboardScreen({
   onOpenIncome,
   onOpenExpense,
   onOpenNet,
+  onOpenDay,
+  heroMode,
+  onHeroModeChange,
+  calendarMonth,
+  onCalendarMonthChange,
+  calendarFlow,
+  onCalendarFlowChange,
+  onOpenMonth,
   onOpenDebts,
   onOpenCashflow,
   onOpenCategories,
@@ -132,8 +205,10 @@ export function DashboardScreen({
   showDebtCashflow,
   backupUnhealthy,
   onOpenBackup,
+  subscriptionsCard,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  amountsHidden
 }: DashboardScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -147,10 +222,9 @@ export function DashboardScreen({
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
   const [netFormulaOpen, setNetFormulaOpen] = useState(false);
   const [draftPeriod, setDraftPeriod] = useState<PeriodFilter>(period);
-  const periodModeOptions: PeriodFilter["mode"][] = ["month", "range"];
-  const periodSummary = period.mode === "month" ? monthLabel(period.month) : `${period.startDate} - ${period.endDate}`;
+  // Short in the chip (compactRangeLabel); the filter sheet and the Ledger keep the full dates.
+  const periodSummary = periodChipLabel(period, true);
   const periodIsFiltered = period.mode !== "month" || period.month !== "all";
-  const draftRangePeriod = draftPeriod.mode === "range" ? draftPeriod : null;
   const net = summary?.net ?? 0;
   const debtTotals = useMemo(() => {
     const filteredDebts = debts.filter((debt) => debtMatchesPeriod(debt, period));
@@ -190,7 +264,90 @@ export function DashboardScreen({
     setFiltersOpen(false);
   };
   const heroSolid = mixColor(colors.heroStart, colors.heroEnd, 0.5);
-  const signColor = (value: number) => (value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  // Hidden amounts: no sign color either, only the hero's own text color.
+  const signColor = (value: number) => (amountsHidden ? colors.onHero : value > 0 ? colors.onHeroPositive : value < 0 ? colors.onHeroNegative : colors.onHero);
+  const shown = (text: string) => maskAmount(text, amountsHidden);
+  const calendarMode = heroMode === "calendar";
+  /**
+   * Totals <-> Calendar: the card eases from its old height to the new one, and what sits under it
+   * follows; the new content fades in inside it. How: the card's height is pinned at the old height
+   * before the switch, the content (not limited by the card) reports its new height, and the pinned
+   * height runs to it on the UI thread, then lets go (back to "as tall as the content"). Not played
+   * when the phone asks to reduce motion, nor when the Dashboard first opens.
+   */
+  const reduceMotion = useReducedMotion();
+  const switched = useRef(false);
+  const contentHeight = useRef(0);
+  const resizing = useRef(false);
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** -1: as tall as the content. */
+  const heroHeight = useSharedValue(-1);
+  // Released with an explicit "auto": a key dropped from an animated style keeps its last value, which
+  // pinned the card at the switch's height (a 6-week month or the "This month" chip got cut off).
+  const heroHeightStyle = useAnimatedStyle(() => ({ height: heroHeight.value < 0 ? "auto" : heroHeight.value }));
+  useEffect(() => () => {
+    if (releaseTimer.current) clearTimeout(releaseTimer.current);
+  }, []);
+  const switchHeroMode = (mode: DashboardHeroMode) => {
+    if (!reduceMotion && contentHeight.current > 0) {
+      switched.current = true;
+      resizing.current = true;
+      heroHeight.value = contentHeight.current;
+      // If the new content happens to be just as tall, no layout comes: let go anyway.
+      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+      releaseTimer.current = setTimeout(() => {
+        if (!resizing.current) return;
+        resizing.current = false;
+        heroHeight.value = -1;
+      }, SWITCH_DURATION_MS * 2);
+    }
+    onHeroModeChange(mode);
+  };
+  const onHeroContentLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setHeroSize({ width, height });
+    const from = contentHeight.current;
+    contentHeight.current = height;
+    if (!resizing.current) return;
+    resizing.current = false;
+    if (Math.abs(height - from) < 1) {
+      heroHeight.value = -1;
+      return;
+    }
+    heroHeight.value = withTiming(height, { duration: SWITCH_DURATION_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
+      if (finished) heroHeight.value = -1;
+    });
+  };
+  const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS).delay(SWITCH_DURATION_MS / 5) : undefined;
+  // Read only in calendar mode; the period's summary is not used there.
+  const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
+  const thisMonth = calendarToday().month;
+  /**
+   * Calendar mode's small Net / Income / Expense chip, the calendar month's totals: a tap shows only
+   * that flow on the calendar (again, or Net: both), held down it opens the Ledger on that month.
+   */
+  const miniFlow = (flow: CalendarFlow, label: string, value: number) => {
+    const selected = calendarFlow === flow;
+    return (
+      <Pressable
+        key={flow}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityHint={t("Long press to open this month in the Ledger")}
+        // Pressed: dimmer than it was (a dimmed chip does not light up).
+        style={({ pressed }) => [styles.miniChip, { opacity: (selected ? 1 : DIMMED_OPACITY) * (pressed ? PRESSED_OPACITY : 1) }]}
+        onPress={() => onCalendarFlowChange(selected ? "all" : flow)}
+        onLongPress={() => onOpenMonth(flow, calendarMonth)}
+      >
+        <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.md} />
+        {selected ? <View style={styles.miniChipSelected} pointerEvents="none" /> : null}
+        <Text style={styles.miniLabel} numberOfLines={1}>
+        {label}
+      </Text>
+        <FitText text={shown(formatSignedNumber(value))} fallback={amountsHidden ? undefined : compactVnd(value)} size={theme.typography.size.body} minSize={11} style={[styles.miniValue, { color: signColor(value) }]} />
+      </Pressable>
+    );
+  };
   const resetPeriodNow = () => {
     setDraftPeriod(DEFAULT_DASHBOARD_PERIOD);
     setPeriod(DEFAULT_DASHBOARD_PERIOD);
@@ -198,27 +355,39 @@ export function DashboardScreen({
 
   return (
     <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
-      <View style={styles.hero}>
-        <LinearGradient
-          colors={[colors.heroStart, colors.heroEnd]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroGradient}
-          onLayout={(event) => setHeroSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-        >
-          {heroSize.width > 0 ? (
-            <View style={styles.heroArt} pointerEvents="none">
-              <art.HeroArt width={heroSize.width} height={heroSize.height} />
-            </View>
-          ) : null}
+      {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
+      <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
+        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        {heroSize.width > 0 ? (
+          <View style={styles.heroArt} pointerEvents="none">
+            <art.HeroArt width={heroSize.width} height={heroSize.height} />
+          </View>
+        ) : null}
+        <View style={styles.heroGradient} onLayout={onHeroContentLayout}>
           <View style={styles.heroTop}>
+            {calendarMode ? (
+              <View style={styles.monthChip}>
+                <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                {/* The arrows take the pill's ends and reach 48dp with their slop; the month between them does nothing, so a missed tap is harmless. */}
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Previous month")} hitSlop={PREV_SLOP} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, -1))}>
+                  <Icon name="chevron-left" size={16} color={colors.onHero} />
+                </Pressable>
+                <Text style={styles.monthText} numberOfLines={1}>
+                  {monthLabel(calendarMonth)}
+                </Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Next month")} hitSlop={NEXT_SLOP} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(shiftMonth(calendarMonth, 1))}>
+                  <Icon name="chevron-right" size={16} color={colors.onHero} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
             <Pressable accessibilityLabel={t("Change period")} style={styles.periodChip} onPress={openFilters}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              <Icon name="calendar" size={15} color={colors.onHero} />
+              <Icon name="calendar" size={15} color={colors.onHero} style={styles.noShrink} />
               <Text style={styles.periodText} numberOfLines={1}>
                 {periodSummary}
               </Text>
-              <Icon name="chevron-down" size={14} color={colors.onHero} />
+              <Icon name="chevron-down" size={14} color={colors.onHero} style={styles.noShrink} />
             </Pressable>
             {periodIsFiltered ? (
               <Pressable accessibilityLabel={t("Reset period")} style={styles.resetChip} onPress={resetPeriodNow}>
@@ -226,18 +395,43 @@ export function DashboardScreen({
                 <Icon name="filter-reset" size={15} color={colors.onHero} />
               </Pressable>
             ) : null}
+              </>
+            )}
+            {/* Only what the hero shows: the period stays as it is (hidden, not reset, in calendar mode). */}
+            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} />
           </View>
+          {calendarMode ? (
+            <Animated.View key="calendar" entering={switchFade} style={styles.calendarBlock}>
+              <View style={styles.miniFlows}>
+                {miniFlow("all", t("Net"), calendar.income - calendar.expense)}
+                {miniFlow("income", t("Income"), calendar.income)}
+                {miniFlow("expense", t("Expense"), -calendar.expense)}
+              </View>
+              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              {/* Back to this month: under the calendar, far from the arrows, only when another month is shown. */}
+              {calendarMonth !== thisMonth ? (
+                <Pressable accessibilityRole="button" hitSlop={CHIP_SLOP} style={({ pressed }) => [styles.thisMonthChip, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(thisMonth)}>
+                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                  <Icon name="calendar" size={15} color={colors.onHero} />
+                  <Text style={styles.periodText} numberOfLines={1}>
+                    {t("This month")}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </Animated.View>
+          ) : (
+            <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
           <Text style={styles.heroLabel}>{t("Net cashflow / VND")}</Text>
           <View style={styles.heroValueRow}>
             <Pressable onPress={onOpenNet} style={styles.heroValuePress}>
               <Text
                 style={[
                   styles.heroValue,
-                  { fontSize: fitFontSize(formatSignedNumber(net), theme.typography.size.hero, 12), color: signColor(net) }
+                  { fontSize: fitFontSize(shown(formatSignedNumber(net)), theme.typography.size.hero, 12), color: signColor(net) }
                 ]}
                 numberOfLines={1}
               >
-                {formatSignedNumber(net)}
+                {shown(formatSignedNumber(net))}
               </Text>
             </Pressable>
             <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
@@ -256,8 +450,8 @@ export function DashboardScreen({
                 </Pressable>
               </View>
               <FitText
-                text={formatSignedNumber(summary?.totalInflow ?? 0)}
-                fallback={compactVnd(summary?.totalInflow ?? 0)}
+                text={shown(formatSignedNumber(summary?.totalInflow ?? 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary?.totalInflow ?? 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary?.totalInflow ?? 0) }]}
@@ -270,20 +464,26 @@ export function DashboardScreen({
                 <Text style={styles.flowLabel}>{t("Expense")}</Text>
               </View>
               <FitText
-                text={formatSignedNumber(summary ? -summary.expense : 0)}
-                fallback={compactVnd(summary ? -summary.expense : 0)}
+                text={shown(formatSignedNumber(summary ? -summary.expense : 0))}
+                fallback={amountsHidden ? undefined : compactVnd(summary ? -summary.expense : 0)}
                 size={theme.typography.size.bodyLarge}
                 minSize={12}
                 style={[styles.flowValue, { color: signColor(summary ? -summary.expense : 0) }]}
               />
             </Pressable>
           </View>
+            </Animated.View>
+          )}
           <Text style={styles.records}>
-            {t("{{count}} records in this period", { count: summary?.count ?? 0 })}
-            {summary?.uncertainCount ? ` · ${t("≈ {{count}} amounts not sure", { count: summary.uncertainCount })}` : ""}
+            {calendarMode
+              ? t("{{count}} records in this month", { count: calendar.count })
+              : t("{{count}} records in this period", { count: summary?.count ?? 0 })}
+            {(calendarMode ? calendar.uncertain : summary?.uncertainCount)
+              ? ` · ${t("≈ {{count}} amounts not sure", { count: calendarMode ? calendar.uncertain : summary?.uncertainCount ?? 0 })}`
+              : ""}
           </Text>
-        </LinearGradient>
-      </View>
+        </View>
+      </Animated.View>
 
       {backupUnhealthy ? (
         <Pressable onPress={onOpenBackup} accessibilityLabel={t("Open Backup")}>
@@ -309,10 +509,12 @@ export function DashboardScreen({
         </Pressable>
       ) : null}
 
+      {subscriptionsCard}
+
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
-        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
-        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
+        <Metric label={t("People owe me")} value={debtTotals.owedToMe} icon="owed-to-me" tone="debtReceivable" masked={amountsHidden} onPress={() => onOpenDebts("they_owe_me")} />
+        <Metric label={t("I owe them")} value={-debtTotals.iOwe} icon="owed-by-me" tone="debtPayable" masked={amountsHidden} onPress={() => onOpenDebts("i_owe_them")} />
       </MetricGrid>
       {dueSoon.payCount + dueSoon.collectCount > 0 ? (
         <>
@@ -327,8 +529,8 @@ export function DashboardScreen({
         <>
           <Text style={styles.debtFlowTitle}>{t("Debt cashflow in this period (not in income / expense)")}</Text>
           <MetricGrid>
-            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" />
-            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" />
+            <Metric label={t("Debt money in")} value={summary?.debtCashIn ?? 0} icon="arrow-down-circle" tone="debtReceivable" masked={amountsHidden} />
+            <Metric label={t("Debt money out")} value={-(summary?.debtCashOut ?? 0)} icon="arrow-up-circle" tone="debtPayable" masked={amountsHidden} />
           </MetricGrid>
         </>
       ) : null}
@@ -372,23 +574,7 @@ export function DashboardScreen({
           </>
         }
       >
-        <SegmentedControl
-          title={t("Period type")}
-          options={periodModeOptions}
-          value={draftPeriod.mode}
-          onChange={(mode) => setDraftPeriod(mode === "month" ? { mode, month: "all" } : draftPeriod.mode === "range" ? draftPeriod : currentMonthRange())}
-          label={(mode) => (mode === "month" ? t("Month") : t("Date range"))}
-        />
-        {draftPeriod.mode === "month" ? (
-          <SelectButton
-            title={t("Period")}
-            options={monthOptions}
-            value={draftPeriod.month}
-            onChange={(month) => setDraftPeriod({ mode: "month", month })}
-            label={(month) => monthLabel(month)}
-          />
-        ) : null}
-        {draftRangePeriod ? <RangeFields period={draftRangePeriod} onChange={setDraftPeriod} /> : null}
+        <PeriodFields period={draftPeriod} onChange={setDraftPeriod} monthOptions={monthOptions} visible={filtersOpen} />
       </BottomSheetModal>
 
       <BottomSheetModal visible={incomeBreakdownOpen} title={t("Income breakdown")} onClose={() => setIncomeBreakdownOpen(false)}>
@@ -434,15 +620,6 @@ function fitFontSize(text: string, base: number, comfortableLength: number) {
   return Math.max(Math.round(base * 0.62), Math.round((base * comfortableLength) / text.length));
 }
 
-function RangeFields({ period, onChange }: { period: Extract<PeriodFilter, { mode: "range" }>; onChange: (period: PeriodFilter) => void }) {
-  const common = useCommonStyles();
-  return (
-    <View style={common.rangeGrid}>
-      <DateField label={t("From")} style={common.flex} value={period.startDate} onChange={(startDate) => onChange({ mode: "range", startDate, endDate: period.endDate })} />
-      <DateField label={t("To")} style={common.flex} value={period.endDate} onChange={(endDate) => onChange({ mode: "range", startDate: period.startDate, endDate })} />
-    </View>
-  );
-}
 
 function debtMatchesPeriod(debt: DebtSummary, period: PeriodFilter) {
   if (period.mode === "month") {

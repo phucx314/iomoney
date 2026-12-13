@@ -24,6 +24,7 @@ import {
   deleteDebtPayments,
   deleteTransactions,
   getSetting,
+  hasUserRecords,
   loadCategoryIndex,
   getTransactionById,
   hardDeleteSmartNote,
@@ -49,6 +50,7 @@ import {
   deleteRecurringRule,
   runDueRecurringRules,
   saveAccount,
+  listAccountBalances,
   saveBudgetLimit,
   saveSmartNoteParse,
   setSetting,
@@ -74,6 +76,7 @@ import {
   DebtPaymentDraft,
   DebtPaymentHistory,
   DebtSummary,
+  MyAccount,
   PaymentQrCode,
   PaymentQrUsage,
   OverpaymentChoice,
@@ -110,8 +113,68 @@ import {
 import { LegacyReviewScreen } from "../features/ledger/screens/LegacyReviewScreen";
 import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
+import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
+import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
+import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
+import { AccountSheet, AccountsScreen } from "../features/ledger/screens/AccountsScreen";
+import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
+import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
+import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
+import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
+import { newUniquePayCode, parseNotificationAmount } from "../domain/payCode";
+import { dateOf, isDue, matchMerchantText, waitingKeywords, myFixedCosts, Rates, Subscription, SubscriptionMember, SubscriptionPayment } from "../domain/subscriptions";
+import { memberStatuses, SubscriptionMemberRows, SubscriptionMembersSheet } from "../features/ledger/components/SubscriptionSharing";
+import {
+  cancelSubscription,
+  createSubscription,
+  deleteSubscription,
+  endAtRenewal,
+  importSubscriptions,
+  getSubscriptionRates,
+  listShareDebts,
+  listSubscriptionMembers,
+  saveSubscriptionRate,
+  listSubscriptionPayments,
+  listSubscriptions,
+  MemberDraft,
+  saveSubscriptionMembers,
+  ShareDebt,
+  notifySubscriptions,
+  pauseSubscription,
+  recordRenewal,
+  restoreSubscription,
+  restoreSubscriptionState,
+  resumeSubscription,
+  runSubscriptionUpkeep,
+  skipRenewal,
+  SubscriptionDraft,
+  SubscriptionState,
+  undoRenewal,
+  updateSubscription
+} from "../data/subscriptionRepository";
+import { SubscriptionsScreen } from "../features/ledger/screens/SubscriptionsScreen";
+import { SubscriptionsCard } from "../features/ledger/components/SubscriptionsCard";
+import { SubscriptionCancelSheet, SubscriptionDetailSheet, SubscriptionDueSheet, SubscriptionEditorSheet } from "../features/ledger/components/SubscriptionSheets";
+import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
+import { BankApp } from "../domain/bankApps";
+import { newPayCode } from "../domain/payCode";
+import { applyPayCodeMatch, claimPayCode, isPayCodeUsed, listPendingPayCodes, PayCodeMatch, releasePayCode, savePayCode } from "../data/payCodeRepository";
+import {
+  NOTIFY_PAY_SETTING,
+  notifyPayAvailable,
+  notifyPayHasAccess,
+  onNotifyPayMatch,
+  postNotifyPayNotice,
+  setNotifyPayCodes,
+  setNotifyPayKeywords,
+  takeNotifyPayMatches
+} from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
+import { makeShowUndo } from "./undoNotice";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
+import { PeopleTab } from "../features/ledger/screens/PeopleTab";
+import { PeopleView, peopleRoute } from "../domain/peopleTab";
+import { navBack, navReset, NavState, navTo, START } from "../domain/navigation";
 import { ContactDetailScreen } from "../features/ledger/screens/ContactDetailScreen";
 import { ReminderSheet } from "../features/ledger/screens/ReminderSheet";
 import {
@@ -156,8 +219,29 @@ import type { SaveQrResult } from "../features/ledger/components/PaymentQrSheet"
 import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContactPhotos, readContact, requestContactsAccess } from "./contacts";
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
-import { syncBackgroundBackup } from "./backgroundBackup";
+import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
+import { askToShowNotices } from "./noticePermission";
+import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
+import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
+import { DownloadQuestion, gateTappedDownload, mayDownloadAutomatically } from "./downloadGate";
+import { configureNetInfo, getNetworkState } from "./networkState";
+import { checkIconPack, packCheckDue, PackMeta } from "./iconPackSync";
+import { getDownloadSettings, saveDownloadSettings } from "../data/downloadSettingsRepository";
+import { getPackMeta, loadStoredPack, packDeps } from "../data/iconPackStore";
+import { DEFAULT_DOWNLOAD_SETTINGS, DownloadSettings, sizeText } from "../domain/downloadPolicy";
+import { setPackIcons } from "../features/ledger/components/brandIconLook";
+import { BUNDLED_BRAND_ICONS } from "../features/ledger/components/brandIconsBundled";
+import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
+import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
+import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
+import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
+import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
+import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
+import { AccountDetails, cardWarnings } from "../domain/accounts";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
+import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
+import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
+import { APP_VERSION } from "./appVersion";
 import { formatVnd } from "../shared/format";
 import { IconName } from "../shared/icons/Icon";
 import { ActionOption } from "../features/ledger/components/BulkActionsToolbar";
@@ -168,8 +252,8 @@ type ChoiceSheetState = {
   options: Array<{ label: string; icon: IconName; destructive?: boolean; onPress: () => void }>;
 };
 import { localDateKey } from "../shared/date";
-import { AppHeader, BottomSheetModal, ConfirmDialog, Field, isMainTab, MemoAddMenu, PrimaryButton, TabBar } from "../shared/components";
-import { AvatarPicker, discardAvatarFile } from "../shared/ui/avatar";
+import { AppHeader, BottomSheetModal, ConfirmDialog, isMainTab, MemoAddMenu, PrimaryButton, TabBar } from "../shared/components";
+import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
@@ -181,6 +265,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
+import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
 // re-renders what that change touches. Their function props come from useStableHandlers below.
@@ -191,6 +276,12 @@ const MemoTabBar = memo(TabBar);
 const MemoDashboardScreen = memo(DashboardScreen);
 const MemoTransactionsScreen = memo(TransactionsScreen);
 const MemoDebtsScreen = memo(DebtsScreen);
+
+/** The end of a dd/MM/yyyy day on the phone's clock, in ms. */
+function endOfDay(date: string) {
+  const [day, month, year] = date.split("/").map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
+}
 const MemoTransactionDetailsModal = memo(TransactionDetailsModal);
 const MemoEditorModal = memo(EditorModal);
 const MemoTransferModal = memo(TransferModal);
@@ -208,16 +299,50 @@ const LEDGER_PREWARM_DELAY_MS = 1500;
 
 /** Settings key: "0" hides the debt money in / out blocks on Home and Reports; anything else shows them. */
 const SHOW_DEBT_CASHFLOW_SETTING = "showDebtCashflow";
+/** Settings key: "calendar" opens the Dashboard's hero card as the month calendar; anything else as its totals. */
+const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
+/**
+ * "1" while the totals are hidden (the eye button in the header of Home, Ledger and Debts, one
+ * switch for all three); shown by default.
+ */
+const TOTALS_HIDDEN_SETTING = "totalsHidden";
+/** The main tabs with totals at the top, where the header shows the eye button. */
+const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
+
+
+// Before any network check: NetInfo never pings Google to test reachability (netInfoConfig.ts).
+configureNetInfo();
 
 export function IOMoneyApp() {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<Tab>("dashboard");
+  // Which page is open, and the pages Back returns through (domain/navigation.ts).
+  const [nav, setNav] = useState<NavState>(START);
+  const tab = nav.tab;
+  /** Opens a page; Back comes back to the one it was opened from. */
+  const navigate = useCallback((to: Tab) => setNav((current) => navTo(current, to)), []);
+  /** The bottom tab bar: a main tab, with a fresh history. */
+  const switchMainTab = useCallback((to: Tab) => setNav(navReset(to)), []);
+  /** Back: the page this one was opened from, else its usual parent. False on Home with no history. */
+  const goBack = () => {
+    const next = navBack(nav);
+    if (!next) return false;
+    setNav(next);
+    return true;
+  };
   const [busy, setBusy] = useState(false);
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<number[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [displayName, setDisplayName] = useState("");
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
+  const [totalsHidden, setTotalsHidden] = useState(false);
+  // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
+  const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
+  // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
+  const [dashboardCalendarMonth, setDashboardCalendarMonth] = useState(() => calendarToday().month);
+  // What the hero calendar shows (its Net / Income / Expense chips): Net at start, kept while the app runs
+  // (also across the hero's Totals view and the calendar's months). Not saved; not the Ledger's filter.
+  const [dashboardCalendarFlow, setDashboardCalendarFlow] = useState<CalendarFlow>("all");
   const [entryDefaults, setEntryDefaults] = useState<EntryDefaults>(APP_ENTRY_DEFAULTS);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileDraft, setProfileDraft] = useState("");
@@ -229,7 +354,6 @@ export function IOMoneyApp() {
   const [debtPaymentBaseline, setDebtPaymentBaseline] = useState<DebtPaymentDraft | null>(null);
   const [cleanupItems, setCleanupItems] = useState<CleanupItem[]>([]);
   const [undoItems, setUndoItems] = useState<UndoItem[]>([]);
-  const [categoryBackTab, setCategoryBackTab] = useState<Tab>("dashboard");
   const [debtDirectionFilter, setDebtDirectionFilter] = useState<"all" | DebtDirection>("all");
   const [smartNotes, setSmartNotes] = useState<SmartNote[]>([]);
   const [smartNoteText, setSmartNoteText] = useState("");
@@ -243,16 +367,68 @@ export function IOMoneyApp() {
   const [reviewCount, setReviewCount] = useState(0);
   const [backupUnhealthy, setBackupUnhealthy] = useState(false);
   const [quickSettle, setQuickSettle] = useState<QuickSettleTarget | null>(null);
+  const [quickPay, setQuickPay] = useState<QuickPayTarget | null>(null);
+  // Experimental: record a quick pay when the bank's notification shows its code (Settings).
+  const [notifyPayEnabled, setNotifyPayEnabled] = useState(false);
+  const notifyPayEnabledRef = useRef(false);
+  notifyPayEnabledRef.current = notifyPayEnabled;
+  const notifyPayActive = notifyPayAvailable && notifyPayEnabled;
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [debtFormKey, setDebtFormKey] = useState(0);
   const [debtFormFocusAmount, setDebtFormFocusAmount] = useState(false);
-  // The person whose contact page is open, and where its back button returns to.
+  // The person whose contact page is open (Back returns to where it was opened from).
   const [personSheetId, setPersonSheetId] = useState<number | null>(null);
-  const [contactBackTab, setContactBackTab] = useState<Tab>("contacts");
+  // The People tab's view (Debts or Contacts), kept while the user is on other tabs.
+  const [peopleView, setPeopleView] = useState<PeopleView>("debts");
   const [personContact, setPersonContact] = useState<ContactSnapshot | null>(null);
   // Payment QR codes of every person (images in the app's folder; keyed by person uid).
   const [paymentQrCodes, setPaymentQrCodes] = useState<PaymentQrCode[]>([]);
+  // My own receiving accounts, and the request QR sheet. A request opened before any account was
+  // added waits in `pendingRequest` while the account is added, then opens back where it was asked.
+  const [myAccounts, setMyAccounts] = useState<MyAccount[]>([]);
+  const [requestQr, setRequestQr] = useState<RequestQrTarget | null>(null);
+  const [pendingRequest, setPendingRequest] = useState<RequestQrTarget | null>(null);
+  // Money a bank notification showed for a request, waiting for the user to record or skip it.
+  const [requestMatches, setRequestMatches] = useState<RequestMatch[]>([]);
+  // Subscriptions, their settled renewals, and the sheets open for them (by id, so they follow refreshes).
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const subscriptionsRef = useRef<Subscription[]>([]);
+  subscriptionsRef.current = subscriptions;
+  const [subscriptionReminders, setSubscriptionRemindersState] = useState(false);
+  const [remindersBlocked, setRemindersBlocked] = useState(false);
+  const [subscriptionPayments, setSubscriptionPayments] = useState<SubscriptionPayment[]>([]);
+  const [subscriptionMembers, setSubscriptionMembers] = useState<SubscriptionMember[]>([]);
+  const [shareDebts, setShareDebts] = useState<ShareDebt[]>([]);
+  const [sharingSubscriptionId, setSharingSubscriptionId] = useState<number | null>(null);
+  /** Estimated VND per unit of other currencies (Settings-free: set in the subscription form). */
+  const [subscriptionRates, setSubscriptionRates] = useState<Rates>({});
+  /** Rates fetched from Vietcombank (estimates only); the user's own rates win over them. */
+  const [fetchedRates, setFetchedRates] = useState<FetchedRates | null>(null);
+  const [autoRates, setAutoRatesState] = useState(true);
+  /** Downloads on mobile data (Settings > Downloads, and the confirm sheet's "Don't ask again"). */
+  const [downloadSettings, setDownloadSettingsState] = useState<DownloadSettings>(DEFAULT_DOWNLOAD_SETTINGS);
+  /** The icon pack kept on the phone (null: none yet). */
+  const [packMeta, setPackMetaState] = useState<PackMeta | null>(null);
+  /** A tapped download waiting for the user's yes or no. */
+  const [downloadAsk, setDownloadAsk] = useState<{ question: DownloadQuestion; what: string; resolve: (yes: boolean) => void } | null>(null);
+  const estimateRates = useMemo(() => effectiveRates(subscriptionRates, fetchedRates), [subscriptionRates, fetchedRates]);
+  /** undefined: closed; null: a new one. */
+  const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
+  const [detailSubscriptionId, setDetailSubscriptionId] = useState<number | null>(null);
+  const [dueSubscriptionId, setDueSubscriptionId] = useState<number | null>(null);
+  /** The amount a bank notification showed for the renewal asked about (null: none). */
+  const [dueCharged, setDueCharged] = useState<number | null>(null);
+  const [cancelSubscriptionId, setCancelSubscriptionId] = useState<number | null>(null);
+  const upkeepQueue = useRef<Promise<void>>(Promise.resolve());
+  /** Set once the start-up recurring check is over: subscription upkeep waits for it. */
+  const subscriptionsStarted = useRef(false);
   const [reminderPersonId, setReminderPersonId] = useState<number | null>(null);
+  // "What's new": the versions to show after an update (waiting until nothing else is on screen),
+  // and the sheet itself (after an update, or the whole history from Settings).
+  const [pendingWhatsNew, setPendingWhatsNew] = useState<ChangelogEntry[] | null>(null);
+  const [whatsNew, setWhatsNew] = useState<{ entries: ChangelogEntry[]; afterUpdate: boolean } | null>(null);
+  // The one-time "Data updated" report goes first; set once its check is done.
+  const [migrationChecked, setMigrationChecked] = useState(false);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const {
     notifications,
@@ -262,6 +438,8 @@ export function IOMoneyApp() {
     markAllRead,
     clearNotifications: clearNotificationsNow
   } = useNotifications();
+  // Every Undo toast also goes to the bell (useNotifications), so the action stays in its history.
+  const showUndo = makeShowUndo(setUndoToast, notify);
   const {
     ready,
     transactions,
@@ -311,9 +489,13 @@ export function IOMoneyApp() {
     undo: 0,
     review: 0,
     backup: 0,
-    contacts: 0,
-    contact: 0
+    contact: 0,
+    myAccounts: 0,
+    accounts: 0,
+    subscriptions: 0
   });
+  // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
+  const contactsScroll = useRef(0);
   // Kept with the scroll offset: people shown in Contacts ("show more").
   const contactsShown = useRef(PEOPLE_BATCH);
   const themeController = useThemeController();
@@ -343,13 +525,12 @@ export function IOMoneyApp() {
   }, []);
 
   const openCategoriesForPeriod = useCallback(
-    (period: PeriodFilter, backTab: Tab) => {
+    (period: PeriodFilter) => {
       setCategoryPeriod(period);
-      setCategoryBackTab(backTab);
       scrollOffsets.current.categories = 0;
-      setTab("categories");
+      navigate("categories");
     },
-    [setCategoryPeriod]
+    [setCategoryPeriod, navigate]
   );
 
   const requestConfirmation = useCallback((dialog: ConfirmDialogState) => {
@@ -402,16 +583,29 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
+        setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
+        setTotalsHidden(savedTotalsHidden === "1");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
       .catch((error) => {
         notify(error instanceof Error ? error.message : t("Cannot load settings"));
       });
+    if (notifyPayAvailable) {
+      getSetting(NOTIFY_PAY_SETTING)
+        .then((saved) => {
+          notifyPayEnabledRef.current = saved === "1";
+          setNotifyPayEnabled(saved === "1");
+          return h.syncPayCodes();
+        })
+        // Matches found while the app was closed are applied now.
+        .then(() => h.processPayMatches())
+        .catch(() => undefined);
+    }
   }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
   useEffect(() => {
@@ -427,7 +621,12 @@ export function IOMoneyApp() {
           notify(t("Generated {{count}} recurring transactions.", { count: created }));
         }
       })
-      .catch((error) => notify(error instanceof Error ? error.message : t("Recurring check failed")));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Recurring check failed")))
+      // Subscriptions after the recurring rules: two write transactions at once on one connection fail.
+      .finally(() => {
+        subscriptionsStarted.current = true;
+        void h.subscriptionUpkeep().catch(() => undefined);
+      });
   }, [notify, ready, refresh]);
 
   const refreshReviewCount = useCallback(async () => {
@@ -502,8 +701,55 @@ export function IOMoneyApp() {
         });
         if (report.lines.length > 0) notify(report.lines[0]);
       })
-      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot read update report")));
+      .catch((error) => notify(error instanceof Error ? error.message : t("Cannot read update report")))
+      .finally(() => setMigrationChecked(true));
   }, [notify, ready, requestConfirmation]);
+
+  // Once per update: what changed since the version the user last saw. A new install shows nothing.
+  useEffect(() => {
+    if (!ready) return;
+    Promise.all([getSetting(LAST_SEEN_CHANGELOG_SETTING), hasUserRecords()])
+      .then(async ([lastSeen, hasData]) => {
+        const plan = planWhatsNew(APP_VERSION, lastSeen, hasData);
+        if (plan.saveNow) await setSetting(LAST_SEEN_CHANGELOG_SETTING, plan.saveNow);
+        if (plan.show.length > 0) setPendingWhatsNew(plan.show);
+      })
+      .catch(() => undefined);
+  }, [ready]);
+
+  // Never on top of another sheet, dialog or form opened at start-up (the update report, a shared
+  // link...): it waits until the screen is clear, then a moment longer.
+  const startupBusy = Boolean(
+    !migrationChecked ||
+      busy ||
+      confirmDialog ||
+      choiceSheet ||
+      profileOpen ||
+      addChooserOpen ||
+      draft ||
+      debtDraft ||
+      debtPaymentDraft ||
+      transferDraft ||
+      selectedTransaction ||
+      quickSettle ||
+      quickPay ||
+      reminderPersonId !== null ||
+      whatsNew
+  );
+  useEffect(() => {
+    if (!pendingWhatsNew || startupBusy) return;
+    const timer = setTimeout(() => {
+      setWhatsNew({ entries: pendingWhatsNew, afterUpdate: true });
+      setPendingWhatsNew(null);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [pendingWhatsNew, startupBusy]);
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNew(null);
+    setPendingWhatsNew(null);
+    setSetting(LAST_SEEN_CHANGELOG_SETTING, APP_VERSION).catch(() => undefined);
+  }, []);
 
   // Once: tell the user how many rows are left out of reports, so hidden totals are never a surprise.
   useEffect(() => {
@@ -902,10 +1148,9 @@ export function IOMoneyApp() {
 
   /** Opens a person's contact page (from Contacts, a Debts person row or a debt's details). */
   const openPerson = async (personId: number) => {
-    if (tab !== "contact") setContactBackTab(tab);
     setPersonSheetId(personId);
     scrollOffsets.current.contact = 0;
-    setTab("contact");
+    navigate("contact");
     setPersonContact(null);
     const person = counterparties.find((item) => item.id === personId);
     if (!person?.contactId || (await contactsAccess()) !== "granted") return;
@@ -948,7 +1193,7 @@ export function IOMoneyApp() {
       setPersonSheetId(into.id);
       await refresh();
       const undo = (await listUndoItems())[0];
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: t("Merged {{from}} into {{into}}.", { from: from.name, into: into.name }),
         onUndo: async () => {
@@ -960,6 +1205,17 @@ export function IOMoneyApp() {
       notify(error instanceof Error ? error.message : t("Merge failed"));
     }
   };
+
+  /** Undo for closing or deleting an account: it comes back as it was, with its wallet links. */
+  const showAccountUndo = (account: AccountBalance, change: AccountChange, message: string) =>
+    showUndo({
+      id: Date.now(),
+      message,
+      onUndo: async () => {
+        await undoAccountChange(account.id, change);
+        await refresh();
+      }
+    });
 
   /** "From contacts" in the debt form: the person is matched or created, then chosen. */
   const pickDebtPersonFromContacts = async () => {
@@ -1100,8 +1356,14 @@ export function IOMoneyApp() {
 
   /** Pays what is left of the given debts (one payment each), then offers Undo for a few seconds. */
   const confirmQuickSettle = async (date: string, account: string) => {
-    if (!quickSettle) return;
-    const target = quickSettle;
+    if (quickSettle) await settleDebts(quickSettle, date, account);
+  };
+
+  // The open settle, for a "Transferred?" answered later: it settles only if this settle is still open.
+  const quickSettleNow = useRef<QuickSettleTarget | null>(null);
+  quickSettleNow.current = quickSettle;
+
+  const settleDebts = async (target: QuickSettleTarget, date: string, account: string) => {
     setBusy(true);
     const paymentIds: number[] = [];
     try {
@@ -1112,7 +1374,7 @@ export function IOMoneyApp() {
       setQuickSettle(null);
       await refresh();
       const total = target.debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: target.debts.length === 1 ? t("Settled {{amount}} with {{name}}.", { amount: formatVnd(total), name: target.personName }) : t("Settled {{count}} debts with {{name}}.", { count: target.debts.length, name: target.personName }),
         onUndo: async () => {
@@ -1120,7 +1382,7 @@ export function IOMoneyApp() {
           await refresh();
           notify(t("Settlement undone."));
         }
-      });
+      }, target.debts.length === 1 ? { targetType: "debt", targetId: target.debts[0].id } : undefined);
     } catch (error) {
       // Some payments may have gone through: show them as they are now.
       await refresh();
@@ -1223,11 +1485,18 @@ export function IOMoneyApp() {
     setDebtPaymentBaseline(nextDraft);
   };
 
+  /** Opens the People tab on Debts or Contacts. Debt sheets live in the Debts view, so flows that open one use "debts". */
+  const showPeople = (view: PeopleView) => {
+    const route = peopleRoute(view);
+    setPeopleView(route.view);
+    navigate(route.tab);
+  };
+
   const openLedgerEntry = (transaction: Transaction) => {
     if (transaction.debtId) {
       const debt = debts.find((item) => item.id === transaction.debtId);
       if (debt) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPayment(debt);
         setUndoToast(null);
         notify(t("Edit this in Debts; the opening row follows the debt."));
@@ -1237,7 +1506,7 @@ export function IOMoneyApp() {
     if (transaction.debtPaymentId) {
       const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
       if (payment) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPaymentEdit(payment);
         return;
       }
@@ -1251,7 +1520,7 @@ export function IOMoneyApp() {
       const payment = debtPayments.find((item) => item.id === transaction.debtPaymentId);
       setSelectedTransaction(null);
       if (payment) {
-        setTab("debts");
+        showPeople("debts");
         openDebtPaymentEdit(payment);
       } else notify(t("This row is a debt payment. Edit it from Debts."));
       return;
@@ -1260,7 +1529,7 @@ export function IOMoneyApp() {
       const debt = debts.find((item) => item.id === transaction.debtId);
       setSelectedTransaction(null);
       if (debt) {
-        setTab("debts");
+        showPeople("debts");
         openDebtEdit(debt);
       } else notify(t("This row opened a debt. Edit it from Debts."));
       return;
@@ -1391,6 +1660,538 @@ export function IOMoneyApp() {
     }
   };
 
+  /**
+   * Pay by QR with an amount and note. `debt` null: the person's oldest open debt to them, if any.
+   * `amount`: a part payment instead of what is left; `launch`: open this banking app at once;
+   * `settle`: paying the open settle (see quickPayRecording).
+   */
+  const openQuickPay = (
+    code: PaymentQrCode,
+    counterpartyId: number,
+    debt: DebtSummary | null = debtToPay(debts, counterpartyId),
+    options: { amount?: number; launch?: BankApp; settle?: QuickPayTarget["settle"] } = {}
+  ) => {
+    const person = counterparties.find((item) => item.id === counterpartyId);
+    const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt?.counterpartyName ?? "";
+    // Experimental: a code the bank's notification can be recognised by (only with access to read it).
+    const payCode = quickPayWantsPayCode({ debt, settle: options.settle }) && notifyPayActive && notifyPayHasAccess() ? newPayCode() : null;
+    setQuickPay({ code, personName, toName: person?.name ?? debt?.counterpartyName ?? "", debt, payCode, amount: options.amount, launch: options.launch, settle: options.settle });
+  };
+
+  /**
+   * Ask to be paid back with a QR for one of my accounts. Without any account yet, My receiving
+   * accounts opens to add one first; the request then opens where it was asked from.
+   */
+  const openRequest = async (base: Omit<RequestQrTarget, "payCode">) => {
+    if (base.owed <= 0) return;
+    // With notification reading on and allowed: a code in the transfer note, so the money coming in can be noticed.
+    const payCode = notifyPayActive && notifyPayHasAccess() ? await newRequestCode(base).catch(() => null) : null;
+    const target: RequestQrTarget = { ...base, payCode };
+    if (myAccounts.length > 0) {
+      setRequestQr(target);
+      return;
+    }
+    setPendingRequest(target);
+    navigate("myAccounts");
+  };
+
+  /** A code for a request, none of the codes kept now, saved with what is asked; the listener then looks for it. */
+  const newRequestCode = async (base: Omit<RequestQrTarget, "payCode">) => {
+    const code = newUniquePayCode(await listPayCodesInUse());
+    await saveRequestCode({ code, debtId: base.debtId, counterpartyId: base.counterpartyId, amount: base.owed, note: requestNote(base.toName) });
+    await syncPayCodes();
+    return code;
+  };
+
+  /** The open request's code now stands for this amount and note. */
+  const saveRequestCodeFor = async (amount: number, note: string) => {
+    const target = requestQr;
+    if (!target?.payCode) return;
+    try {
+      await saveRequestCode({ code: target.payCode, debtId: target.debtId, counterpartyId: target.counterpartyId, amount, note });
+    } catch {
+      // Without its record the code is only ignored when the money comes in.
+    }
+  };
+
+  const refreshRequestMatches = async () => setRequestMatches(await listRequestMatches());
+
+  /** The first money that came in for a request, as the prompt shows it. */
+  const requestPrompt = useMemo<RequestPaidPrompt | null>(() => {
+    const match = requestMatches[0];
+    if (!match) return null;
+    const person = counterparties.find((item) => item.id === match.counterpartyId);
+    return {
+      code: match.code,
+      personName: person ? personLabel(person, nameDisambiguators(counterparties)) : "",
+      amount: match.amount,
+      expected: match.expected,
+      owed: repaymentParts(debts, match.counterpartyId, match.debtId, 0).owed,
+      matchedAt: match.matchedAt
+    };
+  }, [requestMatches, counterparties, debts]);
+
+  /** Records the money that came in as payments back (oldest debt first for a request over everything owed), with Undo. */
+  const recordRequestPaid = async (amount: number) => {
+    const match = requestMatches[0];
+    const prompt = requestPrompt;
+    if (!match || !prompt) return;
+    const { parts, left } = repaymentParts(debts, match.counterpartyId, match.debtId, amount);
+    if (left > 0 || parts.length === 0) return;
+    setBusy(true);
+    const recorded: number[] = [];
+    try {
+      for (const part of parts) {
+        const debt = debts.find((item) => item.id === part.debtId);
+        if (!debt) throw new Error("debt not found");
+        recorded.push(await recordDebtPayment({ debtId: part.debtId, amount: part.amount, date: todayCsvDate(), note: match.note, account: paymentAccountFor(debt) }));
+      }
+    } catch (error) {
+      // All or nothing: what was recorded before the error is taken back.
+      if (recorded.length) await deleteDebtPayments(recorded).catch(() => undefined);
+      setBusy(false);
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+      return;
+    }
+    await dropRequestCode(match.code).catch(() => undefined);
+    await refreshRequestMatches().catch(() => undefined);
+    await refresh();
+    setBusy(false);
+    showUndo({
+      id: Date.now(),
+      message: t("Recorded {{amount}} from {{name}}.", { amount: formatVnd(amount), name: prompt.personName }),
+      onUndo: async () => {
+        await deleteDebtPayments(recorded);
+        await refresh();
+        notify(t("Payment undone."));
+      }
+    }, { targetType: "debt", targetId: parts[0].debtId });
+  };
+
+  const skipRequestPaid = async () => {
+    const match = requestMatches[0];
+    if (!match) return;
+    await dropRequestCode(match.code).catch(() => undefined);
+    await refreshRequestMatches().catch(() => undefined);
+  };
+
+  // -------------------------------------------------------------------------
+  // Subscriptions
+  // -------------------------------------------------------------------------
+
+  const refreshSubscriptions = async () => {
+    const [items, payments, members, links, rates] = await Promise.all([listSubscriptions(), listSubscriptionPayments(), listSubscriptionMembers(), listShareDebts(), getSubscriptionRates()]);
+    setSubscriptionRates(rates);
+    setSubscriptions(items);
+    subscriptionsRef.current = items;
+    setSubscriptionPayments(payments);
+    setSubscriptionMembers(members);
+    setShareDebts(links);
+  };
+
+  /**
+   * Brings subscriptions up to today: statuses as dates pass, renewals found in the ledger linked,
+   * then one bell notification per renewal to answer or trial about to end. Never adds a ledger row.
+   */
+  const subscriptionUpkeep = () => {
+    // One run at a time: each is a write transaction.
+    // (Transactions themselves are queued in data/database.ts: no retry is needed here.)
+    const run = upkeepQueue.current.then(subscriptionUpkeepNow, subscriptionUpkeepNow);
+    upkeepQueue.current = run.catch(() => undefined);
+    return run;
+  };
+  const subscriptionUpkeepNow = async () => {
+    try {
+      const result = await runSubscriptionUpkeep();
+      await notifySubscriptions();
+      // Cards that expire or were closed while plans are still charged to them: once each, in the bell.
+      await Promise.all([listAccountBalances(), listSubscriptions()])
+        .then(([accounts, plans]) => notifyCardWarnings(cardWarnings(accounts, plans, dateOf(new Date())), (warning) => `${cardWarningTitle(warning)}: ${cardWarningPlans(warning)}`))
+        .catch(() => undefined);
+      await refreshNotifications();
+      // Members' parts of renewals found in the ledger are new debts.
+      if (result.debts > 0) await refresh();
+      if (result.linked.length === 1) notify(t("{{name}}'s renewal was found in your ledger and linked.", { name: result.linked[0].name }));
+      else if (result.linked.length > 1) notify(t("{{count}} renewals were found in your ledger and linked.", { count: result.linked.length }));
+    } finally {
+      // The list is shown even when upkeep could not run (it runs again on the next change or return).
+      await refreshSubscriptions();
+      // The listener's merchant words follow the renewals.
+      await syncPayCodes().catch(() => undefined);
+    }
+  };
+
+  const openSubscriptions = () => navigate("subscriptions");
+
+  const saveSubscriptionDraft = async (draft: SubscriptionDraft): Promise<string | null> => {
+    setBusy(true);
+    try {
+      if (editingSubscriptionId) await updateSubscription(editingSubscriptionId, draft);
+      else await createSubscription(draft);
+      setEditingSubscriptionId(undefined);
+      await subscriptionUpkeep();
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : t("Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Runs a change that returns the state before, then offers Undo. */
+  const changeSubscription = async (run: () => Promise<SubscriptionState>, message: string) => {
+    setBusy(true);
+    try {
+      const before = await run();
+      await subscriptionUpkeep();
+      showUndo({
+        id: Date.now(),
+        message,
+        onUndo: async () => {
+          await restoreSubscriptionState(before);
+          await refreshSubscriptions();
+        }
+      });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Could not save."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recordDueRenewal = async (item: Subscription, amount: number, account: string) => {
+    setBusy(true);
+    try {
+      const record = await recordRenewal(item.id, { amount, account });
+      setDueSubscriptionId(null);
+      await refresh();
+      await refreshSubscriptions();
+      showUndo({
+        id: Date.now(),
+        message: t("Recorded {{amount}} for {{name}}.", { amount: formatVnd(amount), name: item.name }),
+        onUndo: async () => {
+          await undoRenewal(record);
+          await refresh();
+          await refreshSubscriptions();
+        }
+      }, { targetType: "subscription", targetId: item.id });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveMembers = async (members: MemberDraft[], autoDebts: boolean): Promise<string | null> => {
+    const item = findSubscription(sharingSubscriptionId);
+    if (!item) return null;
+    setBusy(true);
+    try {
+      await saveSubscriptionMembers(item.id, members, autoDebts);
+      setSharingSubscriptionId(null);
+      await refreshSubscriptions();
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : t("Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** A request QR for a member's part: what is left of its debt, or their part when no debt was made. */
+  const requestShare = (row: ReturnType<typeof memberStatuses>[number]) => {
+    if (row.status.kind === "owes") {
+      h.requestForDebt(row.status.debt);
+      return;
+    }
+    const person = counterparties.find((item) => item.uid === row.member.counterpartyUid);
+    if (person) h.requestForPerson(person, row.share);
+  };
+
+  /** Turning reminders on asks to show notifications; refused, the switch stays off and Settings says where to allow them. */
+  const changeSubscriptionReminders = async (on: boolean) => {
+    if (on) {
+      const answer = await askToShowNotices().catch(() => "denied" as const);
+      if (answer !== "granted") {
+        setSubscriptionRemindersState(false);
+        setRemindersBlocked(true);
+        return;
+      }
+    }
+    setRemindersBlocked(false);
+    setSubscriptionRemindersState(on);
+    await setSubscriptionReminders(on).catch(() => undefined);
+    await syncBackgroundWork();
+  };
+
+  /** Asks before a tapped download (DownloadConfirmSheet); "Don't ask again" is saved like the Settings switch. */
+  const askDownload = (question: DownloadQuestion, what: string) => new Promise<boolean>((resolve) => setDownloadAsk({ question, what, resolve }));
+  const answerDownload = (download: boolean, dontAskAgain: boolean) => {
+    const asked = downloadAsk;
+    setDownloadAsk(null);
+    if (dontAskAgain) {
+      const next = { ...downloadSettings, askOnMobile: false };
+      setDownloadSettingsState(next);
+      void saveDownloadSettings(next).catch(() => undefined);
+    }
+    asked?.resolve(download);
+  };
+  /** A pack check's result on screen: new icons, and what Settings says about the pack. */
+  const applyPackCheck = (result: Awaited<ReturnType<typeof checkIconPack>>) => {
+    if (result.kind === "updated") setPackIcons(result.pack.icons);
+    if (result.meta) setPackMetaState(result.meta);
+  };
+
+  /** Off: no network call for rates at all; the last fetched rates stay as they are. */
+  const changeAutoRates = async (on: boolean) => {
+    setAutoRatesState(on);
+    await setAutoRates(on).catch(() => undefined);
+    if (on) setFetchedRates(await refreshExchangeRates(undefined, () => mayDownloadAutomatically(RATES_BYTES)).catch(() => null));
+  };
+
+  /** From the quick pay notice setting: asks to show notifications, or opens the phone's settings when it no longer asks. */
+  const allowNotices = async () => {
+    const answer = await askToShowNotices().catch(() => "blocked" as const);
+    if (answer === "blocked") await Linking.openSettings().catch(() => undefined);
+  };
+
+  const deleteSubscriptionAsked = (item: Subscription) =>
+    requestConfirmation({
+      title: t("Delete {{name}}?", { name: item.name }),
+      message: t("It goes to Trash, with its payment history. Ledger entries stay. You can undo it."),
+      confirmText: t("Delete"),
+      confirmIcon: "trash",
+      destructive: true,
+      onConfirm: async () => {
+        await deleteSubscription(item.id);
+        await refreshSubscriptions();
+        showUndo({
+          id: Date.now(),
+          message: t("Deleted {{name}}", { name: item.name }),
+          onUndo: async () => {
+            await restoreSubscription(item.id);
+            await refreshSubscriptions();
+          }
+        });
+      }
+    });
+
+  /** Back from My receiving accounts: to where it was opened from (a waiting request is dropped). */
+  const leaveMyAccounts = () => {
+    if (pendingRequest) setPendingRequest(null);
+    goBack();
+  };
+
+  /** From the settle sheet: pay what the settle pays, by QR or in a banking app; "Transferred" then settles. */
+  const openSettlePay = (code: PaymentQrCode, options: { launch?: BankApp; date: string; account: string }) => {
+    const target = quickSettle;
+    const amount = target ? settlePayAmount(target.debts) : 0;
+    const counterpartyId = target?.debts[0]?.counterpartyId;
+    if (!target || amount <= 0 || counterpartyId === undefined) return;
+    openQuickPay(code, counterpartyId, debtToPay(target.debts, counterpartyId), { amount, launch: options.launch, settle: { amount, date: options.date, account: options.account } });
+  };
+
+  /** The open quick pay's code now stands for this amount and note. */
+  const savePayCodeFor = async (amount: number, note: string) => {
+    const target = quickPay;
+    if (!target?.payCode || !target.debt) return;
+    try {
+      await savePayCode({ code: target.payCode, debtId: target.debt.id, counterpartyId: target.debt.counterpartyId, amount, note, account: paymentAccountFor(target.debt) });
+      await syncPayCodes();
+    } catch {
+      // Without its record the code is only ignored; the "Transferred?" question still works.
+    }
+  };
+
+  /** The listener looks only for codes still waiting, and for none while the feature is off. */
+  const syncPayCodes = async () => {
+    if (!notifyPayAvailable) return;
+    // Quick pays' codes (money going out) and requests' (money coming in): the listener looks for both alike.
+    setNotifyPayCodes(notifyPayEnabledRef.current ? [...(await listPendingPayCodes()), ...(await listWaitingRequestCodes())] : []);
+    // Subscriptions' merchant words, only around their renewals (until the end of the last day).
+    setNotifyPayKeywords(
+      notifyPayEnabledRef.current
+        ? waitingKeywords(subscriptionsRef.current, dateOf(new Date())).map((item) => ({ keyword: item.keyword, until: endOfDay(item.until) }))
+        : []
+    );
+  };
+
+  const payMatchQueue = useRef<Promise<void>>(Promise.resolve());
+  /** Applies bank notifications that held a waiting code, one at a time. */
+  const processPayMatches = () => {
+    payMatchQueue.current = payMatchQueue.current
+      .then(async () => {
+        const matches = takeNotifyPayMatches();
+        for (const match of matches) {
+          // Money coming in for a request: only remembered, the user is asked (never recorded here).
+          const incoming = await takeRequestMatch(match.text).catch(() => null);
+          if (incoming) {
+            showRequestMatch(incoming);
+            continue;
+          }
+          const result = await applyPayCodeMatch(match.text).catch(() => null);
+          if (result) {
+            await showPayMatch(result);
+            continue;
+          }
+          // A subscription's charge (a merchant word near its renewal): asked about, never recorded here.
+          const charged = matchMerchantText(match.text, subscriptions, dateOf(new Date()));
+          if (charged) showMerchantMatch(charged, parseNotificationAmount(match.text));
+        }
+        if (matches.length) await syncPayCodes();
+        // Also matches from earlier, not answered yet (the app was closed, or the notice was tapped).
+        await refreshRequestMatches();
+      })
+      .catch(() => undefined);
+    return payMatchQueue.current;
+  };
+
+  /** A bank notification looks like a subscription's charge: its renewal is asked about with that amount. */
+  const showMerchantMatch = (item: Subscription, amount: number | null) => {
+    setDueCharged(amount);
+    setDueSubscriptionId(item.id);
+    if (AppState.currentState === "active") return;
+    postNotifyPayNotice("IOMoney", t("{{name}} may have been charged. Open IOMoney to record it.", { name: item.name }));
+  };
+
+  /** A request's money came in: the request sheet closes, and outside the app a notice says so. */
+  const showRequestMatch = (match: RequestMatch) => {
+    setRequestQr((open) => (open?.payCode === match.code ? null : open));
+    if (AppState.currentState === "active") return;
+    const person = counterparties.find((item) => item.id === match.counterpartyId);
+    const name = person ? personLabel(person, nameDisambiguators(counterparties)) : "";
+    postNotifyPayNotice("IOMoney", t("{{name}} may have paid you {{amount}}. Open IOMoney to record it.", { name, amount: formatVnd(match.amount) }));
+  };
+
+  /** The "Transferred?" question shown for this code, closed when its notification records it first. */
+  const promptPayCode = useRef<string | null>(null);
+
+  const showPayMatch = async (result: PayCodeMatch) => {
+    const person = counterparties.find((item) => item.id === result.counterpartyId);
+    const name = person ? personLabel(person, nameDisambiguators(counterparties)) : "";
+    if (promptPayCode.current === result.code) {
+      promptPayCode.current = null;
+      setConfirmDialog(null);
+    }
+    setQuickPay((open) => (open?.payCode === result.code ? null : open));
+    const background = AppState.currentState !== "active";
+    if (result.kind === "overpaid") {
+      const payment = { debtId: result.debtId, amount: result.amount, date: todayCsvDate(), note: result.note, account: result.account };
+      showPeople("debts");
+      setDebtPaymentDraft(payment);
+      setDebtPaymentBaseline(payment);
+      const message = t("Your bank shows {{amount}} sent to {{name}}, more than what is left. Check the payment, then save it.", { amount: formatVnd(result.amount), name });
+      notify(message);
+      if (background) postNotifyPayNotice("IOMoney", message);
+      return;
+    }
+    await refresh();
+    const message =
+      result.amount === result.expected
+        ? t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(result.amount), name })
+        : t("Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.", { amount: formatVnd(result.amount), name, expected: formatVnd(result.expected) });
+    showUndo({
+      id: Date.now(),
+      message,
+      onUndo: async () => {
+        await deleteDebtPayments([result.paymentId]);
+        await refresh();
+        notify(t("Payment undone."));
+      }
+    }, { targetType: "debt", targetId: result.debtId });
+    if (background) postNotifyPayNotice("IOMoney", message);
+  };
+
+  /** "Did you transfer?" after coming back from the bank app; Transferred records the payment, with Undo. */
+  const askQuickPayTransferred = async (debt: DebtSummary, amount: number, note: string) => {
+    const name = quickPay?.personName || debt.counterpartyName;
+    const recording = quickPayRecording(quickPay ?? {}, amount);
+    if (recording === "none") return;
+    const settle = quickPay?.settle;
+    const settleTarget = quickSettleNow.current;
+    if (recording === "settle" && settle) {
+      // The transfer is the settle: recorded only as the settle, never also as a payment.
+      if (!settleTarget) return;
+      setConfirmDialog({
+        title: t("Transferred {{amount}} to {{name}}?", { amount: formatVnd(amount), name }),
+        message: t("Tap Transferred to settle these debts. Nothing is recorded otherwise."),
+        confirmText: t("Transferred"),
+        cancelText: t("Not yet"),
+        confirmIcon: "check",
+        onConfirm: () => {
+          setQuickPay(null);
+          // Already settled (or closed) in the meantime: nothing more.
+          if (quickSettleNow.current === settleTarget) void settleDebts(settleTarget, settle.date, settle.account);
+        }
+      });
+      return;
+    }
+    const payCode = quickPay?.payCode ?? null;
+    if (payCode) {
+      // The bank's notification may have recorded it already: then there is nothing to ask.
+      await processPayMatches();
+      if (await isPayCodeUsed(payCode).catch(() => false)) return;
+      promptPayCode.current = payCode;
+    }
+    setConfirmDialog({
+      title: t("Transferred {{amount}} to {{name}}?", { amount: formatVnd(amount), name }),
+      message: t("Tap Transferred to record it as a payment on this debt. Nothing is recorded otherwise."),
+      confirmText: t("Transferred"),
+      cancelText: t("Not yet"),
+      confirmIcon: "check",
+      onConfirm: () => {
+        promptPayCode.current = null;
+        void recordQuickPay(debt, amount, note, name, payCode);
+      }
+    });
+  };
+
+  const paymentAccountFor = (debt: DebtSummary) => lastPaymentAccount(debt) ?? debt.account ?? accountBalances[0]?.name ?? "Cash";
+
+  const recordQuickPay = async (debt: DebtSummary, amount: number, note: string, name: string, payCode: string | null = null) => {
+    const payment = { debtId: debt.id, amount, date: todayCsvDate(), note, account: paymentAccountFor(debt) };
+    setBusy(true);
+    // Taken first, so a notification arriving now does not record it a second time.
+    if (payCode && !(await claimPayCode(payCode).catch(() => true))) {
+      setBusy(false);
+      setQuickPay(null);
+      return;
+    }
+    try {
+      const paymentId = await recordDebtPayment(payment);
+      setQuickPay(null);
+      // A new payment being typed for this debt (quick pay opened from it) is now recorded: close it, so it is not saved twice.
+      const typedHere = (draft: DebtPaymentDraft | null) => Boolean(draft && !draft.id && draft.debtId === debt.id);
+      setDebtPaymentDraft((draft) => (typedHere(draft) ? null : draft));
+      setDebtPaymentBaseline((draft) => (typedHere(draft) ? null : draft));
+      await refresh();
+      showUndo({
+        id: Date.now(),
+        message: t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(amount), name }),
+        onUndo: async () => {
+          await deleteDebtPayments([paymentId]);
+          await refresh();
+          notify(t("Payment undone."));
+        }
+      }, { targetType: "debt", targetId: debt.id });
+      if (payCode) await syncPayCodes().catch(() => undefined);
+    } catch (error) {
+      if (payCode) await releasePayCode(payCode).catch(() => undefined);
+      if (error instanceof OverpaymentError) {
+        // More than what is left: the payment form asks what the extra is, as for any payment.
+        setQuickPay(null);
+        showPeople("debts");
+        setDebtPaymentDraft(payment);
+        setDebtPaymentBaseline(payment);
+        notify(t("That is more than what is left. Check the payment, then save it."));
+        return;
+      }
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** The account last used for a payment with this person, so it is the default next time. */
   const lastPaymentAccount = (debt: DebtSummary) => {
     const debtIdsWithPerson = new Set(debts.filter((item) => item.counterpartyId === debt.counterpartyId).map((item) => item.id));
@@ -1420,10 +2221,6 @@ export function IOMoneyApp() {
         setReminderPersonId(null);
         return true;
       }
-      if (tab === "contact") {
-        setTab(contactBackTab);
-        return true;
-      }
       if (transferDraft) {
         setTransferDraft(null);
         return true;
@@ -1436,26 +2233,13 @@ export function IOMoneyApp() {
         setSelectedTransaction(null);
         return true;
       }
-      if (tab === "sync" || tab === "cleanup" || tab === "undo" || tab === "backup" || tab === "contacts") {
-        setTab("settings");
+      // My receiving accounts drops a request that was waiting for an account, then goes back.
+      if (tab === "myAccounts") {
+        leaveMyAccounts();
         return true;
       }
-      if (tab === "planning" || tab === "reports") {
-        setTab("settings");
-        return true;
-      }
-      if (tab === "categories") {
-        setTab(categoryBackTab);
-        return true;
-      }
-      if (tab === "cashflow") {
-        setTab("dashboard");
-        return true;
-      }
-      if (tab !== "dashboard") {
-        setTab("dashboard");
-        return true;
-      }
+      // Then the page this one was opened from (or its usual parent, or Home from a main tab).
+      if (goBack()) return true;
 
       requestConfirmation({
         title: t("Exit IOMoney?"),
@@ -1468,7 +2252,7 @@ export function IOMoneyApp() {
     });
 
     return () => subscription.remove();
-  }, [addChooserOpen, categoryBackTab, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, tab, transferDraft, quickSettle, reminderPersonId, personSheetId, contactBackTab]);
+  }, [addChooserOpen, debtDraft, debtPaymentDraft, draft, requestCloseEditor, requestConfirmation, selectedTransaction, nav, transferDraft, quickSettle, reminderPersonId, personSheetId, pendingRequest]);
 
   const toggleTransactionSelection = useCallback((id: number) => {
     setSelectedTransactionIds((selected) =>
@@ -1587,9 +2371,12 @@ export function IOMoneyApp() {
       }
       await importNativeCounterparties(parsed.counterparties);
       await importPaymentQr(parsed.paymentQr);
+      await importMyAccounts(parsed.myAccounts);
+      await importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments, parsed.subscriptionMembers, parsed.subscriptionShares);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
+      await importAccountDetails(parsed.accountDetails);
       for (const category of parsed.categoryMetadata) {
         await upsertCategoryMetadata(category.name, normalizeAppIcon(category.icon), category.defaultReportGroup);
       }
@@ -1687,34 +2474,6 @@ export function IOMoneyApp() {
     });
   };
 
-  const savePlanningAccount = async (name: string, openingBalance: number) => {
-    setBusy(true);
-    try {
-      await saveAccount(name, openingBalance);
-      await refresh();
-      notify(t("Account saved."));
-    } catch (error) {
-      notify(error instanceof Error ? error.message : t("Cannot save account"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const requestDeleteAccount = (account: AccountBalance) => {
-    requestConfirmation({
-      title: t("Delete account?"),
-      message: t("{{name}}. Existing transactions keep their account text.", { name: account.name }),
-      confirmText: t("Delete"),
-      confirmIcon: "trash",
-      destructive: true,
-      onConfirm: async () => {
-        await deleteAccount(account.id);
-        await refresh();
-        notify(t("Account deleted."));
-      }
-    });
-  };
-
   const toggleRecurringRule = async (rule: RecurringRule) => {
     await setRecurringRuleActive(rule.id, !rule.active);
     await refresh();
@@ -1764,7 +2523,7 @@ export function IOMoneyApp() {
   };
 
   const openNotifications = () => {
-    setTab("notifications");
+    navigate("notifications");
     markAllRead().catch((error) => notify(error instanceof Error ? error.message : t("Cannot mark notifications read")));
   };
 
@@ -1783,13 +2542,24 @@ export function IOMoneyApp() {
         setSelectedTransaction(tx);
         return;
       }
+      if (notification.targetType === "subscription") {
+        const item = subscriptions.find((entry) => entry.id === notification.targetId);
+        if (!item) {
+          notify(t("Notification target is no longer available"));
+          return;
+        }
+        openSubscriptions();
+        if (isDue(item, dateOf(new Date()))) setDueSubscriptionId(item.id);
+        else setDetailSubscriptionId(item.id);
+        return;
+      }
       if (notification.targetType === "debt") {
         const debt = debts.find((item) => item.id === notification.targetId);
         if (!debt) {
           notify(t("Notification target is no longer available"));
           return;
         }
-        setTab("debts");
+        showPeople("debts");
         openDebtPayment(debt);
       }
     } catch (error) {
@@ -1797,22 +2567,23 @@ export function IOMoneyApp() {
     }
   };
 
-  const openLedgerWithFlow = (flow: "all" | "expense" | "income") => {
+  /** The Ledger with the Dashboard's view: its period (or `period`), one flow, other filters cleared. */
+  const openLedgerWithFlow = (flow: "all" | "expense" | "income", period: PeriodFilter = dashboardPeriod) => {
     setSelectedTransactionIds([]);
     setFilter({
       query: "",
-      period: dashboardPeriod,
+      period,
       categories: [],
       flow,
       scope: "operating",
       sort: "dateDesc"
     });
-    setTab("transactions");
+    navigate("transactions");
   };
 
   const openDebtsWithDirection = (direction: "all" | DebtDirection = "all") => {
     setDebtDirectionFilter(direction);
-    setTab("debts");
+    showPeople("debts");
   };
 
   const requestPurgeCleanupItems = (items: CleanupItem[]) => {
@@ -1863,6 +2634,12 @@ export function IOMoneyApp() {
 
   // Derived lists handed to memoized children: recomputed only when their source changes.
   const accountNames = useMemo(() => accountBalances.map((account) => account.name), [accountBalances]);
+  // What a new entry may pick: closed accounts are left out (they still show on old records).
+  const addAccountOpen = useAddAccountOpen();
+  const accountWarnings = useMemo(() => cardWarnings(accountBalances, subscriptions, dateOf(new Date())), [accountBalances, subscriptions]);
+  const pickableAccountNames = useMemo(() => accountBalances.filter((account) => account.status !== "closed").map((account) => account.name), [accountBalances]);
+  // Every account picker shows the same icon and label (accountLook).
+  useEffect(() => setAccountDirectory(accountBalances), [accountBalances]);
   const pickableCategories = useMemo(() => categories.filter((category) => category !== "Debt" && category !== "Transfer"), [categories]);
   const reminderDebts = useMemo(() => debts.filter((debt) => debt.counterpartyId === reminderPersonId), [debts, reminderPersonId]);
 
@@ -1872,9 +2649,50 @@ export function IOMoneyApp() {
   const refreshPaymentQr = useCallback(async () => {
     setPaymentQrCodes(await listPaymentQrCodes());
   }, []);
+  const refreshMyAccounts = useCallback(async () => {
+    const accounts = await listMyAccounts();
+    setMyAccounts(accounts);
+    return accounts;
+  }, []);
   useEffect(() => {
-    if (ready) refreshPaymentQr().catch(() => undefined);
-  }, [ready, counterparties, refreshPaymentQr]);
+    if (!ready) return;
+    refreshPaymentQr().catch(() => undefined);
+    // Also after a restore or an import, which come with new people.
+    refreshMyAccounts().catch(() => undefined);
+    // Money that came in for a request while the app was closed, still to be recorded or skipped.
+    listRequestMatches().then(setRequestMatches).catch(() => undefined);
+    subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
+  }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
+  // Downloads: the settings, the kept icon pack at once, then a check of the pack once a day (policy permitting).
+  useEffect(() => {
+    if (!ready) return;
+    getDownloadSettings().then(setDownloadSettingsState).catch(() => undefined);
+    void (async () => {
+      const [pack, meta] = await Promise.all([loadStoredPack(), getPackMeta()]);
+      if (pack) setPackIcons(pack.icons);
+      setPackMetaState(meta);
+      if (!packCheckDue(meta, new Date())) return;
+      const result = await checkIconPack(packDeps, {
+        manifest: () => mayDownloadAutomatically(null),
+        pack: (bytes) => mayDownloadAutomatically(bytes)
+      });
+      applyPackCheck(result);
+    })().catch(() => undefined);
+  }, [ready]);
+  // Exchange rates for estimates: the last good ones at once, then fetched again when old (on start and on coming back).
+  useEffect(() => {
+    if (!ready) return;
+    const refreshRates = () => void refreshExchangeRates(undefined, () => mayDownloadAutomatically(RATES_BYTES)).then(setFetchedRates).catch(() => undefined);
+    autoRatesOn().then(setAutoRatesState).catch(() => undefined);
+    getFetchedRates()
+      .then(setFetchedRates)
+      .catch(() => undefined)
+      .finally(refreshRates);
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "active") refreshRates();
+    });
+    return () => state.remove();
+  }, [ready]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
     if (!ready) return;
@@ -1891,25 +2709,90 @@ export function IOMoneyApp() {
   const quickSettleUid = quickSettle ? counterparties.find((item) => item.id === quickSettle.debts[0]?.counterpartyId)?.uid ?? null : null;
   const quickSettleQr = useMemo(() => paymentQrCodes.filter((code) => code.counterpartyUid === quickSettleUid), [paymentQrCodes, quickSettleUid]);
 
+  // Subscriptions follow the ledger (a new expense may be a renewal) and the date (on coming back).
+  // The first run comes after the start-up recurring check (see there).
+  useEffect(() => {
+    if (ready && subscriptionsStarted.current) void h.subscriptionUpkeep().catch(() => undefined);
+  }, [ready, recent]);
+  useEffect(() => {
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "active") void h.subscriptionUpkeep().catch(() => undefined);
+    });
+    return () => state.remove();
+  }, []);
+  const today = dateOf(new Date());
+  const subscriptionsCard = useMemo(
+    // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
+    () => (
+      <SubscriptionsCard
+        subscriptions={subscriptions}
+        members={subscriptionMembers}
+        rates={estimateRates}
+        today={today}
+        masked={totalsHidden}
+        onOpen={() => openSubscriptions()}
+        onAdd={() => setEditingSubscriptionId(null)}
+        onSettle={(item) => setDueSubscriptionId(item.id)}
+      />
+    ),
+    // totalsHidden: the eye button hides the card's monthly total too.
+    [subscriptions, subscriptionMembers, estimateRates, today, totalsHidden]
+  );
+  const subscriptionsSummary = useMemo(() => {
+    const count = subscriptions.filter((item) => item.status === "active" || item.status === "trial").length;
+    return subscriptions.length
+      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers, estimateRates).monthly) })
+      : t("Track what you pay again and again");
+  }, [subscriptions, subscriptionMembers, estimateRates]);
+  const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
+
+  // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
+  useEffect(() => {
+    if (!notifyPayAvailable) return;
+    const match = onNotifyPayMatch(() => void h.processPayMatches());
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "active") void h.processPayMatches();
+    });
+    return () => {
+      match.remove();
+      state.remove();
+    };
+  }, []);
+
   const h = useStableHandlers({
     openProfile,
     openNotifications,
-    openSettingsTab: () => setTab("settings"),
+    openSettingsTab: () => navigate("settings"),
     toggleAddChooser,
     closeAddChooser: () => setAddChooserOpen(false),
     openTransactionCreate,
     openTransferCreate,
     openDebtCreateBlank: () => openDebtCreate(),
     openLedgerEntry,
-    openTransactionsTab: () => setTab("transactions"),
+    openTransactionsTab: () => navigate("transactions"),
     openIncome: () => openLedgerWithFlow("income"),
     openExpense: () => openLedgerWithFlow("expense"),
     openNet: () => openLedgerWithFlow("all"),
+    // A day on the Dashboard's calendar: that day's rows of the calendar's flow, the period chip shows it (and clears it).
+    openDay: (date: string, flow: CalendarFlow) => openLedgerWithFlow(flow, { mode: "range", startDate: date, endDate: date }),
+    // The calendar's chips held down: the Ledger on that month (the Ledger's filter only; the Dashboard's period is left alone).
+    openMonth: (flow: CalendarFlow, month: string) => openLedgerWithFlow(flow, { mode: "month", month }),
+    // Only the hero's look: the Dashboard's period is left as it is.
+    changeDashboardHeroMode: (mode: DashboardHeroMode) => {
+      setDashboardHeroMode(mode);
+      setSetting(DASHBOARD_HERO_MODE_SETTING, mode).catch(() => undefined);
+    },
+    // The totals of Home, Ledger and Debts, together; single records keep their amounts.
+    toggleTotalsHidden: () => {
+      const hidden = !totalsHidden;
+      setTotalsHidden(hidden);
+      setSetting(TOTALS_HIDDEN_SETTING, hidden ? "1" : "0").catch(() => undefined);
+    },
     openDebtsWithDirection,
-    openCashflowTab: () => setTab("cashflow"),
-    openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod, "dashboard"),
-    openReviewTab: () => setTab("review"),
-    openBackupTab: () => setTab("backup"),
+    openCashflowTab: () => navigate("cashflow"),
+    openDashboardCategories: () => openCategoriesForPeriod(dashboardPeriod),
+    openReviewTab: () => navigate("review"),
+    openBackupTab: () => navigate("backup"),
     saveDashboardScroll: (offset: number) => saveScrollOffset("dashboard", offset),
     saveTransactionsScroll: (offset: number) => saveScrollOffset("transactions", offset),
     saveDebtsScroll: (offset: number) => saveScrollOffset("debts", offset),
@@ -1920,6 +2803,206 @@ export function IOMoneyApp() {
     deleteSelectedTransactions,
     openDebtEdit,
     quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
+    openQuickPay,
+    openQuickPayForContact: (code: PaymentQrCode) => {
+      if (personSheetId !== null) openQuickPay(code, personSheetId);
+    },
+    closeQuickPay: () => setQuickPay(null),
+    requestForDebt: (debt: DebtSummary) => {
+      const person = counterparties.find((item) => item.id === debt.counterpartyId);
+      const personName = person ? personLabel(person, nameDisambiguators(counterparties)) : debt.counterpartyName;
+      void openRequest({ personName, toName: person?.name ?? debt.counterpartyName, owed: debtRequestAmount(debt), counterpartyId: debt.counterpartyId, debtId: debt.id });
+    },
+    requestForPerson: (person: Counterparty, amount: number) =>
+      void openRequest({ personName: personLabel(person, nameDisambiguators(counterparties)), toName: person.name, owed: amount, counterpartyId: person.id, debtId: null }),
+    saveRequestCodeFor,
+    recordRequestPaid,
+    skipRequestPaid,
+    subscriptionUpkeep,
+    openSubscriptionsFromHome: () => openSubscriptions(),
+    openSubscriptionsFromPlanning: () => openSubscriptions(),
+    settleSubscription: (item: Subscription) => {
+      setDueCharged(null);
+      setDueSubscriptionId(item.id);
+    },
+    openSubscription: (item: Subscription) => setDetailSubscriptionId(item.id),
+    addSubscription: () => setEditingSubscriptionId(null),
+    addSubscriptionFromMenu: () => {
+      setAddChooserOpen(false);
+      setEditingSubscriptionId(null);
+    },
+    addNoteFromMenu: () => {
+      setAddChooserOpen(false);
+      // The note box sits at the top of Smart Notes, so open the tab there.
+      scrollOffsets.current.smartNotes = 0;
+      navigate("smartNotes");
+    },
+    editSubscription: (item: Subscription) => setEditingSubscriptionId(item.id),
+    closeSubscriptionEditor: () => setEditingSubscriptionId(undefined),
+    saveSubscriptionDraft,
+    askCancelSubscription: (item: Subscription) => setCancelSubscriptionId(item.id),
+    confirmCancelSubscription: (endDate: string) => {
+      const item = findSubscription(cancelSubscriptionId);
+      setCancelSubscriptionId(null);
+      if (item) void changeSubscription(() => cancelSubscription(item.id, endDate), t("{{name}} will not renew.", { name: item.name }));
+    },
+    pauseSubscription: (item: Subscription) => void changeSubscription(() => pauseSubscription(item.id), t("Paused {{name}}", { name: item.name })),
+    resumeSubscription: (item: Subscription) => void changeSubscription(() => resumeSubscription(item.id), t("Resumed {{name}}", { name: item.name })),
+    deleteSubscription: deleteSubscriptionAsked,
+    shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
+    changeSubscriptionReminders,
+    changeAutoRates,
+    changeDownloadSettings: (settings: DownloadSettings) => {
+      setDownloadSettingsState(settings);
+      void saveDownloadSettings(settings).catch(() => undefined);
+    },
+    updateIconPack: async () => {
+      const network = await getNetworkState();
+      if (!network.connected) return "failed" as const;
+      const result = await checkIconPack(packDeps, {
+        // The manifest is a few hundred bytes: it says how big the pack is before anything big is asked.
+        manifest: async () => true,
+        pack: async (bytes) => (await gateTappedDownload(bytes, (question) => askDownload(question, t("Icon pack")))) === "go"
+      });
+      applyPackCheck(result);
+      if (result.kind === "skipped") return "cancelled" as const;
+      return result.kind;
+    },
+    updateRatesNow: async () => {
+      const gate = await gateTappedDownload(RATES_BYTES, (question) => askDownload(question, t("Exchange rates")));
+      if (gate === "cancelled") return "cancelled" as const;
+      if (gate === "offline") return "failed" as const;
+      const result = await refreshExchangeRatesNow();
+      if (result.fetched) setFetchedRates(result.fetched);
+      return result.kind;
+    },
+    allowNotices,
+    changeSubscriptionRate: (currency: string, rate: number) => {
+      void saveSubscriptionRate(currency, rate)
+        .then(setSubscriptionRates)
+        .catch(() => undefined);
+    },
+    saveMembers,
+    requestShare,
+    recordDueRenewal: (amount: number, account: string) => {
+      const item = findSubscription(dueSubscriptionId);
+      if (item) void recordDueRenewal(item, amount, account);
+    },
+    skipDueRenewal: () => {
+      const item = findSubscription(dueSubscriptionId);
+      setDueSubscriptionId(null);
+      if (item) void changeSubscription(() => skipRenewal(item.id), t("Skipped this {{name}} renewal", { name: item.name }));
+    },
+    endDueSubscription: () => {
+      const item = findSubscription(dueSubscriptionId);
+      setDueSubscriptionId(null);
+      if (item) void changeSubscription(() => endAtRenewal(item.id), t("{{name}} marked as ended", { name: item.name }));
+    },
+    closeRequestQr: () => setRequestQr(null),
+    openMyAccounts: () => {
+      setPendingRequest(null);
+      navigate("myAccounts");
+    },
+    leaveMyAccounts,
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<string | null> => {
+      try {
+        // With a scanned QR the user wants to be paid into: added to My receiving accounts too, unless already there.
+        const outcome = await saveAccountDetails(id, details, openingBalance, receiving, links);
+        await refresh();
+        await refreshSubscriptions();
+        if (outcome === "added") await refreshMyAccounts();
+        notify(outcome === "added" ? t("Account saved. Also added to My receiving accounts.") : t("Account saved."));
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : t("Cannot save account");
+      }
+    },
+    deleteAccountAsked: (account: AccountBalance) => {
+      void accountUsage(account.name).then((used) => {
+        if (used > 0) {
+          requestConfirmation({
+            title: t("Mark {{name}} closed?", { name: account.name }),
+            message: t("{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers.", { count: used }),
+            confirmText: t("Mark closed"),
+            onConfirm: () => {
+              void setAccountStatus(account.id, "closed")
+                .then(async (change) => {
+                  await refresh();
+                  showAccountUndo(account, change, t("{{name}} marked closed.", { name: account.name }));
+                })
+                .catch(() => notify(t("Cannot save account")));
+            }
+          });
+          return;
+        }
+        requestConfirmation({
+          title: t("Delete {{name}}?", { name: account.name }),
+          message: t("No record uses this account."),
+          confirmText: t("Delete"),
+          destructive: true,
+          onConfirm: () => {
+            void deleteUnusedAccount(account.id)
+              .then(async (change) => {
+                await refresh();
+                showAccountUndo(account, change, t("Account deleted."));
+              })
+              .catch((error) => notify(error instanceof Error ? error.message : t("Cannot save account")));
+          }
+        });
+      });
+    },
+    saveMyAccount: async (draft: PaymentQrDraft, account: MyAccount | null): Promise<SaveQrResult> => {
+      try {
+        if (account) await updateMyAccount(account.id, draft);
+        else await addMyAccount(draft);
+        const accounts = await refreshMyAccounts();
+        // The request that was waiting for an account opens now, where it was asked from.
+        if (!account && pendingRequest && accounts.length > 0) {
+          const waiting = pendingRequest;
+          setPendingRequest(null);
+          goBack();
+          setRequestQr(waiting);
+        }
+        return "ok";
+      } catch (error) {
+        return error instanceof MyAccountExistsError ? "exists" : "error";
+      }
+    },
+    setDefaultMyAccount: async (account: MyAccount) => {
+      await setDefaultMyAccount(account.id);
+      await refreshMyAccounts();
+    },
+    deleteMyAccount: (account: MyAccount) =>
+      requestConfirmation({
+        title: t("Delete this account?"),
+        message: t("It is removed from your receiving accounts. You can undo it."),
+        confirmText: t("Delete"),
+        confirmIcon: "trash",
+        destructive: true,
+        onConfirm: async () => {
+          await deleteMyAccount(account.id);
+          await refreshMyAccounts();
+          showUndo({
+            id: Date.now(),
+            message: t("Deleted account"),
+            onUndo: async () => {
+              await restoreMyAccount(account.id);
+              await refreshMyAccounts();
+            }
+          });
+        }
+      }),
+    savePayCodeFor,
+    changeBankApps: (ids: string[]) => void updateEntryDefaults({ ...entryDefaults, bankApps: ids }),
+    syncPayCodes,
+    processPayMatches,
+    changeNotifyPay: async (enabled: boolean) => {
+      notifyPayEnabledRef.current = enabled;
+      setNotifyPayEnabled(enabled);
+      await setSetting(NOTIFY_PAY_SETTING, enabled ? "1" : "0").catch(() => undefined);
+      await syncPayCodes().catch(() => undefined);
+    },
+    askQuickPayTransferred,
     openDebtCreateForPerson,
     duplicateDebt,
     openPerson,
@@ -1970,6 +3053,7 @@ export function IOMoneyApp() {
     },
     saveDebtDraft,
     closeQuickSettle: () => setQuickSettle(null),
+    openSettlePay,
     confirmQuickSettle,
     linkPersonContact,
     unlinkPersonContact: async (person: Counterparty) => {
@@ -2016,10 +3100,10 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           try {
             await removePerson(person.id);
-            setTab(contactBackTab === "contact" ? "contacts" : contactBackTab);
+            goBack();
             await refresh();
             const undo = (await listUndoItems())[0];
-            setUndoToast({
+            showUndo({
               id: Date.now(),
               message: t("Deleted contact {{name}}", { name: person.name }),
               onUndo: async () => {
@@ -2042,10 +3126,10 @@ export function IOMoneyApp() {
       notify(stillThere ? t("Updated from your phone contacts.") : t("This contact is no longer in your address book. Saved details are kept."));
     },
     openDebtFromContact: (debt: DebtSummary) => {
-      setTab("debts");
+      showPeople("debts");
       openDebtPayment(debt);
     },
-    closeContactPage: () => setTab(contactBackTab === "contact" ? "contacts" : contactBackTab),
+    closeContactPage: () => goBack(),
     mergePerson,
     /** Adds a code or typed account (a scan can take the place of a typed one), or edits a saved one. */
     savePaymentQr: async (person: Counterparty, draft: PaymentQrDraft, code: PaymentQrCode | null, replaceTyped = false): Promise<SaveQrResult> => {
@@ -2053,7 +3137,7 @@ export function IOMoneyApp() {
         if (code) await updatePaymentQrCode(code.id, draft);
         else if (replaceTyped) {
           const replaced = await replaceTypedPaymentQr(person.uid, draft);
-          setUndoToast({
+          showUndo({
             id: Date.now(),
             message: t("Replaced the typed account"),
             onUndo: async () => {
@@ -2084,7 +3168,7 @@ export function IOMoneyApp() {
       const before = await setPaymentQrUsage(code.id, usage);
       await refreshPaymentQr();
       if (!before) return;
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message:
           usage === "favourite"
@@ -2110,7 +3194,7 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           await deletePaymentQrCode(code.id);
           await refreshPaymentQr();
-          setUndoToast({
+          showUndo({
             id: Date.now(),
             message: hasPaymentQr(code) ? t("Deleted QR code") : t("Deleted account"),
             onUndo: async () => {
@@ -2155,6 +3239,8 @@ export function IOMoneyApp() {
           onProfile={h.openProfile}
           onNotifications={h.openNotifications}
           onSettings={h.openSettingsTab}
+          amountsHidden={TABS_WITH_TOTALS.includes(tab) ? totalsHidden : undefined}
+          onToggleAmounts={TABS_WITH_TOTALS.includes(tab) ? h.toggleTotalsHidden : undefined}
         />
       ) : null}
 
@@ -2174,6 +3260,14 @@ export function IOMoneyApp() {
           onOpenIncome={h.openIncome}
           onOpenExpense={h.openExpense}
           onOpenNet={h.openNet}
+          onOpenDay={h.openDay}
+          heroMode={dashboardHeroMode}
+          onHeroModeChange={h.changeDashboardHeroMode}
+          calendarMonth={dashboardCalendarMonth}
+          onCalendarMonthChange={setDashboardCalendarMonth}
+          calendarFlow={dashboardCalendarFlow}
+          onCalendarFlowChange={setDashboardCalendarFlow}
+          onOpenMonth={h.openMonth}
           onOpenDebts={h.openDebtsWithDirection}
           onOpenCashflow={h.openCashflowTab}
           onOpenCategories={h.openDashboardCategories}
@@ -2182,8 +3276,10 @@ export function IOMoneyApp() {
           showDebtCashflow={showDebtCashflow}
           backupUnhealthy={backupUnhealthy}
           onOpenBackup={h.openBackupTab}
+          subscriptionsCard={subscriptionsCard}
           scrollOffset={scrollOffsets.current.dashboard}
           onScrollOffsetChange={h.saveDashboardScroll}
+          amountsHidden={totalsHidden}
         />
       ) : null}
 
@@ -2191,7 +3287,7 @@ export function IOMoneyApp() {
         <CategoriesScreen
           period={categoryPeriod}
           categories={categoryDetailsSummary}
-          onBack={() => setTab(categoryBackTab)}
+          onBack={goBack}
           scrollOffset={scrollOffsets.current.categories}
           onScrollOffsetChange={(offset) => saveScrollOffset("categories", offset)}
         />
@@ -2200,8 +3296,8 @@ export function IOMoneyApp() {
       {tab === "cashflow" ? (
         <CashflowTrendScreen
           trend={cashflowTrend}
-          onBack={() => setTab("dashboard")}
-          onOpenMonthCategories={(month) => openCategoriesForPeriod({ mode: "month", month }, "cashflow")}
+          onBack={goBack}
+          onOpenMonthCategories={(month) => openCategoriesForPeriod({ mode: "month", month })}
           scrollOffset={scrollOffsets.current.cashflow}
           onScrollOffsetChange={(offset) => saveScrollOffset("cashflow", offset)}
         />
@@ -2217,14 +3313,16 @@ export function IOMoneyApp() {
           monthOptions={monthOptions}
           categoryOptions={categoryOptions}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onSaveBudget={savePlanningBudget}
           onDeleteBudget={requestDeleteBudget}
-          onSaveAccount={savePlanningAccount}
-          onDeleteAccount={requestDeleteAccount}
+          onOpenAccounts={() => navigate("accounts")}
+          accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
           onGenerateDebtReminders={generateDebtReminderNotifications}
+          subscriptionsSummary={subscriptionsSummary}
+          onOpenSubscriptions={h.openSubscriptionsFromPlanning}
           scrollOffset={scrollOffsets.current.planning}
           onScrollOffsetChange={(offset) => saveScrollOffset("planning", offset)}
         />
@@ -2235,9 +3333,9 @@ export function IOMoneyApp() {
           overview={reportOverview}
           trend={cashflowTrend}
           categories={reportCategorySummary}
-          onBack={() => setTab("settings")}
-          onOpenCashflow={() => setTab("cashflow")}
-          onOpenCategories={() => openCategoriesForPeriod({ mode: "month", month: "all" }, "reports")}
+          onBack={goBack}
+          onOpenCashflow={() => navigate("cashflow")}
+          onOpenCategories={() => openCategoriesForPeriod({ mode: "month", month: "all" })}
           showDebtCashflow={showDebtCashflow}
           scrollOffset={scrollOffsets.current.reports}
           onScrollOffsetChange={(offset) => saveScrollOffset("reports", offset)}
@@ -2249,10 +3347,10 @@ export function IOMoneyApp() {
           notes={smartNotes}
           text={smartNoteText}
           settings={smartParserSettings}
-          accounts={accountNames}
+          accounts={pickableAccountNames}
           editingNoteId={editingSmartNoteId}
           busy={smartParserBusy || busy}
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           onTextChange={setSmartNoteText}
           onSettingsChange={setSmartParserSettings}
           onParse={parseSmartNoteNow}
@@ -2274,6 +3372,7 @@ export function IOMoneyApp() {
         <KeptScreen active={tab === "transactions"}>
           <MemoTransactionsScreen
             key={`transactions-${language}`}
+            totalsHidden={totalsHidden}
             filter={filter}
             setFilter={setFilter}
             monthOptions={monthOptions}
@@ -2305,7 +3404,7 @@ export function IOMoneyApp() {
           onImportIOMoney={importIOMoneyCsv}
           onExportIOMoney={exportIOMoneyCsv}
           onClear={clearAll}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           categories={categories.length}
           months={months.length}
           scrollOffset={scrollOffsets.current.sync}
@@ -2317,7 +3416,7 @@ export function IOMoneyApp() {
         <CleanupScreen
           items={cleanupItems}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onRefresh={refreshMaintenance}
           onPurge={requestPurgeCleanupItems}
           scrollOffset={scrollOffsets.current.cleanup}
@@ -2329,7 +3428,7 @@ export function IOMoneyApp() {
         <UndoScreen
           items={undoItems}
           busy={busy}
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onRefresh={refreshMaintenance}
           onUndo={requestUndoItem}
           scrollOffset={scrollOffsets.current.undo}
@@ -2338,8 +3437,33 @@ export function IOMoneyApp() {
       ) : null}
 
       {tab === "debts" ? (
+        <PeopleTab view={peopleView} onViewChange={setPeopleView}>
+        {peopleView === "contacts" ? (
+          <ContactsScreen
+            onOpenPerson={h.openPerson}
+            onAddPerson={h.addPerson}
+            people={counterparties}
+            debts={debts}
+            busy={busy}
+            onLoadContacts={async () => ((await ensureContactsAccess()) ? listAllContacts() : null)}
+            onImport={importContacts}
+            onRefreshAll={refreshAllContacts}
+            onClearContactData={requestClearContactData}
+            notify={notify}
+            initialShown={contactsShown.current}
+            onShownChange={(count) => {
+              contactsShown.current = count;
+            }}
+            scrollOffset={contactsScroll.current}
+            onScrollOffsetChange={(offset) => {
+              contactsScroll.current = offset;
+            }}
+          />
+        ) : (
         <MemoDebtsScreen
           key={`debts-${language}`}
+          totalsHidden={totalsHidden}
+          accounts={pickableAccountNames}
           debts={debts}
           debtPayments={debtPayments}
           busy={busy}
@@ -2352,6 +3476,10 @@ export function IOMoneyApp() {
           paymentQrCodes={paymentQrCodes}
           onOpenPerson={h.openPerson}
           onRemindPerson={h.openReminder}
+          onQuickPay={h.openQuickPay}
+          onRequestQr={h.requestForDebt}
+          bankApps={entryDefaults.bankApps}
+          onBankAppsChange={h.changeBankApps}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
           onDeleteDebts={h.requestDeleteDebts}
           onOpenPayment={h.openDebtPayment}
@@ -2364,11 +3492,13 @@ export function IOMoneyApp() {
           scrollOffset={scrollOffsets.current.debts}
           onScrollOffsetChange={h.saveDebtsScroll}
         />
+        )}
+        </PeopleTab>
       ) : null}
 
       {tab === "settings" ? (
         <SettingsScreen
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           displayName={displayName}
           total={summary?.count ?? 0}
           categories={categories.length}
@@ -2384,24 +3514,56 @@ export function IOMoneyApp() {
           onShowDebtCashflowChange={updateShowDebtCashflow}
           entryDefaults={entryDefaults}
           onEntryDefaultsChange={updateEntryDefaults}
+          notifyPayEnabled={notifyPayEnabled}
+          onNotifyPayChange={h.changeNotifyPay}
           categoryNames={pickableCategories}
-          accountNames={accountNames}
-          onOpenPlanning={() => setTab("planning")}
-          onOpenReports={() => setTab("reports")}
-          onOpenSmartNotes={() => setTab("smartNotes")}
-          onOpenSync={() => setTab("sync")}
+          accountNames={pickableAccountNames}
+          onOpenPlanning={() => navigate("planning")}
+          onOpenReports={() => navigate("reports")}
+          onOpenSync={() => navigate("sync")}
           onOpenCleanup={() => {
             refreshMaintenance();
-            setTab("cleanup");
+            navigate("cleanup");
           }}
           onOpenUndo={() => {
             refreshMaintenance();
-            setTab("undo");
+            navigate("undo");
           }}
           reviewCount={reviewCount}
-          onOpenReview={() => setTab("review")}
-          onOpenBackup={() => setTab("backup")}
-          onOpenContacts={() => setTab("contacts")}
+          onOpenReview={() => navigate("review")}
+          onOpenBackup={() => navigate("backup")}
+          myAccounts={myAccounts}
+          onOpenMyAccounts={h.openMyAccounts}
+          onOpenAccounts={() => navigate("accounts")}
+          accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
+          subscriptionReminders={subscriptionReminders}
+          remindersBlocked={remindersBlocked}
+          onSubscriptionRemindersChange={h.changeSubscriptionReminders}
+          exchangeRatesAuto={autoRates}
+          exchangeRatesStatus={
+            fetchedRates
+              ? t("Vietcombank sell rate · updated {{time}}", { time: fetchedAtText(fetchedRates.fetchedAt) })
+              : autoRates
+                ? t("Not updated yet: needs a network connection.")
+                : t("No rates are fetched. Only the rates you type are used.")
+          }
+          onExchangeRatesAutoChange={h.changeAutoRates}
+          onUpdateRatesNow={h.updateRatesNow}
+          downloadSettings={downloadSettings}
+          onDownloadSettingsChange={h.changeDownloadSettings}
+          iconPackStatus={
+            packMeta && packMeta.version > 0
+              ? t("Version {{date}} · {{size}} · checked {{time}}", {
+                  date: new Date(packMeta.version * 1000).toLocaleDateString("vi-VN"),
+                  size: sizeText(packMeta.bytes),
+                  time: fetchedAtText(packMeta.checkedAt)
+                })
+              : t("{{count}} icons built in; the full pack is not downloaded yet.", { count: BUNDLED_BRAND_ICONS.length })
+          }
+          onUpdateIconPack={h.updateIconPack}
+          onAllowNotices={h.allowNotices}
+          appVersion={APP_VERSION}
+          onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -2413,13 +3575,15 @@ export function IOMoneyApp() {
           categories={categories.filter((category) => category !== "Debt" && category !== "Transfer")}
           onBack={() => {
             refreshReviewCount();
-            setTab("dashboard");
+            goBack();
           }}
           onChanged={async () => {
             await refresh();
             await refreshReviewCount();
           }}
           notify={notify}
+          ownRates={subscriptionRates}
+          fetchedRates={fetchedRates}
           scrollOffset={scrollOffsets.current.review}
           onScrollOffsetChange={(offset) => saveScrollOffset("review", offset)}
         />
@@ -2427,7 +3591,7 @@ export function IOMoneyApp() {
 
       {tab === "backup" ? (
         <BackupScreen
-          onBack={() => setTab("settings")}
+          onBack={goBack}
           onChanged={async () => {
             await refresh();
             await refreshBackupHealth();
@@ -2437,6 +3601,50 @@ export function IOMoneyApp() {
           requestConfirmation={requestConfirmation}
           scrollOffset={scrollOffsets.current.backup}
           onScrollOffsetChange={(offset) => saveScrollOffset("backup", offset)}
+        />
+      ) : null}
+
+      {tab === "subscriptions" ? (
+        <SubscriptionsScreen
+          subscriptions={subscriptions}
+          members={subscriptionMembers}
+          rates={estimateRates}
+          today={today}
+          onBack={goBack}
+          onAdd={h.addSubscription}
+          onOpen={h.openSubscription}
+          onSettle={h.settleSubscription}
+          cardWarnings={accountWarnings}
+          onOpenAccounts={() => navigate("accounts")}
+          scrollOffset={scrollOffsets.current.subscriptions}
+          onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
+        />
+      ) : null}
+
+      {tab === "accounts" ? (
+        <AccountsScreen
+          accounts={accountBalances}
+          subscriptions={subscriptions}
+          today={today}
+          onBack={goBack}
+          onSave={h.saveAccountDetails}
+          onDelete={h.deleteAccountAsked}
+          scrollOffset={scrollOffsets.current.accounts}
+          onScrollOffsetChange={(offset) => saveScrollOffset("accounts", offset)}
+        />
+      ) : null}
+
+      {tab === "myAccounts" ? (
+        <MyAccountsScreen
+          accounts={myAccounts}
+          displayName={displayName}
+          requestFor={pendingRequest?.personName ?? null}
+          onBack={h.leaveMyAccounts}
+          onSave={h.saveMyAccount}
+          onSetDefault={h.setDefaultMyAccount}
+          onDelete={h.deleteMyAccount}
+          scrollOffset={scrollOffsets.current.myAccounts}
+          onScrollOffsetChange={(offset) => saveScrollOffset("myAccounts", offset)}
         />
       ) : null}
 
@@ -2464,36 +3672,17 @@ export function IOMoneyApp() {
           onMoveQr={h.movePaymentQr}
           onQrUsage={h.setPaymentQrUsageFor}
           onDeleteQr={h.deletePaymentQr}
+          onQuickPay={h.openQuickPayForContact}
+          onRequestQr={h.requestForPerson}
           scrollOffset={scrollOffsets.current.contact}
           onScrollOffsetChange={(offset) => saveScrollOffset("contact", offset)}
         />
       ) : null}
 
-      {tab === "contacts" ? (
-        <ContactsScreen
-          onOpenPerson={h.openPerson}
-          onAddPerson={h.addPerson}
-          people={counterparties}
-          debts={debts}
-          busy={busy}
-          onBack={() => setTab("settings")}
-          onLoadContacts={async () => ((await ensureContactsAccess()) ? listAllContacts() : null)}
-          onImport={importContacts}
-          onRefreshAll={refreshAllContacts}
-          onClearContactData={requestClearContactData}
-          notify={notify}
-          initialShown={contactsShown.current}
-          onShownChange={(count) => {
-            contactsShown.current = count;
-          }}
-          scrollOffset={scrollOffsets.current.contacts}
-          onScrollOffsetChange={(offset) => saveScrollOffset("contacts", offset)}
-        />
-      ) : null}
 
       {tab === "notifications" ? (
         <NotificationScreen
-          onBack={() => setTab("dashboard")}
+          onBack={goBack}
           notifications={notifications}
           onClear={clearNotifications}
           onOpenNotification={openNotificationTarget}
@@ -2502,7 +3691,7 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={setTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
+      <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={switchMainTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
       <MemoTransactionDetailsModal
         transaction={selectedTransaction}
@@ -2513,6 +3702,7 @@ export function IOMoneyApp() {
       <MemoEditorModal
         visible={Boolean(draft)}
         draft={draft}
+        accounts={pickableAccountNames}
         categories={categories}
         categoryMetadata={categoryMetadata}
         busy={busy}
@@ -2527,7 +3717,7 @@ export function IOMoneyApp() {
       <MemoTransferModal
         visible={Boolean(transferDraft)}
         draft={transferDraft}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         busy={busy}
         onChange={setTransferDraft}
         onClose={h.closeTransfer}
@@ -2539,7 +3729,7 @@ export function IOMoneyApp() {
         draft={debtDraft}
         counterparties={counterparties}
         categories={pickableCategories}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
         debts={debts}
         focusAmount={debtFormFocusAmount}
@@ -2557,10 +3747,12 @@ export function IOMoneyApp() {
         tab={tab}
         bottomInset={insets.bottom}
         onClose={h.closeAddChooser}
-        setTab={setTab}
+        setTab={switchMainTab}
         onTransaction={h.openTransactionCreate}
         onTransfer={h.openTransferCreate}
         onDebt={h.openDebtCreateBlank}
+        onSubscription={h.addSubscriptionFromMenu}
+        onNote={h.addNoteFromMenu}
       />
       <BottomSheetModal
         visible={profileOpen}
@@ -2568,17 +3760,108 @@ export function IOMoneyApp() {
         onClose={closeProfile}
         footer={<PrimaryButton icon="save" text={t("Save profile")} onPress={saveProfile} disabled={busy} />}
       >
-        <AvatarPicker value={avatarDraft} onChange={changeAvatarDraft} />
-        <Field label={t("Name")} value={profileDraft} onChangeText={setProfileDraft} />
+        <ProfileForm name={profileDraft} onNameChange={setProfileDraft} avatar={avatarDraft} onAvatarChange={changeAvatarDraft} />
       </BottomSheetModal>
       <MemoQuickSettleSheet
         target={quickSettle}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         defaultAccount={(quickSettle && lastPaymentAccount(quickSettle.debts[0])) ?? quickSettle?.debts[0]?.account ?? accountBalances[0]?.name ?? "Cash"}
         busy={busy}
         onClose={h.closeQuickSettle}
         onConfirm={h.confirmQuickSettle}
         qrCodes={quickSettleQr}
+        onPay={h.openSettlePay}
+        bankApps={entryDefaults.bankApps}
+        onBankAppsChange={h.changeBankApps}
+      />
+      <QuickPaySheet
+        target={quickPay}
+        template={entryDefaults.transferNote}
+        myName={displayName}
+        onClose={h.closeQuickPay}
+        onAskTransferred={h.askQuickPayTransferred}
+        onPayCodeChange={h.savePayCodeFor}
+        bankApps={entryDefaults.bankApps}
+        onBankAppsChange={h.changeBankApps}
+      />
+      <RequestQrSheet
+        target={requestQr}
+        accounts={myAccounts}
+        myName={displayName}
+        notifyHint={notifyPayAvailable && !(notifyPayEnabled && notifyPayHasAccess())}
+        onClose={h.closeRequestQr}
+        onPayCodeChange={h.saveRequestCodeFor}
+      />
+      <SubscriptionEditorSheet
+        visible={editingSubscriptionId !== undefined}
+        subscription={findSubscription(editingSubscriptionId)}
+        accounts={pickableAccountNames}
+        categories={pickableCategories}
+        busy={busy}
+        rates={estimateRates}
+        ownRates={subscriptionRates}
+        fetchedRates={fetchedRates}
+        onRateChange={h.changeSubscriptionRate}
+        onClose={h.closeSubscriptionEditor}
+        onSave={h.saveSubscriptionDraft}
+      />
+      <SubscriptionDetailSheet
+        subscription={findSubscription(detailSubscriptionId)}
+        payments={subscriptionPayments}
+        today={today}
+        rates={estimateRates}
+        onClose={() => setDetailSubscriptionId(null)}
+        onEdit={h.editSubscription}
+        onSettle={h.settleSubscription}
+        onCancel={h.askCancelSubscription}
+        onPause={h.pauseSubscription}
+        onResume={h.resumeSubscription}
+        onDelete={h.deleteSubscription}
+        onShare={h.shareSubscription}
+        sharing={(() => {
+          const item = findSubscription(detailSubscriptionId);
+          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts, estimateRates) : [];
+          return rows.length ? <SubscriptionMemberRows rows={rows} people={counterparties} onRequest={h.requestShare} /> : null;
+        })()}
+      />
+      <SubscriptionMembersSheet
+        subscription={findSubscription(sharingSubscriptionId)}
+        members={subscriptionMembers}
+        people={counterparties}
+        busy={busy}
+        rates={estimateRates}
+        onClose={() => setSharingSubscriptionId(null)}
+        onSave={h.saveMembers}
+      />
+      <SubscriptionCancelSheet subscription={findSubscription(cancelSubscriptionId)} busy={busy} onConfirm={h.confirmCancelSubscription} onClose={() => setCancelSubscriptionId(null)} />
+      <SubscriptionDueSheet
+        subscription={findSubscription(dueSubscriptionId)}
+        today={today}
+        accounts={pickableAccountNames}
+        busy={busy}
+        rates={estimateRates}
+        charged={dueCharged}
+        onRecord={h.recordDueRenewal}
+        onSkip={h.skipDueRenewal}
+        onEnded={h.endDueSubscription}
+        onClose={() => {
+          setDueSubscriptionId(null);
+          setDueCharged(null);
+        }}
+      />
+      <RequestPaidSheet prompt={requestPrompt} busy={busy} onRecord={h.recordRequestPaid} onSkip={h.skipRequestPaid} />
+      <DownloadConfirmSheet question={downloadAsk?.question ?? null} what={downloadAsk?.what ?? ""} onAnswer={answerDownload} />
+      {/* "+ Add account" in any account picker: the new account is picked once saved. */}
+      <AccountSheet
+        account={addAccountOpen ? null : undefined}
+        subscriptions={subscriptions}
+        accounts={accountBalances}
+        onClose={() => finishAddAccount(null)}
+        onSave={async (details, openingBalance, receiving, links) => {
+          const error = await h.saveAccountDetails(null, details, openingBalance, receiving, links);
+          if (!error) finishAddAccount(details.name.trim());
+          return error;
+        }}
       />
       <UndoToast toast={undoToast} bottom={insets.bottom + theme.sizing.tabBase + theme.space.xl} onDismiss={() => setUndoToast(null)} />
       <MemoReminderSheet
@@ -2608,6 +3891,7 @@ export function IOMoneyApp() {
           <ActionOption key={option.label} icon={option.icon} text={option.label} destructive={option.destructive} onPress={option.onPress} />
         ))}
       </BottomSheetModal>
+      <WhatsNewSheet entries={whatsNew?.entries ?? null} afterUpdate={whatsNew?.afterUpdate ?? false} onClose={closeWhatsNew} />
       <ConfirmDialog
         visible={Boolean(confirmDialog)}
         title={confirmDialog?.title ?? ""}

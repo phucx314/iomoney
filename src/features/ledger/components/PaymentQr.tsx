@@ -1,16 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { installedApps } from "../../../application/appLauncher";
 import { canSaveToGallery } from "../../../application/gallery";
 import { copyAccountNumber, shareQrCard, shareQrImage } from "../../../application/paymentQr";
+import { BankApp } from "../../../domain/bankApps";
 import { findBank } from "../../../domain/banks";
 import { accountToCopy, firstShown } from "../../../domain/paymentQrUsage";
 import { PaymentQrCode, PaymentQrUsage } from "../../../domain/types";
-import { hasPaymentQr } from "../../../domain/vietqr";
+import { hasPaymentQr, quickPayAccount } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, SectionHeader, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { AccountActionsSheet, AccountCards } from "./AccountCards";
+import { BankAppRow } from "./BankAppButtons";
 import { BankMark } from "./BankMark";
 import { BankQrCard } from "./BankQrCard";
 import { paymentQrLabel, paymentQrNote, paymentQrTitle, paymentQrUsageText, useCopied } from "./paymentQrInfo";
@@ -42,6 +45,12 @@ type PaymentQrListProps = {
   /** Mark as often used, normal, or no longer used. */
   onUsage?: (code: PaymentQrCode, usage: PaymentQrUsage) => void;
   onDelete?: (code: PaymentQrCode) => void;
+  /** Pay by QR with an amount and note (QuickPaySheet): tapping an account a QR can be made for. */
+  onPay?: (code: PaymentQrCode) => void;
+  /** Without `onSave` (the settle sheet): each account's banking-app buttons, see BankAppRow. */
+  onOpenApp?: (code: PaymentQrCode, app: BankApp) => void;
+  bankApps?: string[];
+  onBankAppsChange?: (ids: string[]) => void;
 };
 
 /**
@@ -51,7 +60,7 @@ type PaymentQrListProps = {
  * reordered and deleted; it shows nothing while there are no accounts.
  */
 export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>(function PaymentQrList(
-  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete },
+  { codes, personName, holderName, onSave, onReadAgain, onMove, onUsage, onDelete, onPay, onOpenApp, bankApps = [], onBankAppsChange },
   ref
 ) {
   const common = useCommonStyles();
@@ -60,7 +69,9 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
   const [sheet, setSheet] = useState<{ code: PaymentQrCode | null } | null>(null);
   const [actionsId, setActionsId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
+  const installed = useInstalledApps(Boolean(onOpenApp));
   const open = codes.find((code) => code.id === openId) ?? null;
+  // A card always opens its QR full screen (the bank art); paying by QR is a button there and in "...".
   const openCode = (code: PaymentQrCode) => setOpenId(code.id);
   useImperativeHandle(ref, () => ({
     add: () => setSheet({ code: null }),
@@ -84,13 +95,14 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
           code={codes.find((code) => code.id === actionsId) ?? null}
           onClose={() => setActionsId(null)}
           onOpen={openCode}
+          onPay={onPay}
           onEdit={(code) => setSheet({ code })}
           onMove={onMove}
           onUsage={onUsage}
           onDelete={onDelete}
         />
-        <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} />
-        <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
+        <PayAccountSheet target={choosing} title={t("Accounts and payment QR")} onClose={() => setChoosing(null)} onPay={onPay} />
+        <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} onPay={onPay} />
         <PaymentQrSheet visible={Boolean(sheet)} personName={personName} holderName={holderName ?? ""} code={sheet?.code ?? null} onClose={() => setSheet(null)} onSave={onSave} />
       </>
     );
@@ -151,14 +163,26 @@ export const PaymentQrList = forwardRef<PaymentQrListHandle, PaymentQrListProps>
               <View style={[styles.tools, styles.toolsIndent]}>
                 <CopyAccountPill accountNumber={code.accountNumber} />
               </View>
+              {onOpenApp && installed.length > 0 ? (
+                <View style={styles.accountApps}>
+                  <BankAppRow installed={installed} chosen={bankApps} onChoose={(ids) => onBankAppsChange?.(ids)} onOpen={(app) => onOpenApp(code, app)} />
+                </View>
+              ) : null}
             </View>
           );
         }}
       />
-      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} />
+      <PaymentQrViewer code={open} personName={personName} onClose={() => setOpenId(null)} onReadAgain={onReadAgain} onPay={onPay} />
     </View>
   );
 });
+
+/** The known banking apps on this phone, looked up when `wanted` turns on ([] otherwise). */
+function useInstalledApps(wanted: boolean) {
+  const [installed, setInstalled] = useState<BankApp[]>([]);
+  useEffect(() => setInstalled(wanted ? installedApps() : []), [wanted]);
+  return installed;
+}
 
 function CopyAccountPill({ accountNumber }: { accountNumber: string }) {
   const { copied, copy } = useCopied();
@@ -166,17 +190,25 @@ function CopyAccountPill({ accountNumber }: { accountNumber: string }) {
   return <PillButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account")} onPress={() => copy(accountNumber)} />;
 }
 
+/** Waits until a state change has been drawn (two frames), e.g. before capturing a view. */
+function nextFrames() {
+  return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+}
+
 /** Full-screen QR: the card, big and plain enough for another phone or a bank app to scan. */
 export function PaymentQrViewer({
   code,
   personName,
   onClose,
-  onReadAgain
+  onReadAgain,
+  onPay
 }: {
   code: PaymentQrCode | null;
   personName: string;
   onClose: () => void;
   onReadAgain?: (code: PaymentQrCode) => Promise<boolean>;
+  /** Pay by QR with an amount and note (the viewer closes first); only for accounts a QR can be made for. */
+  onPay?: (code: PaymentQrCode) => void;
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -187,6 +219,8 @@ export function PaymentQrViewer({
   const { copied, copy } = useCopied();
   const image = useSaveQrImage(code);
   const [message, setMessage] = useState("");
+  // The on-screen card is the shared picture: its copy button is hidden while it is captured.
+  const [capturing, setCapturing] = useState(false);
 
   useEffect(() => setMessage(""), [code?.id]);
 
@@ -194,9 +228,15 @@ export function PaymentQrViewer({
     if (!code) return;
     try {
       const title = [personName, paymentQrTitle(code)].join(" · ");
-      await (code.payload ? shareQrCard(card, title) : shareQrImage(code.imageUri, title));
+      if (code.payload) {
+        setCapturing(true);
+        await nextFrames();
+        await shareQrCard(card, title);
+      } else await shareQrImage(code.imageUri, title);
     } catch {
       setMessage(t("Could not share the QR code."));
+    } finally {
+      setCapturing(false);
     }
   };
 
@@ -227,6 +267,9 @@ export function PaymentQrViewer({
               accountName={code.accountName}
               label={code.label}
               size={Math.min(width - space.lg * 2, 380)}
+              onCopyNumber={code.accountNumber ? () => copy(code.accountNumber) : undefined}
+              numberCopied={copied}
+              copyHidden={capturing}
             />
           </ScrollView>
         ) : null}
@@ -254,8 +297,20 @@ export function PaymentQrViewer({
             onPress={async () => setMessage((await onReadAgain(code)) ? "" : t("No single payment QR could be read in this picture."))}
           />
         ) : null}
-        {code?.accountNumber ? (
+        {/* An old picture has no card to copy from: the number gets its own button. */}
+        {code?.accountNumber && !code.payload ? (
           <SecondaryButton icon={copied ? "check" : "copy"} text={copied ? t("Copied") : t("Copy account number")} style={styles.stackButton} onPress={() => copy(code.accountNumber)} />
+        ) : null}
+        {code && onPay && quickPayAccount(code) ? (
+          <SecondaryButton
+            icon="hand-coins"
+            text={t("Pay by QR")}
+            style={styles.stackButton}
+            onPress={() => {
+              onClose();
+              onPay(code);
+            }}
+          />
         ) : null}
         {code && canSaveToGallery ? (
           <View style={common.buttonRow}>
@@ -279,27 +334,43 @@ export function PaymentQrViewer({
 /**
  * Pay someone back by transfer: their accounts, each with copy and show QR, favourites first. With
  * one account in use the number is copied as soon as it opens; accounts no longer used wait behind
- * "Show more" when others are in use, and are never copied by themselves.
+ * "Show more" when others are in use, and are never copied by themselves. With `onOpenApp`, each
+ * account also has the chosen banking apps' buttons ("Open MB"), straight into the app with the QR
+ * saved (when one can be made) and the note copied (see QuickPaySheet).
  */
 export function PayAccountSheet({
   target,
   title,
-  onClose
+  onClose,
+  onPay,
+  bankApps = [],
+  onBankAppsChange,
+  onOpenApp
 }: {
   target: { personName: string; codes: PaymentQrCode[] } | null;
   /** Instead of "Pay ...": only looking at the accounts, so nothing is copied by itself. */
   title?: string;
   onClose: () => void;
+  /** Pay by QR with an amount and note, for accounts a QR can be made for (this sheet closes first). */
+  onPay?: (code: PaymentQrCode) => void;
+  /** Banking apps to offer (BankApp ids, Settings). */
+  bankApps?: string[];
+  /** The app picked when none was chosen, remembered for next time. */
+  onBankAppsChange?: (ids: string[]) => void;
+  /** Pay into this account in a banking app (this sheet closes first); also a wallet or a bank no QR can be made for (the note is copied). */
+  onOpenApp?: (code: PaymentQrCode, app: BankApp) => void;
 }) {
   const common = useCommonStyles();
   const styles = useStyles();
   const { colors } = useTheme();
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [open, setOpen] = useState<PaymentQrCode | null>(null);
+  const [installed, setInstalled] = useState<BankApp[]>([]);
 
   useEffect(() => {
     setCopiedId(null);
     setOpen(null);
+    setInstalled(target && onOpenApp ? installedApps() : []);
     const only = target ? accountToCopy(target.codes) : null;
     if (title || !only) return;
     copyAccountNumber(only.accountNumber)
@@ -350,12 +421,36 @@ export function PayAccountSheet({
                       />
                     </View>
                   ) : null}
-                  {hasPaymentQr(code) ? (
+                  {onPay && quickPayAccount(code) ? (
+                    <View style={common.flex}>
+                      <SecondaryButton
+                        icon="qr"
+                        text={t("Pay by QR")}
+                        onPress={() => {
+                          onClose();
+                          onPay(code);
+                        }}
+                      />
+                    </View>
+                  ) : hasPaymentQr(code) ? (
                     <View style={common.flex}>
                       <SecondaryButton icon="qr" text={t("Show QR")} onPress={() => setOpen(code)} />
                     </View>
                   ) : null}
                 </View>
+                {onOpenApp && installed.length > 0 ? (
+                  <View style={styles.accountApps}>
+                    <BankAppRow
+                      installed={installed}
+                      chosen={bankApps}
+                      onChoose={(ids) => onBankAppsChange?.(ids)}
+                      onOpen={(app) => {
+                        onClose();
+                        onOpenApp(code, app);
+                      }}
+                    />
+                  </View>
+                ) : null}
               </View>
             );
           }}
@@ -404,6 +499,7 @@ const useStyles = makeStyles((t) => {
     faded: { opacity: 0.4 },
     accountHead: { marginBottom: space.xs },
     accountNumber: { color: c.text, fontSize: type.size.title, fontFamily: f.extraBold, marginTop: 2 },
-    accountActions: { marginTop: space.sm }
+    accountActions: { marginTop: space.sm },
+    accountApps: { marginTop: space.sm }
   };
 });

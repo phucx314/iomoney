@@ -26,8 +26,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Adds one picture made by this app to the phone's gallery. It never reads the gallery, so it asks
- * for no access to the user's photos.
+ * Adds one picture made by this app to the phone's gallery, and can check or delete the pictures
+ * it added. It never reads anything else in the gallery, so it asks for no access to the user's photos.
  */
 class GallerySaverModule : Module() {
   private val context: Context
@@ -36,7 +36,8 @@ class GallerySaverModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("GallerySaver")
 
-    // uri: a file:// picture in the app's own folders. name has no extension.
+    // uri: a file:// picture in the app's own folders. name has no extension. Returns where the
+    // gallery has it: a content:// uri (Android 10+), or file:// (Android 9 and older).
     AsyncFunction("saveImage") Coroutine { uri: String, name: String, album: String ->
       withContext(Dispatchers.IO) {
         try {
@@ -49,9 +50,52 @@ class GallerySaverModule : Module() {
         }
       }
     }
+
+    // Whether a picture saveImage returned is still in the gallery (not deleted or in the trash).
+    // Only pictures this app saved: it can see its own without any permission.
+    AsyncFunction("exists") Coroutine { uri: String ->
+      withContext(Dispatchers.IO) {
+        try {
+          exists(Uri.parse(uri))
+        } catch (_: Throwable) {
+          false
+        }
+      }
+    }
+
+    // Deletes a picture saveImage returned, without asking: only the app's own pictures can be
+    // deleted that way. False when Android wants the user to confirm (e.g. after a reinstall the
+    // app no longer owns it); nothing is asked then and the picture stays.
+    AsyncFunction("remove") Coroutine { uri: String ->
+      withContext(Dispatchers.IO) {
+        try {
+          remove(Uri.parse(uri))
+        } catch (_: Throwable) {
+          false
+        }
+      }
+    }
   }
 
-  private fun save(uri: String, name: String, album: String) {
+  private fun exists(target: Uri): Boolean {
+    if (target.scheme == "file") return File(target.path ?: return false).isFile
+    if (target.scheme != "content") return false
+    context.contentResolver.query(target, arrayOf(MediaStore.MediaColumns._ID), null, null, null).use { cursor ->
+      return cursor != null && cursor.moveToFirst()
+    }
+  }
+
+  private fun remove(target: Uri): Boolean {
+    if (target.scheme == "content") return context.contentResolver.delete(target, null, null) > 0
+    if (target.scheme != "file") return false
+    // Android 9 and older: the file in Pictures, then its gallery entry.
+    val file = File(target.path ?: return false)
+    if (!file.isFile || !file.delete()) return false
+    MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
+    return true
+  }
+
+  private fun save(uri: String, name: String, album: String): String {
     val source = ownFile(uri)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(source.path, bounds)
@@ -60,15 +104,15 @@ class GallerySaverModule : Module() {
 
     val fileName = safeName(name, "image") + "." + extension
     val folder = safeName(album, "IOMoney")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      saveToMediaStore(source, fileName, mimeType, folder)
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      saveToMediaStore(source, fileName, mimeType, folder).toString()
     } else {
-      saveToPictures(source, fileName, mimeType, folder)
+      Uri.fromFile(saveToPictures(source, fileName, mimeType, folder)).toString()
     }
   }
 
   @RequiresApi(Build.VERSION_CODES.Q)
-  private fun saveToMediaStore(source: File, fileName: String, mimeType: String, folder: String) {
+  private fun saveToMediaStore(source: File, fileName: String, mimeType: String, folder: String): Uri {
     val resolver = context.contentResolver
     val pending = ContentValues().apply {
       put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -87,6 +131,7 @@ class GallerySaverModule : Module() {
       deleteQuietly(target)
       throw error
     }
+    return target
   }
 
   private fun deleteQuietly(target: Uri) {
@@ -99,7 +144,7 @@ class GallerySaverModule : Module() {
 
   /** Android 7 to 9: the public Pictures folder, with the storage permission. */
   @Suppress("DEPRECATION")
-  private fun saveToPictures(source: File, fileName: String, mimeType: String, folder: String) {
+  private fun saveToPictures(source: File, fileName: String, mimeType: String, folder: String): File {
     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
     if (granted != PackageManager.PERMISSION_GRANTED) throw CodedException(NO_PERMISSION, "Storage permission is missing", null)
 
@@ -113,6 +158,7 @@ class GallerySaverModule : Module() {
       throw error
     }
     MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mimeType), null)
+    return target
   }
 
   /** Creates an empty file; "name (1).png" when "name.png" exists. */

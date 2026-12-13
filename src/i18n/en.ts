@@ -3,6 +3,17 @@
  * its key lives here: the singular form ("_one") of "{{count}} …" keys, used when count is 1.
  */
 export const en: Record<string, string> = {
+  "{{count}} plans in another currency have no rate yet and are left out._one": "{{count}} plan in another currency has no rate yet and is left out.",
+  "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
+  "{{count}} subscriptions_one": "{{count}} subscription",
+  "{{count}} plans_one": "{{count}} plan",
+  "{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers._one":
+    "1 record uses this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers.",
+  "{{name}} has expired: {{count}} plans need another card_one": "{{name}} has expired: 1 plan needs another card",
+  "{{name}} expires soon: {{count}} plans need another card_one": "{{name}} expires soon: 1 plan needs another card",
+  "{{name}} is locked: {{count}} plans are still charged to it_one": "{{name}} is locked: 1 plan is still charged to it",
+  "{{name}} is closed: {{count}} plans are still charged to it_one": "{{name}} is closed: 1 plan is still charged to it",
+  "{{count}} payments · {{amount}} in all_one": "{{count}} payment · {{amount}} in all",
   "Generated {{count}} recurring transactions._one": "Generated {{count}} recurring transaction.",
   "{{count}} transactions are not counted in reports (total {{total}})._one": "{{count}} transaction is not counted in reports (total {{total}}).",
   "{{note}} looks similar to {{count}} existing records. Accept anyway?_one": "{{note}} looks similar to {{count}} existing record. Accept anyway?",
@@ -56,7 +67,9 @@ export const en: Record<string, string> = {
   "{{count}} open debts_one": "{{count}} open debt",
   "Reminded {{count}} days ago_one": "Reminded {{count}} day ago",
   "{{count}} items need your decision_one": "{{count}} item needs your decision",
-  "{{count}} drafts waiting for review_one": "{{count}} draft waiting for review",
+  "{{count}} notes_one": "{{count}} note",
+  "{{count}} possible duplicates_one": "{{count}} possible duplicate",
+  "Potential duplicate: {{count}} similar records_one": "Potential duplicate: {{count}} similar record",
   "Answered {{count}} old debts_one": "Answered {{count}} old debt",
   "Kept {{count}} old debts as before_one": "Kept {{count}} old debt as before",
   "Keep all {{count}} old debts as before?_one": "Keep {{count}} old debt as before?",
@@ -64,6 +77,7 @@ export const en: Record<string, string> = {
   "{{count}} debts you owed have repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening rows of these debts go to Trash._one":
     "{{count}} debt you owed has repayments you marked as transactions ({{total}}). Those repayments count as spending again, as in the old version, and the opening row of this debt goes to Trash.",
   "{{count}} records in this period_one": "{{count}} record in this period",
+  "{{count}} records in this month_one": "{{count}} record in this month",
   "≈ {{count}} amounts not sure_one": "≈ {{count}} amount not sure",
   "{{count}} people_one": "{{count}} person",
   "Kept {{count}} old debts as before._one": "Kept {{count}} old debt as before.",

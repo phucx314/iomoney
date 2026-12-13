@@ -25,7 +25,6 @@ import {
   NavRow,
   PageModal,
   PrimaryButton,
-  ScreenHeader,
   ScrollScreen,
   SearchBox,
   SecondaryButton,
@@ -49,7 +48,6 @@ type ContactsScreenProps = {
   people: Counterparty[];
   debts: DebtSummary[];
   busy: boolean;
-  onBack: () => void;
   /** Reads the whole address book (asks for access first). Null when not allowed. */
   onLoadContacts: () => Promise<ContactSnapshot[] | null>;
   onImport: (choices: ImportChoice[]) => Promise<void>;
@@ -67,12 +65,14 @@ type ContactsScreenProps = {
   onScrollOffsetChange: (offset: number) => void;
 };
 
-/** Settings > Contacts: the contact book (people, search, add, import) and the reminder message. */
+/**
+ * People tab > Contacts: the contact book (people, search, add, import) and the reminder message.
+ * No header of its own: the People tab shows the app header and the Debts | Contacts switch above it.
+ */
 export function ContactsScreen({
   people,
   debts,
   busy,
-  onBack,
   onLoadContacts,
   onImport,
   onRefreshAll,
@@ -167,7 +167,6 @@ export function ContactsScreen({
 
   return (
     <View style={common.content}>
-      <ScreenHeader title={t("Contacts")} subtitle={t("Phone numbers for debt reminders")} onBack={onBack} />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
         <SearchBox
           value={query}
@@ -182,7 +181,8 @@ export function ContactsScreen({
             <SecondaryButton icon="add" text={t("Add contact")} onPress={() => setAdding((open) => !open)} />
           </View>
           <View style={common.flex}>
-            <SecondaryButton icon="people" text={t("Import from phone")} onPress={() => (busy ? undefined : loadImport())} disabled={busy} />
+            {/* Short label, the phone icon says where from: "Import from phone" took two lines on 360dp. */}
+            <SecondaryButton icon="phone" text={t("Import")} onPress={() => (busy ? undefined : loadImport())} disabled={busy} />
           </View>
         </View>
         {adding ? (
@@ -205,7 +205,7 @@ export function ContactsScreen({
           </Card>
         ) : null}
 
-        <SectionHeader title={t("People")} subtitle={t("{{count}} people", { count: book.length })} />
+        <SectionHeader title={t("Everyone")} subtitle={t("{{count}} people", { count: book.length })} />
         <Card style={common.rowsCard}>
           {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
           <ShowMoreList
@@ -304,21 +304,23 @@ const PersonRow = memo(function PersonRow({
   return (
     <Pressable style={[common.rowsCardRow, styles.personRow, !last && common.rowDivider]} onPress={() => onOpen(person.id)}>
       <CounterpartyIcon type={person.type} color={colors.accent} size={40} photoUri={person.avatarUri} name={person.name} />
-      <View style={common.flex}>
-        <Text style={common.rowTitle} numberOfLines={2}>
-          {label}
-        </Text>
+      <View style={styles.personText}>
+        <View style={styles.personTop}>
+          <Text style={[common.rowTitle, common.flex]} numberOfLines={2}>
+            {label}
+          </Text>
+          {net !== 0 ? (
+            <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
+              {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
+            </Text>
+          ) : null}
+        </View>
         {person.phone || person.email ? (
           <Text style={common.rowMeta} numberOfLines={1}>
             {person.phone || person.email}
           </Text>
         ) : null}
       </View>
-      {net !== 0 ? (
-        <Text style={[styles.personNet, { color: net > 0 ? colors.debtReceivable : colors.debtPayable }]} numberOfLines={2}>
-          {net > 0 ? t("owes you {{amount}}", { amount: formatVnd(net) }) : t("you owe {{amount}}", { amount: formatVnd(-net) })}
-        </Text>
-      ) : null}
     </Pressable>
   );
 });
@@ -516,9 +518,15 @@ const ImportRow = memo(function ImportRow({
 
 const useStyles = makeStyles((t) => ({
   bookActions: { marginTop: t.space.sm },
-  personRow: { flexDirection: "row", alignItems: "center", gap: t.space.md },
+  // Avatar at the top, level with the name. A name alone is shorter than the avatar, so the text
+  // is centred on it (minHeight = avatar); taller text starts at the avatar's top.
+  personRow: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
+  personText: { flex: 1, minHeight: 40, justifyContent: "center" },
+  // The amount sits on the name's first line, wherever the name is.
+  personTop: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
   privacy: { marginTop: 0, paddingBottom: t.space.md },
-  personNet: { maxWidth: 130, textAlign: "right", fontSize: t.typography.size.label, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
+  // 16 + 2 centres the first line on the name's 19dp line box.
+  personNet: { maxWidth: 130, marginTop: 2, textAlign: "right", fontSize: t.typography.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
   template: {
     minHeight: 140,
     textAlignVertical: "top",
@@ -546,5 +554,5 @@ const useStyles = makeStyles((t) => ({
     marginBottom: t.space.md
   },
   row: { gap: t.space.xs },
-  rowMain: { flexDirection: "row", alignItems: "center", gap: t.space.md }
+  rowMain: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md }
 }));

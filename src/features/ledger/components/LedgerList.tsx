@@ -230,8 +230,8 @@ const useStyles = makeStyles((t) => {
     content: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.md },
     // Same look as ListCard (common.listCard), split across the rows.
     cardSide: { ...side, overflow: "hidden" },
-    cardTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: space.xs },
-    cardBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, paddingBottom: space.xs },
+    cardTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+    cardBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
     footer: { paddingVertical: space.md, textAlign: "center", color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold },
     topButton: {
       position: "absolute",

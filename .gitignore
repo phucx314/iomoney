@@ -7,6 +7,8 @@ android/
 # Our own native modules (their build/ stays ignored above).
 !modules/gallery-saver/android/
 !modules/text-reader/android/
+!modules/notify-pay/android/
+!modules/app-launcher/android/
 *.log
 coverage/
 

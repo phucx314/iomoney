@@ -16,3 +16,15 @@ export async function setSetting(key: string, value: string) {
     [key, value, now]
   );
 }
+
+/**
+ * Whether the user has ever recorded anything (deleted rows count): tells an update from a new
+ * install, which has nothing new to show.
+ */
+export async function hasUserRecords(): Promise<boolean> {
+  const db = await database();
+  const row = await db.getFirstAsync<{ found: number }>(
+    "SELECT EXISTS (SELECT 1 FROM transactions) OR EXISTS (SELECT 1 FROM counterparties) AS found"
+  );
+  return Boolean(row?.found);
+}

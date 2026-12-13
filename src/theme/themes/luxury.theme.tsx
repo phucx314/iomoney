@@ -70,7 +70,7 @@ const luxuryTheme: ThemeDefinition = {
         expenseSoft: "#F5DEDB",
         neutral: "#3F3B32",
         neutralSoft: "#ECE7DC",
-        warning: "#A8782A",
+        warning: "#876122",
         warningSoft: "#F4EAD0",
         debtReceivable: "#A8782A",
         debtReceivableSoft: "#F4EAD0",

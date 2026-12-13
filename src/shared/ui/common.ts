@@ -1,6 +1,23 @@
 import { StyleSheet } from "react-native";
 import { makeStyles, ThemeTokens } from "../../theme";
 
+/** The house opacity of a pressed control (buttons, rows, chips). */
+export const PRESSED_OPACITY = 0.82;
+/** Line height of `hint` text: HintNote centres its icon on one line of this height. */
+export const HINT_LINE = 17;
+/** The house opacity of the unchosen options beside a chosen one (filter chips). */
+export const DIMMED_OPACITY = 0.6;
+/** How much of the text color tints a chosen segment or chip on a colored surface (the hero). */
+export const SELECTED_FILL = 0.2;
+/** How much of the text color tints a quiet cell on a colored surface (the hero calendar's days without a tint). */
+export const QUIET_FILL = 0.07;
+/**
+ * How long a view switch inside a card takes (the Dashboard hero's Totals | Calendar): the new
+ * card's height eases to the new content's (Easing.out cubic) and the content fades in. Not played
+ * when the phone asks to reduce motion.
+ */
+export const SWITCH_DURATION_MS = 250;
+
 /** Styles reused across many screens. Screen-specific styles live next to each screen. */
 export const useCommonStyles = makeStyles((t: ThemeTokens) => {
   const { colors: c, typography: type, space, radius } = t;
@@ -17,6 +34,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
   });
   return {
     flex: { flex: 1 },
+    pressed: { opacity: PRESSED_OPACITY },
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
     content: { flex: 1 },
     contentPad: { paddingHorizontal: space.lg, paddingTop: space.md },
@@ -34,16 +52,16 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       borderRadius: radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
-      paddingVertical: space.xs,
+      // No padding of its own: the rows bring space.lg on all four sides, edge rows included.
       overflow: "hidden",
       ...t.shadow.card
     },
-    // A Card made of divided rows. Rows bring their own space.md above and below, so the dividers
-    // sit evenly; with the card's space.xs, the first and last row keep the card's side inset.
-    rowsCard: { paddingVertical: space.xs, gap: 0 },
-    rowsCardRow: { paddingVertical: space.md },
+    // A Card made of divided rows. The card gives space.lg at the sides and rows bring their own
+    // space.lg above and below, so every row is padded evenly on all four sides, edge rows included.
+    rowsCard: { paddingVertical: 0, gap: 0 },
+    rowsCardRow: { paddingVertical: space.lg },
     /** Other content after the last row. */
-    rowsCardFooter: { paddingBottom: space.md, gap: space.md },
+    rowsCardFooter: { paddingBottom: space.lg, gap: space.md },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     spaced: { marginTop: space.md },
     spacedLarge: { marginTop: space.xl },
@@ -80,7 +98,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     detailRowLast: { borderBottomWidth: 0 },
     detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
     detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold, includeFontPadding: false },
-    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: 17, includeFontPadding: false },
+    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: HINT_LINE, includeFontPadding: false },
     field: { gap: space.xs + 2 },
     fieldLabel: {
       color: c.subtle,

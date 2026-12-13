@@ -4,7 +4,7 @@ import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowT
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
-import { compactVnd, formatSignedVnd, formatVndMaybe } from "../format";
+import { compactVnd, formatSignedVnd, formatVndMaybe, maskAmount } from "../format";
 import { FitText } from "./fitText";
 import { Icon, IconName } from "../icons/Icon";
 import { useCommonStyles } from "./common";
@@ -48,13 +48,14 @@ const useStyles = makeStyles((t) => {
       justifyContent: "center"
     },
     stackBadge: { right: 10 },
-    // Same metrics as the Debts rows (DebtsScreen debtRow).
+    // Same metrics as the Debts rows (DebtsScreen debtRow): space.lg on all four sides and no
+    // minimum height, so one-line and two-line rows keep the same padding around their content.
+    // Top-aligned like every row with a leading icon: the icon's top meets the title's, and the
+    // amount sits on the title's line, however many lines the note and tags take.
     txRow: {
-      minHeight: t.sizing.row + 12,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
+      padding: space.lg,
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: space.md,
       backgroundColor: c.surface
     },
@@ -73,6 +74,10 @@ const useStyles = makeStyles((t) => {
     },
     txDot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.placeholder },
     amountCol: { alignItems: "flex-end", gap: 3, flexShrink: 0 },
+    // The title's line box, so the amount's baseline matches the note's first line.
+    amountLine: { lineHeight: Math.round(type.size.body * 1.35) },
+    // The selection mark, centred on the 42dp category icon beside it.
+    markBox: { height: 42, justifyContent: "center" },
     tagRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: space.xs },
     tag: {
       flexDirection: "row",
@@ -264,7 +269,11 @@ export function TransactionListItem({
       onLongPress={onLongPress}
       disabled={disabled}
     >
-      {selectionMode ? <SelectionMark selected={Boolean(selected)} /> : null}
+      {selectionMode ? (
+        <View style={styles.markBox}>
+          <SelectionMark selected={Boolean(selected)} />
+        </View>
+      ) : null}
       <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
       <View style={common.flex}>
         <Text style={styles.txTitle} numberOfLines={2}>
@@ -282,7 +291,7 @@ export function TransactionListItem({
         <TransactionTags tx={tx} />
       </View>
       <View style={styles.amountCol}>
-        <Text style={amountStyle(amountTone)}>{formatVndMaybe(tx.amount, tx.amountUncertain, formatSignedVnd)}</Text>
+        <Text style={[amountStyle(amountTone), styles.amountLine]}>{formatVndMaybe(tx.amount, tx.amountUncertain, formatSignedVnd)}</Text>
         {tx.important ? <Icon name="star-filled" size={14} color={theme.colors.warning} /> : null}
       </View>
     </Pressable>
@@ -333,7 +342,8 @@ export function Metric({
   actionIcon,
   actionLabel,
   onActionPress,
-  formatValue = formatSignedVnd
+  formatValue = formatSignedVnd,
+  masked
 }: {
   label: string;
   value: number;
@@ -345,6 +355,8 @@ export function Metric({
   actionLabel?: string;
   onActionPress?: () => void;
   formatValue?: (value: number) => string;
+  /** The value shows as a mask in a neutral color (the Dashboard's hidden totals); its line keeps its height. */
+  masked?: boolean;
 }) {
   const styles = useStyles();
   const theme = useTheme();
@@ -374,11 +386,11 @@ export function Metric({
       </View>
       {/* One line that shrinks to fit: wrapping split long amounts mid-number on 360dp phones. */}
       <FitText
-        text={isCount ? String(value) : formatValue(value)}
-        fallback={isCount || formatValue !== formatSignedVnd ? undefined : `${value > 0 ? "+" : ""}${compactVnd(value)}`}
+        text={isCount ? String(value) : maskAmount(formatValue(value), Boolean(masked))}
+        fallback={isCount || masked || formatValue !== formatSignedVnd ? undefined : `${value > 0 ? "+" : ""}${compactVnd(value)}`}
         size={theme.typography.size.title + 1}
         minSize={14}
-        style={[styles.metricValue, { color }]}
+        style={[styles.metricValue, { color: masked ? theme.colors.muted : color }]}
       />
     </Pressable>
   );

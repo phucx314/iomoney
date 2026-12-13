@@ -32,6 +32,9 @@ const hooks = {
   },
   useEffect: (fn) => (effect = fn)
 };
+// The settings table, in memory.
+const settings = new Map();
+const settingsStore = { getSetting: async (k) => settings.get(k) ?? null, setSetting: async (k, v) => void settings.set(k, v) };
 const load = Module._load;
 let cardProps;
 Module._load = function (r, ...rest) {
@@ -43,6 +46,7 @@ Module._load = function (r, ...rest) {
   if (r.endsWith("domain/qrImageName")) return load.call(this, path.join(BUILD, "domain/qrImageName.js"), ...rest);
   if (r.endsWith("application/paymentQr")) return { captureQrCard: (x) => capture(x), dropQrCapture: (u) => dropped.push(u), oldQrImageUri: (u) => u };
   if (r.endsWith("/banks")) return load.call(this, path.join(BUILD, "domain/banks.js"), ...rest);
+  if (r.endsWith("data/db")) return settingsStore;
   if (r.endsWith("/i18n")) return { t: (k) => k };
   if (r.endsWith("BankQrCard")) return { BankQrCard: "Card" };
   return load.call(this, r, ...rest);
@@ -58,6 +62,11 @@ const draw = (code) => {
 const reset = () => {
   slots.length = 0;
   dropped.length = 0;
+  settings.clear();
+  // gallery.js keeps this object: changed in place, never replaced.
+  native.saveImage = async () => undefined;
+  delete native.exists;
+  delete native.remove;
   rn.Platform.OS = "android";
   rn.Platform.Version = 34;
 };
@@ -128,6 +137,83 @@ const test = async (name, fn) => {
     draw(CODE).save();
     await tick();
     assert.equal(saved.length, 1);
+  });
+  await test("the same picture is put in the gallery once; deleted there, it is saved again", async () => {
+    const saved = [];
+    const gallery = new Set();
+    const removed = [];
+    Object.assign(native, {
+      saveImage: async (...args) => {
+        saved.push(args);
+        const uri = `content://media/external/images/media/${saved.length}`;
+        gallery.add(uri);
+        return uri;
+      },
+      exists: async (uri) => gallery.has(uri),
+      remove: async (uri) => (removed.push(uri), gallery.delete(uri))
+    });
+    const place = async (code) => {
+      slots.length = 0;
+      const shown = draw(code).place();
+      await tick();
+      const host = draw(code).host;
+      if (host) host.props.job.done("file:///cache/a.png");
+      return shown;
+    };
+    // Five taps on "Open MoMo" for one payment: one picture.
+    for (let i = 0; i < 5; i++) assert.equal(await place(CODE), "content://media/external/images/media/1");
+    assert.equal(saved.length, 1);
+    // Deleted from the gallery: saved again.
+    gallery.clear();
+    assert.equal(await place(CODE), "content://media/external/images/media/2");
+    // Another note: a new picture; the account's own picture (not quick pay) stays.
+    assert.equal(await place({ ...CODE, payload: "QR2", label: "50.000 d" }), "content://media/external/images/media/3");
+    assert.deepEqual(removed, []);
+    assert.equal(saved.length, 3);
+  });
+  await test("quick pay: a new amount replaces this account's previous quick pay picture", async () => {
+    const gallery = new Set();
+    const removed = [];
+    let n = 0;
+    Object.assign(native, {
+      saveImage: async () => {
+        const uri = `content://media/external/images/media/${++n}`;
+        gallery.add(uri);
+        return uri;
+      },
+      exists: async (uri) => gallery.has(uri),
+      remove: async (uri) => (removed.push(uri), gallery.delete(uri))
+    });
+    const place = async (code) => {
+      slots.length = 0;
+      at = 0;
+      const shown = useSaveQrImage(code, { replacePrevious: true }).place();
+      await tick();
+      at = 0;
+      const host = useSaveQrImage(code, { replacePrevious: true }).host;
+      if (host) host.props.job.done("file:///cache/a.png");
+      return shown;
+    };
+    const pay = (payload, label) => ({ ...CODE, id: -1, payload, label });
+    assert.equal(await place(pay("QR-50", "50.000 d")), "content://media/external/images/media/1");
+    assert.equal(await place(pay("QR-50", "50.000 d")), "content://media/external/images/media/1");
+    assert.equal(await place(pay("QR-60", "60.000 d")), "content://media/external/images/media/2");
+    assert.deepEqual(removed, ["content://media/external/images/media/1"]);
+    // Another account's picture is not touched.
+    assert.equal(await place({ ...pay("QR-70", "70.000 d"), accountNumber: "999" }), "content://media/external/images/media/3");
+    assert.deepEqual(removed, ["content://media/external/images/media/1"]);
+  });
+  await test("a build that cannot tell where the picture went: saved every time, as before", async () => {
+    const saved = [];
+    native.saveImage = async (...args) => void saved.push(args);
+    for (let i = 0; i < 2; i++) {
+      slots.length = 0;
+      const shown = draw(CODE).place();
+      await tick();
+      draw(CODE).host.props.job.done("file:///cache/a.png");
+      assert.equal(await shown, "");
+    }
+    assert.equal(saved.length, 2);
   });
   await test("drawing failed: error, nothing saved, can try again", async () => {
     const saved = [];

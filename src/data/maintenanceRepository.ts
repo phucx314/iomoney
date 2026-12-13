@@ -24,7 +24,15 @@ type UndoPayload =
   | { debtSnapshots: DebtUndoSnapshot[] }
   | { transactionIds: number[] }
   | { debtIds: number[] }
-  | { mergedPerson: RowSnapshot; intoId: number; debtIds: number[]; intoBefore: Record<string, unknown>; qrIds?: number[] }
+  | {
+      mergedPerson: RowSnapshot;
+      intoId: number;
+      debtIds: number[];
+      intoBefore: Record<string, unknown>;
+      qrIds?: number[];
+      /** Subscription members moved or merged (subscriptionRepository.MembersMoved). */
+      subscriptionMembers?: { moved: number[]; merged: { removedId: number; keptId: number; keptShareBefore: number | null }[] };
+    }
   | { counterparty: RowSnapshot }
   | { contactsImport: { createdIds: number[]; before: Array<RowSnapshot & { deleted_at: string | null }>; createdQrIds: number[]; revivedQrIds: number[] } };
 
@@ -212,6 +220,15 @@ export async function undoItem(undoId: number) {
       ]);
       for (const id of payload.qrIds ?? []) {
         await db.runAsync("UPDATE payment_qr_codes SET counterparty_uid = ?, updated_at = ? WHERE id = ?", [String(payload.mergedPerson.uid), now, id]);
+      }
+      // Their places in shared subscriptions (subscriptionRepository.moveSubscriptionMembersInside), back as they were.
+      const members = payload.subscriptionMembers;
+      for (const id of members?.moved ?? []) {
+        await db.runAsync("UPDATE subscription_members SET counterparty_uid = ?, updated_at = ? WHERE id = ?", [String(payload.mergedPerson.uid), now, id]);
+      }
+      for (const item of members?.merged ?? []) {
+        await db.runAsync("UPDATE subscription_members SET deleted_at = NULL, updated_at = ? WHERE id = ?", [now, item.removedId]);
+        await db.runAsync("UPDATE subscription_members SET share = ?, updated_at = ? WHERE id = ?", [item.keptShareBefore, now, item.keptId]);
       }
     }
     if ("debtIds" in payload && !("mergedPerson" in payload)) {

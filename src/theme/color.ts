@@ -64,6 +64,28 @@ export function softTint(theme: { dark: boolean; colors: { surface: string } }, 
   return mixColor(color, base ?? theme.colors.surface, (theme.dark ? 0.2 : 0.12) * strength);
 }
 
+/** Relative luminance (WCAG) of a solid color (its alpha is not read: flatten it with opaqueColor first). */
+function luminance(color: string) {
+  const parsed = parseColor(color);
+  if (!parsed) return 0;
+  const [r, g, b] = parsed.slice(0, 3).map((part) => {
+    const c = part / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The WCAG contrast ratio of two solid colors (1..21). */
+export function contrastRatio(a: string, b: string) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** Of `light` and `dark`, the text color that reads better on `background`. */
+export function readableOn(background: string, light: string, dark: string) {
+  return contrastRatio(light, background) >= contrastRatio(dark, background) ? light : dark;
+}
+
 /** Picks a stable color for a label from the theme's category palette. */
 export function paletteColor(label: string, palette: string[]) {
   let hash = 0;

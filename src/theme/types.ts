@@ -185,6 +185,8 @@ export type SizingTokens = {
   appHeader: number;
   secondaryHeader: number;
   sheetHeader: number;
+  /** A day on the Dashboard hero's month calendar: its number and net. */
+  calendarCell: number;
 };
 
 export type ShadowTokens = {

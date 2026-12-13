@@ -1,0 +1,33 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.notifypay'
+version = '1.0.0'
+
+// Experimental: noticing a quick pay's transfer in the bank's notification. Chosen when the APK is
+// built (android/gradle.properties or -PiomoneyNotifyPay=...):
+// - off (default): the notification listener is not in the manifest at all. The app asks for
+//   nothing more and cannot read notifications; the module only answers "not available".
+// - on: the listener is declared (src/listener/AndroidManifest.xml). It still reads nothing until
+//   the user turns the feature on in Settings and allows notification access in the phone's settings.
+def notifyPay = (findProperty('iomoneyNotifyPay') ?: 'off').toString().trim()
+if (!(notifyPay in ['on', 'off'])) {
+  throw new GradleException("iomoneyNotifyPay must be 'on' or 'off', not '${notifyPay}'")
+}
+
+android {
+  namespace "expo.modules.notifypay"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  sourceSets {
+    main {
+      if (notifyPay == 'on') {
+        manifest.srcFile 'src/listener/AndroidManifest.xml'
+      }
+    }
+  }
+}

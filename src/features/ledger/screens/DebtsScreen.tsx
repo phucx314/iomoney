@@ -1,7 +1,9 @@
+import { useAccountLook } from "../components/accountLook";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
+import { BankApp } from "../../../domain/bankApps";
 import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
@@ -36,6 +38,8 @@ import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
+import { debtToPay } from "../../../domain/quickPay";
+import { debtRequestAmount } from "../../../domain/requestQr";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
@@ -54,6 +58,8 @@ type DebtFilters = {
 };
 
 type DebtsScreenProps = {
+  /** Accounts a payment may be recorded in (closed ones left out; the payment's own stays). */
+  accounts: string[];
   debts: DebtSummary[];
   debtPayments: DebtPaymentHistory[];
   busy: boolean;
@@ -71,6 +77,16 @@ type DebtsScreenProps = {
   paymentQrCodes: PaymentQrCode[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
+  /**
+   * Pay by QR with an amount and note: the account, the person, and the debt it pays (null: none).
+   * `amount`: a part payment being typed; `launch`: open this banking app at once.
+   */
+  onQuickPay: (code: PaymentQrCode, counterpartyId: number, debt: DebtSummary | null, options?: { amount?: number; launch?: BankApp }) => void;
+  /** Ask the person to pay back what is left of a debt they owe me (a QR for one of my accounts). */
+  onRequestQr: (debt: DebtSummary) => void;
+  /** Banking apps offered in the pay sheet (BankApp ids, Settings). */
+  bankApps: string[];
+  onBankAppsChange: (ids: string[]) => void;
   /** "Add to ledger" on a legacy payment (old payment saved without a ledger row). */
   onAddLegacyToLedger: (payment: DebtPaymentHistory) => void;
   onOpenPayment: (debt: DebtSummary) => void;
@@ -82,6 +98,8 @@ type DebtsScreenProps = {
   onDirectionFilterChange: (direction: DebtDirectionFilter) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /** The header's eye button: the two totals show as a mask (each debt keeps its amount). */
+  totalsHidden: boolean;
 };
 
 const STATUS_OPTIONS: DebtStatusFilter[] = ["active", "completed", "all", "uncertain"];
@@ -93,6 +111,7 @@ const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "person", status: "active"
 const FIRST_PAINT_ROWS = 8;
 
 export function DebtsScreen({
+  accounts,
   debts,
   debtPayments,
   busy,
@@ -106,6 +125,10 @@ export function DebtsScreen({
   paymentQrCodes,
   onOpenPerson,
   onRemindPerson,
+  onQuickPay,
+  onRequestQr,
+  bankApps,
+  onBankAppsChange,
   onAddLegacyToLedger,
   onOpenPayment,
   onOpenPaymentEdit,
@@ -115,8 +138,10 @@ export function DebtsScreen({
   directionFilter,
   onDirectionFilterChange,
   scrollOffset,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  totalsHidden
 }: DebtsScreenProps) {
+  const look = useAccountLook();
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const common = useCommonStyles();
@@ -165,8 +190,14 @@ export function DebtsScreen({
     }
     return map;
   }, [openDebtsByPerson, paymentQrCodes, peopleById]);
-  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[] } | null>(null);
-  const openPayAccount = useCallback((codes: PaymentQrCode[], personName: string) => setPayTarget({ codes, personName }), []);
+  // `debt`: what "Pay by QR" pays; the person's oldest open debt to them when not chosen.
+  // `amount`: the part payment typed in the payment sheet, instead of what is left.
+  const [payTarget, setPayTarget] = useState<{ personName: string; codes: PaymentQrCode[]; counterpartyId: number; debt: DebtSummary | null; amount?: number } | null>(null);
+  const openPayAccount = useCallback(
+    (codes: PaymentQrCode[], personName: string, counterpartyId: number, debt?: DebtSummary, amount?: number) =>
+      setPayTarget({ codes, personName, counterpartyId, debt: debt ?? debtToPay(debts, counterpartyId), amount }),
+    [debts]
+  );
   const filterSummary = [viewModeLabel(filters.viewMode), statusLabel(filters.status), directionLabel(directionFilter), sortLabel(filters.sort)].join(" / ");
   const hasActiveFilters =
     query.trim().length > 0 ||
@@ -347,8 +378,8 @@ export function DebtsScreen({
         scrollEventThrottle={100}
       >
         <View style={headerStyles.summaryRow}>
-          <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" />
-          <SummaryTile label={t("I owe them")} value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" />
+          <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" masked={totalsHidden} />
+          <SummaryTile label={t("I owe them")} value={-totals.iOwe} color={colors.debtPayable} icon="owed-by-me" masked={totalsHidden} />
         </View>
 
         <SectionHeader
@@ -384,7 +415,14 @@ export function DebtsScreen({
         />
       </ScrollView>
 
-      <PayAccountSheet target={payTarget} onClose={() => setPayTarget(null)} />
+      <PayAccountSheet
+        target={payTarget}
+        onClose={() => setPayTarget(null)}
+        onPay={payTarget ? (code) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt, { amount: payTarget.amount }) : undefined}
+        bankApps={bankApps}
+        onBankAppsChange={onBankAppsChange}
+        onOpenApp={payTarget ? (code, app) => onQuickPay(code, payTarget.counterpartyId, payTarget.debt, { amount: payTarget.amount, launch: app }) : undefined}
+      />
       <DebtFilterSheet visible={filtersOpen} filters={draftFilters} onChange={setDraftFilters} onClose={() => setFiltersOpen(false)} onApply={applyFilters} />
 
       <BottomSheetModal
@@ -434,8 +472,23 @@ export function DebtsScreen({
                   label={t("Copy account")}
                   color={colors.accent}
                   onPress={() =>
-                    openPayAccount(payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [], nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName))
+                    openPayAccount(
+                      payCodesByPerson.get(selectedPaymentDebt.counterpartyId) ?? [],
+                      nameOf(selectedPaymentDebt.counterpartyId, selectedPaymentDebt.counterpartyName),
+                      selectedPaymentDebt.counterpartyId,
+                      selectedPaymentDebt.remainingAmount > 0 ? selectedPaymentDebt : undefined,
+                      // The part payment being typed (a new one), paid instead of what is left.
+                      !paymentDraft.id && paymentDraft.amount > 0 ? paymentDraft.amount : undefined
+                    )
                   }
+                />
+              ) : null}
+              {debtRequestAmount(selectedPaymentDebt) > 0 ? (
+                <IconButton
+                  icon="qr"
+                  label={t("Request with QR")}
+                  color={colors.accent}
+                  onPress={() => onRequestQr(selectedPaymentDebt)}
                 />
               ) : null}
               {canRemind(selectedPaymentDebt.counterpartyId, debts) ? (
@@ -475,7 +528,11 @@ export function DebtsScreen({
                 <DateField label={t("Date")} value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
                 <Field label={t("Note")} value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
-                <Field label={t("Account")} value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
+                <SelectButton
+                  title={t("Account")}
+                  value={paymentDraft.account}
+                  {...look.picker(Array.from(new Set([paymentDraft.account, ...accounts].filter(Boolean))), (account) => onPaymentChange({ ...paymentDraft, account }))}
+                />
                 <Text style={common.hint}>
                   {selectedPaymentDebt?.kind === "deferred"
                     ? t(selectedPaymentDebt.direction === "they_owe_me" ? "Saved in your ledger as income / {{category}} on this date." : "Saved in your ledger as expense / {{category}} on this date.", { category: categoryLabel(selectedPaymentDebt.category ?? "Other") })
@@ -517,7 +574,7 @@ type DebtListProps = {
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
   payCodesByPerson: Map<number, PaymentQrCode[]>;
-  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
+  onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
 };
 
 /** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
@@ -746,7 +803,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   onRemindPerson: (counterpartyId: number) => void;
   /** Their payment codes, when I owe them. */
   payCodes?: PaymentQrCode[];
-  onPayAccount: (codes: PaymentQrCode[], personName: string) => void;
+  onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
   peopleById: Map<number, Counterparty>;
   group: DebtCounterpartyGroup;
   last: boolean;
@@ -800,7 +857,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
           >
             <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
           </Pressable>
-          <View style={common.flex}>
+          <View style={styles.groupText}>
             <RowHeader name={displayName} amount={approx(formatVnd(group.net), group.debts.some((debt) => debt.amountUncertain && debt.status !== "settled"))} color={netTone} />
             <Text style={styles.rowMeta} numberOfLines={2}>
               {[...metaParts, remindedAgo(person?.lastRemindedAt)].filter(Boolean).join(" / ")}
@@ -845,7 +902,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
                 text={payCodes.some((code) => code.accountNumber) ? t("Copy account") : t("Show QR")}
                 color={colors.accent}
                 accessibilityLabel={t("Account and QR of {{name}}", { name: displayName })}
-                onPress={() => onPayAccount(payCodes, displayName)}
+                onPress={() => onPayAccount(payCodes, displayName, group.debts[0].counterpartyId)}
               />
             ) : null}
             <ActionPill
@@ -967,11 +1024,11 @@ function DebtPaymentHistoryList({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
+  const addToLedger = useContext(LegacyPaymentAction);
   if (payments.length === 0) {
     return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>{t("No payment history.")}</Text>;
   }
   const color = colors.debtReceivable;
-  const addToLedger = useContext(LegacyPaymentAction);
   return (
     <View style={[styles.historyPanel, nested && styles.historyNested]}>
       {payments.map((payment) => (
@@ -1110,21 +1167,22 @@ const useStyles = makeStyles((t) => {
     toolbarButton: { backgroundColor: c.surface },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     nestedDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
+    // space.lg on all four sides, no minimum height: same as the Ledger rows (shared/ui/ledger.tsx txRow).
     debtRow: {
-      minHeight: t.sizing.row + 12,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
+      padding: space.lg,
       flexDirection: "row",
       // Top-aligned: rows grow to two or three lines on narrow phones.
       alignItems: "flex-start",
       gap: space.md
     },
     // Person row: the top line holds avatar, text and chevron; the actions get a line of their own.
-    groupRow: { minHeight: t.sizing.row + 12, paddingHorizontal: space.lg, paddingVertical: space.md },
+    groupRow: { padding: space.lg },
     groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    // Text shorter than the avatar (42) is centred on it; taller text starts at the avatar's top.
+    groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
-    debtRowNested: { paddingLeft: space.xl + space.sm, minHeight: t.sizing.row + 4 },
+    debtRowNested: { paddingLeft: space.xl + space.sm },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.

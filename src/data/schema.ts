@@ -1,6 +1,11 @@
 import { database } from "./database";
 import { seedDefaultCategoriesInside } from "./categoryRepository";
+import { PAY_CODES_TABLE_SQL } from "./payCodeRepository";
+import { REQUEST_CODES_TABLE_SQL } from "./requestCodeRepository";
+import { SUBSCRIPTIONS_TABLE_SQL } from "./subscriptionRepository";
+import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
+import { ACCOUNT_LINKS_TABLE_SQL } from "./accountLinkRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 
 export async function initDb() {
@@ -194,6 +199,39 @@ export async function initDb() {
   await ensureColumn("backup_snapshots", "dir_uri", "TEXT");
   await ensureColumn("backup_snapshots", "note", "TEXT NOT NULL DEFAULT ''");
   await db.execAsync(PAYMENT_QR_TABLE_SQL);
+  await db.execAsync(PAY_CODES_TABLE_SQL);
+  // 2.28: the user's own receiving accounts. A new, empty table: no existing row is touched.
+  await db.execAsync(MY_ACCOUNTS_TABLE_SQL);
+  // Request QRs' codes waiting for the bank's notification (temporary, like pay_codes).
+  await db.execAsync(REQUEST_CODES_TABLE_SQL);
+  // 2.29: subscriptions and the renewals settled for them. New, empty tables: no existing row is touched.
+  await db.execAsync(SUBSCRIPTIONS_TABLE_SQL);
+  await ensureColumn("subscriptions", "auto_debts", "INTEGER NOT NULL DEFAULT 1");
+  await ensureColumn("subscriptions", "currency", "TEXT NOT NULL DEFAULT 'VND'");
+  await ensureColumn("subscriptions", "merchant_keywords", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("subscription_payments", "currency", "TEXT NOT NULL DEFAULT 'VND'");
+  await ensureColumn("subscription_payments", "original_amount", "REAL");
+  // 2.30.0 only: a foreign plan's tax + fees in percent. No longer read; kept so the column is the same
+  // on every phone (an edit sets it back to 0).
+  await ensureColumn("subscriptions", "fee_percent", "REAL NOT NULL DEFAULT 0");
+  // Where a plan is managed or cancelled (a web link; "" when none).
+  await ensureColumn("subscriptions", "manage_url", "TEXT NOT NULL DEFAULT ''");
+  // Its icon: a brand slug, "monogram", or "" (matched by name or link).
+  await ensureColumn("subscriptions", "icon_slug", "TEXT NOT NULL DEFAULT ''");
+  // 2.31: what an account is (domain/accounts.ts). "" kind reads as cash for "Cash", other otherwise,
+  // so no existing row is rewritten. Never a full card number: last4 is 4 digits or empty.
+  await ensureColumn("accounts", "kind", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "issuer", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "last4", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "expiry", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "status", "TEXT NOT NULL DEFAULT 'active'");
+  // The known bank or wallet, for its logo ("": none; older rows are matched from the issuer when read).
+  await ensureColumn("accounts", "bank_id", "TEXT NOT NULL DEFAULT ''");
+  // 2.35: the full number of a bank account or e-wallet (not secret: it is shared to get paid). Always
+  // '' for cards, which keep last4 only (accountRepository enforces it). Existing rows keep their last4.
+  await ensureColumn("accounts", "account_number", "TEXT NOT NULL DEFAULT ''");
+  // 2.35: e-wallets linked to bank accounts and cards, by account id. A new, empty table.
+  await db.execAsync(ACCOUNT_LINKS_TABLE_SQL);
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

@@ -21,6 +21,8 @@ const IMG = { mime: "image/jpeg", base64: "/9j/AAAA" };
 const none = () => ({ avatarUri: null, qrImages: new Map() });
 const withFiles = (entries) => entries.map((e) => ({ ...e, files: { avatarUri: e.person.avatar && !e.existing?.avatarUri ? `file:///avatars/cp-${e.person.uid}.jpg` : null, qrImages: new Map(e.person.paymentQr.filter((x) => x.image).map((x) => [x.uid, `file:///payment-qr/${x.uid}.jpg`])) } }));
 const debt = (counterpartyId) => db.createDebt({ counterpartyId, newCounterpartyName: "", newCounterpartyType: "person", direction: "they_owe_me", kind: "deferred", amount: 5, category: "Debt - repayment", account: "Cash", date: "02/12/2026", dueDate: "", note: "" });
+// The phone contact's id: "~" and "!" cannot appear in base64, uids or dates, so finding it means it leaked.
+const CONTACT_ID = "~contact!k1~";
 const count = (t) => one(`SELECT COUNT(*) AS n FROM ${t}`).n;
 
 (async () => {
@@ -29,7 +31,7 @@ const count = (t) => one(`SELECT COUNT(*) AS n FROM ${t}`).n;
   let file;
 
   await test("export holds every field, photo and QR (unread picture too); no contact link", async () => {
-    const id = await c.createPersonFromContact({ id: "k1", name: "Lan", phones: [{ label: "", number: "0912 345 678" }], emails: ["a@a.vn", "b@b.vn"], avatarUri: "file:///x.jpg" });
+    const id = await c.createPersonFromContact({ id: CONTACT_ID, name: "Lan", phones: [{ label: "", number: "0912 345 678" }], emails: ["a@a.vn", "b@b.vn"], avatarUri: "file:///x.jpg" });
     const lan = (await people()).find((p) => p.id === id);
     await c.updatePerson(id, { name: "Lan", phone: lan.phone, email: lan.email, note: "bạn" });
     await qr.addPaymentQrCode(lan.uid, { ...draft(SAMPLE, "Chính"), bankId: "sacombank", accountNumber: "0011012345678" });
@@ -43,7 +45,7 @@ const count = (t) => one(`SELECT COUNT(*) AS n FROM ${t}`).n;
     const p = read.people.find((x) => x.name === "Lan");
     assert.deepEqual([p.phone, p.email, p.otherEmails, p.note, p.avatar, p.paymentQr.length], ["0912 345 678", "a@a.vn", ["b@b.vn"], "bạn", IMG, 2]);
     assert.deepEqual([p.paymentQr[0].payload, p.paymentQr[0].bankId, p.paymentQr[1].image], [SAMPLE, "sacombank", IMG]);
-    assert.ok(!file.includes('"contactId"') && !file.includes("k1"));
+    assert.ok(!file.includes('"contactId"') && !file.includes(CONTACT_ID));
   });
 
   await test("importing your own file changes nothing", async () => {
