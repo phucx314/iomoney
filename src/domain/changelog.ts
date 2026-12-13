@@ -9,6 +9,16 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.31.0",
+    date: "2026-12-13",
+    items: [
+      { en: "Exchange rates update themselves from Vietcombank's selling rate when you're online (about twice a day at most), with an Update now button in Settings. They're only used for estimates; recorded amounts are always what the bank took.", vi: "Tỷ giá tự cập nhật theo giá bán ra của Vietcombank khi có mạng (tối đa khoảng 2 lần mỗi ngày), có nút Cập nhật ngay trong Cài đặt. Tỷ giá chỉ dùng để ước tính; số tiền ghi sổ luôn là số ngân hàng đã trừ." },
+      { en: "The \"Tax + fees (%)\" field is gone: enter the price you see, and after the first charge each plan learns its real cost. Estimates before that are marked as provisional.", vi: "Bỏ ô \"Thuế + phí (%)\": nhập giá bạn thấy, sau lần trừ tiền đầu tiên mỗi gói tự học chi phí thật. Trước đó số ước tính được ghi là tạm tính." },
+      { en: "\"?\" help now opens a small bubble with one short sentence, without pushing the form down.", vi: "Nút \"?\" giờ mở một bong bóng nhỏ với một câu ngắn, không đẩy form xuống." },
+      { en: "Money fields group thousands as you type, and the calculator button sits evenly inside the field.", vi: "Ô nhập tiền ngăn cách hàng nghìn ngay khi gõ, nút máy tính nằm cân đối trong ô." },
+    ]
+  },
+  {
     version: "2.30.0",
     date: "2026-12-13",
     items: [

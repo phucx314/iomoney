@@ -2,6 +2,17 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.31.0 · 2026-12-13
+
+- Exchange rates update themselves from Vietcombank's selling rate when you're online (about twice a day at most), with an Update now button in Settings. They're only used for estimates; recorded amounts are always what the bank took.
+  - Tỷ giá tự cập nhật theo giá bán ra của Vietcombank khi có mạng (tối đa khoảng 2 lần mỗi ngày), có nút Cập nhật ngay trong Cài đặt. Tỷ giá chỉ dùng để ước tính; số tiền ghi sổ luôn là số ngân hàng đã trừ.
+- The "Tax + fees (%)" field is gone: enter the price you see, and after the first charge each plan learns its real cost. Estimates before that are marked as provisional.
+  - Bỏ ô "Thuế + phí (%)": nhập giá bạn thấy, sau lần trừ tiền đầu tiên mỗi gói tự học chi phí thật. Trước đó số ước tính được ghi là tạm tính.
+- "?" help now opens a small bubble with one short sentence, without pushing the form down.
+  - Nút "?" giờ mở một bong bóng nhỏ với một câu ngắn, không đẩy form xuống.
+- Money fields group thousands as you type, and the calculator button sits evenly inside the field.
+  - Ô nhập tiền ngăn cách hàng nghìn ngay khi gõ, nút máy tính nằm cân đối trong ô.
+
 ## 2.30.0 · 2026-12-13
 
 - Foreign-currency plans now forecast what you really pay: after the first charge each plan learns its own rate from what the bank took, tax and card fees included.
