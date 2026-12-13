@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.35.3",
+    date: "2026-12-13",
+    items: [
+      { en: "The This month button now sits right beside the month switcher as a small round button, and the empty row at the bottom of the card is gone.", vi: "Nút \"Tháng này\" giờ là nút tròn nhỏ ngay cạnh ô chuyển tháng, và hàng trống ở đáy thẻ đã được bỏ." },
+    ]
+  },
+  {
     version: "2.35.2",
     date: "2026-12-13",
     items: [

@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.35.3 · 2026-12-13
+
+- The This month button now sits right beside the month switcher as a small round button, and the empty row at the bottom of the card is gone.
+  - Nút "Tháng này" giờ là nút tròn nhỏ ngay cạnh ô chuyển tháng, và hàng trống ở đáy thẻ đã được bỏ.
+
 ## 2.35.2 · 2026-12-13
 
 - The Home subscriptions card is calmer: one monthly total, a small stack of plan icons, and the next renewal below, highlighted when it is close.
