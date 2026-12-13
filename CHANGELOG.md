@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.35.1 · 2026-12-13
+
+- The Totals | Calendar switch shows words, then folds into a narrow pair of round icons.
+  - Nút Số liệu | Lịch hiện chữ, rồi thu gọn thành hai icon tròn nhỏ gọn.
+- The Home subscriptions card puts the monthly amount on its own line, with the renewal line using the full width.
+  - Thẻ Gói đăng ký ở Trang chủ để số tiền mỗi tháng một dòng riêng, dòng gia hạn dùng hết chiều ngang.
+
 ## 2.35.0 · 2026-12-13
 
 - E-wallets can be linked to your bank accounts and cards: quick picks when moving money, a "Paid from" choice when recording spending, and warnings when a linked card is expiring or locked.

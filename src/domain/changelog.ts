@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.35.1",
+    date: "2026-12-13",
+    items: [
+      { en: "The Totals | Calendar switch shows words, then folds into a narrow pair of round icons.", vi: "Nút Số liệu | Lịch hiện chữ, rồi thu gọn thành hai icon tròn nhỏ gọn." },
+      { en: "The Home subscriptions card puts the monthly amount on its own line, with the renewal line using the full width.", vi: "Thẻ Gói đăng ký ở Trang chủ để số tiền mỗi tháng một dòng riêng, dòng gia hạn dùng hết chiều ngang." },
+    ]
+  },
+  {
     version: "2.35.0",
     date: "2026-12-13",
     items: [
