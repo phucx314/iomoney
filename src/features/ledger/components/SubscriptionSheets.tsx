@@ -339,6 +339,7 @@ export function SubscriptionEditorSheet({
         {!MANAGE_PRESETS.some((preset) => preset.url === draft.manageUrl) ? (
           <SuggestionChips
             icon="open"
+            scroll
             items={orderedPresets(draft.name).map((preset) => preset.label)}
             onPick={(label) => change({ manageUrl: MANAGE_PRESETS.find((preset) => preset.label === label)?.url ?? "" })}
           />

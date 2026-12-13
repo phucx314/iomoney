@@ -864,21 +864,52 @@ export function AmountField({
   );
 }
 
-export function SuggestionChips({ items, onPick, icon }: { items: string[]; onPick: (value: string) => void; icon?: IconName }) {
+/**
+ * Chips that fill something in. They wrap onto more lines; with `scroll`, they stay on one line
+ * that scrolls sideways edge to edge, as ChipScroller does: the row reaches past the container's
+ * side room (`inset`, the sheet body's by default) and starts and ends with that room.
+ */
+export function SuggestionChips({
+  items,
+  onPick,
+  icon,
+  scroll,
+  inset
+}: {
+  items: string[];
+  onPick: (value: string) => void;
+  icon?: IconName;
+  scroll?: boolean;
+  inset?: number;
+}) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, space } = useTheme();
   if (items.length === 0) return null;
+  const chips = items.map((item) => (
+    <Pressable
+      key={item}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.suggestion, icon && styles.suggestionWithIcon, pressed && { opacity: PRESSED_OPACITY }]}
+      onPress={() => onPick(item)}
+    >
+      {icon ? <Icon name={icon} size={14} color={colors.accent} style={styles.chipIcon} /> : null}
+      <Text style={styles.suggestionText} numberOfLines={1}>
+        {item}
+      </Text>
+    </Pressable>
+  ));
+  if (!scroll) return <View style={styles.suggestions}>{chips}</View>;
+  const side = inset ?? space.xl;
   return (
-    <View style={styles.suggestions}>
-      {items.map((item) => (
-        <Pressable key={item} style={[styles.suggestion, icon && styles.suggestionWithIcon]} onPress={() => onPick(item)}>
-          {icon ? <Icon name={icon} size={14} color={colors.accent} style={styles.chipIcon} /> : null}
-          <Text style={styles.suggestionText} numberOfLines={1}>
-            {item}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={{ marginHorizontal: -side, flexGrow: 0 }}
+      contentContainerStyle={[styles.chipLine, { paddingHorizontal: side }]}
+    >
+      {chips}
+    </ScrollView>
   );
 }
 
