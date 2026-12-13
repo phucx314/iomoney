@@ -827,6 +827,8 @@ function CurrencyCard({
         value={rateText}
         onChangeText={setRateText}
         keyboardType="decimal-pad"
+        money
+        decimals
         hint={[fromText, t("The original amount is added to each note.")].filter(Boolean).join(". ")}
       />
       <View style={[common.buttonRow, s.actionTop]}>

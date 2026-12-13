@@ -208,6 +208,7 @@ export function SubscriptionEditorSheet({
           labelAction={currency !== "VND" ? <HelpButton open={help === "price"} onPress={() => toggleHelp("price")} label={t("Why can the charge differ from the price?")} /> : undefined}
           hint={currency !== "VND" ? t("The price you see at checkout. Your bank may take more for tax, card fees or its own rate.") : undefined}
           value={amountText}
+          decimals={currency !== "VND"}
           onChangeText={(value) => {
             setAmountText(value);
             change({ amount: Math.abs(parseMoneyInput(value)) });
@@ -227,6 +228,7 @@ export function SubscriptionEditorSheet({
             label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
             labelAction={<HelpButton open={help === "rate"} onPress={() => toggleHelp("rate")} label={t("What is the estimated rate?")} />}
             value={rateText}
+            decimals
             hint={
               [
                 originText,

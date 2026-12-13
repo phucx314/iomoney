@@ -243,6 +243,7 @@ export function PlanningScreen({
           label={t("Limit amount")}
           value={budgetAmount}
           onChangeText={setBudgetAmount}
+          money
           onBlur={() => setBudgetAmount(formatMoneyInput(Math.abs(parseMoneyInput(budgetAmount))))}
           keyboardType="decimal-pad"
         />
@@ -259,6 +260,7 @@ export function PlanningScreen({
           label={t("Opening balance")}
           value={openingBalance}
           onChangeText={setOpeningBalance}
+          money
           onBlur={() => setOpeningBalance(formatMoneyInput(parseMoneyInput(openingBalance)))}
           keyboardType="decimal-pad"
         />

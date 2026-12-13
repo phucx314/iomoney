@@ -1,14 +1,20 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { memo, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { memo, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
+import { typeMoneyInput } from "../moneyInput";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { AmountCalculatorButton } from "./calculator";
 import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
+
+/** The amount box is this much taller than a plain field. */
+const AMOUNT_ROW_HEIGHT_EXTRA = 8;
+/** AmountCalculatorButton's size. */
+const CALCULATOR_BUTTON = 42;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -21,10 +27,9 @@ const useStyles = makeStyles((t) => {
     backgroundColor: c.surfaceSoft
   };
   return {
-    // The action may be taller than the label: it overlaps the gap above the box instead of growing the line.
+    // The action (a HelpButton) takes no more height than the label line itself.
     labelLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
     labelText: { flexShrink: 1 },
-    labelAction: { marginVertical: -space.sm },
     input: {
       ...control,
       paddingHorizontal: space.md + 2,
@@ -133,11 +138,12 @@ const useStyles = makeStyles((t) => {
     },
     amountRow: {
       ...control,
-      minHeight: sizing.control + 8,
+      minHeight: sizing.control + AMOUNT_ROW_HEIGHT_EXTRA,
       flexDirection: "row",
       alignItems: "center",
       overflow: "hidden",
-      paddingRight: space.xs
+      // The calculator button sits as far from the right edge as from the top and bottom.
+      paddingRight: (AMOUNT_ROW_HEIGHT_EXTRA + sizing.control - 2 - CALCULATOR_BUTTON) / 2
     },
     amountSign: {
       width: sizing.control,
@@ -242,6 +248,32 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
   );
 }
 
+/**
+ * Thousands grouped while typing in an amount box (typeMoneyInput), with the caret kept after the
+ * same digit: once the new text is drawn, the caret is put back where the edit left it.
+ */
+function useMoneyTyping(value: string, onChangeText: (value: string) => void, { enabled = true, decimals = false }: { enabled?: boolean; decimals?: boolean }) {
+  const ref = useRef<TextInput>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = caret.current;
+    if (at === null) return;
+    caret.current = null;
+    // Native: setSelection. Web (react-native-web): the DOM input's setSelectionRange.
+    const input = ref.current as (TextInput & { setSelectionRange?: (start: number, end: number) => void }) | null;
+    if (typeof input?.setSelection === "function") input.setSelection(at, at);
+    else input?.setSelectionRange?.(at, at);
+  });
+  const change = (next: string) => {
+    if (!enabled) return onChangeText(next);
+    const edit = typeMoneyInput(value, next, { decimals });
+    // Only when the text differs from what the keyboard left (a mark came or went) does the caret move.
+    caret.current = edit.text !== next && edit.text !== value ? edit.caret : null;
+    onChangeText(edit.text);
+  };
+  return { ref, onChangeText: change };
+}
+
 /** A field's label; with an action, the action sits at the end of the line without making it taller. */
 function FieldLabel({ label, style, action }: { label: string; style: StyleProp<any>; action?: ReactNode }) {
   const styles = useStyles();
@@ -250,7 +282,7 @@ function FieldLabel({ label, style, action }: { label: string; style: StyleProp<
   return (
     <View style={styles.labelLine}>
       <Text style={[common.fieldLabel, style, styles.labelText]}>{label}</Text>
-      <View style={styles.labelAction}>{action}</View>
+      {action}
     </View>
   );
 }
@@ -266,13 +298,19 @@ export function Field({
   placeholder,
   multiline,
   secureTextEntry,
-  labelAction
+  labelAction,
+  money,
+  decimals
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
   keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
+  /** An amount: thousands are grouped while typing (see typeMoneyInput). */
+  money?: boolean;
+  /** With `money`: amounts that often have decimals (a USD price, a rate). */
+  decimals?: boolean;
   hint?: string;
   /** A small control at the end of the label line (e.g. a "?" that explains the field). */
   labelAction?: ReactNode;
@@ -286,13 +324,15 @@ export function Field({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
+  const typing = useMoneyTyping(value, onChangeText, { enabled: Boolean(money), decimals });
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />
       <FocusFrame tone={focus.tone} radius={radius.lg}>
         <TextInput
+          ref={typing.ref}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={typing.onChangeText}
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}
           keyboardType={keyboardType}
@@ -743,12 +783,15 @@ export function AmountField({
   hint,
   error,
   autoFocus,
-  labelAction
+  labelAction,
+  decimals
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** Amounts that often have decimals (a USD price, a rate): see typeMoneyInput. */
+  decimals?: boolean;
   calculatorValue: number;
   onCalculatorApply: (amount: number) => void;
   sign?: ReactNode;
@@ -764,6 +807,7 @@ export function AmountField({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
+  const typing = useMoneyTyping(value, onChangeText, { decimals });
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />
@@ -771,9 +815,10 @@ export function AmountField({
         <View style={[styles.amountRow, focus.box(colors.surfaceSoft)]}>
           {sign ? <View style={[styles.amountSign, focus.tone ? { borderRightColor: withAlpha(focus.tone, 0.4) } : null]}>{sign}</View> : null}
           <TextInput
+            ref={typing.ref}
             value={value}
             keyboardType="decimal-pad"
-            onChangeText={onChangeText}
+            onChangeText={typing.onChangeText}
             onFocus={focus.onFocus}
             onBlur={focus.onBlur}
             autoFocus={autoFocus}
