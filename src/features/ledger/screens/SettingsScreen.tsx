@@ -107,6 +107,10 @@ type SettingsScreenProps = {
   subscriptionReminders: boolean;
   remindersBlocked: boolean;
   onSubscriptionRemindersChange: (on: boolean) => void;
+  /** Fetching exchange rates for estimates (off: no network call for them); `exchangeRatesStatus`: the last update, or why there is none. */
+  exchangeRatesAuto: boolean;
+  exchangeRatesStatus: string;
+  onExchangeRatesAutoChange: (on: boolean) => void;
   /** Asks to show notifications (quick pay notices need them too). */
   onAllowNotices: () => void;
   /** The installed version, shown under "What's new". */
@@ -216,6 +220,9 @@ export function SettingsScreen({
   subscriptionReminders,
   remindersBlocked,
   onSubscriptionRemindersChange,
+  exchangeRatesAuto,
+  exchangeRatesStatus,
+  onExchangeRatesAutoChange,
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
@@ -334,6 +341,16 @@ export function SettingsScreen({
               <SecondaryButton icon="settings" text={t("Open Settings")} style={styles.stackButton} onPress={() => void Linking.openSettings().catch(() => undefined)} />
             </>
           ) : null}
+        </View>
+        <View style={[common.rowsCardRow, common.rowDivider, styles.reminders]}>
+          <View style={styles.switchLine}>
+            <View style={common.flex}>
+              <Text style={common.rowTitle}>{t("Update exchange rates automatically")}</Text>
+              <Text style={common.rowMeta}>{t("For estimates in other currencies only. Amounts stay what your bank took.")}</Text>
+            </View>
+            <ToggleSwitch value={exchangeRatesAuto} onValueChange={onExchangeRatesAutoChange} accessibilityLabel={t("Update exchange rates automatically")} />
+          </View>
+          <Text style={common.hint}>{exchangeRatesStatus}</Text>
         </View>
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>

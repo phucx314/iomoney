@@ -25,11 +25,13 @@ import {
   trialEndingSoon,
   withLearnedRates
 } from "../domain/subscriptions";
+import { effectiveRates } from "../domain/exchangeRates";
 import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
 import { database } from "./database";
 import { insertDebtInside } from "./debtRepository";
 import { getSetting, setSetting } from "./settingsRepository";
+import { getFetchedRates } from "./exchangeRateRepository";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -517,7 +519,7 @@ export type UpkeepResult = {
 export async function runSubscriptionUpkeep(today = dateOf(new Date())): Promise<UpkeepResult> {
   const db = await database();
   const result: UpkeepResult = { linked: [], changed: 0, debts: 0 };
-  const rates = await getSubscriptionRates();
+  const rates = await getEffectiveRates();
   await db.withTransactionAsync(async () => {
     const now = new Date().toISOString();
     const rows = withLearnedRates((await db.getAllAsync<DbSubscription>("SELECT * FROM subscriptions WHERE deleted_at IS NULL")).map(fromDb), await foreignPaymentsInside(db));
@@ -595,7 +597,7 @@ export async function notifySubscriptions(today = dateOf(new Date())): Promise<S
 }
 
 // ---------------------------------------------------------------------------
-// Estimated rates (offline)
+// Estimated rates: typed by the user (fetched ones: exchangeRateRepository)
 // ---------------------------------------------------------------------------
 
 export const SUBSCRIPTION_RATES_SETTING = "subscriptionRates";
@@ -611,6 +613,11 @@ export async function getSubscriptionRates(): Promise<Rates> {
 }
 
 /** Sets (or, with 0, clears) the estimated rate of one currency. */
+/** The rates estimates use: the user's own where typed, else the fetched ones (exchangeRateRepository). */
+export async function getEffectiveRates(): Promise<Rates> {
+  return effectiveRates(await getSubscriptionRates(), await getFetchedRates());
+}
+
 export async function saveSubscriptionRate(currency: string, rate: number) {
   const rates = await getSubscriptionRates();
   if (rate > 0) rates[currency] = rate;
@@ -660,7 +667,7 @@ export async function saveSubscriptionMembers(subscriptionId: number, members: M
     const unique = members.filter((member, index) => member.counterpartyUid && members.findIndex((other) => other.counterpartyUid === member.counterpartyUid) === index);
     const shares = unique.map((member, index) => ({ uid: String(index), counterpartyUid: member.counterpartyUid, share: member.share === null ? null : Math.max(0, Math.round(member.share)) }));
     // Set amounts are VND: checked against the price in VND (a foreign plan with no forecast is not checked).
-    const price = forecastVnd(saved, await getSubscriptionRates());
+    const price = forecastVnd(saved, await getEffectiveRates());
     if (price !== null && !splitShares(price, shares).valid) throw new Error(t("The set amounts are more than the price."));
     const current = (await db.getAllAsync<DbMember>("SELECT * FROM subscription_members WHERE subscription_uid = ? AND deleted_at IS NULL", [saved.uid])).map(memberFromDb);
     for (const member of current) {

@@ -218,6 +218,9 @@ import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
+import { refreshExchangeRates } from "./exchangeRateSync";
+import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
+import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
 import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
@@ -368,6 +371,10 @@ export function IOMoneyApp() {
   const [sharingSubscriptionId, setSharingSubscriptionId] = useState<number | null>(null);
   /** Estimated VND per unit of other currencies (Settings-free: set in the subscription form). */
   const [subscriptionRates, setSubscriptionRates] = useState<Rates>({});
+  /** Rates fetched from Vietcombank (estimates only); the user's own rates win over them. */
+  const [fetchedRates, setFetchedRates] = useState<FetchedRates | null>(null);
+  const [autoRates, setAutoRatesState] = useState(true);
+  const estimateRates = useMemo(() => effectiveRates(subscriptionRates, fetchedRates), [subscriptionRates, fetchedRates]);
   const [subscriptionsBackTab, setSubscriptionsBackTab] = useState<Tab>("dashboard");
   /** undefined: closed; null: a new one. */
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
@@ -1869,6 +1876,13 @@ export function IOMoneyApp() {
     await syncBackgroundWork();
   };
 
+  /** Off: no network call for rates at all; the last fetched rates stay as they are. */
+  const changeAutoRates = async (on: boolean) => {
+    setAutoRatesState(on);
+    await setAutoRates(on).catch(() => undefined);
+    if (on) setFetchedRates(await refreshExchangeRates().catch(() => null));
+  };
+
   /** From the quick pay notice setting: asks to show notifications, or opens the phone's settings when it no longer asks. */
   const allowNotices = async () => {
     const answer = await askToShowNotices().catch(() => "blocked" as const);
@@ -2631,6 +2645,20 @@ export function IOMoneyApp() {
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
     subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
+  // Exchange rates for estimates: the last good ones at once, then fetched again when old (on start and on coming back).
+  useEffect(() => {
+    if (!ready) return;
+    const refreshRates = () => void refreshExchangeRates().then(setFetchedRates).catch(() => undefined);
+    autoRatesOn().then(setAutoRatesState).catch(() => undefined);
+    getFetchedRates()
+      .then(setFetchedRates)
+      .catch(() => undefined)
+      .finally(refreshRates);
+    const state = AppState.addEventListener("change", (next) => {
+      if (next === "active") refreshRates();
+    });
+    return () => state.remove();
+  }, [ready]);
   // Screenshots saved before 2.9 become real codes, a moment after start-up.
   useEffect(() => {
     if (!ready) return;
@@ -2665,7 +2693,7 @@ export function IOMoneyApp() {
       <SubscriptionsCard
         subscriptions={subscriptions}
         members={subscriptionMembers}
-        rates={subscriptionRates}
+        rates={estimateRates}
         today={today}
         masked={totalsHidden}
         onOpen={() => openSubscriptions("dashboard")}
@@ -2674,14 +2702,14 @@ export function IOMoneyApp() {
       />
     ),
     // totalsHidden: the eye button hides the card's monthly total too.
-    [subscriptions, subscriptionMembers, subscriptionRates, today, totalsHidden]
+    [subscriptions, subscriptionMembers, estimateRates, today, totalsHidden]
   );
   const subscriptionsSummary = useMemo(() => {
     const count = subscriptions.filter((item) => item.status === "active" || item.status === "trial").length;
     return subscriptions.length
-      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers, subscriptionRates).monthly) })
+      ? t("{{count}} subscriptions · {{amount}}/month", { count, amount: formatVnd(myFixedCosts(subscriptions, subscriptionMembers, estimateRates).monthly) })
       : t("Track what you pay again and again");
-  }, [subscriptions, subscriptionMembers, subscriptionRates]);
+  }, [subscriptions, subscriptionMembers, estimateRates]);
   const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
 
   // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
@@ -2789,6 +2817,7 @@ export function IOMoneyApp() {
     deleteSubscription: deleteSubscriptionAsked,
     shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
     changeSubscriptionReminders,
+    changeAutoRates,
     allowNotices,
     changeSubscriptionRate: (currency: string, rate: number) => {
       void saveSubscriptionRate(currency, rate)
@@ -3402,6 +3431,15 @@ export function IOMoneyApp() {
           subscriptionReminders={subscriptionReminders}
           remindersBlocked={remindersBlocked}
           onSubscriptionRemindersChange={h.changeSubscriptionReminders}
+          exchangeRatesAuto={autoRates}
+          exchangeRatesStatus={
+            fetchedRates
+              ? t("Vietcombank sell rate · updated {{time}}", { time: fetchedAtText(fetchedRates.fetchedAt) })
+              : autoRates
+                ? t("Not updated yet: needs a network connection.")
+                : t("No rates are fetched. Only the rates you type are used.")
+          }
+          onExchangeRatesAutoChange={h.changeAutoRates}
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
@@ -3423,6 +3461,8 @@ export function IOMoneyApp() {
             await refreshReviewCount();
           }}
           notify={notify}
+          ownRates={subscriptionRates}
+          fetchedRates={fetchedRates}
           scrollOffset={scrollOffsets.current.review}
           onScrollOffsetChange={(offset) => saveScrollOffset("review", offset)}
         />
@@ -3447,7 +3487,7 @@ export function IOMoneyApp() {
         <SubscriptionsScreen
           subscriptions={subscriptions}
           members={subscriptionMembers}
-          rates={subscriptionRates}
+          rates={estimateRates}
           today={today}
           onBack={() => setTab(subscriptionsBackTab)}
           onAdd={h.addSubscription}
@@ -3621,7 +3661,9 @@ export function IOMoneyApp() {
         accounts={accountNames}
         categories={pickableCategories}
         busy={busy}
-        rates={subscriptionRates}
+        rates={estimateRates}
+        ownRates={subscriptionRates}
+        fetchedRates={fetchedRates}
         onRateChange={h.changeSubscriptionRate}
         onClose={h.closeSubscriptionEditor}
         onSave={h.saveSubscriptionDraft}
@@ -3630,7 +3672,7 @@ export function IOMoneyApp() {
         subscription={findSubscription(detailSubscriptionId)}
         payments={subscriptionPayments}
         today={today}
-        rates={subscriptionRates}
+        rates={estimateRates}
         onClose={() => setDetailSubscriptionId(null)}
         onEdit={h.editSubscription}
         onSettle={h.settleSubscription}
@@ -3641,7 +3683,7 @@ export function IOMoneyApp() {
         onShare={h.shareSubscription}
         sharing={(() => {
           const item = findSubscription(detailSubscriptionId);
-          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts, subscriptionRates) : [];
+          const rows = item ? memberStatuses(item, subscriptionMembers, subscriptionPayments, shareDebts, debts, estimateRates) : [];
           return rows.length ? <SubscriptionMemberRows rows={rows} people={counterparties} onRequest={h.requestShare} /> : null;
         })()}
       />
@@ -3650,7 +3692,7 @@ export function IOMoneyApp() {
         members={subscriptionMembers}
         people={counterparties}
         busy={busy}
-        rates={subscriptionRates}
+        rates={estimateRates}
         onClose={() => setSharingSubscriptionId(null)}
         onSave={h.saveMembers}
       />
@@ -3660,7 +3702,7 @@ export function IOMoneyApp() {
         today={today}
         accounts={accountNames}
         busy={busy}
-        rates={subscriptionRates}
+        rates={estimateRates}
         charged={dueCharged}
         onRecord={h.recordDueRenewal}
         onSkip={h.skipDueRenewal}

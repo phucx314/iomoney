@@ -42,6 +42,7 @@ import { ActionOption } from "./BulkActionsToolbar";
 import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
 import { HelpButton, HelpNote } from "./HelpTip";
+import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
 
 /** Payments shown in a subscription's history before the rest are summed up. */
 const HISTORY_ROWS = 6;
@@ -105,6 +106,8 @@ export function SubscriptionEditorSheet({
   categories,
   busy,
   rates,
+  ownRates,
+  fetchedRates,
   onRateChange,
   onClose,
   onSave
@@ -114,8 +117,12 @@ export function SubscriptionEditorSheet({
   accounts: string[];
   categories: string[];
   busy: boolean;
-  /** Estimated VND per unit of each currency (offline, set by the user). */
+  /** VND per unit of each currency for estimates: the user's own rate, else the fetched one. */
   rates: Rates;
+  /** The rates the user typed, and the ones fetched from the bank: the field says which one it shows. */
+  ownRates: Rates;
+  fetchedRates: FetchedRates | null;
+  /** Saves the user's own rate; 0 removes it (back to the fetched rate). */
   onRateChange: (currency: string, rate: number) => void;
   onClose: () => void;
   onSave: (draft: SubscriptionDraft) => Promise<string | null>;
@@ -150,6 +157,13 @@ export function SubscriptionEditorSheet({
   useEffect(() => {
     if (visible) setRateText(rates[currency] ? formatMoneyInput(rates[currency]) : "");
   }, [visible, currency]);
+  const origin = rateOrigin(currency, ownRates, fetchedRates);
+  // New rates fetched while the form is open show at once, unless the user's own rate is in the field.
+  useEffect(() => {
+    if (visible && origin.kind === "auto") setRateText(formatMoneyInput(origin.rate));
+  }, [fetchedRates?.fetchedAt]);
+  const originText =
+    origin.kind === "own" ? t("Your own rate") : origin.kind === "auto" ? t("Vietcombank sell rate · updated {{time}}", { time: fetchedAtText(origin.fetchedAt) }) : "";
 
   // A known service gets its usual merchant words, until the user types their own.
   const setName = (name: string) => {
@@ -214,7 +228,7 @@ export function SubscriptionEditorSheet({
             label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
             labelAction={<HelpButton open={help === "rate"} onPress={() => toggleHelp("rate")} label={t("What is the estimated rate?")} />}
             value={rateText}
-            hint={vndEstimate({ amount: draft.amount, currency, feePercent: draft.feePercent, learnedRate: learned }, rates) || undefined}
+            hint={[originText, vndEstimate({ amount: draft.amount, currency, feePercent: draft.feePercent, learnedRate: learned }, rates)].filter(Boolean).join(" · ") || undefined}
             onChangeText={(value) => {
               setRateText(value);
               onRateChange(currency, Math.abs(parseMoneyInput(value)));
@@ -227,8 +241,28 @@ export function SubscriptionEditorSheet({
             }}
           />
         ) : null}
+        {currency !== "VND" && origin.kind === "own" && origin.autoRate ? (
+          <View style={styles.pills}>
+            <PillButton
+              icon="refresh"
+              text={t("Use the automatic rate ({{rate}})", { rate: formatVnd(origin.autoRate) })}
+              onPress={() => {
+                setRateText(formatMoneyInput(origin.autoRate ?? 0));
+                onRateChange(currency, 0);
+              }}
+            />
+          </View>
+        ) : null}
         {currency !== "VND" && help === "rate" ? (
-          <HelpNote lines={[t("Your own estimate: nothing is looked up online."), t("Used for plans with nothing paid yet, and to compare each payment with the list price.")]} />
+          <HelpNote
+            lines={[
+              fetchedRates
+                ? t("Filled in from Vietcombank's sell rate when there is network; last updated {{time}}.", { time: fetchedAtText(fetchedRates.fetchedAt) })
+                : t("Type the rate yourself. With automatic rates on in Settings, it is filled in from Vietcombank when there is network."),
+              fetchedRates ? t("Type your own rate to use it instead; clear the field to go back to the automatic one.") : "",
+              t("Used for plans with nothing paid yet, and to compare each payment with the list price.")
+            ].filter(Boolean)}
+          />
         ) : null}
         {currency !== "VND" ? (
           <Field

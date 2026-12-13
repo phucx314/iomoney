@@ -16,6 +16,8 @@ import {
   resolveRecurringDuplicate
 } from "../../../data/db";
 import { ConfirmDialogState } from "../../../application/confirmDialog";
+import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
+import type { Rates } from "../../../domain/subscriptions";
 import {
   Card,
   categoryLeading,
@@ -38,7 +40,7 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { formatNumber, formatVnd } from "../../../shared/format";
-import { parseMoneyInput } from "../../../shared/moneyInput";
+import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
@@ -55,13 +57,26 @@ type LegacyReviewScreenProps = {
   requestConfirmation: (dialog: ConfirmDialogState) => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /** Rates the user typed and the fetched ones: a currency's rate is suggested, never applied without Convert. */
+  ownRates?: Rates;
+  fetchedRates?: FetchedRates | null;
 };
 
 /**
  * Old data the app does not fix on its own: the user decides each item here.
  * Every change goes through Undo, and nothing is ever hard deleted.
  */
-export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requestConfirmation, scrollOffset, onScrollOffsetChange }: LegacyReviewScreenProps) {
+export function LegacyReviewScreen({
+  categories,
+  onBack,
+  onChanged,
+  notify,
+  requestConfirmation,
+  scrollOffset,
+  onScrollOffsetChange,
+  ownRates = {},
+  fetchedRates = null
+}: LegacyReviewScreenProps) {
   const common = useCommonStyles();
   const { colors, space, sizing } = useTheme();
   const insets = useSafeAreaInsets();
@@ -336,6 +351,7 @@ export function LegacyReviewScreen({ categories, onBack, onChanged, notify, requ
                 key={group.currency}
                 group={group}
                 busy={busy}
+                suggested={rateOrigin(group.currency, ownRates, fetchedRates)}
                 onConvert={(rate) => act(() => convertCurrencyToVnd(group.currency, rate), t("{{currency}} rows converted to VND.", { currency: group.currency }))}
                 onExclude={() => act(() => excludeCurrencyFromReports(group.currency), t("{{currency}} rows left out of reports.", { currency: group.currency }))}
               />
@@ -774,18 +790,29 @@ function BatchAnswerCard({
 function CurrencyCard({
   group,
   busy,
+  suggested,
   onConvert,
   onExclude
 }: {
   group: ForeignCurrencyGroup;
   busy: boolean;
+  /** A rate to start from (the user's own or the bank's); the user can change it before Convert. */
+  suggested: ReturnType<typeof rateOrigin>;
   onConvert: (rate: number) => void;
   onExclude: () => void;
 }) {
   const common = useCommonStyles();
   const s = useReviewStyles();
-  const [rateText, setRateText] = useState("");
+  const suggestedRate = suggested.kind === "none" ? 0 : suggested.rate;
+  const [rateText, setRateText] = useState(suggestedRate > 0 ? formatMoneyInput(suggestedRate) : "");
   const rate = parseMoneyInput(rateText);
+  // Says where the starting rate came from while it is still the one in the field.
+  const fromText =
+    suggestedRate > 0 && rate === suggestedRate
+      ? suggested.kind === "auto"
+        ? t("Suggested: Vietcombank sell rate · updated {{time}}", { time: fetchedAtText(suggested.fetchedAt) })
+        : t("Suggested: your own rate")
+      : "";
   return (
     <Card style={common.spaced}>
       <Text style={common.rowTitle}>
@@ -800,7 +827,7 @@ function CurrencyCard({
         value={rateText}
         onChangeText={setRateText}
         keyboardType="decimal-pad"
-        hint={t("The original amount is added to each note.")}
+        hint={[fromText, t("The original amount is added to each note.")].filter(Boolean).join(". ")}
       />
       <View style={[common.buttonRow, s.actionTop]}>
         <View style={common.flex}>
