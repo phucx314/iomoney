@@ -306,7 +306,7 @@ export function Field({
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
-  keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address";
+  keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address" | "url";
   /** An amount: thousands are grouped while typing (see typeMoneyInput). */
   money?: boolean;
   /** With `money`: amounts that often have decimals (a USD price, a rate). */
@@ -336,6 +336,9 @@ export function Field({
           onFocus={focus.onFocus}
           onBlur={focus.onBlur}
           keyboardType={keyboardType}
+          // Links and emails are typed as they are: no capital first letter, no autocorrect.
+          autoCapitalize={keyboardType === "url" || keyboardType === "email-address" ? "none" : undefined}
+          autoCorrect={keyboardType === "url" || keyboardType === "email-address" ? false : undefined}
           placeholder={placeholder}
           multiline={multiline}
           secureTextEntry={secureTextEntry}

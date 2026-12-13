@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
 import { categoryLabel } from "../../../domain/category";
 import {
@@ -32,6 +32,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   SelectButton,
+  SuggestionChips,
   ToggleSwitch,
   useCommonStyles
 } from "../../../shared/components";
@@ -42,6 +43,7 @@ import { ActionOption } from "./BulkActionsToolbar";
 import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
 import { HelpButton, HelpNote } from "./HelpTip";
+import { MANAGE_PRESETS, orderedPresets } from "../../../domain/manageLinks";
 import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
 
 /** Payments shown in a subscription's history before the rest are summed up. */
@@ -88,7 +90,8 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   trial: item.status === "trial",
   trialEnd: item.trialEnd,
   currency: item.currency,
-  merchantKeywords: item.merchantKeywords
+  merchantKeywords: item.merchantKeywords,
+  manageUrl: item.manageUrl
 });
 
 /**
@@ -132,8 +135,8 @@ export function SubscriptionEditorSheet({
   const [problem, setProblem] = useState("");
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
-  const [help, setHelp] = useState<"price" | "rate" | null>(null);
-  const toggleHelp = (which: "price" | "rate") => setHelp((open) => (open === which ? null : which));
+  const [help, setHelp] = useState<"price" | "rate" | "manage" | null>(null);
+  const toggleHelp = (which: "price" | "rate" | "manage") => setHelp((open) => (open === which ? null : which));
 
   useEffect(() => {
     if (!visible) return;
@@ -314,6 +317,23 @@ export function SubscriptionEditorSheet({
           placeholder="NETFLIX.COM"
           hint={t("Used to find its charge in the ledger and in bank notifications. Separate with commas.")}
         />
+        <Field
+          label={t("Manage link")}
+          labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
+          value={draft.manageUrl ?? ""}
+          onChangeText={(manageUrl) => change({ manageUrl })}
+          keyboardType="url"
+          placeholder="https://"
+        />
+        {help === "manage" ? <HelpNote lines={[t("Where you cancel or change the plan, usually Google Play or the App Store.")]} /> : null}
+        {/* The usual places, the one the name points to first; a tap fills the link (never on its own). */}
+        {!MANAGE_PRESETS.some((preset) => preset.url === draft.manageUrl) ? (
+          <SuggestionChips
+            icon="open"
+            items={orderedPresets(draft.name).map((preset) => preset.label)}
+            onPick={(label) => change({ manageUrl: MANAGE_PRESETS.find((preset) => preset.label === label)?.url ?? "" })}
+          />
+        ) : null}
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => change({ note })} placeholder={t("Optional, e.g. family plan")} />
       </View>
     </BottomSheetModal>
@@ -583,6 +603,9 @@ export function SubscriptionDetailSheet({
             {due ? <ActionOption icon="check-circle" text={t("Settle this renewal")} onPress={act(onSettle)} /> : null}
             <ActionOption icon="edit" text={t("Edit")} onPress={act(onEdit)} />
             <ActionOption icon="people" text={sharing ? t("Change who shares it") : t("Share with others")} onPress={act(onShare)} />
+            {item.manageUrl ? (
+              <ActionOption icon="open" text={t("Open manage / cancel page")} onPress={() => void Linking.openURL(item.manageUrl).catch(() => undefined)} />
+            ) : null}
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="close" text={t("Stop renewing")} onPress={act(onCancel)} /> : null}
             {item.status === "active" || item.status === "trial" ? <ActionOption icon="pause" text={t("Pause")} onPress={act(onPause)} /> : null}
             {item.status === "paused" || item.status === "cancelled" || item.status === "ended" ? <ActionOption icon="play" text={t("Resume")} onPress={act(onResume)} /> : null}

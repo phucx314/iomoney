@@ -31,6 +31,7 @@ import { database } from "./database";
 import { insertDebtInside } from "./debtRepository";
 import { getSetting, setSetting } from "./settingsRepository";
 import { getFetchedRates } from "./exchangeRateRepository";
+import { normalizeManageUrl } from "../domain/manageLinks";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -118,6 +119,7 @@ type DbSubscription = {
   auto_debts: number;
   currency: string;
   merchant_keywords: string;
+  manage_url: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -159,6 +161,7 @@ function fromDb(row: DbSubscription): Subscription {
     autoDebts: row.auto_debts !== 0,
     currency: row.currency || "VND",
     merchantKeywords: parseKeywords(row.merchant_keywords ?? ""),
+    manageUrl: row.manage_url ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -245,6 +248,8 @@ export type SubscriptionDraft = {
   /** "VND" when left out. */
   currency?: string;
   merchantKeywords?: string[];
+  /** Where it is managed or cancelled; "" or left out: none. */
+  manageUrl?: string;
 };
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
@@ -256,6 +261,8 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
   if (!isDate(draft.nextRenewal)) throw new Error(t("Choose the next renewal date."));
   if (draft.trial && !isDate(draft.trialEnd)) throw new Error(t("Choose when the trial ends."));
   const currency = draft.currency || "VND";
+  const link = normalizeManageUrl(draft.manageUrl ?? "");
+  if (!link.ok) throw new Error(t("Enter a web link, e.g. https://netflix.com/account."));
   return {
     ...draft,
     name,
@@ -263,7 +270,8 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
     amount: roundPrice(draft.amount, currency),
     cycleCount: Math.round(draft.cycleCount),
     note: draft.note.trim(),
-    merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(","))
+    merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(",")),
+    manageUrl: link.url
   };
 }
 
@@ -273,8 +281,8 @@ export async function createSubscription(input: SubscriptionDraft) {
   const now = new Date().toISOString();
   const result = await db.runAsync(
     `INSERT INTO subscriptions
-       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, NULL)`,
+       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, manage_url, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("sub"),
       draft.name,
@@ -291,6 +299,7 @@ export async function createSubscription(input: SubscriptionDraft) {
       draft.trial ? draft.trialEnd : "",
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
+      draft.manageUrl ?? "",
       now,
       now
     ]
@@ -311,7 +320,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
-       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, fee_percent = 0, updated_at = ? WHERE id = ?`,
+       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, manage_url = ?, fee_percent = 0, updated_at = ? WHERE id = ?`,
     [
       draft.name,
       draft.amount,
@@ -327,6 +336,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       status === "trial" ? draft.trialEnd : saved.trialEnd,
       draft.currency ?? "VND",
       (draft.merchantKeywords ?? []).join(", "),
+      draft.manageUrl ?? "",
       new Date().toISOString(),
       id
     ]
@@ -837,9 +847,9 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords,
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -863,6 +873,11 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
         item.autoDebts === false ? 0 : 1,
         item.currency || "VND",
         (item.merchantKeywords ?? []).join(", "),
+        // Older backups have none; a link that is not http(s) is not kept.
+        (() => {
+          const link = normalizeManageUrl(typeof item.manageUrl === "string" ? item.manageUrl : "");
+          return link.ok ? link.url : "";
+        })(),
         item.createdAt,
         item.updatedAt,
         item.deletedAt

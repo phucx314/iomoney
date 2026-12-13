@@ -213,6 +213,8 @@ export async function initDb() {
   // 2.30.0 only: a foreign plan's tax + fees in percent. No longer read; kept so the column is the same
   // on every phone (an edit sets it back to 0).
   await ensureColumn("subscriptions", "fee_percent", "REAL NOT NULL DEFAULT 0");
+  // Where a plan is managed or cancelled (a web link; "" when none).
+  await ensureColumn("subscriptions", "manage_url", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

@@ -1719,6 +1719,11 @@ export const vi: Record<string, string> = {
   "Type it, or turn on automatic rates in Settings.": "Tự nhập, hoặc bật Tự cập nhật tỷ giá trong Cài đặt.",
   "The difference comes from tax, card fees and the bank's rate.": "Chênh do thuế, phí thẻ và tỷ giá ngân hàng.",
   "Foreign plans count at their last real charge.": "Gói ngoại tệ tính theo lần trừ tiền thật gần nhất.",
+  "Manage link": "Link quản lý gói",
+  "What is the manage link?": "Link quản lý gói là gì?",
+  "Where you cancel or change the plan, usually Google Play or the App Store.": "Nơi bạn huỷ hoặc đổi gói, thường là CH Play hoặc App Store.",
+  "Enter a web link, e.g. https://netflix.com/account.": "Nhập một đường link web, ví dụ https://netflix.com/account.",
+  "Open manage / cancel page": "Mở trang quản lý / huỷ",
   "The price you see at checkout. Your bank may take more for tax, card fees or its own rate.":
     "Giá bạn thấy khi thanh toán. Ngân hàng có thể trừ thêm thuế, phí thẻ hoặc theo tỷ giá riêng.",
   "≈ {{amount}} · estimate, before tax and fees": "≈ {{amount}} · tạm tính, chưa gồm thuế/phí",

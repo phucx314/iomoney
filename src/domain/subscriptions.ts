@@ -26,6 +26,8 @@ export type Subscription = {
   currency: string;
   /** Words a bank notification of its charge holds ("NETFLIX.COM"); matched without case or marks. */
   merchantKeywords: string[];
+  /** Where the plan is managed or cancelled (an http(s) link, manageLinks.ts); "" when none. */
+  manageUrl: string;
   /** Every `cycleCount` units: 1 month, 3 months, 1 year, 2 weeks... */
   cycleCount: number;
   cycleUnit: SubscriptionCycleUnit;
