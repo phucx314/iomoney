@@ -1,5 +1,6 @@
-import { Text, View } from "react-native";
-import { IconButton } from "../../../shared/components";
+import { Pressable, Text, View } from "react-native";
+import { Icon } from "../../../shared/components";
+import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 
 /**
@@ -7,14 +8,28 @@ import { makeStyles, useTheme } from "../../../theme";
  * toggles, the text shows under what it explains (HelpNote).
  */
 
-/** Smaller than a header icon button: it sits on a label line. hitSlop keeps it easy to tap. */
-const HELP_BUTTON = 28;
-const HELP_ICON = 16;
+/**
+ * The circle is about one label line tall, and the button takes only a label line's height
+ * (LABEL_LINE): next to a field label or a section title the row stays as tall as its text, and
+ * the circle keeps clear of the box under the label. hitSlop makes the touch target 44.
+ */
+const HELP_BUTTON = 22;
+const HELP_ICON = 14;
+const LABEL_LINE = 16;
+const HELP_SLOP = (44 - HELP_BUTTON) / 2;
 
 const useStyles = makeStyles((theme) => {
   const { colors: c, space, radius, typography: type } = theme;
   return {
-    button: { width: HELP_BUTTON, height: HELP_BUTTON },
+    button: {
+      width: HELP_BUTTON,
+      height: HELP_BUTTON,
+      marginVertical: -(HELP_BUTTON - LABEL_LINE) / 2,
+      borderRadius: radius.round,
+      backgroundColor: c.surfaceSoft,
+      alignItems: "center",
+      justifyContent: "center"
+    },
     // Same panel as the net formula on Home.
     note: { borderRadius: radius.lg, backgroundColor: c.surfaceSoft, padding: space.md, gap: space.xs },
     text: { color: c.subtle, fontSize: type.size.label + 1, fontFamily: type.fontFamily.medium, lineHeight: 18 }
@@ -24,7 +39,18 @@ const useStyles = makeStyles((theme) => {
 export function HelpButton({ open, onPress, label }: { open: boolean; onPress: () => void; label: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  return <IconButton icon="help" size={HELP_ICON} color={open ? colors.accent : colors.muted} label={label} onPress={onPress} style={styles.button} />;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      hitSlop={HELP_SLOP}
+      style={({ pressed }) => [styles.button, pressed && { opacity: PRESSED_OPACITY }]}
+      onPress={onPress}
+    >
+      <Icon name="help" size={HELP_ICON} color={open ? colors.accent : colors.muted} />
+    </Pressable>
+  );
 }
 
 /** The explanation a HelpButton opens: one or more short lines. */

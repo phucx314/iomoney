@@ -198,6 +198,7 @@ export function SubscriptionEditorSheet({
         <AmountField
           label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
           value={amountText}
+          decimals={currency !== "VND"}
           onChangeText={(value) => {
             setAmountText(value);
             change({ amount: Math.abs(parseMoneyInput(value)) });
@@ -214,6 +215,7 @@ export function SubscriptionEditorSheet({
             label={t("Estimated rate: 1 {{currency}} in VND", { currency })}
             labelAction={<HelpButton open={help === "rate"} onPress={() => toggleHelp("rate")} label={t("What is the estimated rate?")} />}
             value={rateText}
+            decimals
             hint={vndEstimate({ amount: draft.amount, currency, feePercent: draft.feePercent, learnedRate: learned }, rates) || undefined}
             onChangeText={(value) => {
               setRateText(value);
