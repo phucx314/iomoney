@@ -76,6 +76,19 @@ test("stored rates read back; anything else is ignored", () => {
   assert.equal(x.readFetchedRates(JSON.stringify({ ...good, source: "elsewhere" })), null);
 });
 
+test("Update now waits 5 minutes after the last request, tried or fetched; a clock set back does not block it", () => {
+  const at = Date.parse("2030-01-02T02:00:00.000Z");
+  const fetched = { rates: { USD: 24500 }, fetchedAt: new Date(at).toISOString(), source: "vietcombank" };
+  const minutes = (value) => new Date(at + value * 60_000);
+  assert.equal(x.canFetchNow(null, null, minutes(0)), true);
+  assert.equal(x.canFetchNow(null, fetched, minutes(4.9)), false);
+  assert.equal(x.canFetchNow(null, fetched, minutes(5)), true);
+  // A failed request 1 minute ago counts too, even when the last good rates are old.
+  assert.equal(x.canFetchNow(at + 60 * 60_000, fetched, minutes(62)), false);
+  assert.equal(x.canFetchNow(at + 60 * 60_000, fetched, minutes(65)), true);
+  assert.equal(x.canFetchNow(at, null, minutes(-10)), true);
+});
+
 test("updated time on the phone's clock: HH:mm dd/MM", () => {
   const local = new Date(2030, 0, 2, 9, 5);
   assert.equal(x.fetchedAtText(local.toISOString()), "09:05 02/01");
@@ -132,5 +145,30 @@ test("updated time on the phone's clock: HH:mm dd/MM", () => {
     const after = await sync.refreshExchangeRates(hoursLater(30));
     assert.equal(calls.length, 5);
     assert.equal(after.fetchedAt, hoursLater(30).toISOString());
+  });
+
+  await test("Update now: fetches even when fresh and switched off; a second tap within 5 minutes sends nothing", async () => {
+    await repo.setAutoRates(false);
+    reply = () => ({ ok: true, text: async () => XML.replace('Sell="24,500.00"', 'Sell="24,600.00"') });
+    // Fetched 30 minutes ago by itself: still fresh, but a tap fetches.
+    const now = await sync.refreshExchangeRatesNow(new Date(hoursLater(30).getTime() + 30 * 60_000));
+    assert.equal(now.kind, "updated");
+    assert.equal(now.fetched.rates.USD, 24600);
+    assert.equal(calls.length, 6);
+    assert.deepEqual(Object.keys(calls[5].options), ["signal"]);
+    const again = await sync.refreshExchangeRatesNow(new Date(hoursLater(30).getTime() + 32 * 60_000));
+    assert.deepEqual([again.kind, again.fetched.rates.USD, calls.length], ["recent", 24600, 6]);
+  });
+
+  await test("Update now offline: failed, the last rates stay, and the failed try counts for the 5 minutes", async () => {
+    reply = () => { throw new TypeError("Network request failed"); };
+    const base = hoursLater(40).getTime();
+    const failed = await sync.refreshExchangeRatesNow(new Date(base));
+    assert.deepEqual([failed.kind, failed.fetched.rates.USD, calls.length], ["failed", 24600, 7]);
+    reply = () => ({ ok: true, text: async () => XML });
+    assert.equal((await sync.refreshExchangeRatesNow(new Date(base + 60_000))).kind, "recent");
+    assert.equal(calls.length, 7);
+    assert.equal((await sync.refreshExchangeRatesNow(new Date(base + 5 * 60_000))).kind, "updated");
+    assert.equal(calls.length, 8);
   });
 })();

@@ -61,6 +61,21 @@ export function needsRefresh(fetched: FetchedRates | null, now: Date) {
   return age < 0 || age >= RATE_REFRESH_MS;
 }
 
+/** Vietcombank asks for one request every 5 minutes at most: "Update now" waits this long between requests. */
+export const MANUAL_REFRESH_GAP_MS = 5 * 60 * 1000;
+
+/**
+ * Whether "Update now" may send a request: none in the last MANUAL_REFRESH_GAP_MS, counting both the
+ * last request tried (`lastRequestAt`, ms, even a failed one) and the last good fetch. A clock that
+ * went back does not block it.
+ */
+export function canFetchNow(lastRequestAt: number | null, fetched: FetchedRates | null, now: Date) {
+  const times = [lastRequestAt, fetched ? Date.parse(fetched.fetchedAt) : null].filter((value): value is number => value !== null && Number.isFinite(value));
+  if (times.length === 0) return true;
+  const age = now.getTime() - Math.max(...times);
+  return age < 0 || age >= MANUAL_REFRESH_GAP_MS;
+}
+
 /** The rates estimates use: a rate the user typed, else the fetched one. */
 export function effectiveRates(own: Rates, fetched: FetchedRates | null): Rates {
   const rates: Rates = { ...(fetched?.rates ?? {}) };

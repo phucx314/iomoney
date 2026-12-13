@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
-import { Linking, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import {
   BottomSheetModal,
   Card,
@@ -11,6 +11,7 @@ import {
   MultiSelectButton,
   IconName,
   NavRow,
+  PillButton,
   ScreenHeader,
   ScrollScreen,
   SecondaryButton,
@@ -111,6 +112,8 @@ type SettingsScreenProps = {
   exchangeRatesAuto: boolean;
   exchangeRatesStatus: string;
   onExchangeRatesAutoChange: (on: boolean) => void;
+  /** Fetches rates now, whatever their age or the switch; "recent" when a request went out a moment ago. */
+  onUpdateRatesNow: () => Promise<"updated" | "recent" | "failed">;
   /** Asks to show notifications (quick pay notices need them too). */
   onAllowNotices: () => void;
   /** The installed version, shown under "What's new". */
@@ -223,6 +226,7 @@ export function SettingsScreen({
   exchangeRatesAuto,
   exchangeRatesStatus,
   onExchangeRatesAutoChange,
+  onUpdateRatesNow,
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
@@ -238,6 +242,14 @@ export function SettingsScreen({
   const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
+  const [ratesBusy, setRatesBusy] = useState(false);
+  const [ratesResult, setRatesResult] = useState<"updated" | "recent" | "failed" | null>(null);
+  const updateRatesNow = async () => {
+    setRatesBusy(true);
+    setRatesResult(null);
+    setRatesResult(await onUpdateRatesNow().catch(() => "failed" as const));
+    setRatesBusy(false);
+  };
   const currentTheme = themes.find((item) => item.id === themeId) ?? themes[0];
   const chosenCategory = entryDefaults.transactionCategory;
   const categoryChoices = useMemo(() => {
@@ -350,7 +362,12 @@ export function SettingsScreen({
             </View>
             <ToggleSwitch value={exchangeRatesAuto} onValueChange={onExchangeRatesAutoChange} accessibilityLabel={t("Update exchange rates automatically")} />
           </View>
-          <Text style={common.hint}>{exchangeRatesStatus}</Text>
+          <View style={styles.switchLine}>
+            <Text style={[common.hint, common.flex]}>{exchangeRatesStatus}</Text>
+            {ratesBusy ? <ActivityIndicator size="small" color={colors.accent} accessibilityLabel={t("Updating rates")} /> : <PillButton icon="refresh" text={t("Update now")} onPress={() => void updateRatesNow()} />}
+          </View>
+          {ratesResult === "recent" ? <Text style={common.hint}>{t("Just updated. Try again in a few minutes.")}</Text> : null}
+          {ratesResult === "failed" ? <Text style={[common.hint, { color: colors.dangerText }]}>{t("Could not update. Check the network.")}</Text> : null}
         </View>
         <NavRow icon="add-circle" title={t("Defaults for new entries")} subtitle={defaultsSummary} onPress={() => setDefaultsOpen(true)} last />
       </Card>

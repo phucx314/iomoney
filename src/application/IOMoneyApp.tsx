@@ -218,7 +218,7 @@ import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
-import { refreshExchangeRates } from "./exchangeRateSync";
+import { refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
 import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
@@ -2818,6 +2818,11 @@ export function IOMoneyApp() {
     shareSubscription: (item: Subscription) => setSharingSubscriptionId(item.id),
     changeSubscriptionReminders,
     changeAutoRates,
+    updateRatesNow: async () => {
+      const result = await refreshExchangeRatesNow();
+      if (result.fetched) setFetchedRates(result.fetched);
+      return result.kind;
+    },
     allowNotices,
     changeSubscriptionRate: (currency: string, rate: number) => {
       void saveSubscriptionRate(currency, rate)
@@ -3440,6 +3445,7 @@ export function IOMoneyApp() {
                 : t("No rates are fetched. Only the rates you type are used.")
           }
           onExchangeRatesAutoChange={h.changeAutoRates}
+          onUpdateRatesNow={h.updateRatesNow}
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
