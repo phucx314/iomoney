@@ -9,6 +9,18 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.32.0",
+    date: "2026-12-13",
+    items: [
+      { en: "New Accounts & cards screen in Settings: banks, e-wallets and cards with their logos, card expiry and status. Only the last 4 digits of a card are ever kept.", vi: "Màn hình Tài khoản & thẻ mới trong Cài đặt: ngân hàng, ví điện tử và thẻ kèm logo, hạn thẻ và trạng thái. App chỉ giữ 4 số cuối của thẻ." },
+      { en: "Link subscriptions to the card that pays them: see which plans use a card, and get a warning when that card is expiring, locked or closed.", vi: "Liên kết gói với thẻ đang trả tiền: xem thẻ nào đang trả những gói nào, và được cảnh báo khi thẻ sắp hết hạn, bị khoá hoặc đã đóng." },
+      { en: "Account pickers show logos and have an Add account entry; the old Accounts section in Planning moved to the new screen.", vi: "Ô chọn tài khoản có logo và mục Thêm tài khoản; mục Tài khoản cũ ở Kế hoạch đã chuyển sang màn hình mới." },
+      { en: "A subscription can keep a link to where you manage or cancel it (Google Play, App Store, Netflix…), opened from its details.", vi: "Gói đăng ký có thể lưu link nơi quản lý hoặc huỷ gói (CH Play, App Store, Netflix…), mở ngay từ chi tiết gói." },
+      { en: "Renewals and trials ending within 7 days stand out, and dates show the year when it isn't this year.", vi: "Gói sắp gia hạn hoặc sắp hết dùng thử trong 7 ngày được tô nổi, ngày khác năm nay hiện kèm năm." },
+      { en: "\"?\" help opens a small sheet. Settling debts and other actions with Undo now also appear in the notification bell.", vi: "Nút \"?\" mở một sheet nhỏ. Tất toán nợ và các thao tác có Hoàn tác giờ cũng hiện trong chuông thông báo." },
+    ]
+  },
+  {
     version: "2.31.0",
     date: "2026-12-13",
     items: [
