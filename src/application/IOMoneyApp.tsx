@@ -115,9 +115,10 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
-import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
 import { AccountSheet, AccountsScreen } from "../features/ledger/screens/AccountsScreen";
-import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
+import { listMyAccounts } from "../data/myAccountsRepository";
+import { importOldReceivingAccounts, takeMergeSummary } from "../data/receivingMerge";
+import type { ReceivingMergeSummary } from "../domain/receiving";
 import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
 import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
@@ -234,7 +235,7 @@ import { BUNDLED_BRAND_ICONS } from "../features/ledger/components/brandIconsBun
 import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
 import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
-import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
+import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, ReceivingDraft, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
 import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
 import { AccountDetails, cardWarnings } from "../domain/accounts";
@@ -429,6 +430,10 @@ export function IOMoneyApp() {
   const [whatsNew, setWhatsNew] = useState<{ entries: ChangelogEntry[]; afterUpdate: boolean } | null>(null);
   // The one-time "Data updated" report goes first; set once its check is done.
   const [migrationChecked, setMigrationChecked] = useState(false);
+  /** What moving the receiving accounts into Accounts & cards did, shown once when the screen is clear. */
+  const [mergeSummary, setMergeSummary] = useState<ReceivingMergeSummary | null>(null);
+  /** Accounts & cards opens on the accounts to check (from that summary). */
+  const [accountsReviewFirst, setAccountsReviewFirst] = useState(false);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const {
     notifications,
@@ -744,6 +749,46 @@ export function IOMoneyApp() {
     }, 800);
     return () => clearTimeout(timer);
   }, [pendingWhatsNew, startupBusy]);
+
+  // Once, after the receiving accounts moved into Accounts & cards (on update, or from an older backup):
+  // what was merged, added and is to be checked, with a way to the accounts to check.
+  const loadMergeSummary = useCallback(() => {
+    takeMergeSummary()
+      .then((summary) => {
+        if (summary) setMergeSummary(summary);
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (ready) loadMergeSummary();
+  }, [ready, loadMergeSummary]);
+  useEffect(() => {
+    if (!mergeSummary || startupBusy || pendingWhatsNew) return;
+    const timer = setTimeout(() => {
+      const summary = mergeSummary;
+      setMergeSummary(null);
+      requestConfirmation({
+        title: t("Receiving accounts are now in Accounts & cards"),
+        // Old accounts that could not be moved are named, never dropped quietly (they stay in the backup).
+        message:
+          summary.skipped > 0
+            ? t("Merged {{merged}}, added {{added}} new, {{review}} to check, {{skipped}} could not be moved (still in the backup).", { ...summary })
+            : t("Merged {{merged}}, added {{added}} new, {{review}} to check.", { merged: summary.merged, added: summary.added, review: summary.review }),
+        confirmText: summary.review > 0 ? t("Check now") : t("Show"),
+        cancelText: t("Done"),
+        onConfirm: () => {
+          if (summary.review > 0) {
+            setAccountsReviewFirst(true);
+            navigate("accounts");
+          } else {
+            setPendingRequest(null);
+            navigate("myAccounts");
+          }
+        }
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [mergeSummary, startupBusy, pendingWhatsNew, requestConfirmation, navigate]);
 
   const closeWhatsNew = useCallback(() => {
     setWhatsNew(null);
@@ -2371,12 +2416,14 @@ export function IOMoneyApp() {
       }
       await importNativeCounterparties(parsed.counterparties);
       await importPaymentQr(parsed.paymentQr);
-      await importMyAccounts(parsed.myAccounts);
       await importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments, parsed.subscriptionMembers, parsed.subscriptionShares);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
       await importAccountDetails(parsed.accountDetails);
+      // An older file's receiving accounts move onto the accounts, as on update (the summary follows).
+      await importOldReceivingAccounts(parsed.myAccounts);
+      loadMergeSummary();
       for (const category of parsed.categoryMetadata) {
         await upsertCategoryMetadata(category.name, normalizeAppIcon(category.icon), category.defaultReportGroup);
       }
@@ -2663,6 +2710,10 @@ export function IOMoneyApp() {
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
     subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
+  // My receiving accounts are accounts: re-read whenever they change (a delete, a status, an undo, a restore).
+  useEffect(() => {
+    if (ready) refreshMyAccounts().catch(() => undefined);
+  }, [ready, accountBalances, refreshMyAccounts]);
   // Downloads: the settings, the kept icon pack at once, then a check of the pack once a day (policy permitting).
   useEffect(() => {
     if (!ready) return;
@@ -2903,15 +2954,25 @@ export function IOMoneyApp() {
       setPendingRequest(null);
       navigate("myAccounts");
     },
+    openAccounts: () => {
+      setAccountsReviewFirst(false);
+      navigate("accounts");
+    },
     leaveMyAccounts,
-    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<string | null> => {
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: ReceivingDraft, links?: number[]): Promise<string | null> => {
       try {
-        // With a scanned QR the user wants to be paid into: added to My receiving accounts too, unless already there.
-        const outcome = await saveAccountDetails(id, details, openingBalance, receiving, links);
+        await saveAccountDetails(id, details, openingBalance, receiving, links);
         await refresh();
         await refreshSubscriptions();
-        if (outcome === "added") await refreshMyAccounts();
-        notify(outcome === "added" ? t("Account saved. Also added to My receiving accounts.") : t("Account saved."));
+        const mine = await refreshMyAccounts();
+        notify(t("Account saved."));
+        // The request that was waiting for an account to be paid into opens now, where it was asked from.
+        if (pendingRequest && mine.length > 0) {
+          const waiting = pendingRequest;
+          setPendingRequest(null);
+          goBack();
+          setRequestQr(waiting);
+        }
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : t("Cannot save account");
@@ -2951,47 +3012,6 @@ export function IOMoneyApp() {
         });
       });
     },
-    saveMyAccount: async (draft: PaymentQrDraft, account: MyAccount | null): Promise<SaveQrResult> => {
-      try {
-        if (account) await updateMyAccount(account.id, draft);
-        else await addMyAccount(draft);
-        const accounts = await refreshMyAccounts();
-        // The request that was waiting for an account opens now, where it was asked from.
-        if (!account && pendingRequest && accounts.length > 0) {
-          const waiting = pendingRequest;
-          setPendingRequest(null);
-          goBack();
-          setRequestQr(waiting);
-        }
-        return "ok";
-      } catch (error) {
-        return error instanceof MyAccountExistsError ? "exists" : "error";
-      }
-    },
-    setDefaultMyAccount: async (account: MyAccount) => {
-      await setDefaultMyAccount(account.id);
-      await refreshMyAccounts();
-    },
-    deleteMyAccount: (account: MyAccount) =>
-      requestConfirmation({
-        title: t("Delete this account?"),
-        message: t("It is removed from your receiving accounts. You can undo it."),
-        confirmText: t("Delete"),
-        confirmIcon: "trash",
-        destructive: true,
-        onConfirm: async () => {
-          await deleteMyAccount(account.id);
-          await refreshMyAccounts();
-          showUndo({
-            id: Date.now(),
-            message: t("Deleted account"),
-            onUndo: async () => {
-              await restoreMyAccount(account.id);
-              await refreshMyAccounts();
-            }
-          });
-        }
-      }),
     savePayCodeFor,
     changeBankApps: (ids: string[]) => void updateEntryDefaults({ ...entryDefaults, bankApps: ids }),
     syncPayCodes,
@@ -3316,7 +3336,7 @@ export function IOMoneyApp() {
           onBack={goBack}
           onSaveBudget={savePlanningBudget}
           onDeleteBudget={requestDeleteBudget}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
@@ -3534,7 +3554,7 @@ export function IOMoneyApp() {
           onOpenBackup={() => navigate("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           subscriptionReminders={subscriptionReminders}
           remindersBlocked={remindersBlocked}
@@ -3596,6 +3616,8 @@ export function IOMoneyApp() {
             await refresh();
             await refreshBackupHealth();
             await refreshReviewCount();
+            // A restored file from before 2.36 moves its receiving accounts: say what it did.
+            loadMergeSummary();
           }}
           notify={notify}
           requestConfirmation={requestConfirmation}
@@ -3615,7 +3637,7 @@ export function IOMoneyApp() {
           onOpen={h.openSubscription}
           onSettle={h.settleSubscription}
           cardWarnings={accountWarnings}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           scrollOffset={scrollOffsets.current.subscriptions}
           onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
         />
@@ -3626,6 +3648,8 @@ export function IOMoneyApp() {
           accounts={accountBalances}
           subscriptions={subscriptions}
           today={today}
+          reviewFirst={accountsReviewFirst}
+          holderSuggestion={displayName}
           onBack={goBack}
           onSave={h.saveAccountDetails}
           onDelete={h.deleteAccountAsked}
@@ -3634,15 +3658,18 @@ export function IOMoneyApp() {
         />
       ) : null}
 
+      {/* Settings > My receiving accounts: the same accounts, on those people pay into. */}
       {tab === "myAccounts" ? (
-        <MyAccountsScreen
-          accounts={myAccounts}
-          displayName={displayName}
+        <AccountsScreen
+          mode="receiving"
+          accounts={accountBalances}
+          subscriptions={subscriptions}
+          today={today}
           requestFor={pendingRequest?.personName ?? null}
+          holderSuggestion={displayName}
           onBack={h.leaveMyAccounts}
-          onSave={h.saveMyAccount}
-          onSetDefault={h.setDefaultMyAccount}
-          onDelete={h.deleteMyAccount}
+          onSave={h.saveAccountDetails}
+          onDelete={h.deleteAccountAsked}
           scrollOffset={scrollOffsets.current.myAccounts}
           onScrollOffsetChange={(offset) => saveScrollOffset("myAccounts", offset)}
         />

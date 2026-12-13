@@ -114,14 +114,18 @@ export function switchKind(details: AccountDetails, kind: AccountKind): AccountD
   return { ...details, kind };
 }
 
+/** The same bank or wallet: the same known bank, else the same bank name (marks and case ignored). */
+export function sameBank(a: Pick<AccountDetails, "bankId" | "issuer">, b: Pick<AccountDetails, "bankId" | "issuer">) {
+  return a.bankId && b.bankId ? a.bankId === b.bankId : plainText(a.issuer) !== "" && plainText(a.issuer) === plainText(b.issuer);
+}
+
 /**
  * The same account twice: same kind and bank (or bank name), and the same full number when both
  * have one, else the same last 4. Bank accounts and e-wallets only.
  */
 export function sameAccount(a: Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4">, b: Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4">) {
   if (a.kind !== b.kind || !hasAccountNumber(a.kind)) return false;
-  const sameBank = a.bankId && b.bankId ? a.bankId === b.bankId : plainText(a.issuer) !== "" && plainText(a.issuer) === plainText(b.issuer);
-  if (!sameBank) return false;
+  if (!sameBank(a, b)) return false;
   if (a.accountNumber && b.accountNumber) return a.accountNumber === b.accountNumber;
   return a.last4 !== "" && a.last4 === b.last4;
 }

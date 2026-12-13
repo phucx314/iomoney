@@ -3,8 +3,7 @@ import { ENTRY_DEFAULTS_SETTING } from "../domain/entryDefaults";
 import { t } from "../i18n";
 import { database } from "./database";
 import { linksByAccountInside, pruneLinksInside, restoreLinksInside, setWalletLinksInside } from "./accountLinkRepository";
-import { insertMyAccountInside, sameAccountInside } from "./myAccountsRepository";
-import { PaymentQrDraft, storedQrFields } from "./paymentQrRepository";
+import { canReceive, ReceivingInfo, readReceiving, receivingQr, StoredReceiving } from "../domain/receiving";
 import { createNotification } from "./notificationRepository";
 import { getSetting, setSetting } from "./settingsRepository";
 
@@ -41,29 +40,36 @@ export async function accountUsage(name: string) {
   return usageInside(await database(), name);
 }
 
-/** What happened to the receiving account offered with a scanned QR: added, already one of mine, or none asked for. */
-export type ReceivingOutcome = "added" | "exists" | "none";
+/**
+ * Receiving money, as the form sends it: the switch, a scanned QR (or "" to make one from the
+ * number), the holder's name and whether it is the default for request QRs.
+ */
+export type ReceivingDraft = { on: boolean; scanned: string; holderName: string; isDefault: boolean };
+
+/** Receiving needs a number to be paid into (a scanned code, or a typed number). */
+function receivingProblem() {
+  return t("Add the account number to receive money into it.");
+}
 
 /**
  * Adds an account (id null) or changes one. A new name moves every record that points at the old
  * one, in the same transaction; a name another live account has is refused (no silent merge).
- * `receiving`: a scanned QR the user also wants to be paid into. It goes to My receiving accounts
- * (full number and holder name live there only) in the same transaction, unless the same account is
- * already one of mine.
+ * `receiving`: whether people pay into it, with its QR (domain/receiving.ts receivingQr: the scanned
+ * one, or one made from the number) and holder name; undefined leaves it as it is. A card, cash or
+ * "other" never receives. Saving an account also marks it checked (needs_review off).
  * `links`: a wallet's linked bank accounts and cards, by id (only those that may be linked are kept);
  * undefined leaves them as they are. Links that no longer hold after the save (the wallet became a
- * card, the account was closed) are dropped.
+ * card, the account was closed) are dropped. Returns the account's id.
  */
-export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<ReceivingOutcome> {
+export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number, receiving?: ReceivingDraft, links?: number[]): Promise<number> {
   if (openingBalance !== undefined && !Number.isFinite(openingBalance)) throw new Error(t("Opening balance must be a valid number."));
   const details = cleanDetails(input);
   const problem = detailsProblem(details);
   if (problem) throw new Error(problemText(problem));
   const db = await database();
   const now = new Date().toISOString();
-  let outcome: ReceivingOutcome = "none";
+  let savedId = id ?? 0;
   await db.withTransactionAsync(async () => {
-    outcome = await saveReceivingInside(db, receiving, now);
     const taken = await db.getFirstAsync<{ id: number; deleted_at: string | null }>("SELECT id, deleted_at FROM accounts WHERE name = ?", [details.name]);
     if (taken && taken.id !== id && !taken.deleted_at) throw new Error(t("An account with this name already exists."));
     // A removed account kept the name: it gives the name up (it is not shown anywhere).
@@ -77,14 +83,16 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         [details.name, openingBalance ?? 0, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, now]
       );
-      if (links !== undefined) await setWalletLinksInside(db, Number(inserted.lastInsertRowId), links, now);
+      savedId = Number(inserted.lastInsertRowId);
+      await saveReceivingInside(db, savedId, details, receiving, now);
+      if (links !== undefined) await setWalletLinksInside(db, savedId, links, now);
       return;
     }
     const saved = await db.getFirstAsync<{ name: string }>("SELECT name FROM accounts WHERE id = ?", [id]);
     if (!saved) throw new Error("account not found");
     // The opening balance only when the user opened and changed it; otherwise it stays as it was.
     if (openingBalance !== undefined) await db.runAsync("UPDATE accounts SET opening_balance = ? WHERE id = ?", [openingBalance, id]);
-    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, bank_id = ?, account_number = ?, last4 = ?, expiry = ?, status = ?, updated_at = ? WHERE id = ?", [
+    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, bank_id = ?, account_number = ?, last4 = ?, expiry = ?, status = ?, needs_review = 0, updated_at = ? WHERE id = ?", [
       details.name,
       details.kind,
       details.issuer,
@@ -96,26 +104,56 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
       now,
       id
     ]);
+    await saveReceivingInside(db, id, details, receiving, now);
     if (saved.name !== details.name) await renameReferencesInside(db, saved.name, details.name, now);
     if (links !== undefined) await setWalletLinksInside(db, id, links, now);
     await pruneLinksInside(db, now);
   });
-  return outcome;
+  return savedId;
 }
 
-/** The scanned QR as one of my receiving accounts; the same account twice is skipped quietly (paymentAccountKey). */
-async function saveReceivingInside(db: Db, receiving: PaymentQrDraft | undefined, now: string): Promise<ReceivingOutcome> {
-  const fields = receiving ? storedQrFields(receiving) : null;
-  if (!fields) return "none";
-  if (await sameAccountInside(db, fields)) return "exists";
-  await insertMyAccountInside(db, fields, now);
-  return "added";
+/**
+ * Writes what the account keeps for receiving money. Off (or a kind that cannot receive) keeps the
+ * QR and holder name for when it is turned on again, but never the default. On: the QR follows the
+ * number saved now (receivingQr). The first receiving account, or one asked to be, is the default.
+ */
+async function saveReceivingInside(db: Db, id: number, details: AccountDetails, receiving: ReceivingDraft | undefined, now: string) {
+  if (!canReceive(details.kind)) {
+    await db.runAsync("UPDATE accounts SET receiving = 0, receive_default = 0 WHERE id = ?", [id]);
+    return;
+  }
+  if (!receiving) {
+    // The number may have changed: a QR made from it is made again; a scanned one that no longer pays it is dropped.
+    const row = await db.getFirstAsync<StoredReceiving>("SELECT receiving, receive_payload, receive_source, holder_name, receive_default FROM accounts WHERE id = ?", [id]);
+    const kept = readReceiving(row ?? {}, details.kind);
+    if (!kept.on) return;
+    const qr = receivingQr(details, kept.source === "scan" ? kept.payload : "");
+    if (!qr) await db.runAsync("UPDATE accounts SET receiving = 0, receive_default = 0 WHERE id = ?", [id]);
+    else await db.runAsync("UPDATE accounts SET receive_payload = ?, receive_source = ? WHERE id = ?", [qr.payload, qr.source, id]);
+    return;
+  }
+  const holderName = receiving.holderName.trim();
+  if (!receiving.on) {
+    await db.runAsync("UPDATE accounts SET receiving = 0, receive_default = 0, holder_name = ? WHERE id = ?", [holderName, id]);
+    return;
+  }
+  const qr = receivingQr(details, receiving.scanned);
+  if (!qr) throw new Error(receivingProblem());
+  await db.runAsync("UPDATE accounts SET receiving = 1, receive_payload = ?, receive_source = ?, holder_name = ? WHERE id = ?", [qr.payload, qr.source, holderName, id]);
+  const other = await db.getFirstAsync<{ id: number }>("SELECT id FROM accounts WHERE receiving = 1 AND receive_default = 1 AND deleted_at IS NULL AND id <> ?", [id]);
+  if (receiving.isDefault || !other) await setReceivingDefaultInside(db, id, now);
 }
 
-type DbDetails = { name: string; kind: string; issuer: string; bank_id: string; account_number: string; last4: string; expiry: string; status: string; updated_at: string };
+/** Makes this receiving account the default for request QRs; every other loses the mark. */
+async function setReceivingDefaultInside(db: Db, id: number, now: string) {
+  await db.runAsync("UPDATE accounts SET receive_default = 0, updated_at = ? WHERE receive_default = 1 AND id <> ?", [now, id]);
+  await db.runAsync("UPDATE accounts SET receive_default = 1, updated_at = ? WHERE id = ? AND receiving = 1", [now, id]);
+}
+
+export type DbDetails = { name: string; kind: string; issuer: string; bank_id: string; account_number: string; last4: string; expiry: string; status: string; updated_at: string };
 
 /** A stored row read back as details (cleanDetails: a card never shows a full number). */
-function detailsFromDb(row: DbDetails): AccountDetails {
+export function detailsFromDb(row: DbDetails): AccountDetails {
   const kind = readKind(row.kind, row.name);
   return {
     name: row.name,
@@ -238,19 +276,39 @@ export async function notifyCardWarnings(warnings: CardWarning[], message: (warn
 /**
  * An account's details in a backup, keyed by its name (accounts have no other id). Since 2.35 a
  * wallet's `linkedTo` (names of its linked accounts) too; files without it leave links as they are.
+ * Since 2.36 `receiving` (a bank account or wallet people pay into: its QR, holder name and the
+ * default) and `needsReview`; files without them leave both as they are.
  */
-export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: string; linkedTo?: string[] };
+export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: string; linkedTo?: string[]; receiving?: ReceivingInfo; needsReview?: boolean };
 
 /** Since 2.35 a bank account's or e-wallet's `accountNumber` is in the record too (JSON: older versions ignore it); never a card's. */
 export async function allAccountDetailsForExport(): Promise<AccountDetailRecord[]> {
   const db = await database();
-  const rows = await db.getAllAsync<DbDetails & { id: number }>("SELECT id, name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id");
+  const rows = await db.getAllAsync<DbDetails & StoredReceiving & { id: number; needs_review: number }>(
+    "SELECT id, name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at, receiving, receive_payload, receive_source, holder_name, receive_default, needs_review FROM accounts WHERE deleted_at IS NULL ORDER BY id"
+  );
   const links = await linksByAccountInside(db);
   return rows.map(({ id, ...row }) => {
     const details = detailsFromDb(row);
     const linkedTo = links.get(id)?.linkedTo ?? [];
-    return { uid: row.name, ...details, ...(details.kind === "ewallet" ? { linkedTo } : {}), updatedAt: row.updated_at };
+    const receiving = canReceive(details.kind) ? { receiving: readReceiving(row, details.kind) } : {};
+    return { uid: row.name, ...details, ...(details.kind === "ewallet" ? { linkedTo } : {}), ...receiving, ...(row.needs_review === 1 ? { needsReview: true } : {}), updatedAt: row.updated_at };
   });
+}
+
+/** Receiving as a backup file has it, checked like a saved one; null when the file says nothing (older files). */
+function receivingFromFile(record: AccountDetailRecord, details: AccountDetails): ReceivingInfo | null {
+  const item = record.receiving as Partial<ReceivingInfo> | undefined;
+  if (!item || typeof item !== "object") return null;
+  const on = item.on === true && canReceive(details.kind);
+  const qr = on ? receivingQr(details, item.source === "scan" && typeof item.payload === "string" ? item.payload : "") : null;
+  return {
+    on: on && qr !== null,
+    payload: qr?.payload ?? (typeof item.payload === "string" ? item.payload : ""),
+    source: qr?.source ?? (item.source === "scan" ? "scan" : "typed"),
+    holderName: typeof item.holderName === "string" ? item.holderName.trim() : "",
+    isDefault: on && qr !== null && item.isDefault === true
+  };
 }
 
 /**
@@ -286,6 +344,27 @@ export async function importAccountDetailsInside(db: Db, records: AccountDetailR
          last4 = excluded.last4, expiry = excluded.expiry, status = excluded.status, updated_at = excluded.updated_at`,
       [details.name, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, record.updatedAt || now]
     );
+    // Receiving: from the file when it says (2.36 and later); a card never receives, whatever it says.
+    const receiving = receivingFromFile(record, details);
+    if (!canReceive(details.kind)) await db.runAsync("UPDATE accounts SET receiving = 0, receive_default = 0 WHERE name = ?", [details.name]);
+    else if (receiving) {
+      await db.runAsync("UPDATE accounts SET receiving = ?, receive_payload = ?, receive_source = ?, holder_name = ?, receive_default = ? WHERE name = ?", [
+        receiving.on ? 1 : 0,
+        receiving.payload,
+        receiving.source,
+        receiving.holderName,
+        receiving.isDefault ? 1 : 0,
+        details.name
+      ]);
+    }
+    if (typeof record.needsReview === "boolean") await db.runAsync("UPDATE accounts SET needs_review = ? WHERE name = ?", [record.needsReview ? 1 : 0, details.name]);
+  }
+  // A file's default wins over the one here: one default at most.
+  const defaults = await db.getAllAsync<{ id: number; name: string }>("SELECT id, name FROM accounts WHERE receiving = 1 AND receive_default = 1 AND deleted_at IS NULL ORDER BY id");
+  if (defaults.length > 1) {
+    const fromFile = new Set(records.filter((record) => record?.receiving?.isDefault === true).map((record) => record.name.trim()));
+    const keep = defaults.find((row) => fromFile.has(row.name)) ?? defaults[0];
+    await db.runAsync("UPDATE accounts SET receive_default = 0 WHERE receive_default = 1 AND id <> ?", [keep.id]);
   }
   // Links after every account is in, by name: a wallet's list from the file replaces its links here.
   for (const record of records) {

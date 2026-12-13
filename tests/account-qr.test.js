@@ -1,6 +1,6 @@
 // A payment QR scanned in the Accounts & cards editor: the bank or wallet, kind and account number
-// fill the form; the QR itself goes to My receiving accounts only when the user keeps the box ticked.
-// The holder name stays in the QR. Every number and name here is made up.
+// fill the form, and the receiving switch turns on with the QR and its holder name (2.36: receiving
+// lives on the account). Every number and name here is made up.
 const { test: nodeTest } = require("node:test");
 const { BUILD } = require("./support/paths");
 const assert = require("assert");
@@ -8,7 +8,6 @@ const path = require("path");
 const h = require("./support/harness");
 const db = require(path.join(BUILD, "data/db.js"));
 const ar = require(path.join(BUILD, "data/accountRepository.js"));
-const mine = require(path.join(BUILD, "data/myAccountsRepository.js"));
 const fq = require(path.join(BUILD, "domain/accountFromQr.js"));
 const v = require(path.join(BUILD, "domain/vietqr.js"));
 async function test(name, fn) {
@@ -66,45 +65,32 @@ test("nothing is filled from a damaged code, a code that is not for payments, or
   h.freshDb();
   await db.initDb();
   const payload = withName(v.buildVietQr("970436", VCB), HOLDER);
-  const receiving = read(payload).receiving;
+  const fill = read(payload);
+  const receiving = { on: true, scanned: fill.receiving.payload, holderName: fill.receiving.accountName, isDefault: false };
 
-  await test("saved with the box ticked: the number in Accounts & cards, the QR and holder name in receiving accounts", async () => {
-    assert.equal(await ar.saveAccountDetails(null, details(), undefined, receiving), "added");
+  await test("saved with receiving on: the number, the QR and the holder name are on the account; the old list is not written", async () => {
+    await ar.saveAccountDetails(null, details(), undefined, receiving);
     const row = accountRow("Vietcombank");
     assert.deepEqual([row.kind, row.bank_id, row.account_number, row.last4], ["bank", "vietcombank", VCB, "7890"]);
-    assert.ok(!JSON.stringify(row).includes(HOLDER), "no holder name in Accounts & cards");
-    const rows = receivingRows();
-    assert.equal(rows.length, 1);
-    assert.deepEqual([rows[0].payload, rows[0].bank_id, rows[0].account_number, rows[0].account_name, rows[0].source], [payload, "vietcombank", VCB, HOLDER, "scan"]);
+    assert.deepEqual([row.receiving, row.receive_payload, row.receive_source, row.holder_name, row.receive_default], [1, payload, "scan", HOLDER, 1]);
+    assert.equal(receivingRows().length, 0);
   });
 
-  await test("the same account again is skipped quietly in receiving accounts (typed or scanned)", async () => {
-    // Scanned again as a new account: refused (it is already saved), and nothing more in receiving accounts.
+  await test("the same account scanned again as a new one is refused", async () => {
     await assert.rejects(ar.saveAccountDetails(null, details({ name: "Vietcombank 2" }), undefined, receiving), /already saved as Vietcombank/);
-    assert.equal(receivingRows().length, 1);
-    // Scanned onto the account that is already there: the QR is already one of mine.
-    const id = h.raw().prepare("SELECT id FROM accounts WHERE name = 'Vietcombank'").get().id;
-    assert.equal(await ar.saveAccountDetails(id, details(), undefined, receiving), "exists");
-    assert.equal(receivingRows().length, 1);
-    // Already one of mine as a typed account: the same bank and number count as the same.
-    h.freshDb();
-    await db.initDb();
-    await mine.addMyAccount({ source: "typed", payload: "", bankId: "vietcombank", accountNumber: VCB, accountName: "", label: "" });
-    assert.equal(await ar.saveAccountDetails(null, details(), undefined, receiving), "exists");
-    assert.equal(receivingRows().length, 1);
-    assert.ok(accountRow("Vietcombank"));
+    assert.equal(accountRow("Vietcombank 2"), undefined);
   });
 
-  await test("box unticked: nothing goes to receiving accounts", async () => {
+  await test("receiving switched off: the account is saved, people are not offered it", async () => {
     h.freshDb();
     await db.initDb();
-    assert.equal(await ar.saveAccountDetails(null, details(), undefined, undefined), "none");
-    assert.equal(receivingRows().length, 0);
-    assert.deepEqual([accountRow("Vietcombank").account_number, accountRow("Vietcombank").last4], [VCB, "7890"]);
+    await ar.saveAccountDetails(null, details(), undefined, { ...receiving, on: false });
+    assert.deepEqual([accountRow("Vietcombank").account_number, accountRow("Vietcombank").last4, accountRow("Vietcombank").receiving], [VCB, "7890", 0]);
+    assert.deepEqual(await db.listMyAccounts(), []);
   });
 
-  await test("a refused save (name taken) adds nothing to receiving accounts either", async () => {
+  await test("a refused save (name taken) changes nothing", async () => {
     await assert.rejects(ar.saveAccountDetails(null, details(), undefined, receiving));
-    assert.equal(receivingRows().length, 0);
+    assert.equal(accountRow("Vietcombank").receiving, 0);
   });
 })();

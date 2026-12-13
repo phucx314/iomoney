@@ -1,13 +1,16 @@
 // A payment QR made for one payment (a fixed amount, or a transfer note) is not added as an account,
-// in any add or replace flow: the contact's and My receiving accounts' QR sheet (accountQrs) and the
-// Accounts & cards scan (accountFromQr). Saved codes keep working. Every number and name is made up.
+// in any add or replace flow: the contact's QR sheet (accountQrs) and the Accounts & cards scan
+// (accountFromQr), where receiving accounts are added since 2.36. Saved codes keep working. Every
+// number and name is made up.
 const { test } = require("node:test");
 const { BUILD } = require("./support/paths");
 const assert = require("assert");
 const path = require("path");
 const h = require("./support/harness");
 const db = require(path.join(BUILD, "data/db.js"));
-const mine = require(path.join(BUILD, "data/myAccountsRepository.js"));
+const qr = require(path.join(BUILD, "data/paymentQrRepository.js"));
+const c = require(path.join(BUILD, "data/contactsRepository.js"));
+const rc = require(path.join(BUILD, "domain/receiving.js"));
 const fq = require(path.join(BUILD, "domain/accountFromQr.js"));
 const v = require(path.join(BUILD, "domain/vietqr.js"));
 
@@ -30,7 +33,7 @@ test("a fixed amount or a transfer note makes a QR for one payment; plain and wa
   assert.equal(fq.oneOffQr(parse("hello there")), null);
 });
 
-test("QR sheet (a contact's new code, My receiving accounts): one-payment codes are refused, saying why", () => {
+test("QR sheet (a contact's new code): one-payment codes are refused, saying why", () => {
   assert.deepEqual(fq.accountQrs([parse(withAmount)]), { usable: [], blocked: "amount" });
   assert.deepEqual(fq.accountQrs([parse(noteOnly)]), { usable: [], blocked: "note" });
   // An amount is the reason given first when both kinds are in one picture.
@@ -58,8 +61,17 @@ test("Accounts & cards scan: one-payment codes fill nothing; plain and wallet co
 test("a saved code with a fixed amount keeps its amount and can still be edited", async () => {
   h.freshDb();
   await db.initDb();
-  const id = await mine.addMyAccount({ ...v.paymentQrDraft(parse(withAmount)), accountName: "TEST HOLDER" });
-  await mine.updateMyAccount(id, { bankId: "vietcombank", accountNumber: ACCOUNT, accountName: "TEST HOLDER", label: "Old bill" });
-  const [saved] = await mine.listMyAccounts();
+  const id = await c.createPerson({ name: "Test Person", phone: "", email: "", note: "" });
+  const person = (await db.listCounterparties()).find((p) => p.id === id);
+  const codeId = await qr.addPaymentQrCode(person.uid, { ...v.paymentQrDraft(parse(withAmount)), accountName: "TEST HOLDER" });
+  await qr.updatePaymentQrCode(codeId, { bankId: "vietcombank", accountNumber: ACCOUNT, accountName: "TEST HOLDER", label: "Old bill" });
+  const [saved] = await qr.listPaymentQrCodes();
   assert.deepEqual([saved.payload, saved.label, v.paymentQrAmount(saved.payload)], [withAmount, "Old bill", 50000]);
+});
+
+test("receiving: a one-payment code is never kept as an account's own QR (one is made from the number)", () => {
+  const account = { kind: "bank", bankId: "vietcombank", accountNumber: ACCOUNT };
+  assert.deepEqual(rc.receivingQr(account, withAmount), { payload: plain, source: "typed" });
+  assert.deepEqual(rc.receivingQr(account, noteOnly), { payload: plain, source: "typed" });
+  assert.deepEqual(rc.receivingQr(account, plain), { payload: plain, source: "scan" });
 });

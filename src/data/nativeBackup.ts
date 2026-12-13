@@ -39,10 +39,15 @@ const MIGRATION_BACKUP_DIR = "migration-backups";
  * caller refuses to migrate.
  */
 export async function writePreMigrationBackup(db: SQLiteDatabase, fromVersion: number, toVersion: number) {
+  return writeSafetyBackup(db, `iomoney-before-v${fromVersion}-to-v${toVersion}`);
+}
+
+/** The same backup before any other one-time change to the user's data; `name` starts the file names. */
+export async function writeSafetyBackup(db: SQLiteDatabase, name: string) {
   const dir = new Directory(Paths.document, MIGRATION_BACKUP_DIR);
   if (!dir.exists) dir.create({ intermediates: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const base = `iomoney-before-v${fromVersion}-to-v${toVersion}-${stamp}`;
+  const base = `${name}-${stamp}`;
 
   const { csv, recordCount } = (await isCurrentDebtSchema(db)) ? await buildNativeCsv() : await buildCsvFromOldSchema(db);
   const file = new File(dir, `${base}.csv`);

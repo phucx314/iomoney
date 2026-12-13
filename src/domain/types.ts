@@ -1,4 +1,5 @@
 import type { AccountKind, AccountStatus } from "./accounts";
+import type { ReceivingInfo } from "./receiving";
 export type Transaction = {
   id: number;
   uid: string;
@@ -391,6 +392,10 @@ export type AccountBalance = {
   last4: string;
   expiry: string;
   status: AccountStatus;
+  /** Whether people pay into it (bank accounts and e-wallets only), with its QR and holder name (domain/receiving.ts). */
+  receiving: ReceivingInfo;
+  /** Added when the old receiving accounts moved here and it might be the same as another account: the user checks it. */
+  needsReview: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

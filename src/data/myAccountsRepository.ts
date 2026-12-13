@@ -1,14 +1,17 @@
+import { readBankId, readKind, readStatus } from "../domain/accounts";
+import { asMyAccount, OldReceiving, readReceiving, StoredReceiving } from "../domain/receiving";
 import { MyAccount } from "../domain/types";
-import { parsePaymentQr, paymentAccountKey } from "../domain/vietqr";
+import { parsePaymentQr } from "../domain/vietqr";
 import { database } from "./database";
-import { PaymentQrDraft, storedQrFields } from "./paymentQrRepository";
+import { storedQrFields } from "./paymentQrRepository";
 
 /**
- * The user's own accounts, to be paid back into (Settings > My receiving accounts). A table of their
- * own rather than payment_qr_codes with a special owner: those rows belong to people, and are moved
- * when people are merged, written to each person's contacts backup and listed on their pages. Here
- * nothing can mix the two lists up. What is stored is the same: the QR's text, or a typed account
- * whose QR is made from it (storedQrFields). Rows are only soft deleted.
+ * The user's own accounts people pay into, for request QRs (domain/requestQr.ts). Since 2.36 they
+ * are the bank accounts and e-wallets in Accounts & cards with receiving on (accounts table,
+ * domain/receiving.ts). Before that they were a list of their own, my_payment_accounts: the table
+ * is kept as it was (no longer written) for a few versions, and its rows were moved once
+ * (receivingMerge.ts). Old backups still carry those rows ("my_payment_qr"): they are read here and
+ * moved the same way.
  */
 
 type Db = Awaited<ReturnType<typeof database>>;
@@ -30,8 +33,13 @@ export const MY_ACCOUNTS_TABLE_SQL = `
     deleted_at TEXT
   );`;
 
-type DbAccount = {
-  id: number;
+/** Set once the old list was moved into Accounts & cards (receivingMerge.ts). */
+export const RECEIVING_MERGED_SETTING = "receivingAccountsMerged";
+
+/** An old receiving account as backups before 2.36 wrote it. */
+export type MyAccountRecord = Omit<MyAccount, "id">;
+
+type DbOldAccount = {
   uid: string;
   label: string;
   payload: string;
@@ -45,15 +53,10 @@ type DbAccount = {
   updated_at: string;
 };
 
-/** An own account as it is written to backups. */
-export type MyAccountRecord = Omit<MyAccount, "id">;
-
-/** The same QR or account is already one of mine. */
-export class MyAccountExistsError extends Error {}
-
-function fromDb(row: DbAccount): MyAccount {
-  return {
-    id: row.id,
+/** The old list's live rows, in its order (for the move, and for backups written before it). */
+export async function oldMyAccountRecordsInside(db: Db): Promise<MyAccountRecord[]> {
+  const rows = await db.getAllAsync<DbOldAccount>("SELECT * FROM my_payment_accounts WHERE deleted_at IS NULL ORDER BY sort_order, id");
+  return rows.map((row) => ({
     uid: row.uid,
     label: row.label,
     payload: row.payload,
@@ -65,174 +68,74 @@ function fromDb(row: DbAccount): MyAccount {
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at
-  };
+  }));
 }
 
-export function makeMyAccountUid() {
-  return `me-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** An old record checked as a saved code is (the bank and number of a VietQR come from the code, and its holder name); null when unusable. */
+export function oldReceivingFields(item: MyAccountRecord): OldReceiving | null {
+  if (!item || typeof item !== "object") return null;
+  const fields = storedQrFields({
+    payload: typeof item.payload === "string" ? item.payload : "",
+    source: item.source === "typed" ? "typed" : "scan",
+    bankId: typeof item.bankId === "string" ? item.bankId : null,
+    accountNumber: typeof item.accountNumber === "string" ? item.accountNumber : "",
+    accountName: typeof item.accountName === "string" ? item.accountName : "",
+    label: typeof item.label === "string" ? item.label : ""
+  });
+  if (!fields) return null;
+  const parsed = fields.source === "scan" && !fields.accountName ? parsePaymentQr(fields.payload) : null;
+  const accountName = parsed?.kind === "vietqr" ? parsed.accountName : fields.accountName;
+  return { ...fields, accountName, isDefault: item.isDefault === true };
 }
 
-async function listInside(db: Db) {
-  const rows = await db.getAllAsync<DbAccount>("SELECT * FROM my_payment_accounts WHERE deleted_at IS NULL ORDER BY sort_order, id");
-  return rows.map(fromDb);
-}
+type DbReceiving = StoredReceiving & {
+  id: number;
+  name: string;
+  kind: string;
+  issuer: string;
+  bank_id: string;
+  account_number: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
 
-/** My live accounts in my order. */
+/**
+ * My accounts people can pay into now: live bank accounts and e-wallets with receiving on, still in
+ * use (not locked or closed). The default first, then by name.
+ */
 export async function listMyAccounts(): Promise<MyAccount[]> {
-  return listInside(await database());
-}
-
-/** True when one of my live accounts (other than `exceptId`) has the same QR or the same account. */
-export async function sameAccountInside(db: Db, fields: PaymentQrDraft, exceptId = 0) {
-  const key = paymentAccountKey(fields);
-  return (await listInside(db)).some((row) => row.id !== exceptId && ((fields.payload !== "" && row.payload === fields.payload) || (key !== "" && paymentAccountKey(row) === key)));
-}
-
-/** Adds an account at the end of my list; the first one is the default. Refuses the same account twice. */
-export async function addMyAccount(draft: PaymentQrDraft) {
-  const fields = storedQrFields(draft);
-  if (!fields) throw new Error("nothing to save");
   const db = await database();
-  const now = new Date().toISOString();
-  let id = 0;
-  await db.withTransactionAsync(async () => {
-    if (await sameAccountInside(db, fields)) throw new MyAccountExistsError("already saved");
-    id = await insertMyAccountInside(db, fields, now);
-  });
-  return id;
-}
-
-/** Writes fields already checked by storedQrFields at the end of my list; the first live one is the default. */
-export async function insertMyAccountInside(db: Db, fields: PaymentQrDraft, now: string) {
-  const state = await db.getFirstAsync<{ next: number | null; defaults: number }>(
-    "SELECT MAX(sort_order) + 1 AS next, SUM(CASE WHEN is_default = 1 THEN 1 ELSE 0 END) AS defaults FROM my_payment_accounts WHERE deleted_at IS NULL"
+  // Not moved yet (its backup could not be written): the old list still asks to be paid, read only.
+  if (!(await isMerged(db))) return (await oldMyAccountRecordsInside(db)).map((record, index) => ({ ...record, id: -(index + 1), sortOrder: index }));
+  const rows = await db.getAllAsync<DbReceiving>(
+    `SELECT id, name, kind, issuer, bank_id, account_number, status, created_at, updated_at, receiving, receive_payload, receive_source, holder_name, receive_default
+     FROM accounts WHERE deleted_at IS NULL AND receiving = 1
+     ORDER BY receive_default DESC, name COLLATE NOCASE, id`
   );
-  const result = await db.runAsync(
-    `INSERT INTO my_payment_accounts
-       (uid, label, payload, source, bank_id, account_number, account_name, is_default, sort_order, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-    [makeMyAccountUid(), fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, state?.defaults ? 0 : 1, state?.next ?? 0, now, now]
-  );
-  return Number(result.lastInsertRowId);
-}
-
-/**
- * Edits an account's details. A scanned QR never changes, nor the bank and account it pays; the QR
- * of a typed account is made again from what is typed now.
- */
-export async function updateMyAccount(id: number, details: Omit<PaymentQrDraft, "payload" | "source">) {
-  const db = await database();
-  await db.withTransactionAsync(async () => {
-    const row = await db.getFirstAsync<DbAccount>("SELECT * FROM my_payment_accounts WHERE id = ?", [id]);
-    if (!row) throw new Error("account not found");
-    const saved = fromDb(row);
-    const fields = storedQrFields({ ...details, payload: saved.payload, source: saved.source });
-    if (!fields) throw new Error("nothing to save");
-    if (await sameAccountInside(db, fields, id)) throw new MyAccountExistsError("already saved");
-    await db.runAsync("UPDATE my_payment_accounts SET label = ?, payload = ?, bank_id = ?, account_number = ?, account_name = ?, updated_at = ? WHERE id = ?", [
-      fields.label,
-      fields.payload,
-      fields.bankId,
-      fields.accountNumber,
-      fields.accountName,
-      new Date().toISOString(),
-      id
-    ]);
-  });
-}
-
-/**
- * Makes this account the default. Every other row loses the mark, those in Trash too, so bringing
- * one back never makes two defaults. Returns the account that was the default before (for Undo).
- */
-export async function setDefaultMyAccount(id: number) {
-  const db = await database();
-  const now = new Date().toISOString();
-  let before: number | null = null;
-  await db.withTransactionAsync(async () => {
-    const old = await db.getFirstAsync<{ id: number }>("SELECT id FROM my_payment_accounts WHERE is_default = 1 AND deleted_at IS NULL ORDER BY sort_order, id");
-    before = old?.id ?? null;
-    await db.runAsync("UPDATE my_payment_accounts SET is_default = 0, updated_at = ? WHERE is_default = 1 AND id <> ?", [now, id]);
-    await db.runAsync("UPDATE my_payment_accounts SET is_default = 1, updated_at = ? WHERE id = ? AND is_default = 0", [now, id]);
-  });
-  return before as number | null;
-}
-
-/** To Trash (soft delete); restoreMyAccount brings it back. */
-export async function deleteMyAccount(id: number) {
-  const db = await database();
-  const now = new Date().toISOString();
-  await db.runAsync("UPDATE my_payment_accounts SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
-}
-
-export async function restoreMyAccount(id: number) {
-  const db = await database();
-  await db.runAsync("UPDATE my_payment_accounts SET deleted_at = NULL, updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
-}
-
-// ---------------------------------------------------------------------------
-// Backup
-// ---------------------------------------------------------------------------
-
-export async function allMyAccountsForExport(): Promise<MyAccountRecord[]> {
-  return (await listMyAccounts()).map(({ id: _id, ...record }) => record);
-}
-
-/** An account read from a file, checked as a saved one is (the bank and number of a VietQR come from the code); null when unusable. */
-function fieldsFromFile(item: MyAccountRecord): PaymentQrDraft | null {
-  const fields = storedQrFields(item);
-  if (!fields || fields.source === "typed" || fields.accountName) return fields;
-  const parsed = parsePaymentQr(fields.payload);
-  return parsed.kind === "vietqr" ? { ...fields, accountName: parsed.accountName } : fields;
-}
-
-/** Accounts from an imported CSV. */
-export async function importMyAccounts(records: MyAccountRecord[]) {
-  const db = await database();
-  await db.withTransactionAsync(async () => {
-    await importMyAccountsInside(db, records);
-  });
-}
-
-/**
- * Writes accounts from a backup, by uid. One here with a newer change stays as it is, unless
- * `replace` (restoring a whole backup). An account I already have in another row is not added twice.
- * Accounts not in the file stay.
- */
-export async function importMyAccountsInside(db: Db, records: MyAccountRecord[], replace = false) {
-  const uids = new Set(records.map((item) => item.uid));
-  for (const item of records) {
-    const fields = item.uid ? fieldsFromFile(item) : null;
-    if (!fields) continue;
-    const here = await db.getFirstAsync<{ id: number }>("SELECT id FROM my_payment_accounts WHERE uid = ? AND deleted_at IS NULL", [item.uid]);
-    if (!here) {
-      const key = paymentAccountKey(fields);
-      const same = (await listInside(db)).some((row) => !uids.has(row.uid) && ((fields.payload !== "" && row.payload === fields.payload) || (key !== "" && paymentAccountKey(row) === key)));
-      if (same) continue;
-    }
-    await db.runAsync(
-      `INSERT INTO my_payment_accounts
-         (uid, label, payload, source, bank_id, account_number, account_name, is_default, sort_order, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-       ON CONFLICT(uid) DO UPDATE SET
-         label = excluded.label,
-         payload = excluded.payload,
-         source = excluded.source,
-         bank_id = excluded.bank_id,
-         account_number = excluded.account_number,
-         account_name = excluded.account_name,
-         is_default = excluded.is_default,
-         sort_order = excluded.sort_order,
-         updated_at = excluded.updated_at,
-         deleted_at = NULL
-       ${replace ? "" : "WHERE excluded.updated_at > my_payment_accounts.updated_at"}`,
-      [item.uid, fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, item.isDefault ? 1 : 0, item.sortOrder, item.createdAt, item.updatedAt]
+  return rows
+    .map((row) => {
+      const kind = readKind(row.kind, row.name);
+      return { row, kind, receiving: readReceiving(row, kind) };
+    })
+    .filter(({ row, receiving }) => receiving.on && readStatus(row.status) === "active")
+    .map(({ row, receiving }, index) =>
+      asMyAccount(
+        { id: row.id, name: row.name, bankId: readBankId(row.bank_id, row.issuer ?? ""), accountNumber: row.account_number ?? "", receiving, createdAt: row.created_at, updatedAt: row.updated_at },
+        index
+      )
     );
-  }
-  // A file's default wins over the one here: one default at most.
-  const defaults = await db.getAllAsync<{ id: number; uid: string }>("SELECT id, uid FROM my_payment_accounts WHERE is_default = 1 AND deleted_at IS NULL ORDER BY sort_order, id");
-  if (defaults.length > 1) {
-    const keep = defaults.find((row) => uids.has(row.uid)) ?? defaults[0];
-    await db.runAsync("UPDATE my_payment_accounts SET is_default = 0 WHERE is_default = 1 AND id <> ?", [keep.id]);
-  }
+}
+
+/**
+ * Old receiving accounts for a backup: only while they have not been moved yet (the backup taken
+ * right before the move keeps them). After it they live in the accounts' own records.
+ */
+export async function allMyAccountsForExport(): Promise<MyAccountRecord[]> {
+  const db = await database();
+  return (await isMerged(db)) ? [] : oldMyAccountRecordsInside(db);
+}
+
+async function isMerged(db: Db) {
+  return (await db.getFirstAsync<{ value: string }>("SELECT value FROM settings WHERE key = ?", [RECEIVING_MERGED_SETTING]))?.value === "1";
 }

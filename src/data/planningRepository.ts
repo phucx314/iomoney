@@ -15,6 +15,7 @@ import { database } from "./database";
 import { todayCsvDate } from "./transactionsRepository";
 import { t } from "../i18n";
 import { hasAccountNumber, readBankId, readKind, readStatus } from "../domain/accounts";
+import { readReceiving, StoredReceiving } from "../domain/receiving";
 
 type DbBudget = {
   id: number;
@@ -43,10 +44,11 @@ type DbAccount = {
   last4: string | null;
   expiry: string | null;
   status: string | null;
+  needs_review?: number | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
-};
+} & StoredReceiving;
 
 type DbRecurringRule = {
   id: number;
@@ -453,6 +455,8 @@ function accountFromDb(row: DbAccount): Omit<AccountBalance, "linkedTo" | "linke
     last4: row.last4 ?? "",
     expiry: row.expiry ?? "",
     status: readStatus(row.status),
+    receiving: readReceiving(row, readKind(row.kind, row.name)),
+    needsReview: row.needs_review === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at

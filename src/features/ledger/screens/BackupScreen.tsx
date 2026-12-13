@@ -302,6 +302,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
 function kindLabel(kind: string) {
   if (kind === "auto") return t("Daily");
   if (kind === "pre_restore") return t("Before restore");
+  if (kind === "pre_migration") return t("Before update");
   return t("Manual");
 }
 

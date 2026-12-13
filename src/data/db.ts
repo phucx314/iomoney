@@ -138,14 +138,5 @@ export {
   undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "./paymentQrRepository";
-export {
-  addMyAccount,
-  allMyAccountsForExport,
-  deleteMyAccount,
-  importMyAccountsInside,
-  listMyAccounts,
-  MyAccountExistsError,
-  restoreMyAccount,
-  setDefaultMyAccount,
-  updateMyAccount
-} from "./myAccountsRepository";
+export { allMyAccountsForExport, listMyAccounts } from "./myAccountsRepository";
+export { importOldReceivingAccounts, takeMergeSummary } from "./receivingMerge";
