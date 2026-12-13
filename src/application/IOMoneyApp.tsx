@@ -2669,6 +2669,7 @@ export function IOMoneyApp() {
         today={today}
         masked={totalsHidden}
         onOpen={() => openSubscriptions("dashboard")}
+        onAdd={() => setEditingSubscriptionId(null)}
         onSettle={(item) => setDueSubscriptionId(item.id)}
       />
     ),

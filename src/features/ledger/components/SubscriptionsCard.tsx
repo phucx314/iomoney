@@ -1,16 +1,18 @@
 import { memo } from "react";
+import { View } from "react-native";
 import { fixedCosts, isDue, myFixedCosts, nextUp, Rates, renewalInfo, Subscription, SubscriptionMember, trialEndingSoon } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { Card, Icon, NavRow, useCommonStyles } from "../../../shared/components";
+import { Card, GhostButton, NavRow, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { formatVnd, maskAmount } from "../../../shared/format";
 import { useTheme } from "../../../theme";
 import { renewalText } from "./subscriptionText";
 
 
 /**
- * The Home card for subscriptions: how many, what they cost a month, and the one that renews next;
- * renewals waiting for an answer and trials about to end come first. Without any, a short invite.
- * `masked` hides the amounts.
+ * The Home section for subscriptions: a header that opens the Subscriptions page, then a card with
+ * how many are running, what they cost a month and the one that renews next; renewals waiting for
+ * an answer and trials about to end come first. With none running (none at all, or all paused or
+ * cancelled), a short invite with an add button instead. `masked` hides the amounts.
  */
 export const SubscriptionsCard = memo(function SubscriptionsCard({
   subscriptions,
@@ -19,6 +21,7 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   today,
   masked = false,
   onOpen,
+  onAdd,
   onSettle
 }: {
   subscriptions: Subscription[];
@@ -28,6 +31,8 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   today: string;
   masked?: boolean;
   onOpen: () => void;
+  /** Opens the add-subscription sheet (the empty card's button). */
+  onAdd: () => void;
   /** The first renewal waiting for an answer. */
   onSettle: (item: Subscription) => void;
 }) {
@@ -39,8 +44,10 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
   const due = subscriptions.filter((item) => isDue(item, today));
   const trial = subscriptions.find((item) => trialEndingSoon(item, today));
   const next = nextUp(subscriptions, today);
-  const empty = subscriptions.length === 0;
   const tint = due.length ? colors.warning : colors.accent;
+  // Nothing running: "0 subscriptions · 0đ/month" says nothing, so invite instead. A renewal still
+  // waiting for an answer (an active one) keeps the normal card.
+  const idle = costs.count === 0 && due.length === 0;
 
   const line = due.length
     ? due.length === 1
@@ -53,17 +60,37 @@ export const SubscriptionsCard = memo(function SubscriptionsCard({
         : "";
 
   return (
-    <Card style={[common.rowsCard, common.spacedLarge]}>
-      <NavRow
-        icon={due.length ? "warning" : "repeat"}
-        tint={tint}
-        title={empty ? t("Track subscriptions") : t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
-        subtitle={empty ? t("See what Netflix, Spotify... cost each month") : line || undefined}
-        trailing={empty ? <Icon name="add" size={18} color={colors.muted} /> : undefined}
-        accessibilityLabel={empty ? t("Add a subscription") : due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
-        onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
-        last
-      />
-    </Card>
+    <>
+      <SectionHeader title={t("Subscriptions")} actionText={t("Open")} actionIcon="chevron-right" onAction={onOpen} />
+      {idle ? (
+        <Card style={common.rowsCard}>
+          <NavRow
+            icon="repeat"
+            title={subscriptions.length ? t("No active subscriptions") : t("No subscriptions yet")}
+            subtitle={
+              subscriptions.length
+                ? t("{{count}} paused or cancelled", { count: subscriptions.length })
+                : t("Add Netflix, Spotify... to see what they cost each month.")
+            }
+            last
+          />
+          <View style={common.rowsCardFooter}>
+            <GhostButton icon="add" text={t("Add a subscription")} onPress={onAdd} />
+          </View>
+        </Card>
+      ) : (
+        <Card style={common.rowsCard}>
+          <NavRow
+            icon={due.length ? "warning" : "repeat"}
+            tint={tint}
+            title={t("{{count}} subscriptions · {{amount}}/month", { count: costs.count, amount: money(myFixedCosts(subscriptions, members, rates).monthly) })}
+            subtitle={line || undefined}
+            accessibilityLabel={due.length === 1 ? t("Check {{name}} renewal", { name: due[0].name }) : t("Open Subscriptions")}
+            onPress={() => (due.length === 1 ? onSettle(due[0]) : onOpen())}
+            last
+          />
+        </Card>
+      )}
+    </>
   );
 });
