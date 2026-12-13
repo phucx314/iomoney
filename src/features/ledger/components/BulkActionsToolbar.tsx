@@ -186,7 +186,10 @@ export function ActionOption({
   const styles = useSelectionStyles();
   const theme = useTheme();
   const { colors } = theme;
-  const tint = iconColor ?? colors.accent;
+  const tint = iconColor ?? (destructive ? colors.danger : colors.accent);
+  // The circle is tinted over the row's own fill: a destructive row is dangerSoft, and a tint
+  // mixed over the plain surface looked brown on it.
+  const circleBase = active ? colors.selection : destructive ? colors.dangerSoft : colors.surface;
   return (
     <Pressable
       style={[styles.option, destructive && styles.optionDanger, active && { backgroundColor: colors.selection }, disabled && styles.disabled]}
@@ -196,7 +199,7 @@ export function ActionOption({
       <View style={styles.optionLabel}>
         {leading ??
           (icon ? (
-            <View style={[styles.optionIcon, { backgroundColor: softTint(theme, tint, active ? colors.selection : colors.surface) }]}>
+            <View style={[styles.optionIcon, { backgroundColor: softTint(theme, tint, circleBase) }]}>
               <Icon name={icon} size={19} color={tint} />
             </View>
           ) : null)}
