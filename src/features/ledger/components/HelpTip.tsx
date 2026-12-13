@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
-import { BottomSheetModal, Icon } from "../../../shared/components";
+import { BottomSheetModal, Icon, IconName } from "../../../shared/components";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 
@@ -57,6 +57,17 @@ const useStyles = makeStyles((theme) => {
     text: { color: c.subtle, fontSize: type.size.body, fontFamily: type.fontFamily.medium, lineHeight: 21 }
   };
 });
+
+/** Another small action beside a field's label (copy, say), the same size as the help button. */
+export function LabelIconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={HELP_SLOP} style={({ pressed }) => [styles.button, pressed && { opacity: PRESSED_OPACITY }]} onPress={onPress}>
+      <Icon name={icon} size={HELP_ICON} color={colors.muted} />
+    </Pressable>
+  );
+}
 
 export function HelpButton({ open, onPress, label }: { open: boolean; onPress: () => void; label: string }) {
   const styles = useStyles();

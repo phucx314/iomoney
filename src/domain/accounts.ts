@@ -3,8 +3,9 @@ import { plainText, type Subscription } from "./subscriptions";
 
 /**
  * What the user keeps about an account beyond its name: its kind (cash, bank, e-wallet, card), who
- * issues it, a card's last 4 digits and expiry, and whether it is still in use. Labels, input
- * cleaning and the checks behind the card warnings. Never a full card number or a CVV. Pure functions.
+ * issues it, the account number of a bank account or e-wallet (not secret: people share it to get
+ * paid), a card's last 4 digits and expiry, and whether it is still in use. Labels, input cleaning
+ * and the checks behind the card warnings. Never a full card number or a CVV. Pure functions.
  */
 
 export type AccountKind = "cash" | "bank" | "ewallet" | "card" | "other";
@@ -23,7 +24,12 @@ export type AccountDetails = {
   issuer: string;
   /** The known bank or wallet (domain/banks.ts) when there is one, for its logo; "" otherwise. */
   bankId: string;
-  /** A card's last 4 digits, or "". */
+  /**
+   * The full number of a bank account or e-wallet (digits), or "". Always "" for cards and the other
+   * kinds: a card keeps its last 4 digits only.
+   */
+  accountNumber: string;
+  /** Last 4 digits: typed for a card; for a bank account or e-wallet the end of its number (older rows may have only these). */
   last4: string;
   /** A card's expiry as "YYYY-MM", or "". */
   expiry: string;
@@ -77,6 +83,48 @@ export function sanitizeLast4(text: string) {
   return { last4: digits.slice(-4), trimmed: digits.length > 4 };
 }
 
+/** Longest account number kept: longer than any Vietnamese bank account or wallet number. */
+export const ACCOUNT_NUMBER_MAX = 24;
+
+/** Kinds that keep a full account number. */
+export function hasAccountNumber(kind: AccountKind) {
+  return kind === "bank" || kind === "ewallet";
+}
+
+/** An account number as typed or pasted: digits only, at most ACCOUNT_NUMBER_MAX. */
+export function sanitizeAccountNumber(text: string) {
+  return text.replace(/\D/g, "").slice(0, ACCOUNT_NUMBER_MAX);
+}
+
+/** The last 4 digits of an account number, or "" when it has fewer than 4. */
+export function accountLast4(accountNumber: string) {
+  const digits = accountNumber.replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : "";
+}
+
+/**
+ * The form after the kind changes. A card's 4 digits start the number of a bank account or wallet;
+ * a bank account or wallet becoming a card keeps only its last 4, and its full number is cleared.
+ */
+export function switchKind(details: AccountDetails, kind: AccountKind): AccountDetails {
+  if (kind === details.kind) return details;
+  if (kind === "card") return { ...details, kind, accountNumber: "", last4: accountLast4(details.accountNumber) || details.last4 };
+  if (hasAccountNumber(kind) && details.kind === "card") return { ...details, kind, accountNumber: details.last4, last4: details.last4 };
+  return { ...details, kind };
+}
+
+/**
+ * The same account twice: same kind and bank (or bank name), and the same full number when both
+ * have one, else the same last 4. Bank accounts and e-wallets only.
+ */
+export function sameAccount(a: Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4">, b: Pick<AccountDetails, "kind" | "bankId" | "issuer" | "accountNumber" | "last4">) {
+  if (a.kind !== b.kind || !hasAccountNumber(a.kind)) return false;
+  const sameBank = a.bankId && b.bankId ? a.bankId === b.bankId : plainText(a.issuer) !== "" && plainText(a.issuer) === plainText(b.issuer);
+  if (!sameBank) return false;
+  if (a.accountNumber && b.accountNumber) return a.accountNumber === b.accountNumber;
+  return a.last4 !== "" && a.last4 === b.last4;
+}
+
 /** "08/27", "8/2027", "0827" -> "2027-08"; "" for empty; null when it is not a month and year. */
 export function parseExpiryInput(text: string): string | null {
   const value = text.trim();
@@ -104,17 +152,32 @@ export function detailsProblem(details: AccountDetails): "name" | "cardNumber" |
   return null;
 }
 
-/** What is kept: trimmed; last 4 and expiry only for the kinds that have them (expiry for cards only). */
+/**
+ * What is kept: trimmed; a full number only for bank accounts and e-wallets (their last 4 come from
+ * it). A card never keeps a number: one passed in gives only its last 4, and a last 4 that is longer
+ * is left for detailsProblem to refuse. Expiry for cards only.
+ */
 export function cleanDetails(details: AccountDetails): AccountDetails {
   const kind = details.kind;
   const bank = kind === "cash" ? null : findBank(details.bankId);
+  const accountNumber = hasAccountNumber(kind) ? sanitizeAccountNumber(details.accountNumber ?? "") : "";
+  const typedLast4 = details.last4 ?? "";
+  const last4 =
+    kind === "card"
+      ? typedLast4 || sanitizeLast4(details.accountNumber ?? "").last4
+      : hasAccountNumber(kind)
+        ? accountNumber
+          ? accountLast4(accountNumber)
+          : typedLast4
+        : "";
   return {
     name: details.name.trim(),
     kind,
     // A known bank names itself; "Other" keeps what was typed.
     issuer: kind === "cash" ? "" : bank ? bank.shortName : details.issuer.trim(),
     bankId: bank?.id ?? "",
-    last4: kind === "card" || kind === "bank" || kind === "ewallet" ? details.last4 : "",
+    accountNumber,
+    last4,
     expiry: kind === "card" ? details.expiry : "",
     status: details.status
   };

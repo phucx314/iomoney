@@ -31,6 +31,8 @@ const HEADER = [
  * whole record as JSON in the note column, so no column is added; older versions leave them out.
  * Since 2.31 also "account_detail" rows the same way: an account's kind, issuer, a card's last 4
  * digits and expiry, and its status, keyed by the account's name (never a full card number).
+ * Since 2.35 a bank account's or e-wallet's full `accountNumber` is in that JSON too; files without
+ * it still import (the number already on the phone stays), so the version stays 10.
  * Photos are not in the CSV.
  */
 const IOMONEY_SCHEMA_VERSION = "10";

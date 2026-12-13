@@ -1,12 +1,11 @@
-import { AccountKind, matchBankByName } from "./accounts";
+import { ACCOUNT_NUMBER_MAX, AccountKind, accountLast4, matchBankByName } from "./accounts";
 import { findBank } from "./banks";
 import { ParsedQr, cleanAccountNumber, paymentAccountKey, paymentQrDraft } from "./vietqr";
 
 /**
- * A payment QR read into the Accounts & cards form: the bank or wallet, the kind, the last 4 digits
- * of the account and a name to start from. Accounts & cards never keeps the full number; the QR
- * itself (with its full number and holder name) is only kept when the user also saves it as a
- * receiving account. Pure functions.
+ * A payment QR read into the Accounts & cards form: the bank or wallet, the kind, the account number
+ * (with its last 4) and a name to start from. The QR itself (with its holder name) is only kept when
+ * the user also saves it as a receiving account. Pure functions.
  */
 
 /** What a QR fills in the account form, and what is offered for My receiving accounts. */
@@ -14,6 +13,8 @@ export type QrAccountFill = {
   kind: Extract<AccountKind, "bank" | "ewallet">;
   bankId: string;
   issuer: string;
+  /** The full number when it is all digits (a wallet paid through a bank's code, "99MM...", is not the wallet's own number): "" otherwise. */
+  accountNumber: string;
   /** The account number's last 4 digits, or "" when it has fewer. */
   last4: string;
   /** The bank's own name: the list adds "••1234" after it, so it is not repeated here. */
@@ -22,11 +23,7 @@ export type QrAccountFill = {
   receiving: NonNullable<ReturnType<typeof paymentQrDraft>> | null;
 };
 
-/** The last 4 digits of an account number, or "" when it has fewer than 4. */
-export function accountLast4(accountNumber: string) {
-  const digits = cleanAccountNumber(accountNumber).replace(/\D/g, "");
-  return digits.length >= 4 ? digits.slice(-4) : "";
-}
+export { accountLast4 };
 
 /**
  * What a read QR fills, or null when it is not an account of a bank or wallet the app knows: a
@@ -39,11 +36,13 @@ export function accountFromQr(code: ParsedQr): QrAccountFill | null {
   const bank = wallet ?? findBank(code.bankId);
   if (!bank) return null;
   const draft = paymentQrDraft(code);
+  const number = cleanAccountNumber(code.accountNumber);
   return {
     kind: bank.kind === "wallet" ? "ewallet" : "bank",
     bankId: bank.id,
     issuer: bank.shortName,
-    last4: accountLast4(code.accountNumber),
+    accountNumber: /^\d+$/.test(number) && number.length <= ACCOUNT_NUMBER_MAX ? number : "",
+    last4: accountLast4(number),
     suggestedName: bank.shortName,
     receiving: draft && paymentAccountKey(draft) ? draft : null
   };

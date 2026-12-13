@@ -382,6 +382,8 @@ export type AccountBalance = {
   issuer: string;
   /** The known bank or wallet (domain/banks.ts), stored or matched from the issuer; "" when unknown. */
   bankId: string;
+  /** Full number of a bank account or e-wallet; "" for cards and older rows. */
+  accountNumber: string;
   last4: string;
   expiry: string;
   status: AccountStatus;

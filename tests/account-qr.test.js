@@ -1,6 +1,6 @@
-// A payment QR scanned in the Accounts & cards editor: the bank or wallet, kind and last 4 digits
+// A payment QR scanned in the Accounts & cards editor: the bank or wallet, kind and account number
 // fill the form; the QR itself goes to My receiving accounts only when the user keeps the box ticked.
-// Accounts & cards never holds a full number. Every number and name here is made up.
+// The holder name stays in the QR. Every number and name here is made up.
 const { test: nodeTest } = require("node:test");
 const { BUILD } = require("./support/paths");
 const assert = require("assert");
@@ -26,23 +26,24 @@ function withName(payload, name) {
 const read = (payload) => fq.accountFromQr(v.parsePaymentQr(payload));
 const accountRow = (name) => h.raw().prepare("SELECT * FROM accounts WHERE name = ? AND deleted_at IS NULL").get(name);
 const receivingRows = () => h.raw().prepare("SELECT * FROM my_payment_accounts WHERE deleted_at IS NULL ORDER BY id").all();
-const details = (extra = {}) => ({ name: "Vietcombank", kind: "bank", issuer: "", bankId: "vietcombank", last4: "7890", expiry: "", status: "active", ...extra });
+const details = (extra = {}) => ({ name: "Vietcombank", kind: "bank", issuer: "", bankId: "vietcombank", accountNumber: VCB, last4: "", expiry: "", status: "active", ...extra });
 
 test("a bank's VietQR fills bank, kind, last 4 and a name; the QR is offered for receiving", () => {
   const payload = withName(v.buildVietQr("970436", VCB), HOLDER);
   const fill = read(payload);
   assert.deepEqual(
-    { kind: fill.kind, bankId: fill.bankId, issuer: fill.issuer, last4: fill.last4, suggestedName: fill.suggestedName },
-    { kind: "bank", bankId: "vietcombank", issuer: "Vietcombank", last4: "7890", suggestedName: "Vietcombank" }
+    { kind: fill.kind, bankId: fill.bankId, issuer: fill.issuer, accountNumber: fill.accountNumber, last4: fill.last4, suggestedName: fill.suggestedName },
+    { kind: "bank", bankId: "vietcombank", issuer: "Vietcombank", accountNumber: VCB, last4: "7890", suggestedName: "Vietcombank" }
   );
   assert.deepEqual([fill.receiving.payload, fill.receiving.accountNumber, fill.receiving.accountName, fill.receiving.source], [payload, VCB, HOLDER, "scan"]);
 });
 
 test("wallet QRs are e-wallets: a MoMo code, and a wallet paid through a bank's VietQR", () => {
   const momo = read("2|99|0900000001|TEST HOLDER||0|0|0");
-  assert.deepEqual([momo.kind, momo.bankId, momo.issuer, momo.last4], ["ewallet", "momo", "MoMo", "0001"]);
+  assert.deepEqual([momo.kind, momo.bankId, momo.issuer, momo.accountNumber, momo.last4], ["ewallet", "momo", "MoMo", "0900000001", "0001"]);
+  // "99MM..." is the bank's code for the wallet, not the wallet's own number: only its last 4.
   const throughBank = read(v.buildVietQr("970454", "99MM24000000123"));
-  assert.deepEqual([throughBank.kind, throughBank.bankId, throughBank.last4], ["ewallet", "momo", "0123"]);
+  assert.deepEqual([throughBank.kind, throughBank.bankId, throughBank.accountNumber, throughBank.last4], ["ewallet", "momo", "", "0123"]);
   // A wallet link without a number fills the wallet only, and is not offered for receiving.
   const link = read("https://me.momo.vn/someone");
   assert.deepEqual([link.kind, link.bankId, link.last4, link.receiving], ["ewallet", "momo", "", null]);
@@ -68,11 +69,10 @@ test("nothing is filled from a damaged code, a code that is not for payments, or
   const payload = withName(v.buildVietQr("970436", VCB), HOLDER);
   const receiving = read(payload).receiving;
 
-  await test("saved with the box ticked: last 4 in Accounts & cards, the QR and holder name in receiving accounts", async () => {
+  await test("saved with the box ticked: the number in Accounts & cards, the QR and holder name in receiving accounts", async () => {
     assert.equal(await ar.saveAccountDetails(null, details(), undefined, receiving), "added");
     const row = accountRow("Vietcombank");
-    assert.deepEqual([row.kind, row.bank_id, row.last4], ["bank", "vietcombank", "7890"]);
-    assert.ok(!JSON.stringify(row).includes(VCB), "no full number in Accounts & cards");
+    assert.deepEqual([row.kind, row.bank_id, row.account_number, row.last4], ["bank", "vietcombank", VCB, "7890"]);
     assert.ok(!JSON.stringify(row).includes(HOLDER), "no holder name in Accounts & cards");
     const rows = receivingRows();
     assert.equal(rows.length, 1);
@@ -80,7 +80,12 @@ test("nothing is filled from a damaged code, a code that is not for payments, or
   });
 
   await test("the same account again is skipped quietly in receiving accounts (typed or scanned)", async () => {
-    assert.equal(await ar.saveAccountDetails(null, details({ name: "Vietcombank 2" }), undefined, receiving), "exists");
+    // Scanned again as a new account: refused (it is already saved), and nothing more in receiving accounts.
+    await assert.rejects(ar.saveAccountDetails(null, details({ name: "Vietcombank 2" }), undefined, receiving), /already saved as Vietcombank/);
+    assert.equal(receivingRows().length, 1);
+    // Scanned onto the account that is already there: the QR is already one of mine.
+    const id = h.raw().prepare("SELECT id FROM accounts WHERE name = 'Vietcombank'").get().id;
+    assert.equal(await ar.saveAccountDetails(id, details(), undefined, receiving), "exists");
     assert.equal(receivingRows().length, 1);
     // Already one of mine as a typed account: the same bank and number count as the same.
     h.freshDb();
@@ -96,7 +101,7 @@ test("nothing is filled from a damaged code, a code that is not for payments, or
     await db.initDb();
     assert.equal(await ar.saveAccountDetails(null, details(), undefined, undefined), "none");
     assert.equal(receivingRows().length, 0);
-    assert.equal(accountRow("Vietcombank").last4, "7890");
+    assert.deepEqual([accountRow("Vietcombank").account_number, accountRow("Vietcombank").last4], [VCB, "7890"]);
   });
 
   await test("a refused save (name taken) adds nothing to receiving accounts either", async () => {

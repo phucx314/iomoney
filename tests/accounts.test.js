@@ -60,7 +60,7 @@ test("kind and status as stored: Cash reads as cash until changed; checks and cl
   assert.equal(a.detailsProblem(card()), null);
   // Expiry only for cards; no issuer for cash.
   assert.deepEqual(a.cleanDetails(card({ kind: "bank" })).expiry, "");
-  assert.deepEqual(a.cleanDetails({ ...card(), kind: "cash" }), { name: "Test Bank", kind: "cash", issuer: "", bankId: "", last4: "", expiry: "", status: "active" });
+  assert.deepEqual(a.cleanDetails({ ...card(), kind: "cash" }), { name: "Test Bank", kind: "cash", issuer: "", bankId: "", accountNumber: "", last4: "", expiry: "", status: "active" });
   // A known bank names itself; "Other" keeps the typed name.
   assert.deepEqual([a.cleanDetails(card({ bankId: "techcombank", issuer: "typed" })).issuer, a.cleanDetails(card({ bankId: "techcombank" })).bankId], ["Techcombank", "techcombank"]);
   assert.deepEqual([a.cleanDetails(card({ bankId: "nope", issuer: "My Bank" })).issuer, a.cleanDetails(card({ bankId: "nope" })).bankId], ["My Bank", ""]);

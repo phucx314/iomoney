@@ -13,7 +13,7 @@ import { addDaysToCsvDate, csvDateToKeyLocal, nextOccurrenceAfter } from "../sha
 import { database } from "./database";
 import { todayCsvDate } from "./transactionsRepository";
 import { t } from "../i18n";
-import { readBankId, readKind, readStatus } from "../domain/accounts";
+import { hasAccountNumber, readBankId, readKind, readStatus } from "../domain/accounts";
 
 type DbBudget = {
   id: number;
@@ -38,6 +38,7 @@ type DbAccount = {
   kind: string | null;
   issuer: string | null;
   bank_id: string | null;
+  account_number: string | null;
   last4: string | null;
   expiry: string | null;
   status: string | null;
@@ -445,6 +446,8 @@ function accountFromDb(row: DbAccount): AccountBalance {
     kind: readKind(row.kind, row.name),
     issuer: row.issuer ?? "",
     bankId: readBankId(row.bank_id, row.issuer ?? ""),
+    // Cards never carry one, even if an old file or a bug put one there.
+    accountNumber: hasAccountNumber(readKind(row.kind, row.name)) ? row.account_number ?? "" : "",
     last4: row.last4 ?? "",
     expiry: row.expiry ?? "",
     status: readStatus(row.status),

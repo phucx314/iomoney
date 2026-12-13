@@ -54,7 +54,7 @@ export function useAddAccountOpen() {
 }
 
 /** An account not in the directory yet (typed on an old record): its name as it is. */
-const fallback = (name: string): AccountDetails => ({ name, kind: readKind("", name), issuer: "", bankId: "", last4: "", expiry: "", status: "active" });
+const fallback = (name: string): AccountDetails => ({ name, kind: readKind("", name), issuer: "", bankId: "", accountNumber: "", last4: "", expiry: "", status: "active" });
 
 /** The option at the end of every account picker. Never an account name (names are trimmed text). */
 export const ADD_ACCOUNT = "\u0000add-account";
