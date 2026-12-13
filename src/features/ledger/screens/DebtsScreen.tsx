@@ -1024,11 +1024,11 @@ function DebtPaymentHistoryList({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
+  const addToLedger = useContext(LegacyPaymentAction);
   if (payments.length === 0) {
     return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>{t("No payment history.")}</Text>;
   }
   const color = colors.debtReceivable;
-  const addToLedger = useContext(LegacyPaymentAction);
   return (
     <View style={[styles.historyPanel, nested && styles.historyNested]}>
       {payments.map((payment) => (

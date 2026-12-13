@@ -40,8 +40,8 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
     if (visible && draft) setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "");
   }, [visible]);
 
-  if (!draft) return null;
   const look = useAccountLook();
+  if (!draft) return null;
   const accountOptions = Array.from(new Set([...accounts, draft.fromAccount, draft.toAccount].filter(Boolean)));
   const updateAmount = (value: string) => {
     setAmountText(value);

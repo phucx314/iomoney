@@ -57,13 +57,13 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
     setAccount(defaultAccount);
   }, [target]);
 
+  const look = useAccountLook();
   if (!target) return null;
   const open = target.debts.filter((debt) => debt.remainingAmount > 0);
   const collect = open.filter((debt) => debt.direction === "they_owe_me").reduce((sum, debt) => sum + debt.remainingAmount, 0);
   const pay = open.filter((debt) => debt.direction === "i_owe_them").reduce((sum, debt) => sum + debt.remainingAmount, 0);
   const date = dateChoice === "today" ? today : dateChoice === "yesterday" ? addDaysToCsvDate(today, -1) : pickedDate;
   const dayWord = dateChoice === "today" ? t("today") : dateChoice === "yesterday" ? t("yesterday") : t("on {{date}}", { date });
-  const look = useAccountLook();
   const accountOptions = Array.from(new Set([account, ...accounts, "Cash"].filter(Boolean)));
   const single = open.length === 1 ? open[0] : null;
   const net = collect - pay;
