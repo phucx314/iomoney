@@ -1808,5 +1808,7 @@ export const vi: Record<string, string> = {
   "This QR is not a bank or wallet account IOMoney knows.": "Mã QR này không phải tài khoản ngân hàng hay ví mà IOMoney biết.",
   "Also use to receive money": "Cũng dùng để nhận tiền",
   "Saves the QR in My receiving accounts too.": "Lưu mã QR vào Tài khoản nhận tiền của tôi luôn.",
-  "Account saved. Also added to My receiving accounts.": "Đã lưu tài khoản và thêm vào Tài khoản nhận tiền của tôi."
+  "Account saved. Also added to My receiving accounts.": "Đã lưu tài khoản và thêm vào Tài khoản nhận tiền của tôi.",
+  "This account is already saved as {{name}}.": "Tài khoản này đã được lưu với tên {{name}}.",
+  "Only the last 4 digits are saved. Type the full number to keep it.": "Hiện mới có 4 số cuối. Nhập số đầy đủ nếu muốn lưu."
 };

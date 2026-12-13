@@ -8,11 +8,14 @@ import {
   AccountStatus,
   expiryState,
   expiryText,
+  hasAccountNumber,
   parseExpiryInput,
   plansPaidFrom,
-  sanitizeLast4
+  sanitizeAccountNumber,
+  sanitizeLast4,
+  switchKind
 } from "../../../domain/accounts";
-import { PictureRead, pickQrFromPhotos, QrScannerUnavailableError, readCameraPicture } from "../../../application/paymentQr";
+import { copyAccountNumber, PictureRead, pickQrFromPhotos, QrScannerUnavailableError, readCameraPicture } from "../../../application/paymentQr";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
 import { accountFromQr, freeAccountName } from "../../../domain/accountFromQr";
 import { BANKS, findBank } from "../../../domain/banks";
@@ -45,7 +48,7 @@ import { makeStyles, useTheme } from "../../../theme";
 import { AccountKindIcon, AccountMark } from "../components/accountLook";
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
-import { HelpButton, HelpNote } from "../components/HelpTip";
+import { HelpButton, HelpNote, LabelIconButton } from "../components/HelpTip";
 import { QrScanner } from "../components/PaymentQrSheet";
 
 type AccountsScreenProps = {
@@ -147,7 +150,7 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
   );
 }
 
-const emptyDetails = (): AccountDetails => ({ name: "", kind: "bank", issuer: "", bankId: "", last4: "", expiry: "", status: "active" });
+const emptyDetails = (): AccountDetails => ({ name: "", kind: "bank", issuer: "", bankId: "", accountNumber: "", last4: "", expiry: "", status: "active" });
 
 /** "Other" in the bank picker: a name typed by hand. */
 const OTHER_BANK = "";
@@ -192,11 +195,21 @@ export function AccountSheet({
   const [reading, setReading] = useState(false);
   const [receiving, setReceiving] = useState<PaymentQrDraft | null>(null);
   const [alsoReceive, setAlsoReceive] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     const next: AccountDetails = account
-      ? { name: account.name, kind: account.kind, issuer: account.issuer, bankId: account.bankId, last4: account.last4, expiry: account.expiry, status: account.status }
+      ? {
+          name: account.name,
+          kind: account.kind,
+          issuer: account.issuer,
+          bankId: account.bankId,
+          accountNumber: account.accountNumber,
+          last4: account.last4,
+          expiry: account.expiry,
+          status: account.status
+        }
       : emptyDetails();
     setDetails(next);
     setExpiryInput(expiryText(next.expiry));
@@ -210,6 +223,7 @@ export function AccountSheet({
     setReading(false);
     setReceiving(null);
     setAlsoReceive(true);
+    setCopied(false);
   }, [visible, account?.id]);
 
   /**
@@ -234,6 +248,7 @@ export function AccountSheet({
       kind: fill.kind,
       bankId: fill.bankId,
       issuer: fill.issuer,
+      accountNumber: fill.accountNumber,
       last4: fill.last4,
       expiry: "",
       name: current.name.trim() ? current.name : freeAccountName(fill.suggestedName, otherNames)
@@ -261,6 +276,18 @@ export function AccountSheet({
   const change = (part: Partial<AccountDetails>) => {
     setDetails((current) => ({ ...current, ...part }));
     setProblem("");
+    setCopied(false);
+  };
+  const changeKind = (kind: AccountKind) => {
+    setDetails((current) => switchKind(current, kind));
+    setLast4Note(false);
+    setProblem("");
+    setCopied(false);
+  };
+  const copyNumber = () => {
+    copyAccountNumber(details.accountNumber)
+      .then(() => setCopied(true))
+      .catch(() => undefined);
   };
   const save = async () => {
     const expiry = details.kind === "card" ? parseExpiryInput(expiryInput) : "";
@@ -277,7 +304,10 @@ export function AccountSheet({
     if (error) setProblem(error);
   };
   const plans = account ? plansPaidFrom(account.name, subscriptions) : [];
-  const hasNumber = details.kind === "card" || details.kind === "bank" || details.kind === "ewallet";
+  const isCard = details.kind === "card";
+  const numbered = hasAccountNumber(details.kind);
+  // An older bank account or wallet with only its last 4: shown until the full number is typed.
+  const onlyLast4 = numbered && !details.accountNumber && details.last4 ? details.last4 : "";
 
   return (
     <BottomSheetModal
@@ -305,7 +335,7 @@ export function AccountSheet({
           title={t("Kind")}
           options={ACCOUNT_KINDS}
           value={details.kind}
-          onChange={(kind) => change({ kind })}
+          onChange={changeKind}
           label={kindLabel}
           leading={(kind, size) => <AccountKindIcon kind={kind} size={size} />}
         />
@@ -324,7 +354,18 @@ export function AccountSheet({
         {details.kind !== "cash" && !details.bankId ? (
           <Field label={t("Bank or wallet name")} value={details.issuer} onChangeText={(issuer) => change({ issuer })} placeholder={t("Optional")} />
         ) : null}
-        {hasNumber ? (
+        {numbered ? (
+          <Field
+            label={t("Account number")}
+            labelAction={details.accountNumber ? <LabelIconButton icon="copy" label={t("Copy account number")} onPress={copyNumber} /> : undefined}
+            value={details.accountNumber}
+            keyboardType="numeric"
+            placeholder={onlyLast4 ? `••${onlyLast4}` : "0123456789"}
+            onChangeText={(value) => change({ accountNumber: sanitizeAccountNumber(value) })}
+            hint={copied ? t("Copied") : onlyLast4 ? t("Only the last 4 digits are saved. Type the full number to keep it.") : undefined}
+          />
+        ) : null}
+        {isCard ? (
           <Field
             label={t("Last 4 digits")}
             labelAction={<HelpButton open={help} onPress={() => setHelp((open) => !open)} label={t("Why only 4 digits?")} />}
@@ -339,7 +380,7 @@ export function AccountSheet({
             hint={last4Note ? t("Only the last 4 digits are kept. IOMoney never saves a full card number.") : undefined}
           />
         ) : null}
-        {help ? <HelpNote lines={[t("Enough to tell your cards apart; the full number and CVV are never stored.")]} /> : null}
+        {help && isCard ? <HelpNote lines={[t("Enough to tell your cards apart; the full number and CVV are never stored.")]} /> : null}
         {details.kind === "card" ? (
           <Field
             label={t("Expires")}

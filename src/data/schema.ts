@@ -226,6 +226,9 @@ export async function initDb() {
   await ensureColumn("accounts", "status", "TEXT NOT NULL DEFAULT 'active'");
   // The known bank or wallet, for its logo ("": none; older rows are matched from the issuer when read).
   await ensureColumn("accounts", "bank_id", "TEXT NOT NULL DEFAULT ''");
+  // 2.35: the full number of a bank account or e-wallet (not secret: it is shared to get paid). Always
+  // '' for cards, which keep last4 only (accountRepository enforces it). Existing rows keep their last4.
+  await ensureColumn("accounts", "account_number", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

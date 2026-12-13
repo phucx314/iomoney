@@ -1,4 +1,4 @@
-import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProblem, readBankId, readKind, readStatus } from "../domain/accounts";
+import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProblem, hasAccountNumber, readBankId, readKind, readStatus, sameAccount } from "../domain/accounts";
 import { ENTRY_DEFAULTS_SETTING } from "../domain/entryDefaults";
 import { t } from "../i18n";
 import { database } from "./database";
@@ -65,10 +65,13 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
     // A removed account kept the name: it gives the name up (it is not shown anywhere).
     if (taken && taken.id !== id && taken.deleted_at) await db.runAsync("UPDATE accounts SET name = ?, updated_at = ? WHERE id = ?", [`${details.name} #${taken.id}`, now, taken.id]);
     if (id === null) {
+      // The same bank account or wallet already here (a second scan of its QR, say): not added twice.
+      const same = (await liveDetailsInside(db)).find((saved) => sameAccount(details, saved));
+      if (same) throw new Error(t("This account is already saved as {{name}}.", { name: same.name }));
       await db.runAsync(
-        `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, last4, expiry, status, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        [details.name, openingBalance ?? 0, details.kind, details.issuer, details.bankId, details.last4, details.expiry, details.status, now, now]
+        `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, account_number, last4, expiry, status, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        [details.name, openingBalance ?? 0, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, now]
       );
       return;
     }
@@ -76,11 +79,12 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
     if (!saved) throw new Error("account not found");
     // The opening balance only when the user opened and changed it; otherwise it stays as it was.
     if (openingBalance !== undefined) await db.runAsync("UPDATE accounts SET opening_balance = ? WHERE id = ?", [openingBalance, id]);
-    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, bank_id = ?, last4 = ?, expiry = ?, status = ?, updated_at = ? WHERE id = ?", [
+    await db.runAsync("UPDATE accounts SET name = ?, kind = ?, issuer = ?, bank_id = ?, account_number = ?, last4 = ?, expiry = ?, status = ?, updated_at = ? WHERE id = ?", [
       details.name,
       details.kind,
       details.issuer,
       details.bankId,
+      details.accountNumber,
       details.last4,
       details.expiry,
       details.status,
@@ -99,6 +103,28 @@ async function saveReceivingInside(db: Db, receiving: PaymentQrDraft | undefined
   if (await sameAccountInside(db, fields)) return "exists";
   await insertMyAccountInside(db, fields, now);
   return "added";
+}
+
+type DbDetails = { name: string; kind: string; issuer: string; bank_id: string; account_number: string; last4: string; expiry: string; status: string; updated_at: string };
+
+/** A stored row read back as details (cleanDetails: a card never shows a full number). */
+function detailsFromDb(row: DbDetails): AccountDetails {
+  const kind = readKind(row.kind, row.name);
+  return {
+    name: row.name,
+    kind,
+    issuer: row.issuer ?? "",
+    bankId: readBankId(row.bank_id, row.issuer ?? ""),
+    accountNumber: hasAccountNumber(kind) ? row.account_number ?? "" : "",
+    last4: row.last4 ?? "",
+    expiry: row.expiry ?? "",
+    status: readStatus(row.status)
+  };
+}
+
+async function liveDetailsInside(db: Db) {
+  const rows = await db.getAllAsync<DbDetails>("SELECT name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id");
+  return rows.map(detailsFromDb);
 }
 
 /** Every record (deleted ones too, so a restore from Trash still finds it) and the entry defaults follow a new name. */
@@ -182,48 +208,45 @@ export async function notifyCardWarnings(warnings: CardWarning[], message: (warn
 /** An account's details in a backup, keyed by its name (accounts have no other id). */
 export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: string };
 
+/** Since 2.35 a bank account's or e-wallet's `accountNumber` is in the record too (JSON: older versions ignore it); never a card's. */
 export async function allAccountDetailsForExport(): Promise<AccountDetailRecord[]> {
   const db = await database();
-  const rows = await db.getAllAsync<{ name: string; kind: string; issuer: string; bank_id: string; last4: string; expiry: string; status: string; updated_at: string }>(
-    "SELECT name, kind, issuer, bank_id, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id"
-  );
-  return rows.map((row) => ({
-    uid: row.name,
-    name: row.name,
-    kind: readKind(row.kind, row.name),
-    issuer: row.issuer ?? "",
-    bankId: readBankId(row.bank_id, row.issuer ?? ""),
-    last4: row.last4 ?? "",
-    expiry: row.expiry ?? "",
-    status: readStatus(row.status),
-    updatedAt: row.updated_at
-  }));
+  const rows = await db.getAllAsync<DbDetails>("SELECT name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id");
+  return rows.map((row) => ({ uid: row.name, ...detailsFromDb(row), updatedAt: row.updated_at }));
 }
 
 /**
  * Details from a backup onto the account of the same name (made when missing). The opening balance
  * is not touched. Anything that does not pass the checks (a long number, a bad expiry) is left out.
+ * A file from before 2.35 has no account number: a number already here for the same account stays.
+ * A card's number is never read, whatever the file says.
  */
 export async function importAccountDetailsInside(db: Db, records: AccountDetailRecord[]) {
   const now = new Date().toISOString();
   for (const record of records) {
     if (!record || typeof record.name !== "string" || !record.name.trim()) continue;
-    const details = cleanDetails({
+    const fileNumber = typeof record.accountNumber === "string" ? record.accountNumber : "";
+    const here = await db.getFirstAsync<DbDetails>("SELECT name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE name = ?", [record.name.trim()]);
+    const kept = here ? detailsFromDb(here) : null;
+    const read = cleanDetails({
       name: record.name,
       kind: readKind(record.kind, record.name),
       issuer: typeof record.issuer === "string" ? record.issuer : "",
       bankId: readBankId(typeof record.bankId === "string" ? record.bankId : "", typeof record.issuer === "string" ? record.issuer : ""),
+      accountNumber: fileNumber,
       last4: typeof record.last4 === "string" && /^\d{4}$/.test(record.last4) ? record.last4 : "",
       expiry: typeof record.expiry === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(record.expiry) ? record.expiry : "",
       status: readStatus(record.status)
     });
+    const keepNumber = !read.accountNumber && kept?.accountNumber && hasAccountNumber(read.kind) && (!read.last4 || read.last4 === kept.last4);
+    const details = keepNumber && kept ? cleanDetails({ ...read, accountNumber: kept.accountNumber }) : read;
     if (detailsProblem(details)) continue;
     await db.runAsync(
-      `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, last4, expiry, status, created_at, updated_at, deleted_at)
-       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-       ON CONFLICT(name) DO UPDATE SET kind = excluded.kind, issuer = excluded.issuer, bank_id = excluded.bank_id, last4 = excluded.last4, expiry = excluded.expiry,
-         status = excluded.status, updated_at = excluded.updated_at`,
-      [details.name, details.kind, details.issuer, details.bankId, details.last4, details.expiry, details.status, now, record.updatedAt || now]
+      `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, account_number, last4, expiry, status, created_at, updated_at, deleted_at)
+       VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(name) DO UPDATE SET kind = excluded.kind, issuer = excluded.issuer, bank_id = excluded.bank_id, account_number = excluded.account_number,
+         last4 = excluded.last4, expiry = excluded.expiry, status = excluded.status, updated_at = excluded.updated_at`,
+      [details.name, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, record.updatedAt || now]
     );
   }
 }
