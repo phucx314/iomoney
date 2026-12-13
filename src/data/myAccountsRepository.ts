@@ -83,7 +83,7 @@ export async function listMyAccounts(): Promise<MyAccount[]> {
 }
 
 /** True when one of my live accounts (other than `exceptId`) has the same QR or the same account. */
-async function sameAccountInside(db: Db, fields: PaymentQrDraft, exceptId = 0) {
+export async function sameAccountInside(db: Db, fields: PaymentQrDraft, exceptId = 0) {
   const key = paymentAccountKey(fields);
   return (await listInside(db)).some((row) => row.id !== exceptId && ((fields.payload !== "" && row.payload === fields.payload) || (key !== "" && paymentAccountKey(row) === key)));
 }
@@ -97,18 +97,23 @@ export async function addMyAccount(draft: PaymentQrDraft) {
   let id = 0;
   await db.withTransactionAsync(async () => {
     if (await sameAccountInside(db, fields)) throw new MyAccountExistsError("already saved");
-    const state = await db.getFirstAsync<{ next: number | null; defaults: number }>(
-      "SELECT MAX(sort_order) + 1 AS next, SUM(CASE WHEN is_default = 1 THEN 1 ELSE 0 END) AS defaults FROM my_payment_accounts WHERE deleted_at IS NULL"
-    );
-    const result = await db.runAsync(
-      `INSERT INTO my_payment_accounts
-         (uid, label, payload, source, bank_id, account_number, account_name, is_default, sort_order, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-      [makeMyAccountUid(), fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, state?.defaults ? 0 : 1, state?.next ?? 0, now, now]
-    );
-    id = Number(result.lastInsertRowId);
+    id = await insertMyAccountInside(db, fields, now);
   });
   return id;
+}
+
+/** Writes fields already checked by storedQrFields at the end of my list; the first live one is the default. */
+export async function insertMyAccountInside(db: Db, fields: PaymentQrDraft, now: string) {
+  const state = await db.getFirstAsync<{ next: number | null; defaults: number }>(
+    "SELECT MAX(sort_order) + 1 AS next, SUM(CASE WHEN is_default = 1 THEN 1 ELSE 0 END) AS defaults FROM my_payment_accounts WHERE deleted_at IS NULL"
+  );
+  const result = await db.runAsync(
+    `INSERT INTO my_payment_accounts
+       (uid, label, payload, source, bank_id, account_number, account_name, is_default, sort_order, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+    [makeMyAccountUid(), fields.label, fields.payload, fields.source, fields.bankId, fields.accountNumber, fields.accountName, state?.defaults ? 0 : 1, state?.next ?? 0, now, now]
+  );
+  return Number(result.lastInsertRowId);
 }
 
 /**

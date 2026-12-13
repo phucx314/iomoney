@@ -12,13 +12,18 @@ import {
   plansPaidFrom,
   sanitizeLast4
 } from "../../../domain/accounts";
+import { PictureRead, pickQrFromPhotos, QrScannerUnavailableError, readCameraPicture } from "../../../application/paymentQr";
+import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import { accountFromQr, freeAccountName } from "../../../domain/accountFromQr";
 import { BANKS, findBank } from "../../../domain/banks";
 import type { Subscription } from "../../../domain/subscriptions";
 import { AccountBalance } from "../../../domain/types";
+import { parsePaymentQr } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import {
   BottomSheetModal,
   Card,
+  CheckboxRow,
   DangerButton,
   Field,
   Icon,
@@ -26,6 +31,7 @@ import {
   PrimaryButton,
   ScreenHeader,
   ScrollScreen,
+  SecondaryButton,
   SectionHeader,
   SegmentedControl,
   SelectButton,
@@ -40,6 +46,7 @@ import { AccountKindIcon, AccountMark } from "../components/accountLook";
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
 import { HelpButton, HelpNote } from "../components/HelpTip";
+import { QrScanner } from "../components/PaymentQrSheet";
 
 type AccountsScreenProps = {
   accounts: AccountBalance[];
@@ -48,7 +55,7 @@ type AccountsScreenProps = {
   today: string;
   onBack: () => void;
   /** Saves details (id null: a new account), and the opening balance when it was changed; returns an error to show, or null once saved. */
-  onSave: (id: number | null, details: AccountDetails, openingBalance?: number) => Promise<string | null>;
+  onSave: (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft) => Promise<string | null>;
   /** Deletes an unused account, or offers to mark a used one closed. */
   onDelete: (account: AccountBalance) => void;
   scrollOffset: number;
@@ -124,9 +131,10 @@ export function AccountsScreen({ accounts, subscriptions, today, onBack, onSave,
       <AccountSheet
         account={editing}
         subscriptions={subscriptions}
+        names={accounts.map((item) => item.name)}
         onClose={() => setEditing(undefined)}
-        onSave={async (details, openingBalance) => {
-          const error = await onSave(editing ? editing.id : null, details, openingBalance);
+        onSave={async (details, openingBalance, receiving) => {
+          const error = await onSave(editing ? editing.id : null, details, openingBalance, receiving);
           if (!error) setEditing(undefined);
           return error;
         }}
@@ -153,14 +161,18 @@ const bankOptionLabel = (id: string) => findBank(id)?.shortName ?? t("Other");
 export function AccountSheet({
   account,
   subscriptions,
+  names,
   onClose,
   onSave,
   onDelete
 }: {
   account: AccountBalance | null | undefined;
   subscriptions: Subscription[];
+  /** Every account's name, so a name suggested from a QR is a free one. */
+  names: string[];
   onClose: () => void;
-  onSave: (details: AccountDetails, openingBalance?: number) => Promise<string | null>;
+  /** `receiving`: the scanned QR, when the user also wants it in My receiving accounts. */
+  onSave: (details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft) => Promise<string | null>;
   onDelete?: (account: AccountBalance) => void;
 }) {
   const styles = useStyles();
@@ -175,6 +187,11 @@ export function AccountSheet({
   const [balanceOpen, setBalanceOpen] = useState(false);
   const [balanceText, setBalanceText] = useState("");
   const [balanceChanged, setBalanceChanged] = useState(false);
+  // A scanned QR: what it offers for My receiving accounts, and whether the user wants that.
+  const [scanning, setScanning] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [receiving, setReceiving] = useState<PaymentQrDraft | null>(null);
+  const [alsoReceive, setAlsoReceive] = useState(true);
 
   useEffect(() => {
     if (!visible) return;
@@ -189,7 +206,57 @@ export function AccountSheet({
     setBalanceOpen(false);
     setBalanceText(account && account.openingBalance ? formatMoneyInput(account.openingBalance) : "");
     setBalanceChanged(false);
+    setScanning(false);
+    setReading(false);
+    setReceiving(null);
+    setAlsoReceive(true);
   }, [visible, account?.id]);
+
+  /**
+   * The first QR that is an account of a known bank or wallet fills the form; the user can change
+   * anything before saving. Anything else leaves the form as it is and says why.
+   */
+  const fillFromRead = ({ codes }: PictureRead) => {
+    const fill = codes.map(accountFromQr).find((item) => item !== null);
+    if (!fill) {
+      setProblem(
+        codes.length === 0
+          ? t("No QR code found in this picture. Nothing was saved. Try a clearer or closer one.")
+          : codes.every((code) => code.kind === "damaged")
+            ? t("This QR code is damaged: its check digits do not match. Nothing was saved. Try a clearer picture.")
+            : t("This QR is not a bank or wallet account IOMoney knows.")
+      );
+      return;
+    }
+    const otherNames = names.filter((name) => name !== account?.name);
+    setDetails((current) => ({
+      ...current,
+      kind: fill.kind,
+      bankId: fill.bankId,
+      issuer: fill.issuer,
+      last4: fill.last4,
+      expiry: "",
+      name: current.name.trim() ? current.name : freeAccountName(fill.suggestedName, otherNames)
+    }));
+    setLast4Note(false);
+    setReceiving(fill.receiving);
+    setAlsoReceive(true);
+    setProblem("");
+  };
+
+  const readPicture = async (read: () => Promise<PictureRead | null>) => {
+    setReading(true);
+    try {
+      const result = await read();
+      if (result) fillFromRead(result);
+    } catch (error) {
+      setProblem(
+        error instanceof QrScannerUnavailableError ? t("This phone cannot read QR codes from pictures (Google Play services are missing).") : t("This picture could not be opened.")
+      );
+    } finally {
+      setReading(false);
+    }
+  };
 
   const change = (part: Partial<AccountDetails>) => {
     setDetails((current) => ({ ...current, ...part }));
@@ -202,7 +269,11 @@ export function AccountSheet({
       return;
     }
     // Only a balance the user opened and changed is written; otherwise the saved one stays.
-    const error = await onSave({ ...details, expiry }, balanceChanged ? parseMoneyInput(balanceText) : undefined);
+    const error = await onSave(
+      { ...details, expiry },
+      balanceChanged ? parseMoneyInput(balanceText) : undefined,
+      receiving && alsoReceive && details.kind !== "card" ? receiving : undefined
+    );
     if (error) setProblem(error);
   };
   const plans = account ? plansPaidFrom(account.name, subscriptions) : [];
@@ -222,6 +293,13 @@ export function AccountSheet({
     >
       <View style={styles.stack}>
         {problem ? <Text style={[common.hint, { color: colors.dangerText }]}>{problem}</Text> : null}
+        {/* Cards have no payment QR: they stay typed by hand. */}
+        {details.kind !== "card" ? (
+          <View style={styles.scanRow}>
+            <SecondaryButton icon="qr" text={t("Scan QR")} onPress={() => setScanning(true)} disabled={reading} style={styles.scanButton} />
+            <SecondaryButton icon="image" text={t("QR photo")} onPress={() => void readPicture(pickQrFromPhotos)} disabled={reading} style={styles.scanButton} />
+          </View>
+        ) : null}
         <Field label={t("Name")} value={details.name} onChangeText={(name) => change({ name })} placeholder={t("e.g. Techcombank, MoMo")} />
         <SelectButton<AccountKind>
           title={t("Kind")}
@@ -275,6 +353,14 @@ export function AccountSheet({
             }}
           />
         ) : null}
+        {receiving && details.kind !== "card" ? (
+          <CheckboxRow
+            checked={alsoReceive}
+            label={t("Also use to receive money")}
+            hint={t("Saves the QR in My receiving accounts too.")}
+            onPress={() => setAlsoReceive((on) => !on)}
+          />
+        ) : null}
         {account ? (
           <SegmentedControl<AccountStatus> title={t("Status")} options={ACCOUNT_STATUSES} value={details.status} onChange={(status) => change({ status })} label={accountStatusLabel} />
         ) : null}
@@ -312,12 +398,26 @@ export function AccountSheet({
           </View>
         ) : null}
       </View>
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onCode={(payload) => {
+          setScanning(false);
+          fillFromRead({ codes: [parsePaymentQr(payload)], text: null, textLoading: false });
+        }}
+        onPicture={(uri) => {
+          setScanning(false);
+          void readPicture(() => readCameraPicture(uri));
+        }}
+      />
     </BottomSheetModal>
   );
 }
 
 const useStyles = makeStyles((theme) => ({
   stack: { gap: theme.space.md },
+  scanRow: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.sm },
+  scanButton: { flexGrow: 1, flexBasis: "40%" },
   groupLabel: { marginTop: theme.space.sm, marginBottom: theme.space.xs },
   row: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
   mark: { alignItems: "center" },

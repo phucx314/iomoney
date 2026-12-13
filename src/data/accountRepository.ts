@@ -2,6 +2,8 @@ import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProble
 import { ENTRY_DEFAULTS_SETTING } from "../domain/entryDefaults";
 import { t } from "../i18n";
 import { database } from "./database";
+import { insertMyAccountInside, sameAccountInside } from "./myAccountsRepository";
+import { PaymentQrDraft, storedQrFields } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
 import { getSetting, setSetting } from "./settingsRepository";
 
@@ -38,18 +40,26 @@ export async function accountUsage(name: string) {
   return usageInside(await database(), name);
 }
 
+/** What happened to the receiving account offered with a scanned QR: added, already one of mine, or none asked for. */
+export type ReceivingOutcome = "added" | "exists" | "none";
+
 /**
  * Adds an account (id null) or changes one. A new name moves every record that points at the old
  * one, in the same transaction; a name another live account has is refused (no silent merge).
+ * `receiving`: a scanned QR the user also wants to be paid into. It goes to My receiving accounts
+ * (full number and holder name live there only) in the same transaction, unless the same account is
+ * already one of mine; this row keeps the last 4 digits only.
  */
-export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number) {
+export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft): Promise<ReceivingOutcome> {
   if (openingBalance !== undefined && !Number.isFinite(openingBalance)) throw new Error(t("Opening balance must be a valid number."));
   const details = cleanDetails(input);
   const problem = detailsProblem(details);
   if (problem) throw new Error(problemText(problem));
   const db = await database();
   const now = new Date().toISOString();
+  let outcome: ReceivingOutcome = "none";
   await db.withTransactionAsync(async () => {
+    outcome = await saveReceivingInside(db, receiving, now);
     const taken = await db.getFirstAsync<{ id: number; deleted_at: string | null }>("SELECT id, deleted_at FROM accounts WHERE name = ?", [details.name]);
     if (taken && taken.id !== id && !taken.deleted_at) throw new Error(t("An account with this name already exists."));
     // A removed account kept the name: it gives the name up (it is not shown anywhere).
@@ -79,6 +89,16 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
     ]);
     if (saved.name !== details.name) await renameReferencesInside(db, saved.name, details.name, now);
   });
+  return outcome;
+}
+
+/** The scanned QR as one of my receiving accounts; the same account twice is skipped quietly (paymentAccountKey). */
+async function saveReceivingInside(db: Db, receiving: PaymentQrDraft | undefined, now: string): Promise<ReceivingOutcome> {
+  const fields = receiving ? storedQrFields(receiving) : null;
+  if (!fields) return "none";
+  if (await sameAccountInside(db, fields)) return "exists";
+  await insertMyAccountInside(db, fields, now);
+  return "added";
 }
 
 /** Every record (deleted ones too, so a restore from Trash still finds it) and the entry defaults follow a new name. */

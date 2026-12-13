@@ -1802,5 +1802,11 @@ export const vi: Record<string, string> = {
   "How are plans in another currency counted?": "Gói ngoại tệ được tính thế nào?",
   "IOMoney is not allowed to show notifications. Allow them in the phone's Settings, then turn this on again.": "IOMoney chưa được phép hiện thông báo. Hãy cho phép trong Cài đặt của điện thoại rồi bật lại.",
   "IOMoney cannot show notifications now, so a matched transfer is only shown when you open the app.": "IOMoney đang không được hiện thông báo, nên khoản chuyển khớp mã chỉ hiện khi bạn mở app.",
-  "Allow notifications": "Cho phép thông báo"
+  "Allow notifications": "Cho phép thông báo",
+  "Scan QR": "Quét mã QR",
+  "QR photo": "Chọn ảnh QR",
+  "This QR is not a bank or wallet account IOMoney knows.": "Mã QR này không phải tài khoản ngân hàng hay ví mà IOMoney biết.",
+  "Also use to receive money": "Cũng dùng để nhận tiền",
+  "Saves the QR in My receiving accounts too.": "Lưu mã QR vào Tài khoản nhận tiền của tôi luôn.",
+  "Account saved. Also added to My receiving accounts.": "Đã lưu tài khoản và thêm vào Tài khoản nhận tiền của tôi."
 };
