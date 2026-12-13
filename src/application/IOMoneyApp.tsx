@@ -170,6 +170,7 @@ import {
   takeNotifyPayMatches
 } from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
+import { makeShowUndo } from "./undoNotice";
 import { ContactsScreen, ImportChoice, PEOPLE_BATCH } from "../features/ledger/screens/ContactsScreen";
 import { PeopleTab } from "../features/ledger/screens/PeopleTab";
 import { contactPageBackTab, PeopleView, peopleRoute } from "../domain/peopleTab";
@@ -408,6 +409,8 @@ export function IOMoneyApp() {
     markAllRead,
     clearNotifications: clearNotificationsNow
   } = useNotifications();
+  // Every Undo toast also goes to the bell (useNotifications), so the action stays in its history.
+  const showUndo = makeShowUndo(setUndoToast, notify);
   const {
     ready,
     transactions,
@@ -1163,7 +1166,7 @@ export function IOMoneyApp() {
       setPersonSheetId(into.id);
       await refresh();
       const undo = (await listUndoItems())[0];
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: t("Merged {{from}} into {{into}}.", { from: from.name, into: into.name }),
         onUndo: async () => {
@@ -1333,7 +1336,7 @@ export function IOMoneyApp() {
       setQuickSettle(null);
       await refresh();
       const total = target.debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: target.debts.length === 1 ? t("Settled {{amount}} with {{name}}.", { amount: formatVnd(total), name: target.personName }) : t("Settled {{count}} debts with {{name}}.", { count: target.debts.length, name: target.personName }),
         onUndo: async () => {
@@ -1341,7 +1344,7 @@ export function IOMoneyApp() {
           await refresh();
           notify(t("Settlement undone."));
         }
-      });
+      }, target.debts.length === 1 ? { targetType: "debt", targetId: target.debts[0].id } : undefined);
     } catch (error) {
       // Some payments may have gone through: show them as they are now.
       await refresh();
@@ -1717,7 +1720,7 @@ export function IOMoneyApp() {
     await refreshRequestMatches().catch(() => undefined);
     await refresh();
     setBusy(false);
-    setUndoToast({
+    showUndo({
       id: Date.now(),
       message: t("Recorded {{amount}} from {{name}}.", { amount: formatVnd(amount), name: prompt.personName }),
       onUndo: async () => {
@@ -1725,7 +1728,7 @@ export function IOMoneyApp() {
         await refresh();
         notify(t("Payment undone."));
       }
-    });
+    }, { targetType: "debt", targetId: parts[0].debtId });
   };
 
   const skipRequestPaid = async () => {
@@ -1807,7 +1810,7 @@ export function IOMoneyApp() {
     try {
       const before = await run();
       await subscriptionUpkeep();
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message,
         onUndo: async () => {
@@ -1829,7 +1832,7 @@ export function IOMoneyApp() {
       setDueSubscriptionId(null);
       await refresh();
       await refreshSubscriptions();
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: t("Recorded {{amount}} for {{name}}.", { amount: formatVnd(amount), name: item.name }),
         onUndo: async () => {
@@ -1837,7 +1840,7 @@ export function IOMoneyApp() {
           await refresh();
           await refreshSubscriptions();
         }
-      });
+      }, { targetType: "subscription", targetId: item.id });
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Payment save failed"));
     } finally {
@@ -1910,7 +1913,7 @@ export function IOMoneyApp() {
       onConfirm: async () => {
         await deleteSubscription(item.id);
         await refreshSubscriptions();
-        setUndoToast({
+        showUndo({
           id: Date.now(),
           message: t("Deleted {{name}}", { name: item.name }),
           onUndo: async () => {
@@ -2037,7 +2040,7 @@ export function IOMoneyApp() {
       result.amount === result.expected
         ? t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(result.amount), name })
         : t("Recorded {{amount}} paid to {{name}}: the amount your bank shows, not {{expected}}.", { amount: formatVnd(result.amount), name, expected: formatVnd(result.expected) });
-    setUndoToast({
+    showUndo({
       id: Date.now(),
       message,
       onUndo: async () => {
@@ -2045,7 +2048,7 @@ export function IOMoneyApp() {
         await refresh();
         notify(t("Payment undone."));
       }
-    });
+    }, { targetType: "debt", targetId: result.debtId });
     if (background) postNotifyPayNotice("IOMoney", message);
   };
 
@@ -2112,7 +2115,7 @@ export function IOMoneyApp() {
       setDebtPaymentDraft((draft) => (typedHere(draft) ? null : draft));
       setDebtPaymentBaseline((draft) => (typedHere(draft) ? null : draft));
       await refresh();
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message: t("Recorded {{amount}} paid to {{name}}.", { amount: formatVnd(amount), name }),
         onUndo: async () => {
@@ -2120,7 +2123,7 @@ export function IOMoneyApp() {
           await refresh();
           notify(t("Payment undone."));
         }
-      });
+      }, { targetType: "debt", targetId: debt.id });
       if (payCode) await syncPayCodes().catch(() => undefined);
     } catch (error) {
       if (payCode) await releasePayCode(payCode).catch(() => undefined);
@@ -2944,7 +2947,7 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           await deleteMyAccount(account.id);
           await refreshMyAccounts();
-          setUndoToast({
+          showUndo({
             id: Date.now(),
             message: t("Deleted account"),
             onUndo: async () => {
@@ -3065,7 +3068,7 @@ export function IOMoneyApp() {
             setTab(contactPageBackTab(contactBackTab));
             await refresh();
             const undo = (await listUndoItems())[0];
-            setUndoToast({
+            showUndo({
               id: Date.now(),
               message: t("Deleted contact {{name}}", { name: person.name }),
               onUndo: async () => {
@@ -3099,7 +3102,7 @@ export function IOMoneyApp() {
         if (code) await updatePaymentQrCode(code.id, draft);
         else if (replaceTyped) {
           const replaced = await replaceTypedPaymentQr(person.uid, draft);
-          setUndoToast({
+          showUndo({
             id: Date.now(),
             message: t("Replaced the typed account"),
             onUndo: async () => {
@@ -3130,7 +3133,7 @@ export function IOMoneyApp() {
       const before = await setPaymentQrUsage(code.id, usage);
       await refreshPaymentQr();
       if (!before) return;
-      setUndoToast({
+      showUndo({
         id: Date.now(),
         message:
           usage === "favourite"
@@ -3156,7 +3159,7 @@ export function IOMoneyApp() {
         onConfirm: async () => {
           await deletePaymentQrCode(code.id);
           await refreshPaymentQr();
-          setUndoToast({
+          showUndo({
             id: Date.now(),
             message: hasPaymentQr(code) ? t("Deleted QR code") : t("Deleted account"),
             onUndo: async () => {
