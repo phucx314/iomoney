@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.33.1",
+    date: "2026-12-13",
+    items: [
+      { en: "The card expiry box adds the slash for you as you type (1226 becomes 12/26).", vi: "Ô hết hạn thẻ tự thêm dấu gạch chéo khi gõ (1226 thành 12/26)." },
+    ]
+  },
+  {
     version: "2.33.0",
     date: "2026-12-13",
     items: [

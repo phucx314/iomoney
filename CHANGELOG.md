@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.33.1 · 2026-12-13
+
+- The card expiry box adds the slash for you as you type (1226 becomes 12/26).
+  - Ô hết hạn thẻ tự thêm dấu gạch chéo khi gõ (1226 thành 12/26).
+
 ## 2.33.0 · 2026-12-13
 
 - Subscriptions get brand icons: 43 built in, and a fuller set of about 250 you can download. Pick one yourself or let the app match it by name or manage link.
