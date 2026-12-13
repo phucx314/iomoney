@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.35.0",
+    date: "2026-12-13",
+    items: [
+      { en: "E-wallets can be linked to your bank accounts and cards: quick picks when moving money, a \"Paid from\" choice when recording spending, and warnings when a linked card is expiring or locked.", vi: "Ví điện tử liên kết được với tài khoản ngân hàng và thẻ: chọn nhanh khi chuyển tiền, chọn \"Trừ từ\" khi ghi chi tiêu, và cảnh báo khi thẻ liên kết sắp hết hạn hoặc bị khoá." },
+      { en: "The month arrows on Home are easier to hit; tapping the month no longer jumps back, and a separate This month chip does that instead.", vi: "Mũi tên chuyển tháng ở Trang chủ dễ bấm hơn; chạm vào giữa không còn nhảy về tháng hiện tại, thay bằng nút \"Tháng này\" riêng." },
+      { en: "The Totals | Calendar switch shows its labels for 3 seconds, then folds into icons.", vi: "Nút Số liệu | Lịch hiện chữ 3 giây rồi thu gọn thành icon." },
+    ]
+  },
+  {
     version: "2.34.1",
     date: "2026-12-13",
     items: [

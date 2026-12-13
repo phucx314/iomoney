@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.35.0 · 2026-12-13
+
+- E-wallets can be linked to your bank accounts and cards: quick picks when moving money, a "Paid from" choice when recording spending, and warnings when a linked card is expiring or locked.
+  - Ví điện tử liên kết được với tài khoản ngân hàng và thẻ: chọn nhanh khi chuyển tiền, chọn "Trừ từ" khi ghi chi tiêu, và cảnh báo khi thẻ liên kết sắp hết hạn hoặc bị khoá.
+- The month arrows on Home are easier to hit; tapping the month no longer jumps back, and a separate This month chip does that instead.
+  - Mũi tên chuyển tháng ở Trang chủ dễ bấm hơn; chạm vào giữa không còn nhảy về tháng hiện tại, thay bằng nút "Tháng này" riêng.
+- The Totals | Calendar switch shows its labels for 3 seconds, then folds into icons.
+  - Nút Số liệu | Lịch hiện chữ 3 giây rồi thu gọn thành icon.
+
 ## 2.34.1 · 2026-12-13
 
 - Bank and e-wallet accounts in Accounts & cards now keep the full account number, with a copy button; cards still keep only the last 4 digits.
