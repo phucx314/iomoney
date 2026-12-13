@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.35.2 · 2026-12-13
+
+- The Home subscriptions card is calmer: one monthly total, a small stack of plan icons, and the next renewal below, highlighted when it is close.
+  - Thẻ Gói đăng ký ở Trang chủ gọn hơn: một con số tổng mỗi tháng, chồng icon gói nhỏ, và lần gia hạn tới ở dưới, nổi bật khi sắp tới hạn.
+
 ## 2.35.1 · 2026-12-13
 
 - The Totals | Calendar switch shows words, then folds into a narrow pair of round icons.

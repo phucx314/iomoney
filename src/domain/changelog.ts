@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.35.2",
+    date: "2026-12-13",
+    items: [
+      { en: "The Home subscriptions card is calmer: one monthly total, a small stack of plan icons, and the next renewal below, highlighted when it is close.", vi: "Thẻ Gói đăng ký ở Trang chủ gọn hơn: một con số tổng mỗi tháng, chồng icon gói nhỏ, và lần gia hạn tới ở dưới, nổi bật khi sắp tới hạn." },
+    ]
+  },
+  {
     version: "2.35.1",
     date: "2026-12-13",
     items: [
