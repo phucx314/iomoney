@@ -1286,6 +1286,10 @@ export const vi: Record<string, string> = {
   "Account or phone number": "Số tài khoản hoặc số điện thoại",
   "This QR does not say its account number. Type it to be able to copy it.": "Mã QR này không ghi số tài khoản. Nhập vào để sau này sao chép được.",
   "This QR asks for exactly {{amount}}: it may only work for one payment.": "Mã QR này yêu cầu đúng {{amount}}: có thể chỉ dùng được cho một lần chuyển.",
+  "This is a payment QR with a set amount, not an account QR: scan the account's receiving QR instead.":
+    "Đây là mã thanh toán có sẵn số tiền, không phải mã tài khoản: hãy quét mã nhận tiền của tài khoản.",
+  "This is a payment QR with a transfer note, not an account QR: scan the account's receiving QR instead.":
+    "Đây là mã thanh toán có sẵn nội dung chuyển khoản, không phải mã tài khoản: hãy quét mã nhận tiền của tài khoản.",
   "Account holder": "Chủ tài khoản",
   "Label": "Nhãn",
   "Optional, e.g. salary account": "Không bắt buộc, ví dụ: tài khoản lương",

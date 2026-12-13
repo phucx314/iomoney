@@ -54,9 +54,8 @@ test("nothing is filled from a damaged code, a code that is not for payments, or
   assert.equal(read(good.slice(0, -1) + (good.endsWith("0") ? "1" : "0")), null);
   assert.equal(read("hello there"), null);
   assert.equal(read(v.buildVietQr("970999", VCB)), null);
-  // A QR for one fixed amount fills the form but is not a receiving account.
-  const once = read(v.buildVietQrWithAmount("970436", VCB, 50000, "lunch"));
-  assert.deepEqual([once.last4, once.receiving], ["7890", null]);
+  // A QR for one payment (a fixed amount) fills nothing: see one-off-qr.test.js.
+  assert.equal(read(v.buildVietQrWithAmount("970436", VCB, 50000, "lunch")), null);
   assert.equal(fq.accountLast4("12 34 56"), "3456");
   assert.equal(fq.accountLast4("AB1"), "");
   assert.equal(fq.freeAccountName("Vietcombank", ["vietcombank", "Vietcombank 2"]), "Vietcombank 3");

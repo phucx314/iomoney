@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dropCameraPicture, pickQrFromPhotos, PictureRead, QrScannerUnavailableError, readCameraPicture, readCopiedAccount } from "../../../application/paymentQr";
 import { canReadText } from "../../../application/textReader";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import { accountQrs, OneOffQr } from "../../../domain/accountFromQr";
 import { AccountChoice, AccountTextRead, foundSomething } from "../../../domain/accountText";
 import { BANKS, findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
@@ -60,6 +61,12 @@ const BANK_OPTIONS = [...BANKS.map((bank) => bank.id), OTHER];
 /** No bank chosen yet: never an option, so "Other" is a choice too. */
 const NOT_CHOSEN = "?";
 const bankLabel = (id: string) => (id === NOT_CHOSEN ? t("Choose a bank or wallet") : findBank(id)?.shortName ?? t("Other"));
+
+/** Why a scanned or picked code made for one payment is not added as an account. */
+export const oneOffQrProblem = (reason: OneOffQr) =>
+  reason === "amount"
+    ? t("This is a payment QR with a set amount, not an account QR: scan the account's receiving QR instead.")
+    : t("This is a payment QR with a transfer note, not an account QR: scan the account's receiving QR instead.");
 
 /**
  * Adds a payment QR: read from a photo or with the camera, check what it says, save. A VietQR
@@ -210,9 +217,15 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       );
       return;
     }
+    // A code made for one payment is not added; the sheet stays as it was.
+    const { usable: accounts, blocked } = accountQrs(usable);
+    if (accounts.length === 0 && blocked) {
+      setProblem(oneOffQrProblem(blocked));
+      return;
+    }
     setProblem("");
-    if (usable.length === 1) startDraft(usable[0]);
-    else setChoices(usable);
+    if (accounts.length === 1) startDraft(accounts[0]);
+    else setChoices(accounts);
   };
 
   const fromPhotos = async () => {
