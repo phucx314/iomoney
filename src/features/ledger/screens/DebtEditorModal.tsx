@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
@@ -149,6 +150,7 @@ export function DebtEditorModal({
   const recentAmounts = Array.from(new Set([...debtsWithPerson].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((debt) => debt.principal))).slice(0, 3);
   const amountChips = Array.from(new Set([...recentAmounts, ...QUICK_AMOUNTS]));
   const categoryOptions = Array.from(new Set([...(draft.category ? [draft.category] : []), ...sortCategoriesByLabel(categories)]));
+  const look = useAccountLook();
   const accountOptions = Array.from(new Set([...(draft.account ? [draft.account] : []), ...accounts, "Cash"]));
   const tone = draft.direction === "they_owe_me" ? colors.debtReceivable : colors.debtPayable;
   const theyOwe = draft.direction === "they_owe_me";
@@ -317,7 +319,7 @@ export function DebtEditorModal({
             />
           )
         ) : (
-          <SelectButton title={t("Account")} options={accountOptions} value={draft.account} onChange={(account) => onChange({ ...draft, account })} />
+          <SelectButton title={t("Account")} options={accountOptions} value={draft.account} onChange={(account) => onChange({ ...draft, account })} label={look.label} leading={look.leading} />
         )}
       </Card>
 

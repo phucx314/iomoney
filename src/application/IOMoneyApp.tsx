@@ -50,6 +50,7 @@ import {
   deleteRecurringRule,
   runDueRecurringRules,
   saveAccount,
+  listAccountBalances,
   saveBudgetLimit,
   saveSmartNoteParse,
   setSetting,
@@ -115,6 +116,7 @@ import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
 import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
+import { AccountsScreen } from "../features/ledger/screens/AccountsScreen";
 import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
 import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
@@ -219,8 +221,12 @@ import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
+import { setAccountDirectory } from "../features/ledger/components/accountLook";
+import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
+import { accountUsage, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus } from "../data/accountRepository";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
 import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
+import { AccountDetails, cardWarnings } from "../domain/accounts";
 import { TransferModal } from "../features/ledger/screens/TransferModal";
 import { WhatsNewSheet } from "../features/ledger/screens/WhatsNewSheet";
 import { ChangelogEntry, changelogUpTo, LAST_SEEN_CHANGELOG_SETTING, planWhatsNew } from "../domain/changelog";
@@ -453,6 +459,7 @@ export function IOMoneyApp() {
     backup: 0,
     contact: 0,
     myAccounts: 0,
+    accounts: 0,
     subscriptions: 0
   });
   // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
@@ -1757,6 +1764,10 @@ export function IOMoneyApp() {
     try {
       const result = await runSubscriptionUpkeep();
       await notifySubscriptions();
+      // Cards that expire or were closed while plans are still charged to them: once each, in the bell.
+      await Promise.all([listAccountBalances(), listSubscriptions()])
+        .then(([accounts, plans]) => notifyCardWarnings(cardWarnings(accounts, plans, dateOf(new Date())), (warning) => `${cardWarningTitle(warning)}: ${cardWarningPlans(warning)}`))
+        .catch(() => undefined);
       await refreshNotifications();
       // Members' parts of renewals found in the ledger are new debts.
       if (result.debts > 0) await refresh();
@@ -2165,6 +2176,10 @@ export function IOMoneyApp() {
         leaveMyAccounts();
         return true;
       }
+      if (tab === "accounts") {
+        setTab("settings");
+        return true;
+      }
       if (tab === "subscriptions") {
         setTab(subscriptionsBackTab);
         return true;
@@ -2337,6 +2352,7 @@ export function IOMoneyApp() {
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
+      await importAccountDetails(parsed.accountDetails);
       for (const category of parsed.categoryMetadata) {
         await upsertCategoryMetadata(category.name, normalizeAppIcon(category.icon), category.defaultReportGroup);
       }
@@ -2622,6 +2638,11 @@ export function IOMoneyApp() {
 
   // Derived lists handed to memoized children: recomputed only when their source changes.
   const accountNames = useMemo(() => accountBalances.map((account) => account.name), [accountBalances]);
+  // What a new entry may pick: closed accounts are left out (they still show on old records).
+  const accountWarnings = useMemo(() => cardWarnings(accountBalances, subscriptions, dateOf(new Date())), [accountBalances, subscriptions]);
+  const pickableAccountNames = useMemo(() => accountBalances.filter((account) => account.status !== "closed").map((account) => account.name), [accountBalances]);
+  // Every account picker shows the same icon and label (accountLook).
+  useEffect(() => setAccountDirectory(accountBalances), [accountBalances]);
   const pickableCategories = useMemo(() => categories.filter((category) => category !== "Debt" && category !== "Transfer"), [categories]);
   const reminderDebts = useMemo(() => debts.filter((debt) => debt.counterpartyId === reminderPersonId), [debts, reminderPersonId]);
 
@@ -2851,6 +2872,47 @@ export function IOMoneyApp() {
       setTab("myAccounts");
     },
     leaveMyAccounts,
+    saveAccountDetails: async (id: number | null, details: AccountDetails): Promise<string | null> => {
+      try {
+        await saveAccountDetails(id, details);
+        await refresh();
+        await refreshSubscriptions();
+        notify(t("Account saved."));
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : t("Cannot save account");
+      }
+    },
+    deleteAccountAsked: (account: AccountBalance) => {
+      void accountUsage(account.name).then((used) => {
+        if (used > 0) {
+          requestConfirmation({
+            title: t("Mark {{name}} closed?", { name: account.name }),
+            message: t("{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers.", { count: used }),
+            confirmText: t("Mark closed"),
+            onConfirm: () => {
+              void setAccountStatus(account.id, "closed")
+                .then(refresh)
+                .then(() => notify(t("{{name}} marked closed.", { name: account.name })))
+                .catch(() => notify(t("Cannot save account")));
+            }
+          });
+          return;
+        }
+        requestConfirmation({
+          title: t("Delete {{name}}?", { name: account.name }),
+          message: t("No record uses this account."),
+          confirmText: t("Delete"),
+          destructive: true,
+          onConfirm: () => {
+            void deleteUnusedAccount(account.id)
+              .then(refresh)
+              .then(() => notify(t("Account deleted.")))
+              .catch((error) => notify(error instanceof Error ? error.message : t("Cannot save account")));
+          }
+        });
+      });
+    },
     saveMyAccount: async (draft: PaymentQrDraft, account: MyAccount | null): Promise<SaveQrResult> => {
       try {
         if (account) await updateMyAccount(account.id, draft);
@@ -3247,7 +3309,7 @@ export function IOMoneyApp() {
           notes={smartNotes}
           text={smartNoteText}
           settings={smartParserSettings}
-          accounts={accountNames}
+          accounts={pickableAccountNames}
           editingNoteId={editingSmartNoteId}
           busy={smartParserBusy || busy}
           onBack={() => setTab("dashboard")}
@@ -3363,6 +3425,7 @@ export function IOMoneyApp() {
         <MemoDebtsScreen
           key={`debts-${language}`}
           totalsHidden={totalsHidden}
+          accounts={pickableAccountNames}
           debts={debts}
           debtPayments={debtPayments}
           busy={busy}
@@ -3416,7 +3479,7 @@ export function IOMoneyApp() {
           notifyPayEnabled={notifyPayEnabled}
           onNotifyPayChange={h.changeNotifyPay}
           categoryNames={pickableCategories}
-          accountNames={accountNames}
+          accountNames={pickableAccountNames}
           onOpenPlanning={() => setTab("planning")}
           onOpenReports={() => setTab("reports")}
           onOpenSync={() => setTab("sync")}
@@ -3433,6 +3496,8 @@ export function IOMoneyApp() {
           onOpenBackup={() => setTab("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
+          onOpenAccounts={() => setTab("accounts")}
+          accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           subscriptionReminders={subscriptionReminders}
           remindersBlocked={remindersBlocked}
           onSubscriptionRemindersChange={h.changeSubscriptionReminders}
@@ -3499,8 +3564,23 @@ export function IOMoneyApp() {
           onAdd={h.addSubscription}
           onOpen={h.openSubscription}
           onSettle={h.settleSubscription}
+          cardWarnings={accountWarnings}
+          onOpenAccounts={() => setTab("accounts")}
           scrollOffset={scrollOffsets.current.subscriptions}
           onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
+        />
+      ) : null}
+
+      {tab === "accounts" ? (
+        <AccountsScreen
+          accounts={accountBalances}
+          subscriptions={subscriptions}
+          today={today}
+          onBack={() => setTab("settings")}
+          onSave={h.saveAccountDetails}
+          onDelete={h.deleteAccountAsked}
+          scrollOffset={scrollOffsets.current.accounts}
+          onScrollOffsetChange={(offset) => saveScrollOffset("accounts", offset)}
         />
       ) : null}
 
@@ -3572,6 +3652,7 @@ export function IOMoneyApp() {
       <MemoEditorModal
         visible={Boolean(draft)}
         draft={draft}
+        accounts={pickableAccountNames}
         categories={categories}
         categoryMetadata={categoryMetadata}
         busy={busy}
@@ -3586,7 +3667,7 @@ export function IOMoneyApp() {
       <MemoTransferModal
         visible={Boolean(transferDraft)}
         draft={transferDraft}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         busy={busy}
         onChange={setTransferDraft}
         onClose={h.closeTransfer}
@@ -3598,7 +3679,7 @@ export function IOMoneyApp() {
         draft={debtDraft}
         counterparties={counterparties}
         categories={pickableCategories}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
         debts={debts}
         focusAmount={debtFormFocusAmount}
@@ -3633,7 +3714,7 @@ export function IOMoneyApp() {
       </BottomSheetModal>
       <MemoQuickSettleSheet
         target={quickSettle}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         defaultAccount={(quickSettle && lastPaymentAccount(quickSettle.debts[0])) ?? quickSettle?.debts[0]?.account ?? accountBalances[0]?.name ?? "Cash"}
         busy={busy}
         onClose={h.closeQuickSettle}
@@ -3664,7 +3745,7 @@ export function IOMoneyApp() {
       <SubscriptionEditorSheet
         visible={editingSubscriptionId !== undefined}
         subscription={findSubscription(editingSubscriptionId)}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         categories={pickableCategories}
         busy={busy}
         rates={estimateRates}
@@ -3706,7 +3787,7 @@ export function IOMoneyApp() {
       <SubscriptionDueSheet
         subscription={findSubscription(dueSubscriptionId)}
         today={today}
-        accounts={accountNames}
+        accounts={pickableAccountNames}
         busy={busy}
         rates={estimateRates}
         charged={dueCharged}

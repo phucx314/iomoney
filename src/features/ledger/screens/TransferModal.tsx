@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { TransferDraft } from "../../../domain/types";
@@ -40,6 +41,7 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
   }, [visible]);
 
   if (!draft) return null;
+  const look = useAccountLook();
   const accountOptions = Array.from(new Set([...accounts, draft.fromAccount, draft.toAccount].filter(Boolean)));
   const updateAmount = (value: string) => {
     setAmountText(value);
@@ -71,7 +73,7 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
           hint={t("Moves money between your own accounts. Not counted as income or expense.")}
         />
         {accountOptions.length > 0 ? (
-          <SelectButton title={t("From account")} options={accountOptions} value={draft.fromAccount} onChange={(fromAccount) => onChange({ ...draft, fromAccount })} />
+          <SelectButton title={t("From account")} options={accountOptions} value={draft.fromAccount} onChange={(fromAccount) => onChange({ ...draft, fromAccount })} label={look.label} leading={look.leading} />
         ) : (
           <Field label={t("From account")} value={draft.fromAccount} onChangeText={(fromAccount) => onChange({ ...draft, fromAccount })} />
         )}
@@ -85,7 +87,7 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
           </Pressable>
         </View>
         {accountOptions.length > 0 ? (
-          <SelectButton title={t("To account")} options={accountOptions} value={draft.toAccount} onChange={(toAccount) => onChange({ ...draft, toAccount })} />
+          <SelectButton title={t("To account")} options={accountOptions} value={draft.toAccount} onChange={(toAccount) => onChange({ ...draft, toAccount })} label={look.label} leading={look.leading} />
         ) : (
           <Field label={t("To account")} value={draft.toAccount} onChangeText={(toAccount) => onChange({ ...draft, toAccount })} />
         )}

@@ -1,3 +1,4 @@
+import { useAccountLook } from "./accountLook";
 import { ReactNode, useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
@@ -187,6 +188,7 @@ export function SubscriptionEditorSheet({
     if (error) setProblem(error);
   };
 
+  const look = useAccountLook();
   const accountOptions = accounts.includes(draft.account) || !draft.account ? accounts : [draft.account, ...accounts];
   const categoryOptions = categories.includes(draft.category) || !draft.category ? categories : [draft.category, ...categories];
 
@@ -304,7 +306,14 @@ export function SubscriptionEditorSheet({
         ) : (
           <DateField label={t("Next renewal")} value={draft.nextRenewal} onChange={(nextRenewal) => change({ nextRenewal })} />
         )}
-        <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={draft.account} onChange={(account) => change({ account })} label={(item) => item || t("Choose an account")} />
+        <SelectButton
+          title={t("Paid from")}
+          options={accountOptions.length ? accountOptions : [""]}
+          value={draft.account}
+          onChange={(account) => change({ account })}
+          label={(item) => (item ? look.label(item) : t("Choose an account"))}
+          leading={look.leading}
+        />
         <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} />
         <DateField label={t("Started on")} value={draft.startDate} onChange={(startDate) => change({ startDate })} />
         <Field
@@ -388,6 +397,7 @@ export function SubscriptionDueSheet({
     setAccount(subscription.account || accounts[0] || "");
   }, [subscription?.id, subscription?.nextRenewal, charged]);
 
+  const look = useAccountLook();
   const accountOptions = accounts.includes(account) || !account ? accounts : [account, ...accounts];
 
   return (
@@ -433,7 +443,14 @@ export function SubscriptionDueSheet({
               setAmountText(value > 0 ? formatMoneyInput(value) : "");
             }}
           />
-          <SelectButton title={t("Paid from")} options={accountOptions.length ? accountOptions : [""]} value={account} onChange={setAccount} label={(item) => item || t("Choose an account")} />
+          <SelectButton
+            title={t("Paid from")}
+            options={accountOptions.length ? accountOptions : [""]}
+            value={account}
+            onChange={setAccount}
+            label={(item) => (item ? look.label(item) : t("Choose an account"))}
+            leading={look.leading}
+          />
           <Text style={common.hint}>{t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}</Text>
           <View style={styles.pills}>
             <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} />
@@ -525,10 +542,12 @@ export function SubscriptionDetailSheet({
   };
   const info = item ? renewalInfo(item, today) : null;
   const due = item && info?.kind === "renews" && info.days <= 0;
+  const look = useAccountLook();
   // Only the details there are: an empty one is left out, not shown as "-".
   const details = item
     ? [
-        { label: t("Paid from"), value: item.account },
+        // The card's label ("Techcombank ••4321 · expires 08/27"), so a plan shows which card pays it.
+        { label: t("Paid from"), value: item.account ? look.fullLabel(item.account) : "" },
         { label: t("Category"), value: item.category ? categoryLabel(item.category) : "" },
         { label: t("Started on"), value: item.startDate },
         { label: t("Note"), value: item.note }

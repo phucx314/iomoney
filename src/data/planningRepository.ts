@@ -13,6 +13,7 @@ import { addDaysToCsvDate, csvDateToKeyLocal, nextOccurrenceAfter } from "../sha
 import { database } from "./database";
 import { todayCsvDate } from "./transactionsRepository";
 import { t } from "../i18n";
+import { readKind, readStatus } from "../domain/accounts";
 
 type DbBudget = {
   id: number;
@@ -34,6 +35,11 @@ type DbAccount = {
   upcoming_amount: number | null;
   upcoming_count: number | null;
   transaction_count: number;
+  kind: string | null;
+  issuer: string | null;
+  last4: string | null;
+  expiry: string | null;
+  status: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -435,6 +441,11 @@ function accountFromDb(row: DbAccount): AccountBalance {
     upcomingAmount: row.upcoming_amount ?? 0,
     upcomingCount: row.upcoming_count ?? 0,
     transactionCount: row.transaction_count,
+    kind: readKind(row.kind, row.name),
+    issuer: row.issuer ?? "",
+    last4: row.last4 ?? "",
+    expiry: row.expiry ?? "",
+    status: readStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at

@@ -33,6 +33,8 @@ import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { HelpButton, HelpNote } from "../components/HelpTip";
+import type { CardWarning } from "../../../domain/accounts";
+import { cardWarningPlans, cardWarningTitle } from "../components/accountText";
 import { StatusPill } from "../components/SubscriptionSheets";
 import { dueQuestion, priceText, renewalText, statusLabel, vndEstimate } from "../components/subscriptionText";
 
@@ -51,6 +53,8 @@ export function SubscriptionsScreen({
   onAdd,
   onOpen,
   onSettle,
+  cardWarnings = [],
+  onOpenAccounts,
   scrollOffset,
   onScrollOffsetChange
 }: {
@@ -63,6 +67,9 @@ export function SubscriptionsScreen({
   onAdd: () => void;
   onOpen: (item: Subscription) => void;
   onSettle: (item: Subscription) => void;
+  /** Cards that expire or are locked/closed while plans are still charged to them (suggestions only). */
+  cardWarnings?: CardWarning[];
+  onOpenAccounts?: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 }) {
@@ -137,6 +144,18 @@ export function SubscriptionsScreen({
                 style={common.spaced}
               />
             ) : null}
+
+            {cardWarnings.map((warning) => (
+              <SignalCard
+                key={`${warning.account.name}-${warning.reason}`}
+                icon="card"
+                color={warning.reason === "soon" ? colors.warning : colors.danger}
+                title={cardWarningTitle(warning)}
+                text={cardWarningPlans(warning)}
+                onPress={onOpenAccounts}
+                style={common.spaced}
+              />
+            ))}
 
             <SectionHeader title={t("All subscriptions")} subtitle={t("{{count}} subscriptions", { count: subscriptions.length })} />
             {filters.length > 2 ? <ChipScroller options={filters} value={filter} onChange={setFilter} label={(item) => (item === "all" ? t("All") : statusLabel(item))} /> : null}

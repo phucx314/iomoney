@@ -1,3 +1,4 @@
+import type { AccountKind, AccountStatus } from "./accounts";
 export type Transaction = {
   id: number;
   uid: string;
@@ -376,6 +377,12 @@ export type AccountBalance = {
   upcomingAmount: number;
   upcomingCount: number;
   transactionCount: number;
+  /** What the account is (domain/accounts.ts): kind, issuer, a card's last 4 and expiry, status. */
+  kind: AccountKind;
+  issuer: string;
+  last4: string;
+  expiry: string;
+  status: AccountStatus;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -556,5 +563,7 @@ export type Tab =
   | "contact"
   /** Settings > My receiving accounts. */
   | "myAccounts"
+  /** Settings > Accounts & cards. */
+  | "accounts"
   /** Subscriptions, from the Home card or Planning. */
   | "subscriptions";

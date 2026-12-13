@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions, loadCategoryIndex } from "../../../data/db";
@@ -33,6 +34,8 @@ type EditorModalProps = {
   draft: TransactionInput | null;
   categories: string[];
   categoryMetadata: CategoryMetadata[];
+  /** Accounts a new entry may pick (closed ones left out; the row's own stays). */
+  accounts: string[];
   busy: boolean;
   editing: boolean;
   recurrence: RecurrenceDraft;
@@ -48,6 +51,7 @@ export function EditorModal({
   draft,
   categories,
   categoryMetadata,
+  accounts,
   busy,
   editing,
   recurrence,
@@ -57,6 +61,7 @@ export function EditorModal({
   onClose,
   onSave
 }: EditorModalProps) {
+  const look = useAccountLook();
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
@@ -273,7 +278,14 @@ export function EditorModal({
       </Card>
 
       <Card>
-        <Field label={t("Account")} value={draft.account} onChangeText={(account) => onChange({ ...draft, account })} />
+        <SelectButton
+          title={t("Account")}
+          options={Array.from(new Set([draft.account, ...accounts].filter(Boolean)))}
+          value={draft.account}
+          onChange={(account) => onChange({ ...draft, account })}
+          label={look.label}
+          leading={look.leading}
+        />
         <Field label={t("Event")} value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>
 

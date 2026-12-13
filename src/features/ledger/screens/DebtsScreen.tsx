@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -57,6 +58,8 @@ type DebtFilters = {
 };
 
 type DebtsScreenProps = {
+  /** Accounts a payment may be recorded in (closed ones left out; the payment's own stays). */
+  accounts: string[];
   debts: DebtSummary[];
   debtPayments: DebtPaymentHistory[];
   busy: boolean;
@@ -108,6 +111,7 @@ const DEFAULT_DEBT_FILTERS: DebtFilters = { viewMode: "person", status: "active"
 const FIRST_PAINT_ROWS = 8;
 
 export function DebtsScreen({
+  accounts,
   debts,
   debtPayments,
   busy,
@@ -137,6 +141,7 @@ export function DebtsScreen({
   onScrollOffsetChange,
   totalsHidden
 }: DebtsScreenProps) {
+  const look = useAccountLook();
   const insets = useSafeAreaInsets();
   const styles = useStyles();
   const common = useCommonStyles();
@@ -523,7 +528,14 @@ export function DebtsScreen({
                 <DateField label={t("Date")} value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
                 <Field label={t("Note")} value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
-                <Field label={t("Account")} value={paymentDraft.account} onChangeText={(account) => onPaymentChange({ ...paymentDraft, account })} />
+                <SelectButton
+                  title={t("Account")}
+                  options={Array.from(new Set([paymentDraft.account, ...accounts].filter(Boolean)))}
+                  value={paymentDraft.account}
+                  onChange={(account) => onPaymentChange({ ...paymentDraft, account })}
+                  label={look.label}
+                  leading={look.leading}
+                />
                 <Text style={common.hint}>
                   {selectedPaymentDebt?.kind === "deferred"
                     ? t(selectedPaymentDebt.direction === "they_owe_me" ? "Saved in your ledger as income / {{category}} on this date." : "Saved in your ledger as expense / {{category}} on this date.", { category: categoryLabel(selectedPaymentDebt.category ?? "Other") })

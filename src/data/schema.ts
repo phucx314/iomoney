@@ -215,6 +215,13 @@ export async function initDb() {
   await ensureColumn("subscriptions", "fee_percent", "REAL NOT NULL DEFAULT 0");
   // Where a plan is managed or cancelled (a web link; "" when none).
   await ensureColumn("subscriptions", "manage_url", "TEXT NOT NULL DEFAULT ''");
+  // 2.31: what an account is (domain/accounts.ts). "" kind reads as cash for "Cash", other otherwise,
+  // so no existing row is rewritten. Never a full card number: last4 is 4 digits or empty.
+  await ensureColumn("accounts", "kind", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "issuer", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "last4", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "expiry", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "status", "TEXT NOT NULL DEFAULT 'active'");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");

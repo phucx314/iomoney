@@ -1,3 +1,4 @@
+import { useAccountLook } from "../components/accountLook";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { BankApp } from "../../../domain/bankApps";
@@ -62,6 +63,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
   const pay = open.filter((debt) => debt.direction === "i_owe_them").reduce((sum, debt) => sum + debt.remainingAmount, 0);
   const date = dateChoice === "today" ? today : dateChoice === "yesterday" ? addDaysToCsvDate(today, -1) : pickedDate;
   const dayWord = dateChoice === "today" ? t("today") : dateChoice === "yesterday" ? t("yesterday") : t("on {{date}}", { date });
+  const look = useAccountLook();
   const accountOptions = Array.from(new Set([account, ...accounts, "Cash"].filter(Boolean)));
   const single = open.length === 1 ? open[0] : null;
   const net = collect - pay;
@@ -138,7 +140,7 @@ export function QuickSettleSheet({ target, accounts, defaultAccount, busy, onClo
         />
       </View>
       {dateChoice === "pick" ? <DateField label={t("Paid on")} value={pickedDate} onChange={setPickedDate} /> : null}
-      <SelectButton title={t("Account")} options={accountOptions} value={account} onChange={setAccount} />
+      <SelectButton title={t("Account")} options={accountOptions} value={account} onChange={setAccount} label={look.label} leading={look.leading} />
     </BottomSheetModal>
   );
 }

@@ -8,6 +8,13 @@ export const en: Record<string, string> = {
   "Trial ends in {{count}} days_one": "Trial ends tomorrow",
   "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
   "{{count}} subscriptions_one": "{{count}} subscription",
+  "{{count}} plans_one": "{{count}} plan",
+  "{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers._one":
+    "1 record uses this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers.",
+  "{{name}} has expired: {{count}} plans need another card_one": "{{name}} has expired: 1 plan needs another card",
+  "{{name}} expires soon: {{count}} plans need another card_one": "{{name}} expires soon: 1 plan needs another card",
+  "{{name}} is locked: {{count}} plans are still charged to it_one": "{{name}} is locked: 1 plan is still charged to it",
+  "{{name}} is closed: {{count}} plans are still charged to it_one": "{{name}} is closed: 1 plan is still charged to it",
   "{{count}} payments · {{amount}} in all_one": "{{count}} payment · {{amount}} in all",
   "Generated {{count}} recurring transactions._one": "Generated {{count}} recurring transaction.",
   "{{count}} transactions are not counted in reports (total {{total}})._one": "{{count}} transaction is not counted in reports (total {{total}}).",

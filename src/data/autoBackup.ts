@@ -8,6 +8,7 @@ import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, impor
 import { buildNativeCsv } from "./nativeBackup";
 import { importMyAccountsInside } from "./myAccountsRepository";
 import { importSubscriptionSharingInside, importSubscriptionsInside } from "./subscriptionRepository";
+import { importAccountDetailsInside } from "./accountRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
 import { importNativeTransactionsInside } from "./transactionsRepository";
@@ -447,6 +448,8 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     // Subscriptions and their settled renewals; those not in the file (older backups) stay.
     await importSubscriptionsInside(db, parsed.subscriptions, parsed.subscriptionPayments, true);
     await importSubscriptionSharingInside(db, parsed.subscriptionMembers, parsed.subscriptionShares, true);
+    // Accounts' kinds and cards (older backups have none: the accounts stay as they are).
+    await importAccountDetailsInside(db, parsed.accountDetails);
     await importNativeDebtsInside(db, parsed.debts);
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);

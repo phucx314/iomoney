@@ -104,6 +104,9 @@ type SettingsScreenProps = {
   /** My own receiving accounts (Settings > My receiving accounts). */
   myAccounts: MyAccount[];
   onOpenMyAccounts: () => void;
+  /** Accounts & cards: what each account is; `accountsSummary` says how many there are. */
+  onOpenAccounts: () => void;
+  accountsSummary: string;
   /** Phone notices for subscriptions; `remindersBlocked`: notifications were refused, only the phone's settings can allow them. */
   subscriptionReminders: boolean;
   remindersBlocked: boolean;
@@ -220,6 +223,8 @@ export function SettingsScreen({
   onOpenBackup,
   myAccounts,
   onOpenMyAccounts,
+  onOpenAccounts,
+  accountsSummary,
   subscriptionReminders,
   remindersBlocked,
   onSubscriptionRemindersChange,
@@ -335,6 +340,7 @@ export function SettingsScreen({
           </View>
           <ToggleSwitch value={showDebtCashflow} onValueChange={onShowDebtCashflowChange} />
         </View>
+        <NavRow icon="card" title={t("Accounts & cards")} subtitle={accountsSummary} onPress={onOpenAccounts} />
         <NavRow icon="qr" title={t("My receiving accounts")} subtitle={myAccountsSummary} onPress={onOpenMyAccounts} tint={colors.debtReceivable} />
         <View style={[common.rowsCardRow, common.rowDivider, styles.reminders]}>
           <View style={styles.switchLine}>
