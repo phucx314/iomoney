@@ -17,7 +17,7 @@ import {
 } from "../../../domain/accounts";
 import { copyAccountNumber, PictureRead, pickQrFromPhotos, QrScannerUnavailableError, readCameraPicture } from "../../../application/paymentQr";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
-import { accountFromQr, freeAccountName } from "../../../domain/accountFromQr";
+import { accountFromQr, accountQrs, freeAccountName } from "../../../domain/accountFromQr";
 import { BANKS, findBank } from "../../../domain/banks";
 import type { Subscription } from "../../../domain/subscriptions";
 import { AccountBalance } from "../../../domain/types";
@@ -51,7 +51,7 @@ import { AccountKindIcon, AccountMark, useAccountLook } from "../components/acco
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
 import { HelpButton, HelpNote, LabelIconButton } from "../components/HelpTip";
-import { QrScanner } from "../components/PaymentQrSheet";
+import { oneOffQrProblem, QrScanner } from "../components/PaymentQrSheet";
 
 type AccountsScreenProps = {
   accounts: AccountBalance[];
@@ -263,17 +263,21 @@ export function AccountSheet({
 
   /**
    * The first QR that is an account of a known bank or wallet fills the form; the user can change
-   * anything before saving. Anything else leaves the form as it is and says why.
+   * anything before saving. Anything else, a code made for one payment too, leaves the form as it
+   * is and says why.
    */
   const fillFromRead = ({ codes }: PictureRead) => {
-    const fill = codes.map(accountFromQr).find((item) => item !== null);
+    const { usable, blocked } = accountQrs(codes);
+    const fill = usable.map(accountFromQr).find((item) => item !== null);
     if (!fill) {
       setProblem(
-        codes.length === 0
-          ? t("No QR code found in this picture. Nothing was saved. Try a clearer or closer one.")
-          : codes.every((code) => code.kind === "damaged")
-            ? t("This QR code is damaged: its check digits do not match. Nothing was saved. Try a clearer picture.")
-            : t("This QR is not a bank or wallet account IOMoney knows.")
+        blocked
+          ? oneOffQrProblem(blocked)
+          : codes.length === 0
+            ? t("No QR code found in this picture. Nothing was saved. Try a clearer or closer one.")
+            : codes.every((code) => code.kind === "damaged")
+              ? t("This QR code is damaged: its check digits do not match. Nothing was saved. Try a clearer picture.")
+              : t("This QR is not a bank or wallet account IOMoney knows.")
       );
       return;
     }
