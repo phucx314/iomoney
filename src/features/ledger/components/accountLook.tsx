@@ -1,6 +1,7 @@
 import { ReactNode, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { AccountDetails, AccountKind, labelParts, readKind } from "../../../domain/accounts";
+import type { AccountLinks } from "../../../domain/walletLinks";
 import { t } from "../../../i18n";
 import { Icon } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
@@ -16,11 +17,13 @@ import { BankMark } from "./BankMark";
  * (requestAddAccount), and the new account is picked once saved.
  */
 
-let directory = new Map<string, AccountDetails>();
+type DirectoryEntry = AccountDetails & Partial<AccountLinks>;
+
+let directory = new Map<string, DirectoryEntry>();
 const listeners = new Set<() => void>();
 const notifyAll = () => listeners.forEach((listener) => listener());
 
-export function setAccountDirectory(accounts: AccountDetails[]) {
+export function setAccountDirectory(accounts: DirectoryEntry[]) {
   directory = new Map(accounts.map((account) => [account.name, account]));
   notifyAll();
 }
@@ -69,6 +72,8 @@ export function useAccountLook() {
   return {
     details,
     label,
+    /** A wallet's linked bank accounts and cards (names), or none. */
+    linkedTo: (name: string) => accounts.get(name)?.linkedTo ?? [],
     /** With a card's expiry and a status that is not "in use": "Techcombank ••4321 · expires 08/27". */
     fullLabel: (name: string) => (name ? accountLabel(details(name)) : name),
     leading,

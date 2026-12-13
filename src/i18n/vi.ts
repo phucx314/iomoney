@@ -1810,5 +1810,20 @@ export const vi: Record<string, string> = {
   "Saves the QR in My receiving accounts too.": "Lưu mã QR vào Tài khoản nhận tiền của tôi luôn.",
   "Account saved. Also added to My receiving accounts.": "Đã lưu tài khoản và thêm vào Tài khoản nhận tiền của tôi.",
   "This account is already saved as {{name}}.": "Tài khoản này đã được lưu với tên {{name}}.",
-  "Only the last 4 digits are saved. Type the full number to keep it.": "Hiện mới có 4 số cuối. Nhập số đầy đủ nếu muốn lưu."
+  "Only the last 4 digits are saved. Type the full number to keep it.": "Hiện mới có 4 số cuối. Nhập số đầy đủ nếu muốn lưu.",
+  "linked {{names}}": "liên kết {{names}}",
+  "Linked card has expired: {{name}}": "Thẻ liên kết đã hết hạn: {{name}}",
+  "Linked card expires soon: {{name}}": "Thẻ liên kết sắp hết hạn: {{name}}",
+  "Linked account is locked: {{name}}": "Tài khoản liên kết đang bị khoá: {{name}}",
+  "Linked account is closed: {{name}}": "Tài khoản liên kết đã đóng: {{name}}",
+  "Linked to": "Liên kết với",
+  "Not linked": "Chưa liên kết",
+  "Add a bank account or card first.": "Hãy thêm tài khoản ngân hàng hoặc thẻ trước.",
+  "Linked to {{names}}": "Đang liên kết với: {{names}}",
+  "To a linked account:": "Sang tài khoản liên kết:",
+  "From a linked account:": "Từ tài khoản liên kết:",
+  "Received into": "Cộng vào",
+  "Wallet balance": "Số dư ví",
+  "Taken from": "Trừ từ",
+  "via {{name}}": "qua {{name}}"
 };

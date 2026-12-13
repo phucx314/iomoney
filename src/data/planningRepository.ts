@@ -1,3 +1,4 @@
+import { linksByAccountInside } from "./accountLinkRepository";
 import {
   AccountBalance,
   BackupSnapshot,
@@ -154,7 +155,8 @@ export async function listAccountBalances(): Promise<AccountBalance[]> {
      ORDER BY accounts.name COLLATE NOCASE`,
     [todayKey, todayKey, todayKey]
   );
-  return rows.map(accountFromDb);
+  const links = await linksByAccountInside(db);
+  return rows.map((row) => ({ ...accountFromDb(row), ...(links.get(row.id) ?? { linkedTo: [], linkedBy: [] }) }));
 }
 
 export async function saveAccount(name: string, openingBalance: number) {
@@ -434,7 +436,7 @@ function budgetFromDb(row: DbBudget): BudgetLimit {
   };
 }
 
-function accountFromDb(row: DbAccount): AccountBalance {
+function accountFromDb(row: DbAccount): Omit<AccountBalance, "linkedTo" | "linkedBy"> {
   return {
     id: row.id,
     name: row.name,

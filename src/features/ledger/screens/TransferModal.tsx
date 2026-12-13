@@ -12,8 +12,10 @@ import {
   PrimaryButton,
   SecondaryButton,
   SelectButton,
+  SuggestionChips,
   useCommonStyles
 } from "../../../shared/components";
+import { transferSuggestions } from "../../../domain/walletLinks";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
@@ -48,6 +50,14 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
     onChange({ ...draft, amount: Math.abs(parseMoneyInput(value)) });
   };
   const sameAccount = draft.fromAccount.trim() !== "" && draft.fromAccount.trim() === draft.toAccount.trim();
+  // Topping up or withdrawing: a wallet's linked accounts, one tap away for the other side.
+  const suggested = transferSuggestions(draft.fromAccount, draft.toAccount, look.linkedTo);
+  const suggestedLabels = suggested ? suggested.names.map(look.label) : [];
+  const pickSuggested = (label: string) => {
+    const name = suggested?.names.find((item) => look.label(item) === label);
+    if (!suggested || !name) return;
+    onChange(suggested.side === "to" ? { ...draft, toAccount: name } : { ...draft, fromAccount: name });
+  };
 
   return (
     <PageModal
@@ -91,6 +101,12 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
         ) : (
           <Field label={t("To account")} value={draft.toAccount} onChangeText={(toAccount) => onChange({ ...draft, toAccount })} />
         )}
+        {suggested ? (
+          <View style={styles.suggested}>
+            <Text style={common.hint}>{suggested.side === "to" ? t("To a linked account:") : t("From a linked account:")}</Text>
+            <SuggestionChips items={suggestedLabels} onPick={pickSuggested} icon="swap" />
+          </View>
+        ) : null}
         {sameAccount ? <Text style={[common.hint, { color: colors.expense }]}>{t("Choose two different accounts.")}</Text> : null}
       </Card>
       <Card>
@@ -102,8 +118,9 @@ export function TransferModal({ visible, draft, accounts, busy, onChange, onClos
 }
 
 const useStyles = makeStyles((t) => {
-  const { colors: c, radius } = t;
+  const { colors: c, radius, space } = t;
   return {
+    suggested: { gap: space.xs },
     swapRow: { alignItems: "center", marginVertical: -4 },
     swapButton: {
       width: 36,

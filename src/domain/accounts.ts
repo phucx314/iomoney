@@ -1,5 +1,6 @@
 import { BANKS, findBank } from "./banks";
 import { plainText, type Subscription } from "./subscriptions";
+import type { AccountLinks } from "./walletLinks";
 
 /**
  * What the user keeps about an account beyond its name: its kind (cash, bank, e-wallet, card), who
@@ -219,26 +220,31 @@ export function pickableAccounts(names: string[], details: Map<string, AccountDe
 export type CardWarning = {
   account: AccountDetails;
   reason: "expired" | "soon" | "locked" | "closed";
-  /** The plans in use (active or trial) still paid from it. */
+  /** The plans in use (active or trial) still paid from it, also through a wallet linked to it. */
   plans: Subscription[];
+  /** Wallets linked to it that some of those plans are paid through. */
+  via: string[];
 };
 
 /**
  * Accounts that need the user's attention because plans are still charged to them: a card that
  * expired or expires soon, or any account marked locked or closed. Suggestions only: nothing is
- * changed. Closed or locked first, then expired, then soon.
+ * changed. Closed or locked first, then expired, then soon. Plans paid through a wallet linked to
+ * the account count for it too, and the warning stays one per account (never one per wallet).
  */
-export function cardWarnings(accounts: AccountDetails[], subscriptions: Subscription[], today: string): CardWarning[] {
+export function cardWarnings(accounts: Array<AccountDetails & Partial<AccountLinks>>, subscriptions: Subscription[], today: string): CardWarning[] {
   const warnings: CardWarning[] = [];
   for (const account of accounts) {
-    const plans = subscriptions.filter((item) => (item.status === "active" || item.status === "trial") && item.account === account.name);
+    const wallets = account.linkedBy ?? [];
+    const plans = subscriptions.filter((item) => (item.status === "active" || item.status === "trial") && (item.account === account.name || wallets.includes(item.account)));
     if (plans.length === 0) continue;
+    const via = wallets.filter((wallet) => plans.some((item) => item.account === wallet));
     if (account.status === "closed" || account.status === "locked") {
-      warnings.push({ account, reason: account.status, plans });
+      warnings.push({ account, reason: account.status, plans, via });
       continue;
     }
     const state = account.kind === "card" ? expiryState(account.expiry, today) : null;
-    if (state === "expired" || state === "soon") warnings.push({ account, reason: state, plans });
+    if (state === "expired" || state === "soon") warnings.push({ account, reason: state, plans, via });
   }
   const order = { closed: 0, locked: 1, expired: 2, soon: 3 };
   return warnings.sort((a, b) => order[a.reason] - order[b.reason] || a.account.name.localeCompare(b.account.name));

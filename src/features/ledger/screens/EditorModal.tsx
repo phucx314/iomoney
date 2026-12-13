@@ -43,7 +43,8 @@ type EditorModalProps = {
   onChange: (draft: TransactionInput) => void;
   onCreateCategory: (name: string, icon: AppIcon, defaultReportGroup: ReportGroup) => Promise<void>;
   onClose: () => void;
-  onSave: () => void;
+  /** `fundedFrom`: a wallet's linked account the money really moved on ("" = the wallet's own balance). */
+  onSave: (fundedFrom: string) => void;
 };
 
 export function EditorModal({
@@ -134,7 +135,12 @@ export function EditorModal({
     return () => clearTimeout(timeout);
   }, [draft?.note]);
 
+  // A wallet with linked accounts: where the money really left (or came in). Starts at the wallet's own balance.
+  const [fundedFrom, setFundedFrom] = useState("");
+  useEffect(() => setFundedFrom(""), [visible, draft?.account]);
+
   if (!draft) return null;
+  const linkedAccounts = look.linkedTo(draft.account);
   const amountIsExpense = draft.amount < 0 || draft.reportGroup === "expense";
   const debtLinked = Boolean(draft.debtId);
   const categoryDefaultGroup = (category: string, amount: number, fallback?: ReportGroup | null) => {
@@ -209,7 +215,7 @@ export function EditorModal({
       footer={
         <>
           <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
-          <PrimaryButton text={t("Save")} icon="save" onPress={onSave} disabled={busy} />
+          <PrimaryButton text={t("Save")} icon="save" onPress={() => onSave(linkedAccounts.includes(fundedFrom) ? fundedFrom : "")} disabled={busy} />
         </>
       }
     >
@@ -283,6 +289,16 @@ export function EditorModal({
           value={draft.account}
           {...look.picker(Array.from(new Set([draft.account, ...accounts].filter(Boolean))), (account) => onChange({ ...draft, account }))}
         />
+        {linkedAccounts.length > 0 && !debtLinked ? (
+          <SelectButton
+            title={amountIsExpense ? t("Taken from") : t("Received into")}
+            options={["", ...linkedAccounts]}
+            value={linkedAccounts.includes(fundedFrom) ? fundedFrom : ""}
+            onChange={setFundedFrom}
+            label={(name) => (name ? look.label(name) : t("Wallet balance"))}
+            leading={(name, size) => look.leading(name || draft.account, size)}
+          />
+        ) : null}
         <Field label={t("Event")} value={draft.event} onChangeText={(event) => onChange({ ...draft, event })} />
       </Card>
 

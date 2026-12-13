@@ -234,7 +234,7 @@ import { BUNDLED_BRAND_ICONS } from "../features/ledger/components/brandIconsBun
 import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
 import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
-import { accountUsage, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus } from "../data/accountRepository";
+import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
 import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
 import { AccountDetails, cardWarnings } from "../domain/accounts";
@@ -1205,6 +1205,17 @@ export function IOMoneyApp() {
       notify(error instanceof Error ? error.message : t("Merge failed"));
     }
   };
+
+  /** Undo for closing or deleting an account: it comes back as it was, with its wallet links. */
+  const showAccountUndo = (account: AccountBalance, change: AccountChange, message: string) =>
+    showUndo({
+      id: Date.now(),
+      message,
+      onUndo: async () => {
+        await undoAccountChange(account.id, change);
+        await refresh();
+      }
+    });
 
   /** "From contacts" in the debt form: the person is matched or created, then chosen. */
   const pickDebtPersonFromContacts = async () => {
@@ -2893,10 +2904,10 @@ export function IOMoneyApp() {
       navigate("myAccounts");
     },
     leaveMyAccounts,
-    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft): Promise<string | null> => {
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<string | null> => {
       try {
         // With a scanned QR the user wants to be paid into: added to My receiving accounts too, unless already there.
-        const outcome = await saveAccountDetails(id, details, openingBalance, receiving);
+        const outcome = await saveAccountDetails(id, details, openingBalance, receiving, links);
         await refresh();
         await refreshSubscriptions();
         if (outcome === "added") await refreshMyAccounts();
@@ -2915,8 +2926,10 @@ export function IOMoneyApp() {
             confirmText: t("Mark closed"),
             onConfirm: () => {
               void setAccountStatus(account.id, "closed")
-                .then(refresh)
-                .then(() => notify(t("{{name}} marked closed.", { name: account.name })))
+                .then(async (change) => {
+                  await refresh();
+                  showAccountUndo(account, change, t("{{name}} marked closed.", { name: account.name }));
+                })
                 .catch(() => notify(t("Cannot save account")));
             }
           });
@@ -2929,8 +2942,10 @@ export function IOMoneyApp() {
           destructive: true,
           onConfirm: () => {
             void deleteUnusedAccount(account.id)
-              .then(refresh)
-              .then(() => notify(t("Account deleted.")))
+              .then(async (change) => {
+                await refresh();
+                showAccountUndo(account, change, t("Account deleted."));
+              })
               .catch((error) => notify(error instanceof Error ? error.message : t("Cannot save account")));
           }
         });
@@ -3840,10 +3855,10 @@ export function IOMoneyApp() {
       <AccountSheet
         account={addAccountOpen ? null : undefined}
         subscriptions={subscriptions}
-        names={accountNames}
+        accounts={accountBalances}
         onClose={() => finishAddAccount(null)}
-        onSave={async (details, openingBalance, receiving) => {
-          const error = await h.saveAccountDetails(null, details, openingBalance, receiving);
+        onSave={async (details, openingBalance, receiving, links) => {
+          const error = await h.saveAccountDetails(null, details, openingBalance, receiving, links);
           if (!error) finishAddAccount(details.name.trim());
           return error;
         }}

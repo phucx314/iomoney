@@ -2,6 +2,7 @@ import { AccountDetails, AccountStatus, CardWarning, cleanDetails, detailsProble
 import { ENTRY_DEFAULTS_SETTING } from "../domain/entryDefaults";
 import { t } from "../i18n";
 import { database } from "./database";
+import { linksByAccountInside, pruneLinksInside, restoreLinksInside, setWalletLinksInside } from "./accountLinkRepository";
 import { insertMyAccountInside, sameAccountInside } from "./myAccountsRepository";
 import { PaymentQrDraft, storedQrFields } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
@@ -48,9 +49,12 @@ export type ReceivingOutcome = "added" | "exists" | "none";
  * one, in the same transaction; a name another live account has is refused (no silent merge).
  * `receiving`: a scanned QR the user also wants to be paid into. It goes to My receiving accounts
  * (full number and holder name live there only) in the same transaction, unless the same account is
- * already one of mine; this row keeps the last 4 digits only.
+ * already one of mine.
+ * `links`: a wallet's linked bank accounts and cards, by id (only those that may be linked are kept);
+ * undefined leaves them as they are. Links that no longer hold after the save (the wallet became a
+ * card, the account was closed) are dropped.
  */
-export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft): Promise<ReceivingOutcome> {
+export async function saveAccountDetails(id: number | null, input: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<ReceivingOutcome> {
   if (openingBalance !== undefined && !Number.isFinite(openingBalance)) throw new Error(t("Opening balance must be a valid number."));
   const details = cleanDetails(input);
   const problem = detailsProblem(details);
@@ -68,11 +72,12 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
       // The same bank account or wallet already here (a second scan of its QR, say): not added twice.
       const same = (await liveDetailsInside(db)).find((saved) => sameAccount(details, saved));
       if (same) throw new Error(t("This account is already saved as {{name}}.", { name: same.name }));
-      await db.runAsync(
+      const inserted = await db.runAsync(
         `INSERT INTO accounts (name, opening_balance, kind, issuer, bank_id, account_number, last4, expiry, status, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         [details.name, openingBalance ?? 0, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, now]
       );
+      if (links !== undefined) await setWalletLinksInside(db, Number(inserted.lastInsertRowId), links, now);
       return;
     }
     const saved = await db.getFirstAsync<{ name: string }>("SELECT name FROM accounts WHERE id = ?", [id]);
@@ -92,6 +97,8 @@ export async function saveAccountDetails(id: number | null, input: AccountDetail
       id
     ]);
     if (saved.name !== details.name) await renameReferencesInside(db, saved.name, details.name, now);
+    if (links !== undefined) await setWalletLinksInside(db, id, links, now);
+    await pruneLinksInside(db, now);
   });
   return outcome;
 }
@@ -150,27 +157,50 @@ async function renameReferencesInside(db: Db, from: string, to: string, now: str
   }
 }
 
-export async function setAccountStatus(id: number, status: AccountStatus) {
+/** What a status change or a delete undid, for Undo: the status before and the wallet links that went with it. */
+export type AccountChange = { status: AccountStatus; links: number[] };
+
+/** A closed account loses its wallet links (Undo brings them back with the status). */
+export async function setAccountStatus(id: number, status: AccountStatus): Promise<AccountChange> {
   const db = await database();
   const now = new Date().toISOString();
-  await db.runAsync("UPDATE accounts SET status = ?, updated_at = ? WHERE id = ?", [status, now, id]);
+  let change: AccountChange = { status: "active", links: [] };
+  await db.withTransactionAsync(async () => {
+    const before = await db.getFirstAsync<{ status: string }>("SELECT status FROM accounts WHERE id = ?", [id]);
+    await db.runAsync("UPDATE accounts SET status = ?, updated_at = ? WHERE id = ?", [status, now, id]);
+    change = { status: readStatus(before?.status), links: await pruneLinksInside(db, now) };
+  });
+  return change;
 }
 
-/** Removes an account no record uses; one in use is refused (mark it closed instead). */
-export async function deleteUnusedAccount(id: number) {
+/** Undo of setAccountStatus or deleteUnusedAccount: the account as it was, with its links. */
+export async function undoAccountChange(id: number, change: AccountChange) {
+  const db = await database();
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("UPDATE accounts SET status = ?, deleted_at = NULL, updated_at = ? WHERE id = ?", [change.status, now, id]);
+    await restoreLinksInside(db, change.links, now);
+  });
+}
+
+/** Removes an account no record uses (to Trash, with its wallet links; undoAccountChange brings both back); one in use is refused (mark it closed instead). */
+export async function deleteUnusedAccount(id: number): Promise<AccountChange> {
   const db = await database();
   const now = new Date().toISOString();
   let refused = false;
+  let change: AccountChange = { status: "active", links: [] };
   await db.withTransactionAsync(async () => {
-    const saved = await db.getFirstAsync<{ name: string }>("SELECT name FROM accounts WHERE id = ? AND deleted_at IS NULL", [id]);
+    const saved = await db.getFirstAsync<{ name: string; status: string }>("SELECT name, status FROM accounts WHERE id = ? AND deleted_at IS NULL", [id]);
     if (!saved) return;
     if ((await usageInside(db, saved.name)) > 0) {
       refused = true;
       return;
     }
     await db.runAsync("UPDATE accounts SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
+    change = { status: readStatus(saved.status), links: await pruneLinksInside(db, now) };
   });
   if (refused) throw new Error(t("This account is used by records. Mark it closed instead."));
+  return change;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,14 +235,22 @@ export async function notifyCardWarnings(warnings: CardWarning[], message: (warn
 // Backup
 // ---------------------------------------------------------------------------
 
-/** An account's details in a backup, keyed by its name (accounts have no other id). */
-export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: string };
+/**
+ * An account's details in a backup, keyed by its name (accounts have no other id). Since 2.35 a
+ * wallet's `linkedTo` (names of its linked accounts) too; files without it leave links as they are.
+ */
+export type AccountDetailRecord = AccountDetails & { uid: string; updatedAt: string; linkedTo?: string[] };
 
 /** Since 2.35 a bank account's or e-wallet's `accountNumber` is in the record too (JSON: older versions ignore it); never a card's. */
 export async function allAccountDetailsForExport(): Promise<AccountDetailRecord[]> {
   const db = await database();
-  const rows = await db.getAllAsync<DbDetails>("SELECT name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id");
-  return rows.map((row) => ({ uid: row.name, ...detailsFromDb(row), updatedAt: row.updated_at }));
+  const rows = await db.getAllAsync<DbDetails & { id: number }>("SELECT id, name, kind, issuer, bank_id, account_number, last4, expiry, status, updated_at FROM accounts WHERE deleted_at IS NULL ORDER BY id");
+  const links = await linksByAccountInside(db);
+  return rows.map(({ id, ...row }) => {
+    const details = detailsFromDb(row);
+    const linkedTo = links.get(id)?.linkedTo ?? [];
+    return { uid: row.name, ...details, ...(details.kind === "ewallet" ? { linkedTo } : {}), updatedAt: row.updated_at };
+  });
 }
 
 /**
@@ -248,6 +286,18 @@ export async function importAccountDetailsInside(db: Db, records: AccountDetailR
          last4 = excluded.last4, expiry = excluded.expiry, status = excluded.status, updated_at = excluded.updated_at`,
       [details.name, details.kind, details.issuer, details.bankId, details.accountNumber, details.last4, details.expiry, details.status, now, record.updatedAt || now]
     );
+  }
+  // Links after every account is in, by name: a wallet's list from the file replaces its links here.
+  for (const record of records) {
+    if (!record || typeof record.name !== "string" || !Array.isArray(record.linkedTo)) continue;
+    const wallet = await db.getFirstAsync<{ id: number }>("SELECT id FROM accounts WHERE name = ? AND deleted_at IS NULL", [record.name.trim()]);
+    if (!wallet) continue;
+    const ids: number[] = [];
+    for (const name of record.linkedTo.filter((item): item is string => typeof item === "string")) {
+      const linked = await db.getFirstAsync<{ id: number }>("SELECT id FROM accounts WHERE name = ? AND deleted_at IS NULL", [name.trim()]);
+      if (linked) ids.push(linked.id);
+    }
+    await setWalletLinksInside(db, wallet.id, ids, now);
   }
 }
 
