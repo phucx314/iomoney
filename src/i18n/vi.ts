@@ -1577,6 +1577,8 @@ export const vi: Record<string, string> = {
   Ended: "Đã kết thúc",
   "Renewed on {{date}}: not settled yet": "Gia hạn ngày {{date}}: chưa xác nhận",
   "Renews today": "Gia hạn hôm nay",
+  "Renews tomorrow": "Gia hạn ngày mai",
+  "Trial ends tomorrow": "Hết dùng thử ngày mai",
   "Renews in {{count}} days": "Gia hạn sau {{count}} ngày",
   "Trial ends today": "Hết dùng thử hôm nay",
   "Trial ends in {{count}} days": "Hết dùng thử sau {{count}} ngày",

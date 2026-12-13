@@ -1,4 +1,4 @@
-import { RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
+import { dateOf, RenewalInfo, Subscription, SubscriptionCycleUnit, SubscriptionStatus } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { currencyDecimals, forecastVnd, isProvisional, Rates } from "../../../domain/subscriptions";
 import { formatNumber, formatVnd } from "../../../shared/format";
@@ -72,23 +72,42 @@ export function statusTone(status: SubscriptionStatus, colors: ThemeTokens["colo
   return { color: colors.neutral, background: colors.neutralSoft };
 }
 
-/** dd/MM, the year left out. */
-const dayMonth = (date: string) => date.slice(0, 5);
+/** dd/MM in today's year; the whole dd/MM/yyyy in any other, so 16/11 is never a guess. */
+export function dateText(date: string, today = dateOf(new Date())) {
+  return date.slice(6) === today.slice(6) ? date.slice(0, 5) : date;
+}
 
-/** "Renews in 3 days", "Trial ends tomorrow", "Usable until 31/12"... */
-export function renewalText(info: RenewalInfo) {
+/** "Renews in 3 days", "Trial ends tomorrow", "Usable until 31/12" (with the year when it is another year)... */
+export function renewalText(info: RenewalInfo, today = dateOf(new Date())) {
   if (info.kind === "renews") {
-    if (info.days < 0) return t("Renewed on {{date}}: not settled yet", { date: dayMonth(info.date) });
+    if (info.days < 0) return t("Renewed on {{date}}: not settled yet", { date: dateText(info.date, today) });
     if (info.days === 0) return t("Renews today");
+    if (info.days === 1) return t("Renews tomorrow");
     return t("Renews in {{count}} days", { count: info.days });
   }
   if (info.kind === "trialEnds") {
     if (info.days <= 0) return t("Trial ends today");
+    if (info.days === 1) return t("Trial ends tomorrow");
     return t("Trial ends in {{count}} days", { count: info.days });
   }
-  if (info.kind === "usableUntil") return t("Usable until {{date}}", { date: dayMonth(info.date) });
+  if (info.kind === "usableUntil") return t("Usable until {{date}}", { date: dateText(info.date, today) });
   if (info.kind === "paused") return t("Paused: no renewals");
   return t("Ended");
+}
+
+/** Within this many days, a renewal or a trial's end stands out in its row. */
+export const SOON_DAYS = 7;
+
+/**
+ * How much a row's date line stands out: "now" for a renewal or a trial's end today or tomorrow,
+ * "soon" within SOON_DAYS, null otherwise. A renewal already past (waiting for an answer) is null:
+ * it has its own treatment.
+ */
+export function renewalUrgency(info: RenewalInfo): "now" | "soon" | null {
+  if (info.kind !== "renews" && info.kind !== "trialEnds") return null;
+  if (info.kind === "renews" && info.days < 0) return null;
+  if (info.days <= 1) return "now";
+  return info.days <= SOON_DAYS ? "soon" : null;
 }
 
 /** The due question: "Netflix renewed today for 260.000đ. Was it charged?" */

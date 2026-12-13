@@ -146,7 +146,8 @@ function BottomSheetBody({ title, children, footer, headerAction, onClose, backd
           <View style={styles.sheet} {...panResponder.panHandlers}>
             <View style={styles.handle} />
             <View style={styles.header}>
-              <Text style={styles.title} numberOfLines={1}>
+              {/* Two lines before "…": a help sheet's title is a whole question. */}
+              <Text style={styles.title} numberOfLines={2}>
                 {title}
               </Text>
               <View style={styles.headerActions}>

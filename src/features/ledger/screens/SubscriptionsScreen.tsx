@@ -11,8 +11,7 @@ import {
   sortSubscriptions,
   Subscription,
   SUBSCRIPTION_STATUSES,
-  SubscriptionStatus,
-  trialEndingSoon
+  SubscriptionStatus
 } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import {
@@ -36,7 +35,7 @@ import { HelpButton, HelpNote } from "../components/HelpTip";
 import type { CardWarning } from "../../../domain/accounts";
 import { cardWarningPlans, cardWarningTitle } from "../components/accountText";
 import { StatusPill } from "../components/SubscriptionSheets";
-import { dueQuestion, priceText, renewalText, statusLabel, vndEstimate } from "../components/subscriptionText";
+import { dueQuestion, priceText, renewalText, renewalUrgency, statusLabel, vndEstimate } from "../components/subscriptionText";
 
 type Filter = "all" | SubscriptionStatus;
 
@@ -164,7 +163,7 @@ export function SubscriptionsScreen({
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), renewalText(renewalInfo(item, today))].join(", ")}
+                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), renewalText(renewalInfo(item, today), today)].join(", ")}
                   style={({ pressed }) => [common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider, pressed && styles.pressed]}
                   onPress={() => onOpen(item)}
                 >
@@ -176,13 +175,7 @@ export function SubscriptionsScreen({
                     <Text style={common.rowMeta} numberOfLines={2}>
                       {[priceText(item), vndEstimate(item, rates, true)].filter(Boolean).join(" ")}
                     </Text>
-                    {/* A renewal to answer or a trial about to end: the tone is on the icon, the text stays readable. */}
-                    <View style={styles.renewalLine}>
-                      {isDue(item, today) || trialEndingSoon(item, today) ? <Icon name={isDue(item, today) ? "repeat" : "warning"} size={14} color={colors.warning} /> : null}
-                      <Text style={[common.rowMeta, styles.renewalText]} numberOfLines={2}>
-                        {renewalText(renewalInfo(item, today))}
-                      </Text>
-                    </View>
+                    <RenewalLine item={item} today={today} />
                   </View>
                   <StatusPill subscription={item} />
                 </Pressable>
@@ -195,14 +188,50 @@ export function SubscriptionsScreen({
   );
 }
 
+/**
+ * The row's next date. A renewal or trial end today or tomorrow is a warning-tinted tag, one
+ * within a week has a clock and the warning colour, a renewal waiting for an answer keeps its
+ * repeat icon; anything later stays quiet, so only the near ones stand out.
+ */
+function RenewalLine({ item, today }: { item: Subscription; today: string }) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const info = renewalInfo(item, today);
+  const urgency = renewalUrgency(info);
+  const text = renewalText(info, today);
+  if (urgency) {
+    return (
+      <View style={[styles.renewalLine, urgency === "now" && [styles.renewalNow, { backgroundColor: colors.warningSoft }]]}>
+        <Icon name="clock" size={14} color={colors.warning} />
+        <Text style={[common.rowMeta, styles.renewalText, { color: colors.warning }, urgency === "now" && styles.renewalNowText]} numberOfLines={2}>
+          {text}
+        </Text>
+      </View>
+    );
+  }
+  // Waiting for an answer: the tone is on the icon, the text stays as quiet as the rest.
+  return (
+    <View style={styles.renewalLine}>
+      {isDue(item, today) ? <Icon name="repeat" size={14} color={colors.warning} /> : null}
+      <Text style={[common.rowMeta, styles.renewalText]} numberOfLines={2}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((t) => {
-  const { space, colors: c, typography: type } = t;
+  const { space, radius, colors: c, typography: type } = t;
   return {
     cardHint: { marginTop: space.xs },
     // The card's label with a "?" at its end.
     labelLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     renewalLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
     renewalText: { flexShrink: 1, marginTop: 0 },
+    // Today or tomorrow: a small tag around the line.
+    renewalNow: { alignSelf: "flex-start", marginTop: space.xs, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.round },
+    renewalNowText: { fontFamily: type.fontFamily.bold },
     total: { color: c.text, fontSize: type.size.display, fontFamily: type.fontFamily.extraBold, includeFontPadding: false, marginVertical: space.xs },
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     pressed: { opacity: PRESSED_OPACITY }
