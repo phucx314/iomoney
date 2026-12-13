@@ -9,6 +9,15 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.33.0",
+    date: "2026-12-13",
+    items: [
+      { en: "Subscriptions get brand icons: 43 built in, and a fuller set of about 250 you can download. Pick one yourself or let the app match it by name or manage link.", vi: "Gói đăng ký có icon thương hiệu: 43 icon có sẵn, cùng bộ đầy đủ khoảng 250 icon tải thêm. Tự chọn hoặc để app tự nhận theo tên hay link quản lý." },
+      { en: "New Downloads settings: automatic updates (exchange rates, icons) run on Wi-Fi only unless you allow mobile data, and a manual download on mobile data asks first, with a Don't ask again option.", vi: "Mục Tải dữ liệu mới trong Cài đặt: tự cập nhật (tỷ giá, icon) chỉ chạy khi có Wi-Fi trừ khi bạn cho phép dữ liệu di động; tải thủ công bằng dữ liệu di động sẽ hỏi trước, có tuỳ chọn Không hỏi lại." },
+      { en: "Manage-link suggestions sit on one scrolling line.", vi: "Gợi ý link quản lý gói nằm gọn trên một hàng cuộn ngang." },
+    ]
+  },
+  {
     version: "2.32.1",
     date: "2026-12-13",
     items: [

@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.33.0 · 2026-12-13
+
+- Subscriptions get brand icons: 43 built in, and a fuller set of about 250 you can download. Pick one yourself or let the app match it by name or manage link.
+  - Gói đăng ký có icon thương hiệu: 43 icon có sẵn, cùng bộ đầy đủ khoảng 250 icon tải thêm. Tự chọn hoặc để app tự nhận theo tên hay link quản lý.
+- New Downloads settings: automatic updates (exchange rates, icons) run on Wi-Fi only unless you allow mobile data, and a manual download on mobile data asks first, with a Don't ask again option.
+  - Mục Tải dữ liệu mới trong Cài đặt: tự cập nhật (tỷ giá, icon) chỉ chạy khi có Wi-Fi trừ khi bạn cho phép dữ liệu di động; tải thủ công bằng dữ liệu di động sẽ hỏi trước, có tuỳ chọn Không hỏi lại.
+- Manage-link suggestions sit on one scrolling line.
+  - Gợi ý link quản lý gói nằm gọn trên một hàng cuộn ngang.
+
 ## 2.32.1 · 2026-12-13
 
 - Fixed a crash when opening a debt to edit it, a transfer, or quick settle.
