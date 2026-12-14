@@ -16,10 +16,15 @@ export type PackManifest = { version: number; bytes: number; sha256: string; com
 /** A plan whose icon is set to letters: no brand, even when its name matches one. */
 export const ICON_MONOGRAM = "monogram";
 
-/** Where the pack is published (a branch of the public app repository, through jsDelivr). */
+/** Where the pack is published: the icon-pack branch of the public app repository. */
 export const ICON_PACK_REPO = "https://cdn.jsdelivr.net/gh/phucx314/iomoney";
 export const ICON_PACK_BASE = `${ICON_PACK_REPO}@icon-pack`;
-export const ICON_PACK_MANIFEST_URL = `${ICON_PACK_BASE}/manifest.json`;
+/**
+ * The manifest straight from GitHub (cached 5 minutes), not through jsDelivr, whose copy of a
+ * branch file can stay old for hours (s-maxage 12 hours, purges throttled). It names the commit
+ * whose pack to download from jsDelivr, so the pack stays on the CDN.
+ */
+export const ICON_PACK_MANIFEST_URL = "https://raw.githubusercontent.com/phucx314/iomoney/icon-pack/manifest.json";
 /** The pack on the branch: for manifests without a commit (and for app versions that do not read one). */
 export const ICON_PACK_URL = `${ICON_PACK_BASE}/pack.json`;
 
