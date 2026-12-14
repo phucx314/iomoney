@@ -1,3 +1,4 @@
+import type { DebtSplitDraft } from "./debtSplit";
 import type { AccountKind, AccountStatus } from "./accounts";
 import type { ReceivingInfo } from "./receiving";
 export type Transaction = {
@@ -200,6 +201,8 @@ export type Debt = {
   note: string;
   /** "Not sure of the amount": principal is an estimate, or 0 when not known yet. */
   amountUncertain?: boolean;
+  /** Debts made together by splitting one amount share this id; "" for a debt on its own. */
+  groupId?: string;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -332,6 +335,8 @@ export type DebtDraft = {
   note: string;
   /** "Not sure of the amount": allows 0 (not known yet) or an estimate. */
   amountUncertain?: boolean;
+  /** Two or more people: the amount is split, one debt each (domain/debtSplit.ts). New debts only. */
+  split?: DebtSplitDraft | null;
 };
 
 export type DebtPaymentDraft = {

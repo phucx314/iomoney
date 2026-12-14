@@ -1,7 +1,9 @@
 import { useAccountLook } from "../components/accountLook";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { listDebtPaymentNoteSuggestions } from "../../../data/db";
+import { listDebtPaymentNoteSuggestions, listSplitGroups } from "../../../data/db";
+import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, SavedSplitGroup, samePerson, SplitPerson } from "../../../domain/debtSplit";
+import { DebtSplitSection, needsMyCategory, splitOf, splitPersonKey } from "../components/DebtSplitSection";
 import { nameDisambiguators, personLabel } from "../../../domain/people";
 import { Counterparty, DebtDirection, DebtDraft, DebtKind, DebtSummary } from "../../../domain/types";
 import { AmountField, Card, categoryLeading, CheckboxRow, ChipGroup, DateField, Field, FocusFrame, Icon, PageModal, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, SuggestionChips, useCommonStyles, useFieldFocus } from "../../../shared/components";
@@ -83,6 +85,7 @@ export function DebtEditorModal({
   const [categoryPicked, setCategoryPicked] = useState(false);
   // Editing a debt marked "not sure": typing a new amount means it is known now, so the mark goes (once).
   const [clearUncertainOnType, setClearUncertainOnType] = useState(false);
+  const [splitGroups, setSplitGroups] = useState<SavedSplitGroup[]>([]);
 
   useEffect(() => {
     if (!visible || !draft) return;
@@ -105,6 +108,23 @@ export function DebtEditorModal({
     }
   }, [visible, resetKey]);
 
+  // Saved groups ("Room 4B"), for new debts.
+  useEffect(() => {
+    if (!visible || editing) return;
+    listSplitGroups()
+      .then(setSplitGroups)
+      .catch(() => setSplitGroups([]));
+  }, [visible, resetKey, editing]);
+
+  // A person picked from the phone's contacts while splitting joins the split.
+  useEffect(() => {
+    if (!draft?.split || !draft.counterpartyId) return;
+    const person = counterparties.find((item) => item.id === draft.counterpartyId);
+    const next: SplitPerson = { counterpartyId: draft.counterpartyId, name: person?.name ?? "", share: null };
+    const people = draft.split.people.some((item) => samePerson(item, next)) ? draft.split.people : [...draft.split.people, next];
+    onChange({ ...draft, counterpartyId: null, newCounterpartyName: "", split: { ...draft.split, people } });
+  }, [draft?.counterpartyId]);
+
   useEffect(() => {
     const query = draft?.note.trim() ?? "";
     if (query.length < 2) {
@@ -121,6 +141,8 @@ export function DebtEditorModal({
 
   // What a pay-later debt is for: its payments are expenses when I owe them, income when they owe me.
   const recentCategories = useRecentCategories(visible, categories, draft?.direction === "they_owe_me" ? "income" : "expense");
+  // My part of a split when money moved is an expense.
+  const recentExpenseCategories = useRecentCategories(visible, categories, "expense");
 
   // People ordered by their latest debt.
   const recentPeople = useMemo(() => {
@@ -141,12 +163,19 @@ export function DebtEditorModal({
 
   const look = useAccountLook();
   if (!draft) return null;
+  const split = !editing ? draft.split ?? null : null;
+  const splitReady = Boolean(split && split.people.length >= MIN_SPLIT_PEOPLE);
+  const splitResult = split ? splitOf(split, draft.amount, draft.direction) : null;
   const selected = draft.counterpartyId ? counterparties.find((item) => item.id === draft.counterpartyId) ?? null : null;
   const personQuery = selected?.name ?? draft.newCounterpartyName;
   const matches = personQuery.trim()
-    ? recentPeople.filter((item) => item.id !== draft.counterpartyId && foldText(item.name).includes(foldText(personQuery))).slice(0, 5)
+    ? recentPeople
+        .filter((item) => item.id !== draft.counterpartyId && !split?.people.some((person) => person.counterpartyId === item.id) && foldText(item.name).includes(foldText(personQuery)))
+        .slice(0, 5)
     : [];
-  const recentChips = recentPeople.slice(0, 5);
+  // A typed name nobody has yet joins a split as a new person.
+  const typedNew = split && draft.newCounterpartyName.trim() && !counterparties.some((item) => foldText(item.name) === foldText(draft.newCounterpartyName)) ? draft.newCounterpartyName.trim() : "";
+  const recentChips = recentPeople.filter((item) => !split?.people.some((person) => person.counterpartyId === item.id)).slice(0, 5);
   const debtsWithPerson = draft.counterpartyId ? debts.filter((debt) => debt.counterpartyId === draft.counterpartyId) : [];
   const recentAmounts = Array.from(new Set([...debtsWithPerson].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((debt) => debt.principal))).slice(0, 3);
   const amountChips = Array.from(new Set([...recentAmounts, ...QUICK_AMOUNTS]));
@@ -167,8 +196,44 @@ export function DebtEditorModal({
    * (the defaults chosen in Settings for a new debt), never copied from an earlier debt.
    */
   const choosePerson = (person: Counterparty) => {
-    onChange({ ...draft, counterpartyId: person.id, newCounterpartyName: "", newCounterpartyType: person.type });
+    if (split) addToSplit({ counterpartyId: person.id, name: person.name, share: null });
+    else onChange({ ...draft, counterpartyId: person.id, newCounterpartyName: "", newCounterpartyType: person.type });
   };
+
+  // Splitting between several people: one debt each, saved together.
+  const splitName = (person: SplitPerson) => {
+    const known = person.counterpartyId !== null ? counterparties.find((item) => item.id === person.counterpartyId) : undefined;
+    return known ? label(known) : person.name.trim();
+  };
+  const defaultMyCategory = recentExpenseCategories[0] ?? (categories.includes("Other") ? "Other" : categories[0] ?? "");
+  const setSplit = (next: DebtSplitDraft) => onChange({ ...draft, split: next });
+  const startSplit = (people: SplitPerson[]) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: "", newCounterpartyType: "person", split: { ...EMPTY_SPLIT, myCategory: defaultMyCategory, people } });
+  const addToSplit = (person: SplitPerson) => {
+    if (!split) return;
+    const people = split.people.some((item) => samePerson(item, person)) ? split.people : [...split.people, person];
+    onChange({ ...draft, counterpartyId: null, newCounterpartyName: "", split: { ...split, people } });
+  };
+  // One person left is a debt with them alone again.
+  const removeFromSplit = (index: number) => {
+    if (!split) return;
+    const people = split.people.filter((_, at) => at !== index);
+    if (people.length > 1) return setSplit({ ...split, people });
+    const only = people[0];
+    onChange({ ...draft, split: null, counterpartyId: only?.counterpartyId ?? null, newCounterpartyName: only && only.counterpartyId === null ? only.name : "", newCounterpartyType: "person" });
+  };
+  const splitFromHere = () => {
+    const first: SplitPerson[] = draft.counterpartyId
+      ? [{ counterpartyId: draft.counterpartyId, name: selected?.name ?? "", share: null }]
+      : draft.newCounterpartyName.trim()
+        ? [{ counterpartyId: null, name: draft.newCounterpartyName.trim(), share: null }]
+        : [];
+    startSplit(first);
+  };
+  const liveGroups = splitGroups
+    .map((group) => ({ ...group, counterpartyIds: group.counterpartyIds.filter((id) => counterparties.some((item) => item.id === id)) }))
+    .filter((group) => group.counterpartyIds.length >= MIN_SPLIT_PEOPLE);
+  const pickGroup = (group: SavedSplitGroup) =>
+    startSplit(group.counterpartyIds.map((id) => ({ counterpartyId: id, name: counterparties.find((item) => item.id === id)?.name ?? "", share: null })));
   const typePerson = (name: string) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: name, newCounterpartyType: "person" });
   const setAmount = (value: string) => {
     setAmountText(value);
@@ -191,7 +256,19 @@ export function DebtEditorModal({
     if (choice === "pick" && !draft.dueDate) onChange({ ...draft, dueDate: addDaysToCsvDate(draft.date, 7) });
   };
   // "Not sure of the amount" may stay at 0 (not known yet).
-  const canSave = !busy && (draft.amount > 0 || Boolean(draft.amountUncertain)) && Boolean(draft.counterpartyId || draft.newCounterpartyName.trim()) && (draft.kind === "cash" || Boolean(draft.category.trim()));
+  const canSave = split
+    ? !busy && splitReady && Boolean(splitResult && !splitResult.problem) && (draft.kind === "cash" || Boolean(draft.category.trim())) && !(splitResult && needsMyCategory(split, splitResult, draft.kind) && !split.myCategory.trim())
+    : !busy && (draft.amount > 0 || Boolean(draft.amountUncertain)) && Boolean(draft.counterpartyId || draft.newCounterpartyName.trim()) && (draft.kind === "cash" || Boolean(draft.category.trim()));
+  const amountHint =
+    draft.kind === "deferred"
+      ? theyOwe
+        ? t("Nothing moves now. When they pay, {{amount}} is saved as income.", { amount: formatVnd(draft.amount) })
+        : t("Nothing moves now. When you pay, {{amount}} is saved as an expense.", { amount: formatVnd(draft.amount) })
+      : theyOwe
+        ? split && splitResult?.includeMe
+          ? t("{{amount}} leaves your account now: their parts as money lent, your part as an expense.", { amount: formatVnd(draft.amount) })
+          : t("{{amount}} leaves your account now. Not counted as expense.", { amount: formatVnd(draft.amount) })
+        : t("{{amount}} comes into your account now. Not counted as income.", { amount: formatVnd(draft.amount) });
 
   return (
     <PageModal
@@ -201,7 +278,7 @@ export function DebtEditorModal({
       closeLabel={t("Close debt editor")}
       footer={
         <>
-          {editing ? (
+          {editing || split ? (
             <SecondaryButton text={t("Cancel")} icon="close" onPress={onClose} />
           ) : (
             <SecondaryButton text={t("Save & add")} icon="add" onPress={onSaveAndAddAnother} disabled={!canSave} />
@@ -211,7 +288,26 @@ export function DebtEditorModal({
       }
     >
       <Card>
-        <Text style={[common.fieldLabel, nameFocus.label]}>{t("Who")}</Text>
+        <Text style={[common.fieldLabel, nameFocus.label]}>{split ? t("Split with") : t("Who")}</Text>
+        {split && split.people.length > 0 ? (
+          <View style={styles.pills}>
+            {split.people.map((person, index) => (
+              <Pressable
+                key={splitPersonKey(person)}
+                accessibilityRole="button"
+                accessibilityLabel={t("Remove {{name}}", { name: splitName(person) })}
+                hitSlop={4}
+                style={({ pressed }) => [styles.pill, pressed && common.pressed]}
+                onPress={() => removeFromSplit(index)}
+              >
+                <Text style={styles.pillText} numberOfLines={1}>
+                  {splitName(person)}
+                </Text>
+                <Icon name="close" size={14} color={colors.muted} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <FocusFrame tone={nameFocus.tone} radius={theme.radius.lg}>
         <View style={[styles.nameRow, nameFocus.box(colors.surfaceSoft)]}>
           <Icon name="person" size={18} color={nameFocus.tone ?? colors.subtle} />
@@ -221,7 +317,10 @@ export function DebtEditorModal({
             onFocus={nameFocus.onFocus}
             onBlur={nameFocus.onBlur}
             style={styles.nameInput}
-            placeholder={t("Name")}
+            placeholder={split ? t("Add a person") : t("Name")}
+            onSubmitEditing={() => {
+              if (typedNew) addToSplit({ counterpartyId: null, name: typedNew, share: null });
+            }}
             placeholderTextColor={colors.placeholder}
             autoFocus={!editing && !draft.counterpartyId && !focusAmount}
           />
@@ -231,6 +330,7 @@ export function DebtEditorModal({
           </Pressable>
         </View>
         </FocusFrame>
+        {typedNew ? <SuggestionChips items={[t("Add \"{{name}}\"", { name: typedNew })]} icon="add" onPick={() => addToSplit({ counterpartyId: null, name: typedNew, share: null })} /> : null}
         {matches.length > 0 ? (
           <SuggestionChips items={matches.map(label)} icon="person" onPick={(text) => choosePerson(matches.find((item) => label(item) === text)!)} />
         ) : !draft.counterpartyId && recentChips.length > 0 && !personQuery.trim() ? (
@@ -239,8 +339,21 @@ export function DebtEditorModal({
               return person ? label(person) : "";
             }} />
         ) : null}
-        {!draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
-        {selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
+        {!split && !draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
+        {!split && selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
+        {split && !splitReady ? <Text style={common.hint}>{t("Add one more person to split.")}</Text> : null}
+        {!editing && !split && !draft.counterpartyId && !personQuery.trim() && liveGroups.length > 0 ? (
+          <>
+            <Text style={common.fieldLabel}>{t("Groups")}</Text>
+            <ChipGroup options={liveGroups.map((group) => group.name)} value={null} onChange={(name) => pickGroup(liveGroups.find((group) => group.name === name)!)} label={(name) => name} />
+          </>
+        ) : null}
+        {!editing && !split && (draft.counterpartyId || draft.newCounterpartyName.trim()) ? (
+          <Pressable accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && common.pressed]} onPress={splitFromHere}>
+            <Icon name="people" size={16} color={colors.accent} />
+            <Text style={styles.moreText}>{t("Split with more people")}</Text>
+          </Pressable>
+        ) : null}
 
         <SegmentedControl
           title={t("Which way")}
@@ -265,7 +378,7 @@ export function DebtEditorModal({
 
       <Card>
         <AmountField
-          label={t("Amount")}
+          label={split ? t("Total") : t("Amount")}
           value={amountText}
           onChangeText={setAmount}
           onBlur={() => setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "")}
@@ -274,8 +387,8 @@ export function DebtEditorModal({
           autoFocus={focusAmount}
           sign={<Icon name={theyOwe ? "arrow-up" : "arrow-down"} size={18} color={tone} />}
         />
-        <ChipGroup options={amountChips} value={draft.amount || null} onChange={(amount) => setAmount(formatMoneyInput(amount))} label={(amount) => compactVnd(amount)} />
-        <CheckboxRow
+        {split ? null : <ChipGroup options={amountChips} value={draft.amount || null} onChange={(amount) => setAmount(formatMoneyInput(amount))} label={(amount) => compactVnd(amount)} />}
+        {split ? null : <CheckboxRow
           checked={Boolean(draft.amountUncertain)}
           label={t("Not sure of the amount")}
           hint={draft.amountUncertain ? t("Enter an estimate, or leave 0 if you don't know yet. Find these later with the \"Amount not sure\" filter.") : undefined}
@@ -283,16 +396,8 @@ export function DebtEditorModal({
             setClearUncertainOnType(false);
             onChange({ ...draft, amountUncertain: !draft.amountUncertain });
           }}
-        />
-        <Text style={common.hint}>
-          {draft.kind === "deferred"
-            ? theyOwe
-              ? t("Nothing moves now. When they pay, {{amount}} is saved as income.", { amount: formatVnd(draft.amount) })
-              : t("Nothing moves now. When you pay, {{amount}} is saved as an expense.", { amount: formatVnd(draft.amount) })
-            : theyOwe
-              ? t("{{amount}} leaves your account now. Not counted as expense.", { amount: formatVnd(draft.amount) })
-              : t("{{amount}} comes into your account now. Not counted as income.", { amount: formatVnd(draft.amount) })}
-        </Text>
+        />}
+        <Text style={common.hint}>{amountHint}</Text>
 
         {draft.kind === "deferred" ? (
           categoryOptions.length > 0 ? (
@@ -322,6 +427,19 @@ export function DebtEditorModal({
           <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
         )}
       </Card>
+
+      {split && splitReady ? (
+        <DebtSplitSection
+          split={split}
+          total={draft.amount}
+          direction={draft.direction}
+          kind={draft.kind}
+          categories={sortCategoriesByLabel(categories)}
+          recentCategories={recentExpenseCategories}
+          nameOf={splitName}
+          onChange={setSplit}
+        />
+      ) : null}
 
       <Card>
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Lunch, tickets, rent...")} />
@@ -389,6 +507,19 @@ const useStyles = makeStyles((t) => {
     },
     contactsText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold },
     more: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.sm },
-    moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold }
+    moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
+    pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    pill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.xs,
+      maxWidth: "100%",
+      minHeight: 40,
+      paddingLeft: space.md,
+      paddingRight: space.sm + 2,
+      borderRadius: radius.round,
+      backgroundColor: c.accentSoft
+    },
+    pillText: { flexShrink: 1, color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold }
   };
 });

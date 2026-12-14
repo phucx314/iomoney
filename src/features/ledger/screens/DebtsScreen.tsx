@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
 import { BankApp } from "../../../domain/bankApps";
 import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary, PaymentQrCode } from "../../../domain/types";
-import { DebtCounterpartyGroup, DebtSort, compareDebts, groupDebtsByCounterparty } from "../components/debtGrouping";
+import { DebtCounterpartyGroup, DebtListItem, DebtSort, compareDebts, debtListItems, groupDebtsByCounterparty } from "../components/debtGrouping";
 import {
   AmountField,
   BottomSheetModal,
@@ -413,6 +413,7 @@ export function DebtsScreen({
           onRemindPerson={onRemindPerson}
           payCodesByPerson={payCodesByPerson}
           onPayAccount={openPayAccount}
+          onDeleteDebts={onDeleteDebts}
         />
       </ScrollView>
 
@@ -576,6 +577,8 @@ type DebtListProps = {
   onRemindPerson: (counterpartyId: number) => void;
   payCodesByPerson: Map<number, PaymentQrCode[]>;
   onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
+  /** "Delete group": every debt of a split, after a confirmation. */
+  onDeleteDebts: (debts: DebtSummary[]) => void;
 };
 
 /** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
@@ -604,7 +607,8 @@ const DebtList = memo(function DebtList({
   onOpenPerson,
   onRemindPerson,
   payCodesByPerson,
-  onPayAccount
+  onPayAccount,
+  onDeleteDebts
 }: DebtListProps) {
   // Opening the tab draws the rows on screen first and the rest right after, as a
   // low-priority render, so the tab switch is not held up by rows below the fold.
@@ -648,11 +652,83 @@ const DebtList = memo(function DebtList({
               onOpenPaymentEdit={onOpenPaymentEdit}
             />
           ))
-        : visibleDebts.slice(0, limit).map((debt, index) => (
+        : debtListItems(visibleDebts).slice(0, limit).map((item, index, items) =>
+            item.type === "split" ? (
+              <SplitGroupRow
+                key={item.key}
+                item={item}
+                allDebts={debts}
+                last={index === items.length - 1}
+                expanded={expandedCounterpartyKeys.includes(item.key)}
+                selectedDebtSet={selectedDebtSet}
+                selectionMode={selectionMode}
+                nameOf={nameOf}
+                peopleById={peopleById}
+                onToggle={() => onToggleGroup(item.key)}
+                onToggleDebtSelection={onToggleDebtSelection}
+                onOpenPayment={onOpenPayment}
+                onQuickSettle={onQuickSettle}
+                onRemindPerson={onRemindPerson}
+                onDeleteDebts={onDeleteDebts}
+              />
+            ) : (
+              <DebtListRow
+                key={item.key}
+                debt={item.debt}
+                last={index === items.length - 1}
+                selectedDebtSet={selectedDebtSet}
+                selectionMode={selectionMode}
+                paymentsByDebtId={paymentsByDebtId}
+                expandedDebtIds={expandedDebtIds}
+                peopleById={peopleById}
+                nameOf={nameOf}
+                onToggleDebtHistory={onToggleDebtHistory}
+                onOpenPaymentEdit={onOpenPaymentEdit}
+                onToggleDebtSelection={onToggleDebtSelection}
+                onOpenPayment={onOpenPayment}
+                onQuickSettle={onQuickSettle}
+              />
+            )
+          )}
+    </ListCard>
+  );
+});
+
+/** A debt on its own in the "By debt" list. */
+function DebtListRow({
+  debt,
+  last,
+  selectedDebtSet,
+  selectionMode,
+  paymentsByDebtId,
+  expandedDebtIds,
+  peopleById,
+  nameOf,
+  onToggleDebtHistory,
+  onOpenPaymentEdit,
+  onToggleDebtSelection,
+  onOpenPayment,
+  onQuickSettle
+}: {
+  debt: DebtSummary;
+  last: boolean;
+  selectedDebtSet: Set<number>;
+  selectionMode: boolean;
+  paymentsByDebtId: Map<number, DebtPaymentHistory[]>;
+  expandedDebtIds: number[];
+  peopleById: Map<number, Counterparty>;
+  nameOf: (counterpartyId: number, fallback: string) => string;
+  onToggleDebtHistory: (debtId: number) => void;
+  onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
+  onToggleDebtSelection: (debtId: number) => void;
+  onOpenPayment: (debt: DebtSummary) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+}) {
+  return (
             <DebtRow
               key={debt.id}
               debt={debt}
-              last={index === visibleDebts.length - 1}
+              last={last}
               selected={selectedDebtSet.has(debt.id)}
               selectionMode={selectionMode}
               payments={paymentsByDebtId.get(debt.id) ?? []}
@@ -669,10 +745,145 @@ const DebtList = memo(function DebtList({
               photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
               displayName={nameOf(debt.counterpartyId, debt.counterpartyName)}
             />
-          ))}
-    </ListCard>
   );
-});
+}
+
+/**
+ * One amount split between several people ("Electricity 12 · 2 of 4 paid"): one row, opened to
+ * each person's debt, with Remind for those who have not paid. Each debt is still its own: paid,
+ * edited and deleted alone; "Delete group" deletes them all after a confirmation.
+ */
+function SplitGroupRow({
+  item,
+  allDebts,
+  last,
+  expanded,
+  selectedDebtSet,
+  selectionMode,
+  nameOf,
+  peopleById,
+  onToggle,
+  onToggleDebtSelection,
+  onOpenPayment,
+  onQuickSettle,
+  onRemindPerson,
+  onDeleteDebts
+}: {
+  item: Extract<DebtListItem, { type: "split" }>;
+  /** Every debt, for the whole split (the list may be filtered) and who can be reminded. */
+  allDebts: DebtSummary[];
+  last: boolean;
+  expanded: boolean;
+  selectedDebtSet: Set<number>;
+  selectionMode: boolean;
+  nameOf: (counterpartyId: number, fallback: string) => string;
+  peopleById: Map<number, Counterparty>;
+  onToggle: () => void;
+  onToggleDebtSelection: (debtId: number) => void;
+  onOpenPayment: (debt: DebtSummary) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  onRemindPerson: (counterpartyId: number) => void;
+  onDeleteDebts: (debts: DebtSummary[]) => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const { colors } = theme;
+  const first = item.debts[0];
+  const owedToMe = first.direction === "they_owe_me";
+  const tone = debtTone(theme, first);
+  const today = pickerDateToCsvDate(new Date());
+  const title = first.note.trim() || t("Split");
+  const whole = allDebts.filter((debt) => debt.groupId === item.groupId && !debt.deletedAt);
+  const someSelected = item.debts.some((debt) => selectedDebtSet.has(debt.id));
+  const allSelected = item.debts.every((debt) => selectedDebtSet.has(debt.id));
+  const meta = [
+    t("{{paid}} of {{count}} paid", { paid: item.settledCount, count: item.debts.length }),
+    t("Total {{amount}}", { amount: formatVnd(item.principal) }),
+    first.date ? shortCsvDate(first.date, today) : null
+  ]
+    .filter(Boolean)
+    .join(" / ");
+  const toggleSelection = () => item.debts.forEach((debt) => (allSelected || !selectedDebtSet.has(debt.id) ? onToggleDebtSelection(debt.id) : undefined));
+  return (
+    <View style={!last && styles.rowDivider}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={[title, formatVnd(item.remaining), meta].join(", ")}
+        style={({ pressed }) => [styles.groupRow, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
+        onPress={selectionMode ? toggleSelection : onToggle}
+        onLongPress={toggleSelection}
+      >
+        <View style={styles.groupTop}>
+          {selectionMode ? <SelectionMark selected={allSelected} /> : null}
+          <View style={[styles.splitMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+            <Icon name="people" size={20} color={tone} />
+          </View>
+          <View style={styles.groupText}>
+            <RowHeader name={title} amount={formatVnd(item.remaining)} color={tone} />
+            <Text style={styles.rowMeta} numberOfLines={2}>
+              {meta}
+            </Text>
+            <ProgressBar ratio={item.principal > 0 ? Math.min(1, 1 - item.remaining / item.principal) : 0} color={tone} style={styles.progress} />
+          </View>
+          <View style={styles.chevron}>
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
+          </View>
+        </View>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.groupChildren}>
+          <View style={styles.childList}>
+            {item.debts.map((debt, index) => {
+              const name = nameOf(debt.counterpartyId, debt.counterpartyName);
+              const open = debt.remainingAmount > 0;
+              const settleText = owedToMe ? t("Collect all") : t("Pay all");
+              const remindable = open && canRemind(debt.counterpartyId, allDebts);
+              const status = open ? statusLabelFromDebt(debt.status) : t("Paid");
+              return (
+                <View key={debt.id} style={index < item.debts.length - 1 ? styles.childDivider : null}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={[name, formatVnd(debt.remainingAmount), status].join(", ")}
+                    style={({ pressed }) => [styles.childRow, selectedDebtSet.has(debt.id) && styles.selected, pressed && styles.pressed]}
+                    onPress={() => (selectionMode ? onToggleDebtSelection(debt.id) : onOpenPayment(debt))}
+                    onLongPress={() => onToggleDebtSelection(debt.id)}
+                  >
+                    {selectionMode ? <SelectionMark selected={selectedDebtSet.has(debt.id)} /> : null}
+                    <CounterpartyIcon type={debt.counterpartyType} color={tone} size={30} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
+                    <View style={common.flex}>
+                      <View style={styles.rowHeader}>
+                        <Text style={[styles.childTitle, styles.rowName]} numberOfLines={2}>
+                          {name}
+                        </Text>
+                        <Text style={[styles.childAmount, { color: open ? tone : colors.muted }]} numberOfLines={1}>
+                          {formatVnd(open ? debt.remainingAmount : debt.principal)}
+                        </Text>
+                      </View>
+                      <Text style={styles.rowMeta}>{status}</Text>
+                      {open && !selectionMode ? (
+                        <View style={styles.actionRow}>
+                          {remindable ? <ActionPill icon="bell" text={t("Remind")} color={colors.accent} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} /> : null}
+                          <ActionPill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
+                        </View>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+          {!selectionMode ? (
+            <View style={styles.splitFooter}>
+              <ActionPill icon="trash" text={t("Delete group")} color={colors.dangerText} accessibilityLabel={t("Delete the {{count}} debts of {{name}}", { count: whole.length, name: title })} onPress={() => onDeleteDebts(whole)} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 const NO_DEBTS: DebtSummary[] = [];
 
@@ -1280,6 +1491,8 @@ const useStyles = makeStyles((t) => {
     groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
+    splitMark: { width: 42, height: 42, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    splitFooter: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.divider },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.

@@ -76,7 +76,7 @@ const person = async (id) => (await db.listCounterparties()).find((p) => p.id ==
 
   await test("CSV v7 carries other emails; QR codes stay attached after a restore (by person uid)", async () => {
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const parsed = csv.parseIOMoneyCsv(text);
     assert.equal(parsed.invalidRows.length, 0, JSON.stringify(parsed.invalidRows[0]));
     assert.deepEqual(parsed.counterparties.find((p) => p.name === "Lan").otherEmails, ["lan.home@gmail.com", "lan@old.vn"]);
@@ -89,9 +89,9 @@ const person = async (id) => (await db.listCounterparties()).find((p) => p.id ==
     // a v6 file (no other emails column) still imports
     const lines = text.replace(/^﻿/, "").trim().split("\r\n");
     const v6 = lines
-      .filter((line) => !line.startsWith("10,payment_qr"))
+      .filter((line) => !line.startsWith("11,payment_qr"))
       .map((line, index) => {
-        const cells = csv.parseCsv(line)[0].slice(0, -13);
+        const cells = csv.parseCsv(line)[0].slice(0, -14);
         if (index > 0) cells[0] = "6";
         return cells.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(",");
       })

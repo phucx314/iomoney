@@ -79,7 +79,7 @@ const today = `${pad(t.getDate())}/${pad(t.getMonth() + 1)}/${t.getFullYear()}`;
     assert.equal(q("SELECT * FROM legacy_review_items WHERE kind = 'legacy_debt' AND resolved_at IS NULL").length, 0, "v5 file: no questions");
     // Same data as an old v4 file (header + rows cut to v4 width).
     const lines = csv.replace(/^﻿/, "").trim().split("\r\n");
-    const v4Width = lines[0].split(",").length - 21; // v7 adds 6 (v5) + 2 (v6) + 1 (v7) columns to v4
+    const v4Width = lines[0].split(",").length - 22; // later versions add 22 columns to v4 (v11: debt_group_id)
     const v4 = lines
       .map((line, i) => {
         const cells = require(path.join(B, "data/csv.js")).parseCsv(line)[0];

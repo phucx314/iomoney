@@ -17,8 +17,11 @@ import {
   captureDebtCreateUndoInside,
   captureDebtPaymentUndoInside,
   captureDebtUndoInside,
-  captureTransactionCreateUndoInside
+  captureTransactionCreateUndoInside,
+  recordUndoItemInside
 } from "./maintenanceRepository";
+import { getSetting, setSetting } from "./settingsRepository";
+import { parseSavedGroups, SavedSplitGroup, samePerson, splitDebt, splitIncludesMe, SplitProblem, withSavedGroup } from "../domain/debtSplit";
 import { NOTE_CANDIDATE_LIMIT, rankNoteSuggestions } from "../domain/noteSuggest";
 import { pickerDateToCsvDate } from "../shared/date";
 import { formatVnd } from "../shared/format";
@@ -79,6 +82,7 @@ type DbDebt = {
   due_date: string;
   note: string;
   amount_uncertain?: number | null;
+  group_id?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -229,6 +233,109 @@ export async function createDebt(draft: DebtDraft): Promise<number> {
   return debtId;
 }
 
+/** What a split debt cannot be saved with, said as the form says it. */
+export function splitProblemText(problem: SplitProblem) {
+  if (problem === "empty") return t("Enter the total and choose at least two people.");
+  if (problem === "over") return t("The set amounts are more than the total.");
+  if (problem === "short") return t("The amounts add up to less than the total.");
+  if (problem === "zero") return t("Everyone's part must be more than zero.");
+  return "";
+}
+
+export type DebtGroupSaved = { groupId: string; debtIds: number[]; counterpartyIds: number[] };
+
+/**
+ * Splits one amount between several people: one debt each, sharing a group id, all in ONE
+ * transaction (any error saves none). Each debt is then a debt like any other: reminded, paid in
+ * parts and settled on its own.
+ *
+ * Money moved now (cash): each debt writes its own opening row, as a debt on its own does, so the
+ * rows add up to exactly what the others owe; when I am in, my part is one expense row in the same
+ * account. Together that is the total that left the account, counted once.
+ */
+export async function createDebtGroup(draft: DebtDraft): Promise<DebtGroupSaved> {
+  const db = await database();
+  const now = new Date().toISOString();
+  const split = draft.split;
+  if (!split) throw new Error(splitProblemText("empty"));
+  const total = Math.round(Math.abs(draft.amount));
+  if (draft.kind === "deferred" && !draft.category.trim()) throw new Error(t("Choose a category: it is what each payment counts as."));
+  const includeMe = splitIncludesMe(split, draft.direction);
+  const { shares, mine, problem } = splitDebt(total, split.people, includeMe, split.mode);
+  if (problem) throw new Error(splitProblemText(problem));
+  const myRow = includeMe && draft.kind === "cash" && mine > 0;
+  if (myRow && !split.myCategory.trim()) throw new Error(t("Choose what your part counts as."));
+  split.people.forEach((person, index) => {
+    if (!person.counterpartyId && !person.name.trim()) throw new Error(t("Choose who this debt is with."));
+    if (split.people.findIndex((other) => samePerson(other, person)) !== index) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
+  });
+
+  const groupId = makeUid("group");
+  const debtIds: number[] = [];
+  const counterpartyIds: number[] = [];
+  const account = draft.account.trim() || "Cash";
+  const date = draft.date || todayCsvDate();
+  await db.withTransactionAsync(async () => {
+    for (const [index, person] of split.people.entries()) {
+      const counterpartyId = person.counterpartyId ?? (await createCounterpartyInside(db, person.name, "person", now));
+      // A typed name may be someone already in the list.
+      if (counterpartyIds.includes(counterpartyId)) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
+      counterpartyIds.push(counterpartyId);
+      debtIds.push(
+        await insertDebtInside(db, {
+          counterpartyId,
+          direction: draft.direction,
+          kind: draft.kind,
+          principal: shares[index],
+          category: draft.kind === "deferred" ? draft.category.trim() : null,
+          account: draft.kind === "cash" ? account : null,
+          date,
+          dueDate: draft.dueDate,
+          note: draft.note.trim(),
+          groupId,
+          now
+        })
+      );
+    }
+    const transactionIds: number[] = [];
+    if (myRow) {
+      const result = await db.runAsync(
+        `INSERT INTO transactions
+           (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+         VALUES (?, NULL, ?, ?, ?, 'expense', ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
+        [makeUid("tx"), draft.note.trim() || t("My part"), -mine, split.myCategory.trim(), account, date, now, now]
+      );
+      transactionIds.push(Number(result.lastInsertRowId));
+    }
+    // One undo takes back the whole split.
+    await recordUndoItemInside(db, {
+      action: "create",
+      targetType: "debt",
+      targetId: debtIds[0],
+      label: t("Split {{amount}} between {{count}} people", { amount: formatVnd(total), count: debtIds.length }),
+      payload: { debtIds, transactionIds }
+    });
+  });
+  if (split.saveAs.trim()) await saveSplitGroup({ name: split.saveAs, counterpartyIds });
+  return { groupId, debtIds, counterpartyIds };
+}
+
+const SPLIT_GROUPS_SETTING = "debtSplitGroups";
+
+/** Saved groups of people ("Room 4B"), newest first. */
+export async function listSplitGroups(): Promise<SavedSplitGroup[]> {
+  return parseSavedGroups(await getSetting(SPLIT_GROUPS_SETTING));
+}
+
+export async function saveSplitGroup(group: SavedSplitGroup) {
+  await setSetting(SPLIT_GROUPS_SETTING, JSON.stringify(withSavedGroup(await listSplitGroups(), group)));
+}
+
+export async function deleteSplitGroup(name: string) {
+  const groups = (await listSplitGroups()).filter((item) => item.name.toLowerCase() !== name.trim().toLowerCase());
+  await setSetting(SPLIT_GROUPS_SETTING, JSON.stringify(groups));
+}
+
 export async function insertDebtInside(
   db: Db,
   debt: {
@@ -242,13 +349,14 @@ export async function insertDebtInside(
     dueDate: string;
     note: string;
     amountUncertain?: boolean;
+    groupId?: string;
     now: string;
   }
 ) {
   const result = await db.runAsync(
     `INSERT INTO debts
-       (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+       (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, group_id, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("debt"),
       debt.counterpartyId,
@@ -261,6 +369,7 @@ export async function insertDebtInside(
       debt.dueDate,
       debt.note,
       debt.amountUncertain ? 1 : 0,
+      debt.groupId ?? "",
       debt.now,
       debt.now
     ]
@@ -784,8 +893,8 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
       if (!counterparty) continue;
       await db.runAsync(
         `INSERT INTO debts
-           (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (uid, counterparty_id, direction, kind, principal, category, account, date, due_date, note, amount_uncertain, group_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(uid) DO UPDATE SET
            counterparty_id = excluded.counterparty_id,
            direction = excluded.direction,
@@ -797,6 +906,7 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
            due_date = excluded.due_date,
            note = excluded.note,
            amount_uncertain = excluded.amount_uncertain,
+           group_id = excluded.group_id,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at`,
         [
@@ -811,6 +921,7 @@ export async function importNativeDebtsInside(db: Db, debts: Array<Omit<Debt, "i
           debt.dueDate,
           debt.note,
           debt.amountUncertain ? 1 : 0,
+          debt.groupId ?? "",
           debt.createdAt || now,
           debt.updatedAt || now,
           debt.deletedAt
@@ -947,6 +1058,7 @@ function fromDebtDb(row: DbDebt): Debt {
     dueDate: row.due_date,
     note: row.note,
     amountUncertain: row.amount_uncertain === 1,
+    groupId: row.group_id ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at

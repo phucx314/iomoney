@@ -446,21 +446,30 @@ export type MemberShare = { memberUid: string; counterpartyUid: string; amount: 
  * Who pays what of one renewal of `amount`: members with a set amount pay it; the rest is split
  * evenly between the other members and me, in whole dong, any odd dong left to me. `mine` is what
  * is left for me; `valid` is false when the set amounts are more than the renewal.
+ *
+ * With `includeMe: false` (a debt split between other people only), the rest is split between the
+ * members without a set amount, the odd dong going to the first of them; `valid` is then also false
+ * when something is left over that nobody takes (every member has a set amount, short of the total).
  */
-export function splitShares(amount: number, members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[]) {
+export function splitShares(amount: number, members: Pick<SubscriptionMember, "uid" | "counterpartyUid" | "share">[], options: { includeMe?: boolean } = {}) {
+  const includeMe = options.includeMe ?? true;
   const total = Math.max(0, Math.round(amount));
   const fixed = members.filter((member) => member.share !== null && member.share !== undefined);
   const even = members.filter((member) => member.share === null || member.share === undefined);
   const fixedSum = fixed.reduce((sum, member) => sum + Math.max(0, Math.round(member.share ?? 0)), 0);
   const rest = Math.max(0, total - fixedSum);
-  const each = Math.floor(rest / (even.length + 1));
+  const ways = even.length + (includeMe ? 1 : 0);
+  const each = ways > 0 ? Math.floor(rest / ways) : 0;
+  // Without me, the odd dong go to the first member who takes an even part.
+  const oddTo = includeMe ? null : even[0]?.uid ?? null;
+  const odd = includeMe ? 0 : rest - each * even.length;
   const shares: MemberShare[] = members.map((member) => ({
     memberUid: member.uid,
     counterpartyUid: member.counterpartyUid,
-    amount: member.share === null || member.share === undefined ? each : Math.max(0, Math.round(member.share))
+    amount: member.share === null || member.share === undefined ? each + (member.uid === oddTo ? odd : 0) : Math.max(0, Math.round(member.share))
   }));
   const mine = total - shares.reduce((sum, share) => sum + share.amount, 0);
-  return { shares, mine, valid: fixedSum <= total };
+  return { shares, mine, valid: fixedSum <= total && (includeMe || mine === 0) };
 }
 
 /**
