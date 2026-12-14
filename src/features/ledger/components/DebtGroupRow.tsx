@@ -1,0 +1,224 @@
+import { Pressable, Text, View } from "react-native";
+import { canRemind } from "../../../domain/people";
+import { Counterparty, DebtSummary } from "../../../domain/types";
+import { CounterpartyIcon, Icon, ProgressBar, SelectionMark, useCommonStyles } from "../../../shared/components";
+import { pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
+import { formatVnd } from "../../../shared/format";
+import type { IconName } from "../../../shared/icons/Icon";
+import { makeStyles, useTheme } from "../../../theme";
+import { t } from "../../../i18n";
+import type { DebtListItem } from "./debtGrouping";
+
+export type DebtGroupItem = Extract<DebtListItem, { type: "split" }>;
+
+/**
+ * One amount split between several people, in the "By debt" list ("Electricity 12 · 2 of 4 paid"):
+ * one row, opened to each person's debt, with Remind for those who have not paid. Each debt is
+ * still its own: paid, edited and deleted alone; "Delete group" deletes them all after a
+ * confirmation. The people are indented under the row for now (a tree component will draw the
+ * lines later).
+ */
+export function DebtGroupRow({
+  item,
+  allDebts,
+  last,
+  expanded,
+  selectedDebtSet,
+  selectionMode,
+  nameOf,
+  peopleById,
+  onToggle,
+  onToggleDebtSelection,
+  onOpenPayment,
+  onQuickSettle,
+  onRemindPerson,
+  onDeleteDebts
+}: {
+  item: DebtGroupItem;
+  /** Every debt, for the whole split (the list may be filtered) and who can be reminded. */
+  allDebts: DebtSummary[];
+  last: boolean;
+  expanded: boolean;
+  selectedDebtSet: Set<number>;
+  selectionMode: boolean;
+  nameOf: (counterpartyId: number, fallback: string) => string;
+  peopleById: Map<number, Counterparty>;
+  onToggle: () => void;
+  onToggleDebtSelection: (debtId: number) => void;
+  onOpenPayment: (debt: DebtSummary) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  onRemindPerson: (counterpartyId: number) => void;
+  onDeleteDebts: (debts: DebtSummary[]) => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const { colors } = useTheme();
+  const first = item.debts[0];
+  const owedToMe = first.direction === "they_owe_me";
+  const tone = owedToMe ? colors.debtReceivable : colors.debtPayable;
+  const today = pickerDateToCsvDate(new Date());
+  const title = first.note.trim() || t("Split");
+  const whole = allDebts.filter((debt) => debt.groupId === item.groupId && !debt.deletedAt);
+  const someSelected = item.debts.some((debt) => selectedDebtSet.has(debt.id));
+  const allSelected = item.debts.every((debt) => selectedDebtSet.has(debt.id));
+  const meta = [
+    t("{{paid}} of {{count}} paid", { paid: item.settledCount, count: item.debts.length }),
+    t("Total {{amount}}", { amount: formatVnd(item.principal) }),
+    first.date ? shortCsvDate(first.date, today) : null
+  ]
+    .filter(Boolean)
+    .join(" / ");
+  // Long press: the whole split in or out of the selection.
+  const toggleSelection = () => item.debts.forEach((debt) => (allSelected || !selectedDebtSet.has(debt.id) ? onToggleDebtSelection(debt.id) : undefined));
+  return (
+    <View style={!last && styles.divider}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={[title, formatVnd(item.remaining), meta].join(", ")}
+        style={({ pressed }) => [styles.row, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
+        onPress={selectionMode ? toggleSelection : onToggle}
+        onLongPress={toggleSelection}
+      >
+        {selectionMode ? <SelectionMark selected={allSelected} /> : null}
+        <View style={[styles.mark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+          <Icon name="people" size={20} color={tone} />
+        </View>
+        <View style={styles.text}>
+          <View style={styles.header}>
+            <Text style={[styles.title, styles.name]} numberOfLines={2}>
+              {title}
+            </Text>
+            <Text style={[common.amountNeutral, styles.amount, { color: tone }]} numberOfLines={1}>
+              {formatVnd(item.remaining)}
+            </Text>
+          </View>
+          <Text style={styles.meta} numberOfLines={2}>
+            {meta}
+          </Text>
+          <ProgressBar ratio={item.principal > 0 ? Math.min(1, 1 - item.remaining / item.principal) : 0} color={tone} style={styles.progress} />
+        </View>
+        <View style={styles.chevron}>
+          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
+        </View>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.children}>
+          {item.debts.map((debt, index) => {
+            const name = nameOf(debt.counterpartyId, debt.counterpartyName);
+            const open = debt.remainingAmount > 0;
+            const settleText = owedToMe ? t("Collect all") : t("Pay all");
+            const status = !open ? t("Paid") : debt.status === "partial" ? t("Partial") : t("Open");
+            const selected = selectedDebtSet.has(debt.id);
+            return (
+              <View key={debt.id} style={index < item.debts.length - 1 ? styles.divider : null}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={[name, formatVnd(debt.remainingAmount), status].join(", ")}
+                  style={({ pressed }) => [styles.child, selected && styles.selected, pressed && !selected && styles.pressed]}
+                  onPress={() => (selectionMode ? onToggleDebtSelection(debt.id) : onOpenPayment(debt))}
+                  onLongPress={() => onToggleDebtSelection(debt.id)}
+                >
+                  {selectionMode ? <SelectionMark selected={selected} /> : null}
+                  <CounterpartyIcon type={debt.counterpartyType} color={tone} size={30} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
+                  <View style={common.flex}>
+                    <View style={styles.header}>
+                      <Text style={[styles.childName, styles.name]} numberOfLines={2}>
+                        {name}
+                      </Text>
+                      <Text style={[styles.childAmount, { color: open ? tone : colors.muted }]} numberOfLines={1}>
+                        {formatVnd(open ? debt.remainingAmount : debt.principal)}
+                      </Text>
+                    </View>
+                    <Text style={styles.meta}>{status}</Text>
+                    {open && !selectionMode ? (
+                      <View style={styles.actions}>
+                        {canRemind(debt.counterpartyId, allDebts) ? (
+                          <Pill icon="bell" text={t("Remind")} color={colors.accent} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} />
+                        ) : null}
+                        <Pill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
+                      </View>
+                    ) : null}
+                  </View>
+                </Pressable>
+              </View>
+            );
+          })}
+          {!selectionMode ? (
+            <View style={styles.footer}>
+              <Pill
+                icon="trash"
+                text={t("Delete group")}
+                color={colors.dangerText}
+                accessibilityLabel={t("Delete the {{count}} debts of {{name}}", { count: whole.length, name: title })}
+                onPress={() => onDeleteDebts(whole)}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A small outlined action, as under a person row in the list. */
+function Pill({ icon, text, color, accessibilityLabel, onPress }: { icon: IconName; text: string; color: string; accessibilityLabel: string; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={6}
+      style={({ pressed }) => [styles.pill, { borderColor: color }, pressed && styles.pressed]}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+    >
+      <Icon name={icon} size={14} color={color} />
+      <Text style={[styles.pillText, { color }]} numberOfLines={1}>
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles((theme) => {
+  const { colors: c, space, radius, typography: type } = theme;
+  const f = type.fontFamily;
+  const line = Math.round(type.size.body * 1.35);
+  return {
+    divider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    row: { padding: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    selected: { backgroundColor: c.selection },
+    pressed: { backgroundColor: c.surfaceSoft },
+    mark: { width: 42, height: 42, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    text: { flex: 1, minHeight: 42, justifyContent: "center" },
+    header: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    name: { flex: 1, minWidth: 0 },
+    title: { color: c.text, fontSize: type.size.body, lineHeight: line, includeFontPadding: false, fontFamily: f.bold },
+    amount: { marginLeft: "auto", lineHeight: line, includeFontPadding: false },
+    meta: { marginTop: 3, color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, fontFamily: f.medium },
+    progress: { marginTop: space.sm, height: 6 },
+    chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+    // The people of the split, indented under it.
+    children: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider, paddingLeft: space.lg + 20 },
+    child: { minHeight: 56, paddingVertical: space.md, paddingLeft: space.md, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    childName: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
+    childAmount: { marginLeft: "auto", fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.bold },
+    actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
+    pill: {
+      maxWidth: "100%",
+      height: 30,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: space.sm + 2,
+      borderRadius: radius.round,
+      borderWidth: 1,
+      backgroundColor: c.surface
+    },
+    pillText: { flexShrink: 1, fontSize: type.size.label, fontFamily: f.bold },
+    footer: { flexDirection: "row", justifyContent: "flex-end", paddingRight: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.divider }
+  };
+});
