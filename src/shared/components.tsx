@@ -31,5 +31,6 @@ export { AppHeader, isMainTab, TabBar } from "./ui/navigation";
 export { MemoAddMenu } from "./ui/addMenu";
 export { BottomSheetModal, ConfirmDialog, PageModal } from "./ui/sheets";
 export { ShowMoreList } from "./ui/showMore";
+export { TREE_LINE_WIDTH, TreeBranch, TreeItem, TreeStem } from "./ui/tree";
 export { Icon } from "./icons/Icon";
 export type { IconName } from "./icons/Icon";
