@@ -184,9 +184,9 @@ const ids = (list) => list.map((x) => x.id);
 
   await test("CSV v10 carries usage; v9 files import as normal", async () => {
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const rows = csv.parseCsv(text);
-    assert.equal(rows[0][rows[0].length - 1], "payment_qr_usage");
+    assert.equal(rows[0][rows[0].length - 2], "payment_qr_usage");
     assert.ok(rows.every((r) => r.length === rows[0].length));
     const parsed = csv.parseIOMoneyCsv(text);
     assert.deepEqual(parsed.invalidRows, []);
@@ -200,9 +200,9 @@ const ids = (list) => list.map((x) => x.id);
     // a newer file changes the usage
     await qr.importPaymentQr(parsed.paymentQr.map((x) => (x.label === "b" && x.counterpartyUid === P.uid ? { ...x, usage: "favourite", updatedAt: "2099-01-01" } : x)));
     assert.equal((await byLabel(P.uid, "b")).usage, "favourite");
-    // version 9: no usage column
+    // version 9: no usage column (nor the debt group column of version 11)
     const v9 = rows
-      .map((cells, i) => (i === 0 ? cells.slice(0, -1) : [cells[0] === "10" ? "9" : cells[0], ...cells.slice(1, -1)]))
+      .map((cells, i) => (i === 0 ? cells.slice(0, -2) : [cells[0] === "11" ? "9" : cells[0], ...cells.slice(1, -2)]))
       .map((cells) => cells.map((x) => `"${x.replace(/"/g, '""')}"`).join(","))
       .join("\r\n");
     assert.equal(csv.iomoneyCsvVersion(v9), "9");

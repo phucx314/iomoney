@@ -23,7 +23,8 @@ type UndoPayload =
   | DebtUndoSnapshot
   | { debtSnapshots: DebtUndoSnapshot[] }
   | { transactionIds: number[] }
-  | { debtIds: number[] }
+  /** Debts made (one, or a split's); a split's "my part" row with them. */
+  | { debtIds: number[]; transactionIds?: number[] }
   | {
       mergedPerson: RowSnapshot;
       intoId: number;
@@ -197,7 +198,7 @@ export async function undoItem(undoId: number) {
       for (const snapshot of payload.debtSnapshots) await restoreDebtSnapshotInside(db, snapshot, now);
     }
     if ("transactionIds" in payload) {
-      for (const id of payload.transactionIds) {
+      for (const id of payload.transactionIds ?? []) {
         const row = await db.getFirstAsync<{ debt_payment_id: number | null }>("SELECT debt_payment_id FROM transactions WHERE id = ?", [id]);
         await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, id]);
         // Undoing a recorded payment removes the payment with its row.

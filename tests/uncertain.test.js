@@ -72,7 +72,7 @@ const debtDraft = (extra = {}) => ({
 
   await test("CSV v6 carries the flag; v5 files still import (flag off)", async () => {
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const parsed = csv.parseIOMoneyCsv(text);
     assert.equal(parsed.invalidRows.length, 0, JSON.stringify(parsed.invalidRows[0]));
     assert.equal(parsed.rows.filter((r) => r.amountUncertain).length, q("SELECT id FROM transactions WHERE amount_uncertain = 1").length);
@@ -82,7 +82,7 @@ const debtDraft = (extra = {}) => ({
     const lines = text.replace(/^﻿/, "").trim().split("\r\n");
     const v5 = lines
       .map((line, index) => {
-        const cells = csv.parseCsv(line)[0].slice(0, -15); // v7 -> v5: drop the v6 and v7 columns
+        const cells = csv.parseCsv(line)[0].slice(0, -16); // v11 -> v5: drop the columns added since v5
         if (index > 0) cells[0] = "5";
         return cells.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(",");
       })

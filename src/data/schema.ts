@@ -254,6 +254,8 @@ export async function initDb() {
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");
+  // Debts made by splitting one amount between several people share a group id ("" on its own).
+  await ensureColumn("debts", "group_id", "TEXT NOT NULL DEFAULT ''");
   // Default categories for new users, and the missing ones for existing users (once).
   await seedDefaultCategoriesInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");

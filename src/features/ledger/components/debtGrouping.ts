@@ -93,3 +93,51 @@ function dateSortValue(date: string) {
   if (!day || !month || !year) return Number.MAX_SAFE_INTEGER;
   return year * 10000 + month * 100 + day;
 }
+
+/** A row of the "By debt" list: a debt on its own, or the debts of one split together. */
+export type DebtListItem =
+  | { type: "debt"; key: string; debt: DebtSummary }
+  | {
+      type: "split";
+      key: string;
+      groupId: string;
+      /** The listed debts of the split, in list order. */
+      debts: DebtSummary[];
+      /** What they still owe (or I owe) of the listed debts. */
+      remaining: number;
+      principal: number;
+      settledCount: number;
+    };
+
+/**
+ * The "By debt" list with each split as one row, where its first debt would be. A split with only
+ * one debt left in the list (the others filtered out) is listed as that debt.
+ */
+export function debtListItems(debts: DebtSummary[]): DebtListItem[] {
+  const byGroup = new Map<string, DebtSummary[]>();
+  for (const debt of debts) {
+    if (!debt.groupId) continue;
+    byGroup.set(debt.groupId, [...(byGroup.get(debt.groupId) ?? []), debt]);
+  }
+  const items: DebtListItem[] = [];
+  const done = new Set<string>();
+  for (const debt of debts) {
+    const members = debt.groupId ? byGroup.get(debt.groupId) ?? [] : [];
+    if (members.length < 2) {
+      items.push({ type: "debt", key: `debt:${debt.id}`, debt });
+      continue;
+    }
+    if (done.has(debt.groupId!)) continue;
+    done.add(debt.groupId!);
+    items.push({
+      type: "split",
+      key: `split:${debt.groupId}`,
+      groupId: debt.groupId!,
+      debts: members,
+      remaining: members.reduce((sum, item) => sum + item.remainingAmount, 0),
+      principal: members.reduce((sum, item) => sum + item.principal, 0),
+      settledCount: members.filter((item) => item.status === "settled").length
+    });
+  }
+  return items;
+}

@@ -12,6 +12,7 @@ import {
   clearDebtData,
   clearTransactions,
   createDebt,
+  createDebtGroup,
   createTransfer,
   deleteTransfer,
   getExcludedReportSummary,
@@ -1382,7 +1383,7 @@ export function IOMoneyApp() {
   };
 
   const saveDebtDraftAndAddAnother = async () => {
-    if (!debtDraft || editingDebt) return;
+    if (!debtDraft || editingDebt || debtDraft.split) return;
     setBusy(true);
     try {
       await createDebt(debtDraft);
@@ -1441,12 +1442,16 @@ export function IOMoneyApp() {
     if (!debtDraft) return;
     setBusy(true);
     try {
+      const splitCount = !editingDebt && debtDraft.split ? (await createDebtGroup(debtDraft)).debtIds.length : 0;
       if (editingDebt) await updateDebt(editingDebt.id, debtDraft);
-      else await createDebt(debtDraft);
+      else if (!splitCount) await createDebt(debtDraft);
       setDebtDraft(null);
       setEditingDebt(null);
       await refresh();
-      notify(editingDebt ? t("Debt updated.") : t("Debt added."), editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined);
+      notify(
+        editingDebt ? t("Debt updated.") : splitCount ? t("Split between {{count}} people.", { count: splitCount }) : t("Debt added."),
+        editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined
+      );
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Debt save failed"));
     } finally {

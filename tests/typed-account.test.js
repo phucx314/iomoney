@@ -192,7 +192,7 @@ const strictTlv = (text) => {
   await test("CSV v10 carries typed accounts; a file cannot give a typed account another QR; v8 still imports as scans", async () => {
     const before = await qr.listPaymentQrCodes();
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const parsed = csv.parseIOMoneyCsv(text);
     assert.deepEqual(parsed.invalidRows, []);
     assert.equal(parsed.paymentQr.length, before.length);
@@ -208,7 +208,7 @@ const strictTlv = (text) => {
     // v8: no source column
     const v8 = csv
       .parseCsv(text)
-      .map((cells, i) => (i === 0 ? cells.slice(0, -2) : ["8", ...cells.slice(1, -2)]))
+      .map((cells, i) => (i === 0 ? cells.slice(0, -3) : ["8", ...cells.slice(1, -3)]))
       .filter((cells) => cells[1] !== "payment_qr" || cells[cells.length - 7])
       .map((cells) => cells.map((x) => `"${x.replace(/"/g, '""')}"`).join(","))
       .join("\r\n");
