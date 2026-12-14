@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.37.2 · 2026-12-14
+
+- A split debt opened in Debts by debt now shows its people as a thread too, matching Debts by person; tap the line to fold it.
+  - Khoản chia nợ khi mở ở Nợ theo khoản giờ cũng hiện danh sách người dạng cây, giống Nợ theo người; chạm vào đường để thu gọn.
+
 ## 2.37.1 · 2026-12-14
 
 - Debts by person now read as a thread: thin lines join each person to their debts and each debt to its payments, and tapping a line folds that branch.

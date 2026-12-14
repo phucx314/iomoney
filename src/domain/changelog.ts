@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.37.2",
+    date: "2026-12-14",
+    items: [
+      { en: "A split debt opened in Debts by debt now shows its people as a thread too, matching Debts by person; tap the line to fold it.", vi: "Khoản chia nợ khi mở ở Nợ theo khoản giờ cũng hiện danh sách người dạng cây, giống Nợ theo người; chạm vào đường để thu gọn." },
+    ]
+  },
+  {
     version: "2.37.1",
     date: "2026-12-14",
     items: [
