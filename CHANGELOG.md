@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.36.3 · 2026-12-14
+
+- Debts by person: the debts under an opened person are now compact rows led by their note, with the settle button tucked inside each one.
+  - Nợ theo người: các khoản nợ khi mở một người giờ là dòng gọn, lấy ghi chú làm tiêu đề, nút tất toán nằm trong từng khoản.
+
 ## 2.36.2 · 2026-12-14
 
 - New subscription icons now show up in Update icon pack within minutes of being added, instead of up to half a day later.
