@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.36.2 · 2026-12-14
+
+- New subscription icons now show up in Update icon pack within minutes of being added, instead of up to half a day later.
+  - Icon gói đăng ký mới giờ tải được trong Cập nhật bộ icon chỉ vài phút sau khi thêm, thay vì phải chờ tới nửa ngày.
+
 ## 2.36.1 · 2026-12-14
 
 - Update icon pack now always gets the newest icons instead of an old copy kept on the phone, and the pack it downloads always matches the update it found.

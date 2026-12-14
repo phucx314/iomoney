@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.36.2",
+    date: "2026-12-14",
+    items: [
+      { en: "New subscription icons now show up in Update icon pack within minutes of being added, instead of up to half a day later.", vi: "Icon gói đăng ký mới giờ tải được trong Cập nhật bộ icon chỉ vài phút sau khi thêm, thay vì phải chờ tới nửa ngày." },
+    ]
+  },
+  {
     version: "2.36.1",
     date: "2026-12-14",
     items: [
