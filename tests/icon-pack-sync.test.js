@@ -112,3 +112,42 @@ test("the real GET skips the phone's HTTP cache: same URL, only a no-cache heade
   assert.deepEqual(calls[0].init, { headers: { "Cache-Control": "no-cache" } });
   assert.equal(calls[0].init.cache, undefined);
 });
+
+const COMMIT_A = "0123456789abcdef0123456789abcdef01234567";
+const manifestJson = (extra) => JSON.stringify({ version: 9, bytes: 10, sha256: "a".repeat(64), ...extra });
+
+test("a manifest may name the commit of its pack; old fields alone still read", () => {
+  assert.deepEqual(b.parseManifest(manifestJson({})), { version: 9, bytes: 10, sha256: "a".repeat(64) });
+  assert.equal(b.parseManifest(manifestJson({ commit: COMMIT_A })).commit, COMMIT_A);
+  assert.equal(b.parseManifest(manifestJson({ commit: "0123abc" })).commit, "0123abc");
+  // Other unknown fields are ignored, as before.
+  assert.equal(b.parseManifest(manifestJson({ note: "x" })).version, 9);
+});
+
+test("a commit that is not a plain hash makes the manifest unreadable: nothing of it gets into a URL", () => {
+  for (const commit of ["", "0123ab", "0123456789ABCDEF", "a".repeat(41), "icon-pack", "0123abc/../x", "0123abc?x=1", " 0123abc", 1234567, null]) {
+    assert.equal(b.parseManifest(manifestJson({ commit })), null, String(commit));
+  }
+});
+
+test("the pack is downloaded from the manifest's commit, or from the branch when it names none", () => {
+  const plain = b.parseManifest(manifestJson({}));
+  assert.equal(b.packUrl(plain), b.ICON_PACK_URL);
+  assert.equal(b.packUrl({ ...plain, commit: COMMIT_A }), `https://cdn.jsdelivr.net/gh/phucx314/iomoney@${COMMIT_A}/pack.json`);
+});
+
+test("a pinned manifest: the pack comes from that commit and is checked as before", async () => {
+  const text = packText(11);
+  const pinnedUrl = `https://cdn.jsdelivr.net/gh/phucx314/iomoney@${COMMIT_A}/pack.json`;
+  const manifest = JSON.stringify({ ...JSON.parse(manifestFor(text, 11)), commit: COMMIT_A });
+  // The branch's pack.json is another commit's: never read.
+  const { deps, state } = fake({ [b.ICON_PACK_MANIFEST_URL]: manifest, [pinnedUrl]: text, [b.ICON_PACK_URL]: packText(10) });
+  const result = await sync.checkIconPack(deps, yes, now);
+  assert.equal(result.kind, "updated");
+  assert.deepEqual(state.gets, [b.ICON_PACK_MANIFEST_URL, pinnedUrl]);
+  assert.equal(state.saved, text);
+  // A commit whose pack is not the one described still fails and keeps the old pack.
+  const wrong = fake({ [b.ICON_PACK_MANIFEST_URL]: manifest, [pinnedUrl]: packText(10) });
+  assert.equal((await sync.checkIconPack(wrong.deps, yes, now)).kind, "failed");
+  assert.equal(wrong.state.saved, null);
+});

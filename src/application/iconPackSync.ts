@@ -1,10 +1,11 @@
-import { ICON_PACK_CHECK_MS, ICON_PACK_MANIFEST_URL, ICON_PACK_URL, IconPack, packMatches, parseManifest, parsePack } from "../domain/brandIcons";
+import { ICON_PACK_CHECK_MS, ICON_PACK_MANIFEST_URL, IconPack, packMatches, packUrl, parseManifest, parsePack } from "../domain/brandIcons";
 
 /**
  * Keeping the subscription icon pack up to date: read the small manifest, and only when it names a
  * newer version, download the whole pack (never one icon at a time), check its size and SHA-256,
- * and keep it. Plain GETs with nothing about the user. A pack that is not published yet (404) is
- * "none", quietly; a broken or failed download keeps the pack there was.
+ * and keep it. The pack comes from the commit the manifest names, when it names one, so the two
+ * always belong together. Plain GETs with nothing about the user. A pack that is not published yet
+ * (404) is "none", quietly; a broken or failed download keeps the pack there was.
  */
 
 /** What was kept of the last pack, and when the manifest was last read. */
@@ -60,7 +61,7 @@ export async function checkIconPack(deps: PackDeps, gate: PackGate, now = new Da
   }
   if (!(await gate.pack(manifest.bytes))) return { kind: "skipped", meta };
   try {
-    const packText = await deps.get(ICON_PACK_URL);
+    const packText = await deps.get(packUrl(manifest));
     if (packText.status !== 200 || !packMatches(packText.text, manifest)) return { kind: "failed", meta };
     const pack = parsePack(packText.text);
     if (!pack) return { kind: "failed", meta };

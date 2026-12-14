@@ -9,7 +9,8 @@
  *   src/features/ledger/components/brandIconsBundled.ts  the common ones, inside the app (works offline)
  *
  * pack.json is written as ASCII (anything else as \uXXXX), so its length is its size in bytes and the
- * app can check bytes and sha256 on the text it downloaded. Run: node scripts/build-icon-pack.js
+ * app can check bytes and sha256 on the text it downloaded. Run: node scripts/build-icon-pack.js, then
+ * node scripts/publish-icon-pack.js to make the icon-pack branch commits (it adds `commit` to the manifest).
  */
 const fs = require("fs");
 const path = require("path");
