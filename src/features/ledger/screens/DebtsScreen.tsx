@@ -29,6 +29,8 @@ import {
   SelectButton,
   SelectionMark,
   SuggestionChips,
+  TreeBranch,
+  TreeStem,
   useCommonStyles
 } from "../../../shared/components";
 import { approx, compactVnd, formatVnd, formatVndMaybe } from "../../../shared/format";
@@ -849,7 +851,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const { colors, space } = useTheme();
   const openDebts = allOpenDebts;
   const onPress = () => onToggleGroup(group.key);
   const onLongPress = () => onSelectGroup(group);
@@ -858,6 +860,8 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
   const today = expanded ? pickerDateToCsvDate(new Date()) : "";
+  // Centre of the avatar (after the selection mark when it shows): where the thread line runs.
+  const avatarX = space.lg + (selectionMode ? SELECTION_MARK + space.md : 0) + 21;
   const metaParts = hasBothDirections
     ? [t("They owe {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
     : [
@@ -940,47 +944,53 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
             />
           </View>
         ) : null}
+        {expanded ? <TreeStem x={avatarX} top={space.lg + 42 + 4} onCollapse={onPress} /> : null}
       </Pressable>
       {expanded ? (
-        <View style={styles.groupChildren}>
-          {/* The line on the left runs down from the person's avatar: everything on it is theirs. */}
-          <View style={styles.childList}>
-            {group.debts.map((debt, index) => (
-              <NestedDebtRow
-                key={debt.id}
-                debt={debt}
-                last={index === group.debts.length - 1}
-                today={today}
-                selected={selectedDebtSet.has(debt.id)}
-                selectionMode={selectionMode}
-                payments={paymentsByDebtId.get(debt.id) ?? []}
-                expanded={expandedDebtIds.includes(debt.id)}
-                onToggleHistory={() => onToggleDebtHistory(debt.id)}
-                onOpenPaymentEdit={onOpenPaymentEdit}
-                onLongPress={() => onDebtLongPress(debt.id)}
-                onPress={() => {
-                  if (selectionMode) onDebtLongPress(debt.id);
-                  else onDebtPress(debt);
-                }}
-                onQuickSettle={() => onQuickSettle([debt], displayName)}
-              />
-            ))}
-          </View>
-        </View>
+        // A thread, like nested comments: the line from the person's avatar carries their debts.
+        <TreeBranch lineX={avatarX} anchorY={CHILD_ANCHOR_Y} onCollapse={onPress} style={styles.childBranch}>
+          {group.debts.map((debt) => (
+            <NestedDebtRow
+              key={debt.id}
+              debt={debt}
+              today={today}
+              selected={selectedDebtSet.has(debt.id)}
+              selectionMode={selectionMode}
+              payments={paymentsByDebtId.get(debt.id) ?? []}
+              expanded={expandedDebtIds.includes(debt.id)}
+              onToggleHistory={() => onToggleDebtHistory(debt.id)}
+              onOpenPaymentEdit={onOpenPaymentEdit}
+              onLongPress={() => onDebtLongPress(debt.id)}
+              onPress={() => {
+                if (selectionMode) onDebtLongPress(debt.id);
+                else onDebtPress(debt);
+              }}
+              onQuickSettle={() => onQuickSettle([debt], displayName)}
+            />
+          ))}
+        </TreeBranch>
       ) : null}
     </View>
   );
 });
 
+/** Rows on the thread: a debt's mark, its centre (where its elbow meets it) and a payment line. */
+const CHILD_PAD_V = 10;
+const CHILD_MARK = 26;
+const CHILD_ANCHOR_Y = CHILD_PAD_V + CHILD_MARK / 2;
+const PAYMENT_LINE = 36;
+/** Width of SelectionMark (shared/ui/layout.tsx). */
+const SELECTION_MARK = 22;
+
 /**
- * One debt inside an opened person. The person is already named in the row above, so the
- * note leads, with the date, due date and any status other than open under it; the small
- * arrow in the debt's colour says which way it goes. "Collect all" / "Pay all" sits in the
- * opened debt beside its payments, so closed rows stay one short block each.
+ * One debt on an opened person's thread. The person is named in the row above, so the note
+ * leads, on the full width; the date, due date and any status other than open sit under it
+ * with the amount, which is smaller than the person's total. The small arrow in the debt's
+ * colour says which way it goes. Opened, it shows "Collect all" / "Pay all" and its payments
+ * on a thread of their own, one line each.
  */
 function NestedDebtRow({
   debt,
-  last,
   today,
   selected,
   selectionMode,
@@ -993,7 +1003,6 @@ function NestedDebtRow({
   onQuickSettle
 }: {
   debt: DebtSummary;
-  last: boolean;
   /** dd/MM/yyyy, for short dates and "days overdue". */
   today: string;
   selected: boolean;
@@ -1020,57 +1029,93 @@ function NestedDebtRow({
   const amount = formatVndMaybe(debt.remainingAmount, debt.amountUncertain);
   const settleText = owedToMe ? t("Collect all") : t("Pay all");
   return (
-    <View style={!last && styles.childDivider}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[title, directionText, amount, meta].filter(Boolean).join(", ")}
-        style={({ pressed }) => [styles.childRow, selected && styles.selected, pressed && !selected && styles.pressed]}
-        onPress={onPress}
-        onLongPress={onLongPress}
-      >
-        {selectionMode ? <SelectionMark selected={selected} /> : null}
-        <View style={[styles.childMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
-          <Icon name={debtArrowIcon(debt)} size={13} color={tone} />
-        </View>
-        <View style={common.flex}>
-          <View style={styles.rowHeader}>
-            <Text style={[styles.childTitle, styles.rowName]} numberOfLines={2}>
+    <View>
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[title, directionText, amount, meta].filter(Boolean).join(", ")}
+          style={({ pressed }) => [styles.childRow, selected && styles.selected, pressed && !selected && styles.pressed]}
+          onPress={onPress}
+          onLongPress={onLongPress}
+        >
+          <View style={[styles.childMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+            <Icon name={debtArrowIcon(debt)} size={13} color={tone} />
+          </View>
+          <View style={common.flex}>
+            <Text style={styles.childTitle} numberOfLines={2}>
               {title}
             </Text>
-            <Text style={[styles.childAmount, { color: tone }]} numberOfLines={1}>
-              {amount}
-            </Text>
-          </View>
-          {meta ? (
-            <Text style={[styles.rowMeta, late > 0 && { color: colors.dangerText }]} numberOfLines={2}>
-              {meta}
-            </Text>
-          ) : null}
-          {debt.status === "partial" ? <ProgressBar ratio={debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0} color={tone} style={styles.childProgress} /> : null}
-        </View>
-        <Pressable
-          accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
-          hitSlop={12}
-          style={styles.chevron}
-          onPress={(event) => {
-            event.stopPropagation();
-            onToggleHistory();
-          }}
-        >
-          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
-        </Pressable>
-      </Pressable>
-      {expanded ? (
-        <View style={styles.childOpen}>
-          {!selectionMode && debt.remainingAmount > 0 ? (
-            <View style={styles.childActions}>
-              <ActionPill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${title}`} onPress={onQuickSettle} />
+            <View style={styles.childMetaRow}>
+              <Text style={[styles.childMeta, late > 0 && { color: colors.dangerText }]} numberOfLines={2}>
+                {meta}
+              </Text>
+              <Text style={[styles.childAmount, { color: tone }]} numberOfLines={1}>
+                {amount}
+              </Text>
             </View>
-          ) : null}
-          <DebtPaymentHistoryList payments={payments} debt={debt} nested onOpenPaymentEdit={onOpenPaymentEdit} />
-        </View>
+            {debt.status === "partial" ? <ProgressBar ratio={debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0} color={tone} style={styles.childProgress} /> : null}
+          </View>
+          {/* The selection mark goes at the end, so the arrow stays where the thread's elbow meets it. */}
+          {selectionMode ? (
+            <SelectionMark selected={selected} />
+          ) : (
+            <Pressable
+              accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
+              hitSlop={12}
+              style={styles.chevron}
+              onPress={(event) => {
+                event.stopPropagation();
+                onToggleHistory();
+              }}
+            >
+              <Icon name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
+            </Pressable>
+          )}
+        </Pressable>
+        {expanded && !selectionMode && debt.remainingAmount > 0 ? (
+          <View style={styles.childActions}>
+            <ActionPill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${title}`} onPress={onQuickSettle} />
+          </View>
+        ) : null}
+        {expanded ? <TreeStem x={CHILD_MARK / 2} top={CHILD_PAD_V + CHILD_MARK + 3} onCollapse={onToggleHistory} /> : null}
+      </View>
+      {expanded ? (
+        <TreeBranch lineX={CHILD_MARK / 2} anchorY={PAYMENT_LINE / 2} onCollapse={onToggleHistory} style={styles.paymentBranch}>
+          {payments.length === 0 ? (
+            <Text style={styles.paymentEmpty}>{t("No payment history.")}</Text>
+          ) : (
+            payments.map((payment) => <PaymentLine key={payment.id} payment={payment} today={today} onPress={() => onOpenPaymentEdit(payment)} />)
+          )}
+        </TreeBranch>
       ) : null}
     </View>
+  );
+}
+
+/** One payment on a debt's thread, in one line: date, note, amount (and "+" to add an old one to the ledger). */
+function PaymentLine({ payment, today, onPress }: { payment: DebtPaymentHistory; today: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const addToLedger = useContext(LegacyPaymentAction);
+  const note = payment.note || t("Payment");
+  const date = shortCsvDate(payment.date, today);
+  const amount = formatVnd(payment.amount);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[date, note, amount, payment.legacy ? t("Legacy, not in ledger") : null].filter(Boolean).join(", ")}
+      style={({ pressed }) => [styles.paymentLine, pressed && styles.pressed]}
+      onPress={onPress}
+    >
+      <Text style={styles.paymentDate}>{date}</Text>
+      <Text style={styles.paymentNote} numberOfLines={1}>
+        {note}
+      </Text>
+      <Text style={[styles.paymentAmount, { color: colors.debtReceivable }]} numberOfLines={1}>
+        {amount}
+      </Text>
+      {payment.legacy ? <ActionPill icon="add" color={colors.accent} accessibilityLabel={t("Add this old payment to the ledger")} onPress={() => addToLedger(payment)} /> : null}
+    </Pressable>
   );
 }
 
@@ -1142,12 +1187,10 @@ const LegacyPaymentAction = createContext<(payment: DebtPaymentHistory) => void>
 function DebtPaymentHistoryList({
   payments,
   debt,
-  nested,
   onOpenPaymentEdit
 }: {
   payments: DebtPaymentHistory[];
   debt: DebtSummary;
-  nested?: boolean;
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
 }) {
   const styles = useStyles();
@@ -1155,11 +1198,11 @@ function DebtPaymentHistoryList({
   const { colors } = useTheme();
   const addToLedger = useContext(LegacyPaymentAction);
   if (payments.length === 0) {
-    return <Text style={[styles.historyEmpty, nested && styles.historyNested]}>{t("No payment history.")}</Text>;
+    return <Text style={styles.historyEmpty}>{t("No payment history.")}</Text>;
   }
   const color = colors.debtReceivable;
   return (
-    <View style={[styles.historyPanel, nested && styles.historyNested]}>
+    <View style={styles.historyPanel}>
       {payments.map((payment) => (
         <Pressable key={payment.id} style={styles.historyRow} onPress={() => onOpenPaymentEdit(payment)}>
           <View style={[styles.historyIcon, { backgroundColor: colors.debtReceivableSoft }]}>
@@ -1357,21 +1400,25 @@ const useStyles = makeStyles((t) => {
     actionPillIcon: { width: 30, paddingHorizontal: 0, justifyContent: "center" },
     chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
-    groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
-    // Starts under the centre of the person's avatar (row padding + half of 42).
-    childList: { marginLeft: space.lg + 20, borderLeftWidth: 2, borderLeftColor: c.border },
-    childDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
-    childRow: { minHeight: 56, paddingVertical: space.md, paddingLeft: space.md, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
-    childMark: { width: 26, height: 26, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    childBranch: { paddingBottom: space.sm },
+    childRow: { minHeight: 52, paddingVertical: CHILD_PAD_V, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    childMark: { width: CHILD_MARK, height: CHILD_MARK, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     // A step under the person row: one size down, semi-bold, so the person's name and total lead.
     childTitle: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
-    childAmount: { marginLeft: "auto", fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.bold },
+    childMetaRow: { marginTop: 3, flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+    childMeta: { flex: 1, color: c.muted, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: f.medium },
+    childAmount: { flexShrink: 0, fontSize: type.size.body - 1, lineHeight: 16, includeFontPadding: false, fontFamily: f.bold },
     childProgress: { marginTop: space.sm, height: 4 },
-    // The opened debt: its payments take the row's full width from the mark on; the button lines up with the text.
-    childOpen: { paddingLeft: space.md, paddingRight: space.lg, paddingBottom: space.md, gap: space.sm },
-    childActions: { marginLeft: 26 + space.md, flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    // Lines up with the debt's text (mark + gap).
+    childActions: { marginLeft: CHILD_MARK + space.md, paddingBottom: space.sm, flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    paymentBranch: { paddingBottom: space.xs },
+    // Amounts end where the debt amounts above end (before the chevron column).
+    paymentLine: { minHeight: PAYMENT_LINE, paddingRight: space.lg + 24 + space.md, flexDirection: "row", alignItems: "center", gap: space.sm },
+    paymentDate: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
+    paymentNote: { flex: 1, color: c.text, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
+    paymentAmount: { flexShrink: 0, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
+    paymentEmpty: { minHeight: PAYMENT_LINE, lineHeight: PAYMENT_LINE, color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
     historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
-    historyNested: { marginHorizontal: 0, marginBottom: 0, backgroundColor: c.surface },
     historyEmpty: {
       marginHorizontal: space.lg,
       marginBottom: space.md,
