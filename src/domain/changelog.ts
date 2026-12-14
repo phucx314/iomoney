@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.37.0",
+    date: "2026-12-14",
+    items: [
+      { en: "Split a debt between several people: pick everyone at once, split evenly or set each part, include yourself or not. Each person gets their own debt, and Debts by debt shows the group as one row with who has paid. Save the people as a group to pick them again next time.", vi: "Chia nợ cho nhiều người: chọn mọi người một lần, chia đều hoặc nhập riêng từng phần, tính cả bạn hay không. Mỗi người có khoản nợ riêng, còn Nợ theo khoản gộp cả nhóm thành một dòng kèm số người đã trả. Lưu những người này thành nhóm để lần sau chọn lại nhanh." },
+    ]
+  },
+  {
     version: "2.36.3",
     date: "2026-12-14",
     items: [

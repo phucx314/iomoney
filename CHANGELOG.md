@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.37.0 · 2026-12-14
+
+- Split a debt between several people: pick everyone at once, split evenly or set each part, include yourself or not. Each person gets their own debt, and Debts by debt shows the group as one row with who has paid. Save the people as a group to pick them again next time.
+  - Chia nợ cho nhiều người: chọn mọi người một lần, chia đều hoặc nhập riêng từng phần, tính cả bạn hay không. Mỗi người có khoản nợ riêng, còn Nợ theo khoản gộp cả nhóm thành một dòng kèm số người đã trả. Lưu những người này thành nhóm để lần sau chọn lại nhanh.
+
 ## 2.36.3 · 2026-12-14
 
 - Debts by person: the debts under an opened person are now compact rows led by their note, with the settle button tucked inside each one.
