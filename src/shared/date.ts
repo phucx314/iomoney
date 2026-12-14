@@ -50,6 +50,11 @@ export function csvDateToKeyLocal(value: string) {
   return `${year}-${month}-${day}`;
 }
 
+/** dd/MM/yyyy shown as dd/MM when it is in the same year as `today` (also dd/MM/yyyy). */
+export function shortCsvDate(date: string, today: string) {
+  return date.slice(6) === today.slice(6) ? date.slice(0, 5) : date;
+}
+
 export function daysBetweenCsvDates(fromDate: string, toDate: string) {
   return Math.round((csvDateToPickerDate(toDate).getTime() - csvDateToPickerDate(fromDate).getTime()) / 86_400_000);
 }

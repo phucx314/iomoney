@@ -38,6 +38,7 @@ import { SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
+import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { debtToPay } from "../../../domain/quickPay";
 import { debtRequestAmount } from "../../../domain/requestQr";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
@@ -643,7 +644,6 @@ const DebtList = memo(function DebtList({
               onRemindPerson={onRemindPerson}
               payCodes={payCodesByPerson.get(group.debts[0].counterpartyId)}
               onPayAccount={onPayAccount}
-              peopleById={peopleById}
               onToggleDebtHistory={onToggleDebtHistory}
               onOpenPaymentEdit={onOpenPaymentEdit}
             />
@@ -687,7 +687,6 @@ function DebtRow({
   onOpenPaymentEdit,
   payments,
   expanded,
-  nested,
   onQuickSettle,
   onPartialPayment,
   photoUri,
@@ -708,7 +707,6 @@ function DebtRow({
   onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
   payments: DebtPaymentHistory[];
   expanded: boolean;
-  nested?: boolean;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -717,14 +715,14 @@ function DebtRow({
   const progress = debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0;
   const metaParts = [debt.note || null, debt.direction === "they_owe_me" ? t("Owes me") : t("I owe them"), statusLabelFromDebt(debt.status), debt.dueDate || t("No due date")].filter(Boolean);
   return (
-    <View style={[!last && !nested && styles.rowDivider, nested && !last && styles.nestedDivider]}>
+    <View style={!last && styles.rowDivider}>
       <Pressable
-        style={({ pressed }) => [styles.debtRow, nested && styles.debtRowNested, selected && styles.selected, pressed && !selected && styles.pressed]}
+        style={({ pressed }) => [styles.debtRow, selected && styles.selected, pressed && !selected && styles.pressed]}
         onPress={onPress}
         onLongPress={onLongPress}
       >
         {selectionMode ? <SelectionMark selected={selected} /> : null}
-        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={nested ? 36 : 42} photoUri={photoUri} name={debt.counterpartyName} />
+        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={42} photoUri={photoUri} name={debt.counterpartyName} />
         <View style={common.flex}>
           <RowHeader name={displayName ?? debt.counterpartyName} amount={formatVndMaybe(debt.remainingAmount, debt.amountUncertain)} color={tone} />
           <Text style={styles.rowMeta} numberOfLines={2}>
@@ -761,7 +759,7 @@ function DebtRow({
           <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={theme.colors.subtle} />
         </Pressable>
       </Pressable>
-      {expanded ? <DebtPaymentHistoryList payments={payments} debt={debt} nested={nested} onOpenPaymentEdit={onOpenPaymentEdit} /> : null}
+      {expanded ? <DebtPaymentHistoryList payments={payments} debt={debt} onOpenPaymentEdit={onOpenPaymentEdit} /> : null}
     </View>
   );
 }
@@ -787,7 +785,6 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   onRemindPerson,
   payCodes,
   onPayAccount,
-  peopleById,
   displayName,
   remindable,
   allOpenDebts
@@ -804,7 +801,6 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   /** Their payment codes, when I owe them. */
   payCodes?: PaymentQrCode[];
   onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
-  peopleById: Map<number, Counterparty>;
   group: DebtCounterpartyGroup;
   last: boolean;
   selectedDebtSet: Set<number>;
@@ -831,6 +827,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const someSelected = group.debts.some((debt) => selectedDebtSet.has(debt.id));
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
+  const today = expanded ? pickerDateToCsvDate(new Date()) : "";
   const metaParts = hasBothDirections
     ? [t("They owe {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
     : [
@@ -916,34 +913,136 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
       </Pressable>
       {expanded ? (
         <View style={styles.groupChildren}>
-          {group.debts.map((debt, index) => (
-            <DebtRow
-              key={debt.id}
-              debt={debt}
-              last={index === group.debts.length - 1}
-              selected={selectedDebtSet.has(debt.id)}
-              selectionMode={selectionMode}
-              payments={paymentsByDebtId.get(debt.id) ?? []}
-              expanded={expandedDebtIds.includes(debt.id)}
-              nested
-              onToggleHistory={() => onToggleDebtHistory(debt.id)}
-              onOpenPaymentEdit={onOpenPaymentEdit}
-              onLongPress={() => onDebtLongPress(debt.id)}
-              onPress={() => {
-                if (selectionMode) onDebtLongPress(debt.id);
-                else onDebtPress(debt);
-              }}
-              onQuickSettle={() => onQuickSettle([debt], displayName)}
-              onPartialPayment={() => onDebtPress(debt)}
-              photoUri={peopleById.get(debt.counterpartyId)?.avatarUri}
-              displayName={displayName}
-            />
-          ))}
+          {/* The line on the left runs down from the person's avatar: everything on it is theirs. */}
+          <View style={styles.childList}>
+            {group.debts.map((debt, index) => (
+              <NestedDebtRow
+                key={debt.id}
+                debt={debt}
+                last={index === group.debts.length - 1}
+                today={today}
+                selected={selectedDebtSet.has(debt.id)}
+                selectionMode={selectionMode}
+                payments={paymentsByDebtId.get(debt.id) ?? []}
+                expanded={expandedDebtIds.includes(debt.id)}
+                onToggleHistory={() => onToggleDebtHistory(debt.id)}
+                onOpenPaymentEdit={onOpenPaymentEdit}
+                onLongPress={() => onDebtLongPress(debt.id)}
+                onPress={() => {
+                  if (selectionMode) onDebtLongPress(debt.id);
+                  else onDebtPress(debt);
+                }}
+                onQuickSettle={() => onQuickSettle([debt], displayName)}
+              />
+            ))}
+          </View>
         </View>
       ) : null}
     </View>
   );
 });
+
+/**
+ * One debt inside an opened person. The person is already named in the row above, so the
+ * note leads, with the date, due date and any status other than open under it; the small
+ * arrow in the debt's colour says which way it goes. "Collect all" / "Pay all" sits in the
+ * opened debt beside its payments, so closed rows stay one short block each.
+ */
+function NestedDebtRow({
+  debt,
+  last,
+  today,
+  selected,
+  selectionMode,
+  expanded,
+  payments,
+  onPress,
+  onLongPress,
+  onToggleHistory,
+  onOpenPaymentEdit,
+  onQuickSettle
+}: {
+  debt: DebtSummary;
+  last: boolean;
+  /** dd/MM/yyyy, for short dates and "days overdue". */
+  today: string;
+  selected: boolean;
+  selectionMode: boolean;
+  expanded: boolean;
+  payments: DebtPaymentHistory[];
+  onPress: () => void;
+  onLongPress: () => void;
+  onToggleHistory: () => void;
+  onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
+  onQuickSettle: () => void;
+}) {
+  const styles = useStyles();
+  const common = useCommonStyles();
+  const theme = useTheme();
+  const { colors } = theme;
+  const tone = debtTone(theme, debt);
+  const owedToMe = debt.direction === "they_owe_me";
+  const directionText = owedToMe ? t("Owes me") : t("I owe them");
+  const title = debt.note.trim() || directionText;
+  const late = debt.dueDate && debt.status !== "settled" ? daysBetweenCsvDates(debt.dueDate, today) : 0;
+  const due = debt.dueDate ? (late > 0 ? t("{{count}} days overdue", { count: late }) : t("Due {{date}}", { date: shortCsvDate(debt.dueDate, today) })) : null;
+  const meta = [debt.date ? shortCsvDate(debt.date, today) : null, due, debt.status !== "open" ? statusLabelFromDebt(debt.status) : null].filter(Boolean).join(" / ");
+  const amount = formatVndMaybe(debt.remainingAmount, debt.amountUncertain);
+  const settleText = owedToMe ? t("Collect all") : t("Pay all");
+  return (
+    <View style={!last && styles.childDivider}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[title, directionText, amount, meta].filter(Boolean).join(", ")}
+        style={({ pressed }) => [styles.childRow, selected && styles.selected, pressed && !selected && styles.pressed]}
+        onPress={onPress}
+        onLongPress={onLongPress}
+      >
+        {selectionMode ? <SelectionMark selected={selected} /> : null}
+        <View style={[styles.childMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+          <Icon name={debtArrowIcon(debt)} size={13} color={tone} />
+        </View>
+        <View style={common.flex}>
+          <View style={styles.rowHeader}>
+            <Text style={[styles.childTitle, styles.rowName]} numberOfLines={2}>
+              {title}
+            </Text>
+            <Text style={[styles.childAmount, { color: tone }]} numberOfLines={1}>
+              {amount}
+            </Text>
+          </View>
+          {meta ? (
+            <Text style={[styles.rowMeta, late > 0 && { color: colors.dangerText }]} numberOfLines={2}>
+              {meta}
+            </Text>
+          ) : null}
+          {debt.status === "partial" ? <ProgressBar ratio={debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0} color={tone} style={styles.childProgress} /> : null}
+        </View>
+        <Pressable
+          accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
+          hitSlop={12}
+          style={styles.chevron}
+          onPress={(event) => {
+            event.stopPropagation();
+            onToggleHistory();
+          }}
+        >
+          <Icon name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
+        </Pressable>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.childOpen}>
+          {!selectionMode && debt.remainingAmount > 0 ? (
+            <View style={styles.childActions}>
+              <ActionPill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${title}`} onPress={onQuickSettle} />
+            </View>
+          ) : null}
+          <DebtPaymentHistoryList payments={payments} debt={debt} nested onOpenPaymentEdit={onOpenPaymentEdit} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 /**
  * Name and amount of a debt row. The amount keeps its own column on the first line;
@@ -1166,7 +1265,6 @@ const useStyles = makeStyles((t) => {
   return {
     toolbarButton: { backgroundColor: c.surface },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
-    nestedDivider: { borderBottomWidth: 1, borderBottomColor: c.border },
     // space.lg on all four sides, no minimum height: same as the Ledger rows (shared/ui/ledger.tsx txRow).
     debtRow: {
       padding: space.lg,
@@ -1182,7 +1280,6 @@ const useStyles = makeStyles((t) => {
     groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
     // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
     groupActions: { marginLeft: 42 + space.md },
-    debtRowNested: { paddingLeft: space.xl + space.sm },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.
@@ -1231,8 +1328,20 @@ const useStyles = makeStyles((t) => {
     chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     groupChildren: { backgroundColor: c.surfaceSunken, borderTopWidth: 1, borderTopColor: c.divider },
+    // Starts under the centre of the person's avatar (row padding + half of 42).
+    childList: { marginLeft: space.lg + 20, borderLeftWidth: 2, borderLeftColor: c.border },
+    childDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
+    childRow: { minHeight: 56, paddingVertical: space.md, paddingLeft: space.md, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
+    childMark: { width: 26, height: 26, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    // A step under the person row: one size down, semi-bold, so the person's name and total lead.
+    childTitle: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
+    childAmount: { marginLeft: "auto", fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.bold },
+    childProgress: { marginTop: space.sm, height: 4 },
+    // The opened debt: its payments take the row's full width from the mark on; the button lines up with the text.
+    childOpen: { paddingLeft: space.md, paddingRight: space.lg, paddingBottom: space.md, gap: space.sm },
+    childActions: { marginLeft: 26 + space.md, flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
-    historyNested: { marginLeft: space.xl + space.sm, backgroundColor: c.surface },
+    historyNested: { marginHorizontal: 0, marginBottom: 0, backgroundColor: c.surface },
     historyEmpty: {
       marginHorizontal: space.lg,
       marginBottom: space.md,

@@ -25,7 +25,7 @@ import {
   ShowMoreList,
   useCommonStyles
 } from "../../../shared/components";
-import { daysBetweenCsvDates, pickerDateToCsvDate } from "../../../shared/date";
+import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate as shortDate } from "../../../shared/date";
 import { approx, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, mixColor, softTint, useTheme } from "../../../theme";
 import { ActionOption } from "../components/BulkActionsToolbar";
@@ -424,11 +424,6 @@ export function ContactDetailScreen({
       <MergePersonSheet visible={merging} personName={label(person)} people={others} label={label} onClose={() => setMerging(false)} onMerge={(target) => onMerge(person, target)} />
     </View>
   );
-}
-
-/** "10/12" in the current year, so it fits beside the amount; otherwise the whole date. */
-function shortDate(date: string, today: string) {
-  return date.slice(6) === today.slice(6) ? date.slice(0, 5) : date;
 }
 
 function HeroAction({ icon, text, label, onPress }: { icon: IconName; text: string; label: string; onPress: () => void }) {
