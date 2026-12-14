@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.37.1 · 2026-12-14
+
+- Debts by person now read as a thread: thin lines join each person to their debts and each debt to its payments, and tapping a line folds that branch.
+  - Nợ theo người giờ hiện dạng cây: đường mảnh nối mỗi người với các khoản nợ và mỗi khoản với các lần trả, chạm vào đường để thu gọn nhánh đó.
+
 ## 2.37.0 · 2026-12-14
 
 - Split a debt between several people: pick everyone at once, split evenly or set each part, include yourself or not. Each person gets their own debt, and Debts by debt shows the group as one row with who has paid. Save the people as a group to pick them again next time.
