@@ -92,3 +92,23 @@ test("automatic checks once a day", () => {
   assert.equal(sync.packCheckDue({ version: 1, bytes: 1, checkedAt: "2030-01-01T00:00:00.000Z" }, now), true);
   assert.equal(sync.packCheckDue({ version: 1, bytes: 1, checkedAt: "2030-01-03T00:00:00.000Z" }, now), true);
 });
+
+test("the real GET skips the phone's HTTP cache: same URL, only a no-cache header", async () => {
+  require("./support/harness");
+  const store = require(path.join(BUILD, "data/iconPackStore.js"));
+  const calls = [];
+  const realFetch = global.fetch;
+  global.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return { status: 200, text: async () => "{}" };
+  };
+  try {
+    assert.deepEqual(await store.packDeps.get(b.ICON_PACK_MANIFEST_URL), { status: 200, text: "{}" });
+  } finally {
+    global.fetch = realFetch;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, b.ICON_PACK_MANIFEST_URL);
+  assert.deepEqual(calls[0].init, { headers: { "Cache-Control": "no-cache" } });
+  assert.equal(calls[0].init.cache, undefined);
+});

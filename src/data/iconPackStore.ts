@@ -45,10 +45,18 @@ async function savePack(text: string) {
   temp.move(target);
 }
 
-/** The real ones: plain GETs (no headers of ours), the file, the settings. */
+/**
+ * Asks for a fresh copy every time. On Android, RN's fetch goes through OkHttp with a 10 MB disk
+ * cache, and jsDelivr allows 7 days (max-age=604800), so a plain GET could keep returning an old
+ * manifest. A no-cache request header makes OkHttp skip its cache and go to the network. The
+ * `cache` fetch option is not used: RN's whatwg-fetch turns it into an `?_=<time>` URL param.
+ */
+export const FRESH_GET: RequestInit = { headers: { "Cache-Control": "no-cache" } };
+
+/** The real ones: plain GETs (only a no-cache header, nothing about the user), the file, the settings. */
 export const packDeps: PackDeps = {
   get: async (url) => {
-    const response = await fetch(url);
+    const response = await fetch(url, FRESH_GET);
     return { status: response.status, text: response.status === 200 ? await response.text() : "" };
   },
   savePack,
