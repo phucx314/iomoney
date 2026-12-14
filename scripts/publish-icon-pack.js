@@ -6,14 +6,15 @@
  *   A  pack.json, LICENSE-simple-icons.md, custom/ and manifest.json {version, bytes, sha256}
  *   B  A with manifest.json {version, bytes, sha256, commit: A}
  *
- * B goes on the branch. The app reads the branch's manifest.json and downloads pack.json from commit A
- * (a fixed jsDelivr URL), so a manifest is never paired with another commit's pack while the CDN's
+ * B goes on the branch. The app reads the branch's manifest.json from raw.githubusercontent.com and
+ * downloads pack.json from commit A (a fixed jsDelivr URL), so a manifest is never paired with another commit's pack while the CDN's
  * caches of the branch catch up. pack.json stays at the branch root for app versions that do not read
  * `commit`. A commit cannot hold its own hash, hence two commits.
  *
  *   node scripts/publish-icon-pack.js [--dir icon-pack] [--parent origin/icon-pack] [--message "Adds ..."]
  *
- * Fetch first, so --parent is the branch as published. Prints the push command and the URLs to purge.
+ * Fetch first, so --parent is the branch as published. Prints the push command, the jsDelivr URLs to
+ * purge for older app versions, and the URLs to check.
  */
 const fs = require("fs");
 const path = require("path");
@@ -22,6 +23,7 @@ const { spawnSync } = require("child_process");
 
 const REPO_CDN = "https://cdn.jsdelivr.net/gh/phucx314/iomoney";
 const PURGE = "https://purge.jsdelivr.net/gh/phucx314/iomoney";
+const RAW = "https://raw.githubusercontent.com/phucx314/iomoney";
 const BRANCH = "icon-pack";
 /** What a published pack is made of; anything else in the folder stays out. */
 const TOP_FILES = ["pack.json", "LICENSE-simple-icons.md"];
@@ -139,11 +141,12 @@ function main() {
   console.log("");
   console.log("Nothing is pushed. To publish:");
   console.log(`  git push origin ${tip}:refs/heads/${BRANCH}`);
-  console.log("Then purge (the pinned pack needs none):");
+  console.log("The app reads the manifest from GitHub (new within 5 minutes) and the pinned pack, which needs no purge.");
+  console.log("For app versions 2.36.1 and older, which read both from jsDelivr's branch copy, purge:");
   console.log(`  ${PURGE}@${BRANCH}/manifest.json`);
   console.log(`  ${PURGE}@${BRANCH}/pack.json`);
   console.log("Check:");
-  console.log(`  ${REPO_CDN}@${BRANCH}/manifest.json  should name commit ${packCommit}`);
+  console.log(`  ${RAW}/${BRANCH}/manifest.json  should name commit ${packCommit}`);
   console.log(`  ${REPO_CDN}@${packCommit}/pack.json`);
 }
 

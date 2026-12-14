@@ -130,6 +130,11 @@ test("a commit that is not a plain hash makes the manifest unreadable: nothing o
   }
 });
 
+test("the manifest comes straight from GitHub; the pack from jsDelivr", () => {
+  assert.equal(b.ICON_PACK_MANIFEST_URL, "https://raw.githubusercontent.com/phucx314/iomoney/icon-pack/manifest.json");
+  assert.equal(b.ICON_PACK_URL, "https://cdn.jsdelivr.net/gh/phucx314/iomoney@icon-pack/pack.json");
+});
+
 test("the pack is downloaded from the manifest's commit, or from the branch when it names none", () => {
   const plain = b.parseManifest(manifestJson({}));
   assert.equal(b.packUrl(plain), b.ICON_PACK_URL);

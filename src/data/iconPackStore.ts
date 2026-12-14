@@ -47,8 +47,8 @@ async function savePack(text: string) {
 
 /**
  * Asks for a fresh copy every time. On Android, RN's fetch goes through OkHttp with a 10 MB disk
- * cache, and jsDelivr allows 7 days (max-age=604800), so a plain GET could keep returning an old
- * manifest. A no-cache request header makes OkHttp skip its cache and go to the network. The
+ * cache, and a CDN may allow up to 7 days (jsDelivr: max-age=604800), so a plain GET could keep
+ * returning an old manifest. A no-cache request header makes OkHttp skip its cache and go to the network. The
  * `cache` fetch option is not used: RN's whatwg-fetch turns it into an `?_=<time>` URL param.
  */
 export const FRESH_GET: RequestInit = { headers: { "Cache-Control": "no-cache" } };
