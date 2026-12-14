@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.36.1",
+    date: "2026-12-14",
+    items: [
+      { en: "Update icon pack now always gets the newest icons instead of an old copy kept on the phone, and the pack it downloads always matches the update it found.", vi: "Cập nhật bộ icon giờ luôn lấy icon mới nhất thay vì bản cũ lưu trên máy, và bộ icon tải về luôn khớp với bản cập nhật tìm thấy." },
+    ]
+  },
+  {
     version: "2.36.0",
     date: "2026-12-14",
     items: [

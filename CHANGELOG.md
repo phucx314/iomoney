@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.36.1 · 2026-12-14
+
+- Update icon pack now always gets the newest icons instead of an old copy kept on the phone, and the pack it downloads always matches the update it found.
+  - Cập nhật bộ icon giờ luôn lấy icon mới nhất thay vì bản cũ lưu trên máy, và bộ icon tải về luôn khớp với bản cập nhật tìm thấy.
+
 ## 2.36.0 · 2026-12-14
 
 - Receiving accounts now live in Accounts & cards: any bank or wallet account can be switched on to receive money, with its QR and holder name. Your old receiving accounts are moved over once, after a backup, and anything unclear is marked for you to check.
