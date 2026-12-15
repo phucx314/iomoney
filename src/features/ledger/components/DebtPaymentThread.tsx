@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { Pressable, StyleProp, Text, ViewStyle } from "react-native";
+import { Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { DebtPaymentHistory } from "../../../domain/types";
 import { Icon, TreeBranch } from "../../../shared/components";
 import { shortCsvDate } from "../../../shared/date";
@@ -70,7 +70,12 @@ function PaymentLine({ payment, today, onPress }: { payment: DebtPaymentHistory;
       <Text style={[styles.amount, { color: colors.debtReceivable }]} numberOfLines={1}>
         {amount}
       </Text>
-      {payment.legacy ? <ActionPill icon="add" color={colors.accent} accessibilityLabel={t("Add this old payment to the ledger")} onPress={() => addToLedger(payment)} /> : null}
+      {/* In the chevron column on the right, so the note keeps its width and the amount stays in line. */}
+      {payment.legacy ? (
+        <View style={styles.legacyAdd}>
+          <ActionPill icon="add" color={colors.accent} accessibilityLabel={t("Add this old payment to the ledger")} onPress={() => addToLedger(payment)} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -122,6 +127,8 @@ const useStyles = makeStyles((theme) => {
     date: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
     note: { flex: 1, color: c.text, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
     amount: { flexShrink: 0, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
+    // Centred on the 24dp chevron column (space.lg from the right edge).
+    legacyAdd: { position: "absolute", top: 0, bottom: 0, right: space.lg + 12 - 15, justifyContent: "center" },
     empty: { minHeight: PAYMENT_LINE, lineHeight: PAYMENT_LINE, color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
     pill: {
       maxWidth: "100%",
