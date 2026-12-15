@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { canRemind } from "../../../domain/people";
 import { Counterparty, DebtPaymentHistory, DebtSummary } from "../../../domain/types";
-import { CounterpartyIcon, Icon, ProgressBar, SelectionMark, TreeBranch, TreeStem, useCommonStyles } from "../../../shared/components";
+import { CounterpartyIcon, Icon, PillButton, ProgressBar, SelectionMark, TreeBranch, TreeStem, useCommonStyles } from "../../../shared/components";
 import { pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import type { IconName } from "../../../shared/icons/Icon";
@@ -166,9 +166,9 @@ export function DebtGroupRow({
                         {open && !selectionMode ? (
                           <View style={styles.actions}>
                             {canRemind(debt.counterpartyId, allDebts) ? (
-                              <Pill icon="bell" text={t("Remind")} color={colors.accent} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} />
+                              <PillButton icon="bell" text={t("Remind")} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} />
                             ) : null}
-                            <Pill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
+                            <PillButton icon="check" text={settleText} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
                           </View>
                         ) : null}
                       </View>
@@ -207,7 +207,7 @@ export function DebtGroupRow({
   );
 }
 
-/** A small outlined action, as under a person row in the list. */
+/** A small outlined action: "Delete group" under the people (their own actions are tonal PillButtons, as on a person row). */
 function Pill({ icon, text, color, accessibilityLabel, onPress }: { icon: IconName; text: string; color: string; accessibilityLabel: string; onPress: () => void }) {
   const styles = useStyles();
   return (
