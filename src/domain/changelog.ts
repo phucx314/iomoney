@@ -9,6 +9,16 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.38.0",
+    date: "2026-12-15",
+    items: [
+      { en: "Edit group on a split debt opens the whole split at once: change the total, shares, people or note, and every debt updates together; one undo reverts it.", vi: "Sửa nhóm trên một khoản chia nợ mở cả khoản chia cùng lúc: đổi tổng tiền, phần chia, người hay ghi chú thì mọi khoản nợ cập nhật cùng nhau; một lần hoàn tác là trả lại như cũ." },
+      { en: "Saved split groups can be renamed or deleted from Manage next to Groups in the debt form.", vi: "Nhóm chia nợ đã lưu đổi tên hoặc xoá được từ nút Quản lý cạnh Nhóm trong form nợ." },
+      { en: "In a split debt, tap the arrow on a person to see their payments as a branch under them.", vi: "Trong khoản chia nợ, chạm mũi tên ở từng người để xem các lần trả của họ thành nhánh bên dưới." },
+      { en: "Each person in Debts by person now has one row of actions: the most useful one, + for a new debt, and ⋯ for everything else.", vi: "Mỗi người trong Nợ theo người giờ chỉ còn một hàng nút: nút hợp nhất với họ, + để thêm khoản nợ, và ⋯ cho mọi thao tác khác." },
+    ]
+  },
+  {
     version: "2.37.2",
     date: "2026-12-14",
     items: [

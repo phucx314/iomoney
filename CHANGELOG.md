@@ -2,6 +2,17 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.38.0 · 2026-12-15
+
+- Edit group on a split debt opens the whole split at once: change the total, shares, people or note, and every debt updates together; one undo reverts it.
+  - Sửa nhóm trên một khoản chia nợ mở cả khoản chia cùng lúc: đổi tổng tiền, phần chia, người hay ghi chú thì mọi khoản nợ cập nhật cùng nhau; một lần hoàn tác là trả lại như cũ.
+- Saved split groups can be renamed or deleted from Manage next to Groups in the debt form.
+  - Nhóm chia nợ đã lưu đổi tên hoặc xoá được từ nút Quản lý cạnh Nhóm trong form nợ.
+- In a split debt, tap the arrow on a person to see their payments as a branch under them.
+  - Trong khoản chia nợ, chạm mũi tên ở từng người để xem các lần trả của họ thành nhánh bên dưới.
+- Each person in Debts by person now has one row of actions: the most useful one, + for a new debt, and ⋯ for everything else.
+  - Mỗi người trong Nợ theo người giờ chỉ còn một hàng nút: nút hợp nhất với họ, + để thêm khoản nợ, và ⋯ cho mọi thao tác khác.
+
 ## 2.37.2 · 2026-12-14
 
 - A split debt opened in Debts by debt now shows its people as a thread too, matching Debts by person; tap the line to fold it.
