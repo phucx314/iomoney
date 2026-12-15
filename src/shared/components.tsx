@@ -19,6 +19,7 @@ export {
   ScreenHeader,
   ScrollScreen,
   SectionHeader,
+  SelectedMark,
   SelectionMark,
   SignalCard,
   StatRow,

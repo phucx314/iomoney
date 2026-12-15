@@ -14,6 +14,9 @@ import { useTheme } from "../../theme";
  * - `anchorY`: where the elbow meets a child, from that child's top (the centre of its own mark).
  *
  * Keep it to two levels on a phone: each level costs `gap` plus the parent's half mark.
+ *
+ * A tint (a selected child) goes on the item through `itemStyle`, not on the child: the item
+ * spans the gutter too, so the tint reaches the card's edge and the line stays drawn on it.
  */
 
 /** Width of every tree line. */
@@ -35,15 +38,22 @@ type TreeGeometry = { lineX: number; gap?: number; anchorY: number };
 export function TreeBranch({
   children,
   style,
+  itemStyle,
   ...line
-}: TreeGeometry & TreeLineProps & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+}: TreeGeometry &
+  TreeLineProps & {
+    children: ReactNode;
+    style?: StyleProp<ViewStyle>;
+    /** Style of the item holding the child at `index`, gutter included (e.g. a selected tint). */
+    itemStyle?: (index: number) => StyleProp<ViewStyle>;
+  }) {
   // One press lights up the whole branch, not only the segment under the finger.
   const [active, setActive] = useState(false);
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <View style={style}>
       {items.map((child, index) => (
-        <TreeItem key={child.key ?? index} last={index === items.length - 1} active={active} onActiveChange={setActive} {...line}>
+        <TreeItem key={child.key ?? index} last={index === items.length - 1} active={active} onActiveChange={setActive} style={itemStyle?.(index)} {...line}>
           {child}
         </TreeItem>
       ))}
@@ -64,11 +74,13 @@ export function TreeItem({
   color,
   onCollapse,
   active,
-  onActiveChange
+  onActiveChange,
+  style
 }: TreeGeometry &
   TreeLineProps & {
     children: ReactNode;
     last: boolean;
+    style?: StyleProp<ViewStyle>;
     /** Pressed state shared by a branch; the item keeps its own when not given. */
     active?: boolean;
     onActiveChange?: (active: boolean) => void;
@@ -80,7 +92,7 @@ export function TreeItem({
   const tint = lit ? colors.accent : (color ?? colors.borderStrong);
   const left = lineX - TREE_LINE_WIDTH / 2;
   return (
-    <View style={{ paddingLeft: lineX + gap }}>
+    <View style={[{ paddingLeft: lineX + gap }, style]}>
       {last ? null : <View pointerEvents="none" style={{ position: "absolute", left, top: 0, bottom: 0, width: TREE_LINE_WIDTH, backgroundColor: tint }} />}
       <View
         pointerEvents="none"

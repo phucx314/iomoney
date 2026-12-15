@@ -28,15 +28,16 @@ export const useSelectionStyles = makeStyles((t) => {
       minHeight: 52,
       borderRadius: radius.round,
       backgroundColor: c.accentSoft,
-      paddingLeft: space.lg,
+      paddingLeft: space.xs,
       paddingRight: space.xs,
       flexDirection: "row",
       alignItems: "center",
       gap: space.sm
     },
-    title: { flex: 1, color: c.accent, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.extraBold },
-    clear: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.round, justifyContent: "center" },
-    clearText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
+    title: { flex: 1, minWidth: 0, color: c.accent, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.extraBold },
+    // "×" at the start ends the selection: an icon, so it is never read as a delete.
+    clear: { width: 40, height: 40, backgroundColor: "transparent" },
+    spacer: { flex: 1 },
     toolbarButton: { backgroundColor: c.surface },
     option: {
       minHeight: 56,
@@ -57,15 +58,23 @@ export const useSelectionStyles = makeStyles((t) => {
   };
 });
 
-/** Pill bar shown while list items are selected. */
-export function SelectionToolbar({ count, onClear, children }: { count: number; onClear: () => void; children?: ReactNode }) {
+/**
+ * Pill bar shown while list items are selected: "×" ends the selection, then the count and the actions.
+ * `showCount` false: the actions need the room and one of them already says how many ("Delete 1 debt").
+ */
+export function SelectionToolbar({ count, onClear, showCount = true, children }: { count: number; onClear: () => void; showCount?: boolean; children?: ReactNode }) {
   const styles = useSelectionStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.toolbar}>
-      <Text style={styles.title}>{count} selected</Text>
-      <Pressable style={styles.clear} onPress={onClear}>
-        <Text style={styles.clearText}>{t("Clear")}</Text>
-      </Pressable>
+      <IconButton icon="close" label={t("Clear selection")} color={colors.accent} size={18} style={styles.clear} onPress={onClear} />
+      {showCount ? (
+        <Text style={styles.title} numberOfLines={1}>
+          {t("{{count}} selected", { count })}
+        </Text>
+      ) : (
+        <View style={styles.spacer} />
+      )}
       {children}
     </View>
   );

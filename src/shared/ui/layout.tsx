@@ -409,6 +409,19 @@ export function SelectionMark({ selected }: { selected: boolean }) {
   );
 }
 
+/**
+ * A selected row's leading mark (photo, icon), turned into a check of the same size and place:
+ * selection then shows in one spot on every row and on nested rows (smaller marks, quieter).
+ */
+export function SelectedMark({ size }: { size: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
+      <Icon name="check" size={Math.round(size * 0.45)} strokeWidth={2.6} color={colors.onAccent} />
+    </View>
+  );
+}
+
 /** Tinted insight card with an icon, used for spending signals and tips. */
 export function SignalCard({
   icon,
