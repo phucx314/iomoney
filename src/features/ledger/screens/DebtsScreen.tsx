@@ -72,6 +72,8 @@ type DebtsScreenProps = {
   paymentDraft: DebtPaymentDraft | null;
   onEditDebt: (debt: DebtSummary) => void;
   onDeleteDebts: (debts: DebtSummary[]) => void;
+  /** "Edit group" on a split: all its debts in the editor at once. */
+  onEditGroup: (debts: DebtSummary[]) => void;
   /** "Pay all" / "Collect all" on a row: settle what is left of one debt. */
   onQuickSettle: (debts: DebtSummary[], personName: string) => void;
   /** "+" on a person: a new debt with them, prefilled from their latest one. */
@@ -124,6 +126,7 @@ export function DebtsScreen({
   paymentDraft,
   onEditDebt,
   onDeleteDebts,
+  onEditGroup,
   onQuickSettle,
   onAddDebtForPerson,
   onDuplicateDebt,
@@ -422,6 +425,7 @@ export function DebtsScreen({
           onPayAccount={openPayAccount}
           onOpenPersonActions={setActionsGroup}
           onDeleteDebts={onDeleteDebts}
+          onEditGroup={onEditGroup}
         />
       </ScrollView>
 
@@ -610,6 +614,7 @@ type DebtListProps = {
   onOpenPersonActions: (group: DebtCounterpartyGroup) => void;
   /** "Delete group" on a split debt: all its debts, after a confirmation. */
   onDeleteDebts: (debts: DebtSummary[]) => void;
+  onEditGroup: (debts: DebtSummary[]) => void;
 };
 
 /** The debt rows, memoized: the payment sheet and the screen's other state do not redraw them. */
@@ -640,7 +645,8 @@ const DebtList = memo(function DebtList({
   payCodesByPerson,
   onPayAccount,
   onOpenPersonActions,
-  onDeleteDebts
+  onDeleteDebts,
+  onEditGroup
 }: DebtListProps) {
   // Opening the tab draws the rows on screen first and the rest right after, as a
   // low-priority render, so the tab switch is not held up by rows below the fold.
@@ -709,6 +715,7 @@ const DebtList = memo(function DebtList({
                   expandedDebtIds={expandedDebtIds}
                   onToggleDebtHistory={onToggleDebtHistory}
                   onOpenPaymentEdit={onOpenPaymentEdit}
+                  onEditGroup={onEditGroup}
                 />
               );
             }

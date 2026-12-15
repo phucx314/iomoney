@@ -1,8 +1,9 @@
 import { useAccountLook } from "../components/accountLook";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { listDebtPaymentNoteSuggestions, listSplitGroups } from "../../../data/db";
-import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, SavedSplitGroup, samePerson, SplitPerson } from "../../../domain/debtSplit";
+import { listDebtPaymentNoteSuggestions, listSplitGroups, splitEditBlockText } from "../../../data/db";
+import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, planSplitEdit, SavedSplitGroup, samePerson, SplitPerson } from "../../../domain/debtSplit";
+import { SplitGroupsSheet } from "../components/SplitGroupsSheet";
 import { DebtSplitSection, needsMyCategory, splitOf, splitPersonKey } from "../components/DebtSplitSection";
 import { nameDisambiguators, personLabel } from "../../../domain/people";
 import { Counterparty, DebtDirection, DebtDraft, DebtKind, DebtSummary } from "../../../domain/types";
@@ -86,6 +87,9 @@ export function DebtEditorModal({
   // Editing a debt marked "not sure": typing a new amount means it is known now, so the mark goes (once).
   const [clearUncertainOnType, setClearUncertainOnType] = useState(false);
   const [splitGroups, setSplitGroups] = useState<SavedSplitGroup[]>([]);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  // Why a person of an edited split cannot be taken out, after a tap on them.
+  const [pillNotice, setPillNotice] = useState("");
 
   useEffect(() => {
     if (!visible || !draft) return;
@@ -109,11 +113,14 @@ export function DebtEditorModal({
   }, [visible, resetKey]);
 
   // Saved groups ("Room 4B"), for new debts.
-  useEffect(() => {
-    if (!visible || editing) return;
+  const loadGroups = () =>
     listSplitGroups()
       .then(setSplitGroups)
       .catch(() => setSplitGroups([]));
+  useEffect(() => {
+    setPillNotice("");
+    if (!visible || editing) return;
+    loadGroups();
   }, [visible, resetKey, editing]);
 
   // A person picked from the phone's contacts while splitting joins the split.
@@ -164,8 +171,11 @@ export function DebtEditorModal({
   const look = useAccountLook();
   if (!draft) return null;
   const split = !editing ? draft.split ?? null : null;
+  // "Edit split": the split's debts as saved, so people who paid stay and parts stay above it.
+  const groupEdit = split?.edit ?? null;
   const splitReady = Boolean(split && split.people.length >= MIN_SPLIT_PEOPLE);
   const splitResult = split ? splitOf(split, draft.amount, draft.direction) : null;
+  const editBlock = groupEdit && split && splitResult && !splitResult.problem ? splitEditBlockText(planSplitEdit(groupEdit.members, split.people, splitResult.shares).block) : "";
   const selected = draft.counterpartyId ? counterparties.find((item) => item.id === draft.counterpartyId) ?? null : null;
   const personQuery = selected?.name ?? draft.newCounterpartyName;
   const matches = personQuery.trim()
@@ -213,11 +223,15 @@ export function DebtEditorModal({
     const people = split.people.some((item) => samePerson(item, person)) ? split.people : [...split.people, person];
     onChange({ ...draft, counterpartyId: null, newCounterpartyName: "", split: { ...split, people } });
   };
-  // One person left is a debt with them alone again.
+  // One person left is a debt with them alone again (not when editing a saved split).
   const removeFromSplit = (index: number) => {
     if (!split) return;
+    const leaving = split.people[index];
+    const paid = groupEdit?.members.find((member) => member.counterpartyId !== null && member.counterpartyId === leaving.counterpartyId && member.paid > 0);
+    if (paid) return setPillNotice(splitEditBlockText({ reason: "paid_removed", name: splitName(leaving), paid: paid.paid }));
+    setPillNotice("");
     const people = split.people.filter((_, at) => at !== index);
-    if (people.length > 1) return setSplit({ ...split, people });
+    if (people.length > 1 || groupEdit) return setSplit({ ...split, people });
     const only = people[0];
     onChange({ ...draft, split: null, counterpartyId: only?.counterpartyId ?? null, newCounterpartyName: only && only.counterpartyId === null ? only.name : "", newCounterpartyType: "person" });
   };
@@ -257,7 +271,7 @@ export function DebtEditorModal({
   };
   // "Not sure of the amount" may stay at 0 (not known yet).
   const canSave = split
-    ? !busy && splitReady && Boolean(splitResult && !splitResult.problem) && (draft.kind === "cash" || Boolean(draft.category.trim())) && !(splitResult && needsMyCategory(split, splitResult, draft.kind) && !split.myCategory.trim())
+    ? !busy && splitReady && Boolean(splitResult && !splitResult.problem) && !editBlock && (draft.kind === "cash" || Boolean(draft.category.trim())) && !(splitResult && needsMyCategory(split, splitResult, draft.kind) && !split.myCategory.trim())
     : !busy && (draft.amount > 0 || Boolean(draft.amountUncertain)) && Boolean(draft.counterpartyId || draft.newCounterpartyName.trim()) && (draft.kind === "cash" || Boolean(draft.category.trim()));
   const amountHint =
     draft.kind === "deferred"
@@ -273,7 +287,7 @@ export function DebtEditorModal({
   return (
     <PageModal
       visible={visible}
-      title={editing ? t("Edit debt") : t("New debt")}
+      title={editing ? t("Edit debt") : groupEdit ? t("Edit split") : t("New debt")}
       onClose={onClose}
       closeLabel={t("Close debt editor")}
       footer={
@@ -341,10 +355,17 @@ export function DebtEditorModal({
         ) : null}
         {!split && !draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
         {!split && selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
+        {pillNotice ? <Text style={[common.hint, { color: colors.dangerText }]}>{pillNotice}</Text> : null}
         {split && !splitReady ? <Text style={common.hint}>{t("Add one more person to split.")}</Text> : null}
         {!editing && !split && !draft.counterpartyId && !personQuery.trim() && liveGroups.length > 0 ? (
           <>
-            <Text style={common.fieldLabel}>{t("Groups")}</Text>
+            <View style={styles.groupsHead}>
+              <Text style={common.fieldLabel}>{t("Groups")}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Manage saved groups")} hitSlop={12} style={({ pressed }) => [styles.manage, pressed && common.pressed]} onPress={() => setGroupsOpen(true)}>
+                <Icon name="edit" size={14} color={colors.accent} />
+                <Text style={styles.manageText}>{t("Manage")}</Text>
+              </Pressable>
+            </View>
             <ChipGroup options={liveGroups.map((group) => group.name)} value={null} onChange={(name) => pickGroup(liveGroups.find((group) => group.name === name)!)} label={(name) => name} />
           </>
         ) : null}
@@ -437,9 +458,20 @@ export function DebtEditorModal({
           categories={sortCategoriesByLabel(categories)}
           recentCategories={recentExpenseCategories}
           nameOf={splitName}
+          problem={editBlock}
           onChange={setSplit}
         />
       ) : null}
+      <SplitGroupsSheet
+        visible={groupsOpen}
+        groups={liveGroups}
+        nameOf={(id) => {
+          const person = counterparties.find((item) => item.id === id);
+          return person ? label(person) : "";
+        }}
+        onClose={() => setGroupsOpen(false)}
+        onChanged={loadGroups}
+      />
 
       <Card>
         <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Lunch, tickets, rent...")} />
@@ -509,6 +541,9 @@ const useStyles = makeStyles((t) => {
     more: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.sm },
     moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    groupsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+    manage: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: space.sm },
+    manageText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold },
     pill: {
       flexDirection: "row",
       alignItems: "center",

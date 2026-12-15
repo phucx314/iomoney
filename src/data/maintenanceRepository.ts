@@ -7,7 +7,7 @@ type DbExecutor = Awaited<ReturnType<typeof database>>;
 
 /** A whole row as read with SELECT *. Restored column by column, so layout changes do not break Undo. */
 type RowSnapshot = Record<string, unknown> & { id: number };
-type TransactionSnapshot = RowSnapshot & { debt_id?: number | null; debt_payment_id?: number | null };
+export type TransactionSnapshot = RowSnapshot & { debt_id?: number | null; debt_payment_id?: number | null };
 type DebtSnapshot = RowSnapshot;
 type DebtPaymentSnapshot = RowSnapshot & { debt_id: number };
 
@@ -22,6 +22,8 @@ type UndoPayload =
   | { debtPayment: DebtPaymentSnapshot; transactions?: TransactionSnapshot[] }
   | DebtUndoSnapshot
   | { debtSnapshots: DebtUndoSnapshot[] }
+  /** A split edited at once: its debts as they were, people added since, my part's row made or as it was. */
+  | { debtSnapshots: DebtUndoSnapshot[]; debtIds: number[]; transactionIds: number[]; transactionSnapshots: TransactionSnapshot[] }
   | { transactionIds: number[] }
   /** Debts made (one, or a split's); a split's "my part" row with them. */
   | { debtIds: number[]; transactionIds?: number[] }
@@ -196,6 +198,9 @@ export async function undoItem(undoId: number) {
     }
     if ("debtSnapshots" in payload) {
       for (const snapshot of payload.debtSnapshots) await restoreDebtSnapshotInside(db, snapshot, now);
+    }
+    if ("transactionSnapshots" in payload) {
+      for (const row of payload.transactionSnapshots) await restoreRowInside(db, "transactions", row);
     }
     if ("transactionIds" in payload) {
       for (const id of payload.transactionIds ?? []) {

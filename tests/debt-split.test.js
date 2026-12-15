@@ -235,4 +235,152 @@ const splitDraft = (people, extra = {}, splitExtra = {}) => ({
     assert.equal(old.groupId, "");
     assert.equal(grouping.debtListItems([old])[0].type, "debt");
   });
+  // ---------------------------------------------------------------------------
+  // Saved groups: rename and delete
+  // ---------------------------------------------------------------------------
+
+  await test("a saved group is renamed in its place; a name taken by another group is refused", () => {
+    const groups = [
+      { name: "Phòng 4B", counterpartyIds: [1, 2] },
+      { name: "Nhóm bóng", counterpartyIds: [3, 4] }
+    ];
+    assert.deepEqual(split.renameSavedGroup(groups, "phòng 4b", " Phòng 5A "), {
+      groups: [
+        { name: "Phòng 5A", counterpartyIds: [1, 2] },
+        { name: "Nhóm bóng", counterpartyIds: [3, 4] }
+      ],
+      problem: ""
+    });
+    // only the letters' case: allowed
+    assert.equal(split.renameSavedGroup(groups, "Phòng 4B", "PHÒNG 4B").problem, "");
+    assert.equal(split.renameSavedGroup(groups, "Phòng 4B", "nhóm BÓNG").problem, "taken");
+    assert.equal(split.renameSavedGroup(groups, "Phòng 4B", "  ").problem, "empty");
+    assert.equal(split.renameSavedGroup(groups, "Không có", "X").problem, "missing");
+    assert.deepEqual(split.withoutSavedGroup(groups, " PHÒNG 4b"), [{ name: "Nhóm bóng", counterpartyIds: [3, 4] }]);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Editing a whole split
+  // ---------------------------------------------------------------------------
+
+  const member = (debtId, counterpartyId, principal, paid = 0) => ({ debtId, counterpartyId, name: `P${counterpartyId}`, principal, paid });
+
+  await test("edit plan: who stays keeps their debt, someone new gets one, someone taken out loses theirs", () => {
+    const members = [member(10, 1, 200000), member(11, 2, 200000, 50000), member(12, 3, 200000)];
+    const plan = split.planSplitEdit(members, [known(2), known(1), person("Mới Test")], [300000, 250000, 250000]);
+    assert.deepEqual(plan.keep, [
+      { debtId: 11, principal: 300000 },
+      { debtId: 10, principal: 250000 }
+    ]);
+    assert.deepEqual(plan.add, [{ person: person("Mới Test"), principal: 250000 }]);
+    assert.deepEqual(plan.remove, [12]);
+    assert.equal(plan.block, null);
+  });
+
+  await test("edit plan: someone who paid stays in, and their part never drops below what they paid", () => {
+    const members = [member(10, 1, 200000), member(11, 2, 200000, 50000)];
+    assert.deepEqual(split.planSplitEdit(members, [known(1), person("Mới Test")], [100000, 100000]).block, { reason: "paid_removed", name: "P2", paid: 50000 });
+    assert.deepEqual(split.planSplitEdit(members, [known(1), known(2)], [160000, 40000]).block, { reason: "below_paid", name: "P2", paid: 50000 });
+    assert.equal(split.planSplitEdit(members, [known(1), known(2)], [150000, 50000]).block, null);
+  });
+
+  await test("edit form: even parts open as an even split, the total with my part; others as amounts", () => {
+    const even = split.splitDraftForEdit({ groupId: "g", members: [member(10, 1, 200000), member(11, 2, 200000)], myPart: 200002 }, "they_owe_me", "Bills");
+    assert.equal(even.total, 600002);
+    assert.deepEqual({ mode: even.split.mode, includeMe: even.split.includeMe, shares: even.split.people.map((p) => p.share), myCategory: even.split.myCategory }, { mode: "even", includeMe: true, shares: [null, null], myCategory: "Bills" });
+    const custom = split.splitDraftForEdit({ groupId: "g", members: [member(10, 1, 300000), member(11, 2, 100000)], myPart: 0 }, "they_owe_me", "");
+    assert.equal(custom.total, 400000);
+    assert.deepEqual({ mode: custom.split.mode, includeMe: custom.split.includeMe, shares: custom.split.people.map((p) => p.share) }, { mode: "custom", includeMe: false, shares: [300000, 100000] });
+    assert.equal(custom.split.edit.groupId, "g");
+  });
+
+  h.freshDb();
+  await db.initDb();
+  const mk = async (name) => one("SELECT counterparty_id AS id FROM debts WHERE id = ?", await db.createDebt({ ...splitDraft([]), split: null, kind: "deferred", category: "Bills", amount: 10000, newCounterpartyName: name, note: "" })).id;
+  const an = await mk("An Test");
+  const binh = await mk("Bình Test");
+  const chi = await mk("Chi Test");
+  const cash = () => q("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE deleted_at IS NULL AND account = 'Cash'")[0].s;
+  const editDraft = async (groupId, extra = {}, splitExtra = {}) => {
+    const loaded = await db.loadSplitEdit(groupId);
+    const first = one("SELECT * FROM debts WHERE group_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 1", groupId);
+    const { split: s, total } = split.splitDraftForEdit(loaded.edit, first.direction, loaded.myCategory);
+    return { ...splitDraft([]), direction: first.direction, kind: first.kind, account: first.account ?? "Cash", category: first.category ?? "", note: first.note, amount: total, ...extra, split: { ...s, ...splitExtra } };
+  };
+  const live = (groupId) => q("SELECT d.id, d.counterparty_id, d.principal, d.note FROM debts d WHERE group_id = ? AND deleted_at IS NULL ORDER BY id", groupId);
+
+  await test("edit split: new parts, someone out, someone new, my part's row follows, in one go", async () => {
+    const before = cash();
+    const saved = await db.createDebtGroup(splitDraft([known(an), known(binh), known(chi)], { amount: 800000, note: "Điện test" }));
+    await db.recordDebtPayment({ debtId: saved.debtIds[0], amount: 50000, date: day, note: "", account: "Cash" });
+    const afterCreate = cash();
+    const draft = await editDraft(saved.groupId, { amount: 1200000, note: "Điện nước test" });
+    // Chi out (paid nothing), Dũng in.
+    draft.split.people = [...draft.split.people.filter((p) => p.counterpartyId !== chi), person("Dũng Test")];
+    const undoBefore = (await db.listUndoItems()).length;
+    await db.updateDebtGroup(draft);
+    const rows = live(saved.groupId);
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every((row) => row.principal === 300000 && row.note === "Điện nước test"));
+    assert.ok(!rows.some((row) => row.counterparty_id === chi));
+    assert.equal(one("SELECT deleted_at FROM debts WHERE id = ?", saved.debtIds[2]).deleted_at !== null, true);
+    const myRow = q("SELECT amount, note, external_id FROM transactions WHERE external_id = ? AND deleted_at IS NULL", `split:${saved.groupId}`);
+    assert.deepEqual(myRow, [{ amount: -300000, note: "Điện nước test", external_id: `split:${saved.groupId}` }]);
+    // The account: -1.200.000 for the split, +50.000 An paid back.
+    assert.equal(cash() - before, -1200000 + 50000);
+    // One undo for the whole edit, and it puts everything back.
+    const items = await db.listUndoItems();
+    assert.equal(items.length, undoBefore + 1);
+    await db.undoItem(items[0].id);
+    assert.deepEqual(live(saved.groupId).map((row) => [row.counterparty_id, row.principal, row.note]), [
+      [an, 200000, "Điện test"],
+      [binh, 200000, "Điện test"],
+      [chi, 200000, "Điện test"]
+    ]);
+    assert.equal(q("SELECT amount FROM transactions WHERE external_id = ? AND deleted_at IS NULL", `split:${saved.groupId}`)[0].amount, -200000);
+    assert.equal(cash(), afterCreate);
+  });
+
+  await test("edit split: someone who paid cannot be taken out or owe less than paid; nothing changes", async () => {
+    const saved = await db.createDebtGroup(splitDraft([known(an), known(binh)], { amount: 300000, note: "Pizza edit test" }));
+    await db.recordDebtPayment({ debtId: saved.debtIds[0], amount: 80000, date: day, note: "", account: "Cash" });
+    const out = await editDraft(saved.groupId);
+    out.split.people = [...out.split.people.filter((p) => p.counterpartyId !== an), person("Em Test")];
+    await assert.rejects(() => db.updateDebtGroup(out), /An Test has already paid 80.000.*stay in the split/);
+    const less = await editDraft(saved.groupId, {}, { mode: "custom", includeMe: false });
+    less.amount = 200000;
+    less.split.people = less.split.people.map((p) => ({ ...p, share: p.counterpartyId === an ? 50000 : 150000 }));
+    await assert.rejects(() => db.updateDebtGroup(less), /cannot be less/);
+    // kind cannot change once someone paid
+    const kind = await editDraft(saved.groupId, { kind: "deferred", category: "Bills" });
+    await assert.rejects(() => db.updateDebtGroup(kind), /kind cannot change/);
+    assert.deepEqual(live(saved.groupId).map((row) => row.principal), [100000, 100000]);
+    assert.equal(one("SELECT COUNT(*) AS n FROM counterparties WHERE name = 'Em Test'").n, 0);
+  });
+
+  await test("edit split: my part off drops its row; a split from before the row was marked is still found", async () => {
+    const saved = await db.createDebtGroup(splitDraft([known(binh), known(chi)], { amount: 600000, note: "Old mark test" }));
+    // as 2.37 saved it: no mark on my part's row
+    h.raw().prepare("UPDATE transactions SET external_id = NULL WHERE external_id = ?").run(`split:${saved.groupId}`);
+    const loaded = await db.loadSplitEdit(saved.groupId);
+    assert.equal(loaded.edit.myPart, 200000);
+    assert.equal(loaded.myCategory, "Bills");
+    const draft = await editDraft(saved.groupId, {}, { includeMe: false });
+    await db.updateDebtGroup(draft);
+    assert.deepEqual(live(saved.groupId).map((row) => row.principal), [300000, 300000]);
+    assert.equal(q("SELECT id FROM transactions WHERE deleted_at IS NULL AND note = 'Old mark test' AND debt_id IS NULL").length, 0);
+    // and back on: a new marked row
+    await db.updateDebtGroup(await editDraft(saved.groupId, {}, { includeMe: true, mode: "even", myCategory: "Bills" }).then((d) => ({ ...d, amount: 900000 })));
+    assert.deepEqual(q("SELECT amount FROM transactions WHERE deleted_at IS NULL AND external_id = ?", `split:${saved.groupId}`), [{ amount: -300000 }]);
+  });
+
+  await test("saved groups: rename and delete in the settings", async () => {
+    await db.createDebtGroup(splitDraft([known(an), known(binh)], { amount: 200000 }, { saveAs: "Phòng 4B" }));
+    await db.createDebtGroup(splitDraft([known(binh), known(chi)], { amount: 200000 }, { saveAs: "Nhóm bóng" }));
+    await db.renameSplitGroup("phòng 4b", "Phòng 5A");
+    assert.deepEqual((await db.listSplitGroups()).map((g) => g.name), ["Nhóm bóng", "Phòng 5A"]);
+    await assert.rejects(() => db.renameSplitGroup("Phòng 5A", "nhóm bóng"), /already a group/);
+    await db.deleteSplitGroup("Nhóm bóng");
+    assert.deepEqual(await db.listSplitGroups(), [{ name: "Phòng 5A", counterpartyIds: [an, binh] }]);
+  });
 })();

@@ -26,6 +26,8 @@ export type DebtSplitDraft = {
   myCategory: string;
   /** Kept as a saved group under this name, when not empty. */
   saveAs: string;
+  /** Editing a split already saved ("Edit split"): its debts as they are. */
+  edit?: SplitEdit;
 };
 
 export type SplitProblem = "" | "empty" | "over" | "short" | "zero";
@@ -106,4 +108,95 @@ export function withSavedGroup(groups: SavedSplitGroup[], group: SavedSplitGroup
   const ids = Array.from(new Set(group.counterpartyIds));
   if (!name || ids.length < MIN_SPLIT_PEOPLE) return groups;
   return [{ name, counterpartyIds: ids }, ...groups.filter((item) => item.name.toLowerCase() !== name.toLowerCase())].slice(0, MAX_SAVED_GROUPS);
+}
+
+export type SavedGroupProblem = "" | "empty" | "taken" | "missing";
+
+/** Renames a saved group, keeping its place; a name another group has is refused. */
+export function renameSavedGroup(groups: SavedSplitGroup[], from: string, to: string): { groups: SavedSplitGroup[]; problem: SavedGroupProblem } {
+  const name = to.trim();
+  const key = from.trim().toLowerCase();
+  if (!name) return { groups, problem: "empty" };
+  if (!groups.some((item) => item.name.toLowerCase() === key)) return { groups, problem: "missing" };
+  if (groups.some((item) => item.name.toLowerCase() === name.toLowerCase() && item.name.toLowerCase() !== key)) return { groups, problem: "taken" };
+  return { groups: groups.map((item) => (item.name.toLowerCase() === key ? { ...item, name } : item)), problem: "" };
+}
+
+/** Takes a saved group out (case aside). */
+export function withoutSavedGroup(groups: SavedSplitGroup[], name: string): SavedSplitGroup[] {
+  return groups.filter((item) => item.name.toLowerCase() !== name.trim().toLowerCase());
+}
+
+// ---------------------------------------------------------------------------
+// Editing a whole split at once
+// ---------------------------------------------------------------------------
+
+/** A person already in the split being edited: their debt and what they have paid on it. */
+export type SplitMember = { debtId: number; counterpartyId: number; name: string; principal: number; paid: number };
+
+/** The split as saved, for "Edit split": its debts and my part (the expense row, cash only). */
+export type SplitEdit = { groupId: string; members: SplitMember[]; myPart: number };
+
+export type SplitEditBlock = { reason: "paid_removed" | "below_paid"; name: string; paid: number } | null;
+
+export type SplitEditPlan = {
+  /** Debts that stay, with their new amount. */
+  keep: { debtId: number; principal: number }[];
+  /** People new to the split: a debt each. */
+  add: { person: SplitPerson; principal: number }[];
+  /** Debts of people taken out (none of them paid anything). */
+  remove: number[];
+  /** Why it cannot be saved as it is. */
+  block: SplitEditBlock;
+};
+
+/**
+ * What saving an edited split does to its debts: someone still in keeps their debt at their new
+ * part, someone new gets a debt, someone taken out loses theirs. A person who has paid something
+ * stays in, and their part never drops below what they paid.
+ */
+export function planSplitEdit(members: SplitMember[], people: SplitPerson[], shares: number[]): SplitEditPlan {
+  const keep: SplitEditPlan["keep"] = [];
+  const add: SplitEditPlan["add"] = [];
+  const kept = new Set<number>();
+  let block: SplitEditBlock = null;
+  people.forEach((person, index) => {
+    const principal = shares[index] ?? 0;
+    const member = person.counterpartyId !== null ? members.find((item) => item.counterpartyId === person.counterpartyId && !kept.has(item.debtId)) : undefined;
+    if (!member) {
+      add.push({ person, principal });
+      return;
+    }
+    kept.add(member.debtId);
+    keep.push({ debtId: member.debtId, principal });
+    if (!block && principal < member.paid) block = { reason: "below_paid", name: member.name, paid: member.paid };
+  });
+  const removed = members.filter((member) => !kept.has(member.debtId));
+  const paidOut = removed.find((member) => member.paid > 0);
+  if (paidOut) block = { reason: "paid_removed", name: paidOut.name, paid: paidOut.paid };
+  return { keep, add, remove: removed.map((member) => member.debtId), block };
+}
+
+/**
+ * The split form filled from a saved split: its people, the total (their parts and mine), and
+ * "Split evenly" when the parts are what an even split gives, otherwise each person's amount.
+ */
+export function splitDraftForEdit(edit: SplitEdit, direction: DebtDirection, myCategory: string): { split: DebtSplitDraft; total: number } {
+  const includeMe = direction === "they_owe_me" && edit.myPart > 0;
+  const principals = edit.members.map((member) => member.principal);
+  const total = principals.reduce((sum, amount) => sum + amount, 0) + (includeMe ? edit.myPart : 0);
+  const people: SplitPerson[] = edit.members.map((member) => ({ counterpartyId: member.counterpartyId, name: member.name, share: null }));
+  const even = splitDebt(total, people, includeMe, "even");
+  const isEven = !even.problem && even.shares.every((share, index) => share === principals[index]);
+  return {
+    split: {
+      people: isEven ? people : people.map((person, index) => ({ ...person, share: principals[index] })),
+      includeMe,
+      mode: isEven ? "even" : "custom",
+      myCategory,
+      saveAs: "",
+      edit
+    },
+    total
+  };
 }

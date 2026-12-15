@@ -61,6 +61,7 @@ export function DebtSplitSection({
   categories,
   recentCategories,
   nameOf,
+  problem,
   onChange
 }: {
   split: DebtSplitDraft;
@@ -71,6 +72,8 @@ export function DebtSplitSection({
   categories: string[];
   recentCategories: string[];
   nameOf: (person: SplitPerson) => string;
+  /** Why it cannot be saved beyond the split itself (an edited split: someone already paid more). */
+  problem?: string;
   onChange: (split: DebtSplitDraft) => void;
 }) {
   const styles = useStyles();
@@ -81,6 +84,7 @@ export function DebtSplitSection({
   const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
   const result = splitOf(split, total, direction);
   const theyOwe = direction === "they_owe_me";
+  const blocked = Boolean(result.problem || problem);
   const setMode = (mode: DebtSplitMode) => onChange({ ...split, mode });
   const setShare = (index: number, text: string) => {
     const key = splitPersonKey(split.people[index]);
@@ -135,9 +139,9 @@ export function DebtSplitSection({
         : null}
       {split.mode === "custom" ? <Text style={common.hint}>{t("Leave a box empty for an even part of the rest.")}</Text> : null}
 
-      <View style={[styles.summary, { backgroundColor: result.problem ? colors.dangerSoft : colors.surfaceSoft }]}>
-        <Icon name={result.problem ? "alert" : "people"} size={16} color={result.problem ? colors.dangerText : colors.accent} />
-        <Text style={[styles.summaryText, result.problem ? { color: colors.dangerText } : null]}>{result.problem ? problemText(result.problem) : summaryText(result, split.people, nameOf)}</Text>
+      <View style={[styles.summary, { backgroundColor: blocked ? colors.dangerSoft : colors.surfaceSoft }]}>
+        <Icon name={blocked ? "alert" : "people"} size={16} color={blocked ? colors.dangerText : colors.accent} />
+        <Text style={[styles.summaryText, blocked ? { color: colors.dangerText } : null]}>{result.problem ? problemText(result.problem) : problem || summaryText(result, split.people, nameOf)}</Text>
       </View>
 
       {needsMyCategory(split, result, kind) ? (
