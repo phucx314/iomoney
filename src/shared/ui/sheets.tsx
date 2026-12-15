@@ -7,6 +7,7 @@ import { Icon, IconName } from "../icons/Icon";
 import { FIELD_KEYBOARD_GAP, useKeepFocusedFieldVisible, useKeyboardVisible } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
 import { ModalDepthProvider, useModalBackdrop } from "./frosted";
+import { useModalPresence } from "./modalPresence";
 import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
@@ -254,6 +255,7 @@ export function PageModal({
   // events line up; this then makes sure the whole field ends up above the footer.
   const footerRef = useRef<View>(null);
   const { scrollRef, trackScroll } = useKeepFocusedFieldVisible(FIELD_KEYBOARD_GAP, footerRef);
+  useModalPresence(visible);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={["top", "left", "right"]} style={styles.pageShell}>

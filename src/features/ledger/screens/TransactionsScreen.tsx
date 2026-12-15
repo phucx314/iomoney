@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLabel, flowLabel, LEDGER_SCOPE_LABEL } from "../../../domain/category";
 import { LedgerFilterSummary, Transaction, TransactionFilter } from "../../../domain/types";
 import { FilterButton, FitText, Icon, IconName, SearchBox, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { compactVnd, formatSignedVnd, maskAmount, periodChipLabel } from "../../../shared/format";
 import { useStableCallback } from "../../../shared/stableHandlers";
+import { CollapsingHeader, useScrollChrome } from "../../../shared/ui/collapsingHeader";
 import { makeStyles, softTint, useTheme } from "../../../theme";
 import { BulkActionsToolbar } from "../components/BulkActionsToolbar";
 import { LedgerList } from "../components/LedgerList";
@@ -88,9 +89,19 @@ export function TransactionsScreen({
   const insets = useSafeAreaInsets();
   const styles = useLedgerHeaderStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchText, setSearchText] = useState(filter.query);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const listRef = useRef<FlatList<Transaction>>(null);
+  // Search, scope and filter slide away while the list scrolls down; they stay while in use
+  // (typing a search, picking rows for the toolbar below them).
+  const chrome = useScrollChrome({ endGap: theme.space.pageBottom + insets.bottom, forceVisible: searchFocused || filtersOpen || selectedIds.length > 0 });
+  const scrollToTop = useCallback(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    onScrollOffsetChange(0);
+  }, [onScrollOffsetChange]);
   const periodSummary = periodChipLabel(filter.period);
   const categorySummary =
     filter.categories.length === 0 ? t("All categories") : filter.categories.length <= 2 ? filter.categories.map((name) => categoryLabel(name)).join(", ") : t("{{count}} categories", { count: filter.categories.length });
@@ -162,21 +173,45 @@ export function TransactionsScreen({
 
   return (
     <View style={common.content}>
-      <View style={styles.panel}>
-        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search note, category, event")} />
-        <LedgerScopeSwitch value={filter.scope} onChange={changeScope} />
-        <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFilters} resetVisible={hasActiveFilters} />
-        <BulkActionsToolbar
-          selectedCount={selectedIds.length}
-          selectedTransactionCount={selectedIds.filter((id) => id > 0).length}
-          categoryOptions={categoryOptions}
-          onClearSelection={onClearSelection}
-          onMoveSelected={onMoveSelected}
-          onMarkSelectedImportant={onMarkSelectedImportant}
-          onUnmarkSelectedImportant={onUnmarkSelectedImportant}
-          onDeleteSelected={onDeleteSelected}
+      <CollapsingHeader
+        chrome={chrome}
+        bottomInset={insets.bottom}
+        onScrollToTop={scrollToTop}
+        block={
+          <View style={styles.panel}>
+            <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search note, category, event")} onFocusChange={setSearchFocused} />
+            <LedgerScopeSwitch value={filter.scope} onChange={changeScope} />
+            <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFilters} resetVisible={hasActiveFilters} />
+            <BulkActionsToolbar
+              selectedCount={selectedIds.length}
+              selectedTransactionCount={selectedIds.filter((id) => id > 0).length}
+              categoryOptions={categoryOptions}
+              onClearSelection={onClearSelection}
+              onMoveSelected={onMoveSelected}
+              onMarkSelectedImportant={onMarkSelectedImportant}
+              onUnmarkSelectedImportant={onUnmarkSelectedImportant}
+              onDeleteSelected={onDeleteSelected}
+            />
+          </View>
+        }
+      >
+        <LedgerList
+          transactions={transactions}
+          selectedIds={selectedIds}
+          busy={busy}
+          bottomInset={insets.bottom}
+          scrollOffset={scrollOffset}
+          totalCount={ledgerSummary.count}
+          onLoadMore={onLoadMore}
+          header={listHeader}
+          onOpenTransaction={onOpenTransaction}
+          onToggleSelection={onToggleSelection}
+          onScrollOffsetChange={onScrollOffsetChange}
+          onScrollEvent={chrome.onScroll}
+          topInset={chrome.blockHeight}
+          listRef={listRef}
         />
-      </View>
+      </CollapsingHeader>
       <TransactionFilterSheet
         visible={filtersOpen}
         filter={filter}
@@ -184,19 +219,6 @@ export function TransactionsScreen({
         categoryOptions={categoryOptions}
         onClose={closeFilters}
         onApply={applyFilters}
-      />
-      <LedgerList
-        transactions={transactions}
-        selectedIds={selectedIds}
-        busy={busy}
-        bottomInset={insets.bottom}
-        scrollOffset={scrollOffset}
-        totalCount={ledgerSummary.count}
-        onLoadMore={onLoadMore}
-        header={listHeader}
-        onOpenTransaction={onOpenTransaction}
-        onToggleSelection={onToggleSelection}
-        onScrollOffsetChange={onScrollOffsetChange}
       />
     </View>
   );
