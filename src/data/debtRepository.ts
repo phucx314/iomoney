@@ -18,10 +18,27 @@ import {
   captureDebtPaymentUndoInside,
   captureDebtUndoInside,
   captureTransactionCreateUndoInside,
-  recordUndoItemInside
+  recordUndoItemInside,
+  snapshotDebtInside,
+  TransactionSnapshot
 } from "./maintenanceRepository";
 import { getSetting, setSetting } from "./settingsRepository";
-import { parseSavedGroups, SavedSplitGroup, samePerson, splitDebt, splitIncludesMe, SplitProblem, withSavedGroup } from "../domain/debtSplit";
+import {
+  parseSavedGroups,
+  planSplitEdit,
+  renameSavedGroup,
+  SavedGroupProblem,
+  SavedSplitGroup,
+  samePerson,
+  SplitEdit,
+  SplitEditBlock,
+  splitDebt,
+  splitIncludesMe,
+  SplitMember,
+  SplitProblem,
+  withoutSavedGroup,
+  withSavedGroup
+} from "../domain/debtSplit";
 import { NOTE_CANDIDATE_LIMIT, rankNoteSuggestions } from "../domain/noteSuggest";
 import { pickerDateToCsvDate } from "../shared/date";
 import { formatVnd } from "../shared/format";
@@ -256,30 +273,14 @@ export type DebtGroupSaved = { groupId: string; debtIds: number[]; counterpartyI
 export async function createDebtGroup(draft: DebtDraft): Promise<DebtGroupSaved> {
   const db = await database();
   const now = new Date().toISOString();
-  const split = draft.split;
-  if (!split) throw new Error(splitProblemText("empty"));
-  const total = Math.round(Math.abs(draft.amount));
-  if (draft.kind === "deferred" && !draft.category.trim()) throw new Error(t("Choose a category: it is what each payment counts as."));
-  const includeMe = splitIncludesMe(split, draft.direction);
-  const { shares, mine, problem } = splitDebt(total, split.people, includeMe, split.mode);
-  if (problem) throw new Error(splitProblemText(problem));
-  const myRow = includeMe && draft.kind === "cash" && mine > 0;
-  if (myRow && !split.myCategory.trim()) throw new Error(t("Choose what your part counts as."));
-  split.people.forEach((person, index) => {
-    if (!person.counterpartyId && !person.name.trim()) throw new Error(t("Choose who this debt is with."));
-    if (split.people.findIndex((other) => samePerson(other, person)) !== index) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
-  });
+  const { split, total, shares, mine, myRow, account, date } = checkSplitDraft(draft);
 
   const groupId = makeUid("group");
   const debtIds: number[] = [];
   const counterpartyIds: number[] = [];
-  const account = draft.account.trim() || "Cash";
-  const date = draft.date || todayCsvDate();
   await db.withTransactionAsync(async () => {
     for (const [index, person] of split.people.entries()) {
-      const counterpartyId = person.counterpartyId ?? (await createCounterpartyInside(db, person.name, "person", now));
-      // A typed name may be someone already in the list.
-      if (counterpartyIds.includes(counterpartyId)) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
+      const counterpartyId = await splitPersonIdInside(db, person, counterpartyIds, now);
       counterpartyIds.push(counterpartyId);
       debtIds.push(
         await insertDebtInside(db, {
@@ -298,15 +299,7 @@ export async function createDebtGroup(draft: DebtDraft): Promise<DebtGroupSaved>
       );
     }
     const transactionIds: number[] = [];
-    if (myRow) {
-      const result = await db.runAsync(
-        `INSERT INTO transactions
-           (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
-         VALUES (?, NULL, ?, ?, ?, 'expense', ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
-        [makeUid("tx"), draft.note.trim() || t("My part"), -mine, split.myCategory.trim(), account, date, now, now]
-      );
-      transactionIds.push(Number(result.lastInsertRowId));
-    }
+    if (myRow) transactionIds.push(await insertMyPartInside(db, groupId, { note: draft.note, amount: mine, category: split.myCategory, account, date, now }));
     // One undo takes back the whole split.
     await recordUndoItemInside(db, {
       action: "create",
@@ -318,6 +311,200 @@ export async function createDebtGroup(draft: DebtDraft): Promise<DebtGroupSaved>
   });
   if (split.saveAs.trim()) await saveSplitGroup({ name: split.saveAs, counterpartyIds });
   return { groupId, debtIds, counterpartyIds };
+}
+
+/** A split as the form sends it, checked: who pays what, and whether my part is an expense row. */
+function checkSplitDraft(draft: DebtDraft) {
+  const split = draft.split;
+  if (!split) throw new Error(splitProblemText("empty"));
+  const total = Math.round(Math.abs(draft.amount));
+  if (draft.kind === "deferred" && !draft.category.trim()) throw new Error(t("Choose a category: it is what each payment counts as."));
+  const includeMe = splitIncludesMe(split, draft.direction);
+  const { shares, mine, problem } = splitDebt(total, split.people, includeMe, split.mode);
+  if (problem) throw new Error(splitProblemText(problem));
+  const myRow = includeMe && draft.kind === "cash" && mine > 0;
+  if (myRow && !split.myCategory.trim()) throw new Error(t("Choose what your part counts as."));
+  split.people.forEach((person, index) => {
+    if (!person.counterpartyId && !person.name.trim()) throw new Error(t("Choose who this debt is with."));
+    if (split.people.findIndex((other) => samePerson(other, person)) !== index) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
+  });
+  return { split, total, shares, mine, myRow, account: draft.account.trim() || "Cash", date: draft.date || todayCsvDate() };
+}
+
+/** A person of a split: someone in the contact book, or a new name added now. */
+async function splitPersonIdInside(db: Db, person: { counterpartyId: number | null; name: string }, taken: number[], now: string) {
+  const counterpartyId = person.counterpartyId ?? (await createCounterpartyInside(db, person.name, "person", now));
+  // A typed name may be someone already in the list.
+  if (taken.includes(counterpartyId)) throw new Error(t("{{name}} is in the list twice.", { name: person.name.trim() }));
+  return counterpartyId;
+}
+
+/** Marks my part's expense row as the split's, so editing the split finds it (kept in backups). */
+function myPartMarker(groupId: string) {
+  return `split:${groupId}`;
+}
+
+async function insertMyPartInside(db: Db, groupId: string, row: { note: string; amount: number; category: string; account: string; date: string; now: string }) {
+  const result = await db.runAsync(
+    `INSERT INTO transactions
+       (uid, external_id, note, amount, category, report_group, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, 'expense', ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
+    [makeUid("tx"), myPartMarker(groupId), row.note.trim() || t("My part"), -row.amount, row.category.trim(), row.account, row.date, row.now, row.now]
+  );
+  return Number(result.lastInsertRowId);
+}
+
+type DbMyPart = { id: number; amount: number; category: string };
+
+/**
+ * My part's expense row of a split, if there is one. Splits saved before the row was marked are
+ * found by what they share: made in the same moment as the split's first debt, same account.
+ */
+async function findMyPartInside(db: Db, groupId: string): Promise<DbMyPart | null> {
+  const marked = await db.getFirstAsync<DbMyPart>("SELECT id, amount, category FROM transactions WHERE external_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 1", [myPartMarker(groupId)]);
+  if (marked) return marked;
+  return db.getFirstAsync<DbMyPart>(
+    `SELECT t.id, t.amount, t.category FROM transactions t
+     JOIN debts d ON d.id = (SELECT id FROM debts WHERE group_id = ? ORDER BY id LIMIT 1)
+     WHERE t.deleted_at IS NULL AND t.debt_id IS NULL AND t.debt_payment_id IS NULL AND t.transfer_id IS NULL
+       AND t.report_group = 'expense' AND t.external_id IS NULL
+       AND d.kind = 'cash' AND t.created_at = d.created_at AND t.account = d.account
+     ORDER BY t.id LIMIT 1`,
+    [groupId]
+  );
+}
+
+async function splitMembersInside(db: Db, groupId: string): Promise<{ members: SplitMember[]; debts: DebtSummary[] }> {
+  const ids = await db.getAllAsync<{ id: number }>("SELECT id FROM debts WHERE group_id = ? AND deleted_at IS NULL ORDER BY id", [groupId]);
+  const debts: DebtSummary[] = [];
+  for (const { id } of ids) {
+    const debt = await getDebtSummaryInside(db, id);
+    if (debt) debts.push(debt);
+  }
+  return {
+    debts,
+    members: debts.map((debt) => ({ debtId: debt.id, counterpartyId: debt.counterpartyId, name: debt.counterpartyName, principal: debt.principal, paid: debt.paidAmount }))
+  };
+}
+
+/** A saved split as "Edit split" opens it: its debts, what each paid, and my part. */
+export async function loadSplitEdit(groupId: string): Promise<{ edit: SplitEdit; myCategory: string } | null> {
+  if (!groupId) return null;
+  const db = await database();
+  const { members } = await splitMembersInside(db, groupId);
+  if (members.length === 0) return null;
+  const myPart = await findMyPartInside(db, groupId);
+  return { edit: { groupId, members, myPart: myPart ? Math.abs(myPart.amount) : 0 }, myCategory: myPart?.category ?? "" };
+}
+
+/** Why an edited split cannot be saved, in one sentence. */
+export function splitEditBlockText(block: SplitEditBlock) {
+  if (!block) return "";
+  if (block.reason === "paid_removed") return t("{{name}} has already paid {{amount}}, so they stay in the split.", { name: block.name, amount: formatVnd(block.paid) });
+  return t("{{name}} has already paid {{amount}}, so their part cannot be less.", { name: block.name, amount: formatVnd(block.paid) });
+}
+
+/**
+ * Saves an edited split in ONE transaction: the debts that stay get their new part and the shared
+ * details (note, dates, category or account), new people get a debt in the group, people taken
+ * out lose theirs (only if they paid nothing), and my part's expense row follows my part. One
+ * Undo puts it all back.
+ */
+export async function updateDebtGroup(draft: DebtDraft): Promise<{ debtIds: number[] }> {
+  const db = await database();
+  const now = new Date().toISOString();
+  const groupId = draft.split?.edit?.groupId;
+  if (!groupId) throw new Error(t("Debt not found."));
+  const { split, total, shares, mine, myRow, account, date } = checkSplitDraft(draft);
+  const category = draft.kind === "deferred" ? draft.category.trim() : null;
+  const debtIds: number[] = [];
+  const counterpartyIds: number[] = [];
+
+  await db.withTransactionAsync(async () => {
+    const { members, debts } = await splitMembersInside(db, groupId);
+    if (debts.length === 0) throw new Error(t("Debt not found."));
+    const paidSome = debts.some((debt) => debt.paymentCount > 0);
+    if (paidSome && debts.some((debt) => debt.kind !== draft.kind)) throw new Error(t("This debt already has payments, so its kind cannot change."));
+    if (paidSome && debts.some((debt) => debt.direction !== draft.direction)) throw new Error(t("This debt already has payments, so its direction cannot change."));
+    const plan = planSplitEdit(members, split.people, shares);
+    if (plan.block) throw new Error(splitEditBlockText(plan.block));
+
+    // As it was, for Undo: every debt of the split (with its rows) and my part's row.
+    const debtSnapshots = [];
+    for (const debt of debts) {
+      const snapshot = await snapshotDebtInside(db, debt.id);
+      if (snapshot) debtSnapshots.push(snapshot);
+    }
+    const myPart = await findMyPartInside(db, groupId);
+    const transactionSnapshots = myPart ? await db.getAllAsync<TransactionSnapshot>("SELECT * FROM transactions WHERE id = ?", [myPart.id]) : [];
+
+    for (const { debtId, principal } of plan.keep) {
+      await db.runAsync(
+        `UPDATE debts
+         SET direction = ?, kind = ?, principal = ?, category = ?, account = ?, date = ?, due_date = ?, note = ?, updated_at = ?
+         WHERE id = ?`,
+        [draft.direction, draft.kind, principal, category, draft.kind === "cash" ? account : null, date, draft.dueDate, draft.note.trim(), now, debtId]
+      );
+      if (draft.kind === "cash") await writeOpeningRowInside(db, debtId, now);
+      else await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_id = ? AND deleted_at IS NULL", [now, now, debtId]);
+      await refreshPaymentRowsInside(db, debtId, now);
+      debtIds.push(debtId);
+      counterpartyIds.push(members.find((member) => member.debtId === debtId)!.counterpartyId);
+    }
+    for (const debtId of plan.remove) {
+      await db.runAsync("UPDATE debts SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, debtId]);
+      await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE debt_id = ? AND deleted_at IS NULL", [now, now, debtId]);
+    }
+    const addedIds: number[] = [];
+    for (const { person, principal } of plan.add) {
+      const counterpartyId = await splitPersonIdInside(db, person, counterpartyIds, now);
+      counterpartyIds.push(counterpartyId);
+      const debtId = await insertDebtInside(db, {
+        counterpartyId,
+        direction: draft.direction,
+        kind: draft.kind,
+        principal,
+        category,
+        account: draft.kind === "cash" ? account : null,
+        date,
+        dueDate: draft.dueDate,
+        note: draft.note.trim(),
+        groupId,
+        now
+      });
+      addedIds.push(debtId);
+      debtIds.push(debtId);
+    }
+
+    // My part's expense row follows my part: changed, gone, or new.
+    const createdIds: number[] = [];
+    if (myPart && myRow) {
+      await db.runAsync("UPDATE transactions SET external_id = ?, note = ?, amount = ?, category = ?, account = ?, date = ?, updated_at = ? WHERE id = ?", [
+        myPartMarker(groupId),
+        draft.note.trim() || t("My part"),
+        -mine,
+        split.myCategory.trim() || myPart.category,
+        account,
+        date,
+        now,
+        myPart.id
+      ]);
+    } else if (myPart) {
+      await db.runAsync("UPDATE transactions SET deleted_at = ?, updated_at = ? WHERE id = ?", [now, now, myPart.id]);
+    } else if (myRow) {
+      createdIds.push(await insertMyPartInside(db, groupId, { note: draft.note, amount: mine, category: split.myCategory, account, date, now }));
+    }
+
+    await recordUndoItemInside(db, {
+      action: "update",
+      targetType: "debt_batch",
+      targetId: null,
+      label: t("Edited split {{amount}} between {{count}} people", { amount: formatVnd(total), count: debtIds.length }),
+      payload: { debtSnapshots, debtIds: addedIds, transactionIds: createdIds, transactionSnapshots }
+    });
+  });
+  if (split.saveAs.trim()) await saveSplitGroup({ name: split.saveAs, counterpartyIds });
+  return { debtIds };
 }
 
 const SPLIT_GROUPS_SETTING = "debtSplitGroups";
@@ -332,8 +519,21 @@ export async function saveSplitGroup(group: SavedSplitGroup) {
 }
 
 export async function deleteSplitGroup(name: string) {
-  const groups = (await listSplitGroups()).filter((item) => item.name.toLowerCase() !== name.trim().toLowerCase());
+  await setSetting(SPLIT_GROUPS_SETTING, JSON.stringify(withoutSavedGroup(await listSplitGroups(), name)));
+}
+
+/** Renames a saved group; a name another group already has is refused. */
+export async function renameSplitGroup(from: string, to: string) {
+  const { groups, problem } = renameSavedGroup(await listSplitGroups(), from, to);
+  if (problem) throw new Error(savedGroupProblemText(problem, to));
   await setSetting(SPLIT_GROUPS_SETTING, JSON.stringify(groups));
+}
+
+export function savedGroupProblemText(problem: SavedGroupProblem, name: string) {
+  if (problem === "empty") return t("Enter a name for the group.");
+  if (problem === "taken") return t("There is already a group called {{name}}.", { name: name.trim() });
+  if (problem === "missing") return t("This group is no longer saved.");
+  return "";
 }
 
 export async function insertDebtInside(

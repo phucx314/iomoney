@@ -32,7 +32,8 @@ export function DebtGroupRow({
   onOpenPayment,
   onQuickSettle,
   onRemindPerson,
-  onDeleteDebts
+  onDeleteDebts,
+  onEditGroup
 }: {
   item: DebtGroupItem;
   /** Every debt, for the whole split (the list may be filtered) and who can be reminded. */
@@ -49,6 +50,8 @@ export function DebtGroupRow({
   onQuickSettle: (debts: DebtSummary[], personName: string) => void;
   onRemindPerson: (counterpartyId: number) => void;
   onDeleteDebts: (debts: DebtSummary[]) => void;
+  /** "Edit group": the whole split in the editor, all its debts at once. */
+  onEditGroup: (debts: DebtSummary[]) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -152,6 +155,7 @@ export function DebtGroupRow({
           </TreeBranch>
           {!selectionMode ? (
             <View style={styles.footer}>
+              <Pill icon="edit" text={t("Edit group")} color={colors.accent} accessibilityLabel={t("Edit the split {{name}}", { name: title })} onPress={() => onEditGroup(whole)} />
               <Pill
                 icon="trash"
                 text={t("Delete group")}
@@ -231,6 +235,6 @@ const useStyles = makeStyles((theme) => {
       backgroundColor: c.surface
     },
     pillText: { flexShrink: 1, fontSize: type.size.label, fontFamily: f.bold },
-    footer: { flexDirection: "row", justifyContent: "flex-end", paddingRight: space.lg, paddingTop: space.xs, paddingBottom: space.md }
+    footer: { flexDirection: "row", justifyContent: "flex-end", gap: space.sm, paddingRight: space.lg, paddingTop: space.xs, paddingBottom: space.md }
   };
 });

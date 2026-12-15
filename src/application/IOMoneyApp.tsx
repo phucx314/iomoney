@@ -13,6 +13,8 @@ import {
   clearTransactions,
   createDebt,
   createDebtGroup,
+  loadSplitEdit,
+  updateDebtGroup,
   createTransfer,
   deleteTransfer,
   getExcludedReportSummary,
@@ -267,6 +269,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
+import { splitDraftForEdit } from "../domain/debtSplit";
 import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
@@ -1442,14 +1445,16 @@ export function IOMoneyApp() {
     if (!debtDraft) return;
     setBusy(true);
     try {
-      const splitCount = !editingDebt && debtDraft.split ? (await createDebtGroup(debtDraft)).debtIds.length : 0;
+      // "Edit group": every debt of the split at once.
+      const groupEdited = !editingDebt && debtDraft.split?.edit ? (await updateDebtGroup(debtDraft)).debtIds.length : 0;
+      const splitCount = !editingDebt && !groupEdited && debtDraft.split ? (await createDebtGroup(debtDraft)).debtIds.length : 0;
       if (editingDebt) await updateDebt(editingDebt.id, debtDraft);
-      else if (!splitCount) await createDebt(debtDraft);
+      else if (!splitCount && !groupEdited) await createDebt(debtDraft);
       setDebtDraft(null);
       setEditingDebt(null);
       await refresh();
       notify(
-        editingDebt ? t("Debt updated.") : splitCount ? t("Split between {{count}} people.", { count: splitCount }) : t("Debt added."),
+        editingDebt ? t("Debt updated.") : groupEdited ? t("Split updated.") : splitCount ? t("Split between {{count}} people.", { count: splitCount }) : t("Debt added."),
         editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined
       );
     } catch (error) {
@@ -1475,6 +1480,36 @@ export function IOMoneyApp() {
       note: debt.note,
       amountUncertain: Boolean(debt.amountUncertain)
     });
+  };
+
+  /** "Edit group" on a split: its people, parts, total and details in the editor, saved together. */
+  const openDebtGroupEdit = async (groupDebts: DebtSummary[]) => {
+    const first = groupDebts[0];
+    if (!first?.groupId) return;
+    try {
+      const loaded = await loadSplitEdit(first.groupId);
+      if (!loaded) return notify(t("Debt not found."));
+      const { split, total } = splitDraftForEdit(loaded.edit, first.direction, loaded.myCategory);
+      setEditingDebt(null);
+      setDebtFormFocusAmount(false);
+      setDebtFormKey((key) => key + 1);
+      setDebtDraft({
+        counterpartyId: null,
+        newCounterpartyName: "",
+        newCounterpartyType: "person",
+        direction: first.direction,
+        kind: first.kind,
+        amount: total,
+        category: first.category ?? "",
+        account: first.account ?? accountBalances[0]?.name ?? "Cash",
+        date: first.date,
+        dueDate: first.dueDate,
+        note: first.note,
+        split
+      });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Debt not found."));
+    }
   };
 
   const requestDeleteDebts = (targetDebts: DebtSummary[]) => {
@@ -2858,6 +2893,7 @@ export function IOMoneyApp() {
     unmarkSelectedImportant: () => setSelectedTransactionsImportant(false),
     deleteSelectedTransactions,
     openDebtEdit,
+    openDebtGroupEdit,
     quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
     openQuickPay,
     openQuickPayForContact: (code: PaymentQrCode) => {
@@ -3507,6 +3543,7 @@ export function IOMoneyApp() {
           onBankAppsChange={h.changeBankApps}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
           onDeleteDebts={h.requestDeleteDebts}
+          onEditGroup={h.openDebtGroupEdit}
           onOpenPayment={h.openDebtPayment}
           onOpenPaymentEdit={h.openDebtPaymentEdit}
           onPaymentChange={setDebtPaymentDraft}
@@ -3762,7 +3799,7 @@ export function IOMoneyApp() {
         counterparties={counterparties}
         categories={pickableCategories}
         accounts={pickableAccountNames}
-        locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
+        locked={Boolean(editingDebt && editingDebt.paymentCount > 0) || Boolean(debtDraft?.split?.edit?.members.some((member) => member.paid > 0))}
         debts={debts}
         focusAmount={debtFormFocusAmount}
         resetKey={debtFormKey}
