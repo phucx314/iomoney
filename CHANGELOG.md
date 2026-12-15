@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.39.2 · 2026-12-15
+
+- On a contact, the amount owed no longer breaks mid-number: it sits on its own line with Remind and Request with QR below.
+  - Ở trang liên hệ, số tiền nợ không còn bị gãy giữa số: nó nằm trên một dòng riêng, nút Nhắc nợ và QR nhận tiền ở bên dưới.
+
 ## 2.39.1 · 2026-12-15
 
 - Selecting debts is clearer: the whole card tints evenly, a check replaces the avatar, × clears the selection and the red button says how many debts it deletes.
