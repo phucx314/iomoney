@@ -151,13 +151,31 @@ export function IconButton({
   );
 }
 
-/** Small rounded action, e.g. "Add" next to a section title. */
-export function PillButton({ icon, text, onPress, color }: { icon?: IconName; text: string; onPress: () => void; color?: string }) {
+/** Small rounded action, e.g. "Add" next to a section title. `accessibilityLabel`: when the text alone is too short ("Remind" -> "Remind Lan"). */
+export function PillButton({
+  icon,
+  text,
+  onPress,
+  color,
+  accessibilityLabel
+}: {
+  icon?: IconName;
+  text: string;
+  onPress: () => void;
+  color?: string;
+  accessibilityLabel?: string;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const tint = color ?? colors.accent;
   return (
-    <Pressable accessibilityRole="button" style={({ pressed }) => [styles.pillButton, pressed && { opacity: 0.75 }]} onPress={onPress} hitSlop={6}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.pillButton, pressed && { opacity: 0.75 }]}
+      onPress={onPress}
+      hitSlop={6}
+    >
       {icon ? <Icon name={icon} size={15} color={tint} style={styles.pillIcon} /> : null}
       <Text style={[styles.pillText, { color: tint }]} numberOfLines={2}>
         {text}

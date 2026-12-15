@@ -648,6 +648,7 @@ export const vi: Record<string, string> = {
   "{{count}} completed": "{{count}} đã xong",
   "New debt with {{name}}": "Khoản nợ mới với {{name}}",
   "Settle with {{name}}": "Tất toán với {{name}}",
+  "More actions for {{name}}": "Thao tác khác với {{name}}",
   Remind: "Nhắc",
   "Remind {{name}}": "Nhắc {{name}}",
   "About {{name}}": "Thông tin về {{name}}",
