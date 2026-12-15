@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { canRemind } from "../../../domain/people";
-import { Counterparty, DebtSummary } from "../../../domain/types";
+import { Counterparty, DebtPaymentHistory, DebtSummary } from "../../../domain/types";
 import { CounterpartyIcon, Icon, ProgressBar, SelectionMark, TreeBranch, TreeStem, useCommonStyles } from "../../../shared/components";
 import { pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
@@ -8,6 +8,7 @@ import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 import type { DebtListItem } from "./debtGrouping";
+import { DebtPaymentThread } from "./DebtPaymentThread";
 
 export type DebtGroupItem = Extract<DebtListItem, { type: "split" }>;
 
@@ -16,7 +17,8 @@ export type DebtGroupItem = Extract<DebtListItem, { type: "split" }>;
  * one row, opened to each person's debt, with Remind for those who have not paid. Each debt is
  * still its own: paid, edited and deleted alone; "Delete group" deletes them all after a
  * confirmation. The people hang off a line from the split's mark, as in the "By person" thread
- * (shared/ui/tree.tsx); tapping the line folds the split.
+ * (shared/ui/tree.tsx); tapping the line folds the split. A person's chevron opens their payments
+ * on a thread of their own under their photo (folded at first).
  */
 export function DebtGroupRow({
   item,
@@ -32,7 +34,11 @@ export function DebtGroupRow({
   onOpenPayment,
   onQuickSettle,
   onRemindPerson,
-  onDeleteDebts
+  onDeleteDebts,
+  paymentsByDebtId,
+  expandedDebtIds,
+  onToggleDebtHistory,
+  onOpenPaymentEdit
 }: {
   item: DebtGroupItem;
   /** Every debt, for the whole split (the list may be filtered) and who can be reminded. */
@@ -49,6 +55,11 @@ export function DebtGroupRow({
   onQuickSettle: (debts: DebtSummary[], personName: string) => void;
   onRemindPerson: (counterpartyId: number) => void;
   onDeleteDebts: (debts: DebtSummary[]) => void;
+  paymentsByDebtId: Map<number, DebtPaymentHistory[]>;
+  /** Debts whose payments are shown (shared with the other rows of the list). */
+  expandedDebtIds: number[];
+  onToggleDebtHistory: (debtId: number) => void;
+  onOpenPaymentEdit: (payment: DebtPaymentHistory) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -114,38 +125,67 @@ export function DebtGroupRow({
               const settleText = owedToMe ? t("Collect all") : t("Pay all");
               const status = !open ? t("Paid") : debt.status === "partial" ? t("Partial") : t("Open");
               const selected = selectedDebtSet.has(debt.id);
+              const historyOpen = expandedDebtIds.includes(debt.id);
+              const toggleHistory = () => onToggleDebtHistory(debt.id);
               return (
                 <View key={debt.id}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={[name, formatVnd(debt.remainingAmount), status].join(", ")}
-                    style={({ pressed }) => [styles.child, selected && styles.selected, pressed && !selected && styles.pressed]}
-                    onPress={() => (selectionMode ? onToggleDebtSelection(debt.id) : onOpenPayment(debt))}
-                    onLongPress={() => onToggleDebtSelection(debt.id)}
-                  >
-                    <CounterpartyIcon type={debt.counterpartyType} color={tone} size={AVATAR} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
-                    <View style={common.flex}>
-                      <View style={styles.header}>
-                        <Text style={[styles.childName, styles.name]} numberOfLines={2}>
-                          {name}
-                        </Text>
-                        <Text style={[styles.childAmount, { color: open ? tone : colors.muted }]} numberOfLines={1}>
-                          {formatVnd(open ? debt.remainingAmount : debt.principal)}
-                        </Text>
-                      </View>
-                      <Text style={styles.meta}>{status}</Text>
-                      {open && !selectionMode ? (
-                        <View style={styles.actions}>
-                          {canRemind(debt.counterpartyId, allDebts) ? (
-                            <Pill icon="bell" text={t("Remind")} color={colors.accent} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} />
+                  <View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={[name, formatVnd(debt.remainingAmount), status].join(", ")}
+                      style={({ pressed }) => [styles.child, selected && styles.selected, pressed && !selected && styles.pressed]}
+                      onPress={() => (selectionMode ? onToggleDebtSelection(debt.id) : onOpenPayment(debt))}
+                      onLongPress={() => onToggleDebtSelection(debt.id)}
+                    >
+                      <CounterpartyIcon type={debt.counterpartyType} color={tone} size={AVATAR} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
+                      <View style={common.flex}>
+                        <View style={styles.header}>
+                          <Text style={[styles.childName, styles.name]} numberOfLines={2}>
+                            {name}
+                          </Text>
+                          <Text style={[styles.childAmount, { color: open ? tone : colors.muted }]} numberOfLines={1}>
+                            {formatVnd(open ? debt.remainingAmount : debt.principal)}
+                          </Text>
+                          {/* On the name's line, so Remind and Collect all below keep the full width. */}
+                          {!selectionMode ? (
+                            <Pressable
+                              accessibilityLabel={historyOpen ? t("Hide payment history") : t("Show payment history")}
+                              accessibilityState={{ expanded: historyOpen }}
+                              hitSlop={12}
+                              style={[styles.chevron, styles.childChevron]}
+                              onPress={(event) => {
+                                event.stopPropagation();
+                                toggleHistory();
+                              }}
+                            >
+                              <Icon name={historyOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
+                            </Pressable>
                           ) : null}
-                          <Pill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
                         </View>
-                      ) : null}
-                    </View>
-                    {/* At the end, so the photo stays where the thread's elbow meets it. */}
-                    {selectionMode ? <SelectionMark selected={selected} /> : null}
-                  </Pressable>
+                        <Text style={styles.meta}>{status}</Text>
+                        {open && !selectionMode ? (
+                          <View style={styles.actions}>
+                            {canRemind(debt.counterpartyId, allDebts) ? (
+                              <Pill icon="bell" text={t("Remind")} color={colors.accent} accessibilityLabel={t("Remind {{name}}", { name })} onPress={() => onRemindPerson(debt.counterpartyId)} />
+                            ) : null}
+                            <Pill icon="check" text={settleText} color={tone} accessibilityLabel={`${settleText}: ${name}`} onPress={() => onQuickSettle([debt], name)} />
+                          </View>
+                        ) : null}
+                      </View>
+                      {/* At the end, so the photo stays where the thread's elbow meets it. */}
+                      {selectionMode ? <SelectionMark selected={selected} /> : null}
+                    </Pressable>
+                    {historyOpen ? <TreeStem x={AVATAR / 2} top={CHILD_PAD_V + AVATAR + 3} onCollapse={toggleHistory} /> : null}
+                  </View>
+                  {historyOpen ? (
+                    <DebtPaymentThread
+                      payments={paymentsByDebtId.get(debt.id) ?? NO_PAYMENTS}
+                      today={today}
+                      lineX={AVATAR / 2}
+                      onCollapse={toggleHistory}
+                      onOpenPaymentEdit={onOpenPaymentEdit}
+                    />
+                  ) : null}
                 </View>
               );
             })}
@@ -189,6 +229,8 @@ function Pill({ icon, text, color, accessibilityLabel, onPress }: { icon: IconNa
   );
 }
 
+const NO_PAYMENTS: DebtPaymentHistory[] = [];
+
 /** The split's mark, a person's photo, and the room above it: where the thread's lines meet. */
 const MARK = 42;
 const AVATAR = 30;
@@ -218,6 +260,8 @@ const useStyles = makeStyles((theme) => {
     child: { minHeight: 52, paddingVertical: CHILD_PAD_V, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
     childName: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
     childAmount: { marginLeft: "auto", fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.bold },
+    // 12 from the amount, as the chevron column of the payment lines below (DebtPaymentThread); centred on the name's first line.
+    childChevron: { marginLeft: space.xs, marginTop: -3 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
     pill: {
       maxWidth: "100%",

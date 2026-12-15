@@ -1,5 +1,5 @@
 import { useAccountLook } from "../components/accountLook";
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { listDebtPaymentNoteSuggestions } from "../../../data/db";
@@ -7,6 +7,7 @@ import { BankApp } from "../../../domain/bankApps";
 import { Counterparty, DebtDirection, DebtPaymentDraft, DebtPaymentHistory, DebtStatus, DebtSummary, PaymentQrCode } from "../../../domain/types";
 import { DebtCounterpartyGroup, DebtSort, compareDebts, debtListItems, groupDebtsByCounterparty } from "../components/debtGrouping";
 import { DebtGroupRow } from "../components/DebtGroupRow";
+import { ActionPill, DebtPaymentThread, LegacyPaymentAction } from "../components/DebtPaymentThread";
 import {
   AmountField,
   BottomSheetModal,
@@ -20,6 +21,7 @@ import {
   Icon,
   IconButton,
   ListCard,
+  PillButton,
   PrimaryButton,
   ProgressBar,
   SearchBox,
@@ -37,7 +39,7 @@ import { approx, compactVnd, formatVnd, formatVndMaybe } from "../../../shared/f
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { PayAccountSheet } from "../components/PaymentQr";
-import { SelectionToolbar } from "../components/BulkActionsToolbar";
+import { ActionOption, SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
@@ -163,6 +165,8 @@ export function DebtsScreen({
   const [selectedDebtIds, setSelectedDebtIds] = useState<number[]>([]);
   const [expandedDebtIds, setExpandedDebtIds] = useState<number[]>([]);
   const [expandedCounterpartyKeys, setExpandedCounterpartyKeys] = useState<string[]>([]);
+  // The person whose "⋯" sheet is open (by-person list).
+  const [actionsGroup, setActionsGroup] = useState<DebtCounterpartyGroup | null>(null);
   const selectedDebtSet = useMemo(() => new Set(selectedDebtIds), [selectedDebtIds]);
   const selectedDebts = useMemo(() => debts.filter((debt) => selectedDebtSet.has(debt.id)), [debts, selectedDebtSet]);
   const selectionMode = selectedDebtIds.length > 0;
@@ -416,9 +420,31 @@ export function DebtsScreen({
           onRemindPerson={onRemindPerson}
           payCodesByPerson={payCodesByPerson}
           onPayAccount={openPayAccount}
+          onOpenPersonActions={setActionsGroup}
           onDeleteDebts={onDeleteDebts}
         />
       </ScrollView>
+
+      <PersonActionsSheet
+        group={actionsGroup}
+        displayName={actionsGroup ? nameOf(actionsGroup.debts[0].counterpartyId, actionsGroup.counterpartyName) : ""}
+        actions={
+          actionsGroup
+            ? personActions({
+                counterpartyId: actionsGroup.debts[0].counterpartyId,
+                displayName: nameOf(actionsGroup.debts[0].counterpartyId, actionsGroup.counterpartyName),
+                remindable: canRemind(actionsGroup.debts[0].counterpartyId, debts),
+                openDebts: openDebtsByPerson.get(actionsGroup.debts[0].counterpartyId) ?? NO_DEBTS,
+                payCodes: payCodesByPerson.get(actionsGroup.debts[0].counterpartyId),
+                onRemindPerson,
+                onQuickSettle,
+                onPayAccount: openPayAccount
+              })
+            : NO_ACTIONS
+        }
+        onAddDebt={() => actionsGroup && onAddDebtForPerson(actionsGroup.debts[0].counterpartyId)}
+        onClose={() => setActionsGroup(null)}
+      />
 
       <PayAccountSheet
         target={payTarget}
@@ -580,6 +606,8 @@ type DebtListProps = {
   onRemindPerson: (counterpartyId: number) => void;
   payCodesByPerson: Map<number, PaymentQrCode[]>;
   onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
+  /** "⋯" on a person: every action for them, in a sheet. */
+  onOpenPersonActions: (group: DebtCounterpartyGroup) => void;
   /** "Delete group" on a split debt: all its debts, after a confirmation. */
   onDeleteDebts: (debts: DebtSummary[]) => void;
 };
@@ -611,6 +639,7 @@ const DebtList = memo(function DebtList({
   onRemindPerson,
   payCodesByPerson,
   onPayAccount,
+  onOpenPersonActions,
   onDeleteDebts
 }: DebtListProps) {
   // Opening the tab draws the rows on screen first and the rest right after, as a
@@ -651,6 +680,7 @@ const DebtList = memo(function DebtList({
               onRemindPerson={onRemindPerson}
               payCodes={payCodesByPerson.get(group.debts[0].counterpartyId)}
               onPayAccount={onPayAccount}
+              onOpenActions={onOpenPersonActions}
               onToggleDebtHistory={onToggleDebtHistory}
               onOpenPaymentEdit={onOpenPaymentEdit}
             />
@@ -675,6 +705,10 @@ const DebtList = memo(function DebtList({
                   onQuickSettle={onQuickSettle}
                   onRemindPerson={onRemindPerson}
                   onDeleteDebts={onDeleteDebts}
+                  paymentsByDebtId={paymentsByDebtId}
+                  expandedDebtIds={expandedDebtIds}
+                  onToggleDebtHistory={onToggleDebtHistory}
+                  onOpenPaymentEdit={onOpenPaymentEdit}
                 />
               );
             }
@@ -817,6 +851,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   onRemindPerson,
   payCodes,
   onPayAccount,
+  onOpenActions,
   displayName,
   remindable,
   allOpenDebts
@@ -833,6 +868,7 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   /** Their payment codes, when I owe them. */
   payCodes?: PaymentQrCode[];
   onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
+  onOpenActions: (group: DebtCounterpartyGroup) => void;
   group: DebtCounterpartyGroup;
   last: boolean;
   selectedDebtSet: Set<number>;
@@ -852,7 +888,9 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors, space } = useTheme();
-  const openDebts = allOpenDebts;
+  const counterpartyId = group.debts[0].counterpartyId;
+  const actions = personActions({ counterpartyId, displayName, remindable, openDebts: allOpenDebts, payCodes, onRemindPerson, onQuickSettle, onPayAccount });
+  const primary = actions[0];
   const onPress = () => onToggleGroup(group.key);
   const onLongPress = () => onSelectGroup(group);
   const allSelected = group.debts.every((debt) => selectedDebtSet.has(debt.id));
@@ -906,42 +944,23 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
             <Icon name={expanded ? "chevron-up" : "chevron-down"} size={17} color={colors.subtle} />
           </Pressable>
         </View>
-        {/* Actions get their own line under the text, so they never take width from the name. */}
+        {/* One line under the text, never wrapped: the action that fits this person, "+" and "⋯" (all of them, in a sheet). */}
         {!selectionMode ? (
-          <View style={[styles.actionRow, styles.groupActions]}>
-            {remindable ? (
-              <ActionPill
-                icon="bell"
-                text={t("Remind")}
+          <View style={styles.personActions}>
+            {primary ? <PillButton icon={primary.icon} text={primary.text} accessibilityLabel={primary.accessibilityLabel} onPress={primary.onPress} /> : null}
+            <View style={styles.personActionsEnd}>
+              <IconButton
+                icon="add"
+                size={17}
                 color={colors.accent}
-                accessibilityLabel={t("Remind {{name}}", { name: displayName })}
-                onPress={() => onRemindPerson(group.debts[0].counterpartyId)}
+                label={t("New debt with {{name}}", { name: displayName })}
+                style={styles.smallIconButton}
+                onPress={() => onAddDebtForPerson(group.debts[0].counterpartyId)}
               />
-            ) : null}
-            {openDebts.length > 0 ? (
-              <ActionPill
-                icon="check-done"
-                text={settleAllLabel(openDebts)}
-                color={netTone}
-                accessibilityLabel={t("Settle with {{name}}", { name: displayName })}
-                onPress={() => onQuickSettle(openDebts, displayName)}
-              />
-            ) : null}
-            {payCodes ? (
-              <ActionPill
-                icon={payCodes.some((code) => code.accountNumber) ? "copy" : "grid"}
-                text={payCodes.some((code) => code.accountNumber) ? t("Copy account") : t("Show QR")}
-                color={colors.accent}
-                accessibilityLabel={t("Account and QR of {{name}}", { name: displayName })}
-                onPress={() => onPayAccount(payCodes, displayName, group.debts[0].counterpartyId)}
-              />
-            ) : null}
-            <ActionPill
-              icon="add"
-              color={colors.accent}
-              accessibilityLabel={t("New debt with {{name}}", { name: displayName })}
-              onPress={() => onAddDebtForPerson(group.debts[0].counterpartyId)}
-            />
+              {actions.length > 0 ? (
+                <IconButton icon="more" size={18} color={colors.accent} label={t("More actions for {{name}}", { name: displayName })} style={styles.smallIconButton} onPress={() => onOpenActions(group)} />
+              ) : null}
+            </View>
           </View>
         ) : null}
         {expanded ? <TreeStem x={avatarX} top={space.lg + 42 + 4} onCollapse={onPress} /> : null}
@@ -978,7 +997,6 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
 const CHILD_PAD_V = 10;
 const CHILD_MARK = 26;
 const CHILD_ANCHOR_Y = CHILD_PAD_V + CHILD_MARK / 2;
-const PAYMENT_LINE = 36;
 /** Width of SelectionMark (shared/ui/layout.tsx). */
 const SELECTION_MARK = 22;
 
@@ -1079,43 +1097,8 @@ function NestedDebtRow({
         ) : null}
         {expanded ? <TreeStem x={CHILD_MARK / 2} top={CHILD_PAD_V + CHILD_MARK + 3} onCollapse={onToggleHistory} /> : null}
       </View>
-      {expanded ? (
-        <TreeBranch lineX={CHILD_MARK / 2} anchorY={PAYMENT_LINE / 2} onCollapse={onToggleHistory} style={styles.paymentBranch}>
-          {payments.length === 0 ? (
-            <Text style={styles.paymentEmpty}>{t("No payment history.")}</Text>
-          ) : (
-            payments.map((payment) => <PaymentLine key={payment.id} payment={payment} today={today} onPress={() => onOpenPaymentEdit(payment)} />)
-          )}
-        </TreeBranch>
-      ) : null}
+      {expanded ? <DebtPaymentThread payments={payments} today={today} lineX={CHILD_MARK / 2} onCollapse={onToggleHistory} onOpenPaymentEdit={onOpenPaymentEdit} /> : null}
     </View>
-  );
-}
-
-/** One payment on a debt's thread, in one line: date, note, amount (and "+" to add an old one to the ledger). */
-function PaymentLine({ payment, today, onPress }: { payment: DebtPaymentHistory; today: string; onPress: () => void }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const addToLedger = useContext(LegacyPaymentAction);
-  const note = payment.note || t("Payment");
-  const date = shortCsvDate(payment.date, today);
-  const amount = formatVnd(payment.amount);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[date, note, amount, payment.legacy ? t("Legacy, not in ledger") : null].filter(Boolean).join(", ")}
-      style={({ pressed }) => [styles.paymentLine, pressed && styles.pressed]}
-      onPress={onPress}
-    >
-      <Text style={styles.paymentDate}>{date}</Text>
-      <Text style={styles.paymentNote} numberOfLines={1}>
-        {note}
-      </Text>
-      <Text style={[styles.paymentAmount, { color: colors.debtReceivable }]} numberOfLines={1}>
-        {amount}
-      </Text>
-      {payment.legacy ? <ActionPill icon="add" color={colors.accent} accessibilityLabel={t("Add this old payment to the ledger")} onPress={() => addToLedger(payment)} /> : null}
-    </Pressable>
   );
 }
 
@@ -1138,39 +1121,79 @@ function RowHeader({ name, amount, color }: { name: string; amount: string; colo
   );
 }
 
-/** Small outlined action under a person row; icon only when there is no text. */
-function ActionPill({
-  icon,
-  text,
-  color,
-  accessibilityLabel,
-  onPress
+type PersonAction = { key: string; icon: IconName; text: string; accessibilityLabel: string; onPress: () => void };
+
+const NO_ACTIONS: PersonAction[] = [];
+
+/**
+ * What can be done with a person, the one that fits them first (the row shows it, the "⋯" sheet
+ * shows all): Remind when they owe me; when I owe them, their account (to pay) if I have it;
+ * then settle everything open.
+ */
+function personActions({
+  counterpartyId,
+  displayName,
+  remindable,
+  openDebts,
+  payCodes,
+  onRemindPerson,
+  onQuickSettle,
+  onPayAccount
 }: {
-  icon: IconName;
-  text?: string;
-  color: string;
-  accessibilityLabel: string;
-  onPress: () => void;
+  counterpartyId: number;
+  displayName: string;
+  remindable: boolean;
+  openDebts: DebtSummary[];
+  payCodes?: PaymentQrCode[];
+  onRemindPerson: (counterpartyId: number) => void;
+  onQuickSettle: (debts: DebtSummary[], personName: string) => void;
+  onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
+}): PersonAction[] {
+  const actions: PersonAction[] = [];
+  if (remindable) {
+    actions.push({ key: "remind", icon: "bell", text: t("Remind"), accessibilityLabel: t("Remind {{name}}", { name: displayName }), onPress: () => onRemindPerson(counterpartyId) });
+  }
+  if (payCodes) {
+    const hasAccount = payCodes.some((code) => code.accountNumber);
+    actions.push({
+      key: "pay",
+      icon: hasAccount ? "copy" : "grid",
+      text: hasAccount ? t("Copy account") : t("Show QR"),
+      accessibilityLabel: t("Account and QR of {{name}}", { name: displayName }),
+      onPress: () => onPayAccount(payCodes, displayName, counterpartyId)
+    });
+  }
+  if (openDebts.length > 0) {
+    actions.push({ key: "settle", icon: "check-done", text: settleAllLabel(openDebts), accessibilityLabel: t("Settle with {{name}}", { name: displayName }), onPress: () => onQuickSettle(openDebts, displayName) });
+  }
+  return actions;
+}
+
+/** The "⋯" of a person row: every action for them, one tap each (the sheet closes first). */
+function PersonActionsSheet({
+  group,
+  displayName,
+  actions,
+  onAddDebt,
+  onClose
+}: {
+  group: DebtCounterpartyGroup | null;
+  displayName: string;
+  actions: PersonAction[];
+  onAddDebt: () => void;
+  onClose: () => void;
 }) {
-  const styles = useStyles();
+  const run = (action: () => void) => {
+    onClose();
+    action();
+  };
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={4}
-      style={({ pressed }) => [styles.actionPill, !text && styles.actionPillIcon, { borderColor: color }, pressed && styles.pressed]}
-      onPress={(event) => {
-        event.stopPropagation();
-        onPress();
-      }}
-    >
-      <Icon name={icon} size={14} color={color} />
-      {text ? (
-        <Text style={[styles.settlePillText, { color }]} numberOfLines={1}>
-          {text}
-        </Text>
-      ) : null}
-    </Pressable>
+    <BottomSheetModal visible={Boolean(group)} title={displayName} onClose={onClose}>
+      {actions.map((action) => (
+        <ActionOption key={action.key} icon={action.icon} text={action.text} onPress={() => run(action.onPress)} />
+      ))}
+      <ActionOption icon="add" text={t("New debt")} onPress={() => run(onAddDebt)} />
+    </BottomSheetModal>
   );
 }
 
@@ -1180,9 +1203,6 @@ function settleAllLabel(openDebts: DebtSummary[]) {
   if (openDebts.every((debt) => debt.direction === "i_owe_them")) return t("Pay all");
   return t("Settle all");
 }
-
-/** Handed down to every payment list without threading it through each row. */
-const LegacyPaymentAction = createContext<(payment: DebtPaymentHistory) => void>(() => undefined);
 
 function DebtPaymentHistoryList({
   payments,
@@ -1351,8 +1371,11 @@ const useStyles = makeStyles((t) => {
     groupTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     // Text shorter than the avatar (42) is centred on it; taller text starts at the avatar's top.
     groupText: { flex: 1, minHeight: 42, justifyContent: "center" },
-    // Starts under the text (avatar 42 + gap) and runs to the right edge of the row.
-    groupActions: { marginLeft: 42 + space.md },
+    // Under the text (avatar 42 + gap) to the right edge, on one line: the pill gives way to "+" and "⋯".
+    personActions: { marginLeft: 42 + space.md, marginTop: space.sm, flexDirection: "row", alignItems: "center", gap: space.sm },
+    personActionsEnd: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: space.sm },
+    // 32 high like the pill; IconButton's hitSlop takes the touch target to 44.
+    smallIconButton: { width: 32, height: 32 },
     selected: { backgroundColor: c.selection },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.
@@ -1385,19 +1408,6 @@ const useStyles = makeStyles((t) => {
     },
     historyEnd: { alignItems: "flex-end", flexShrink: 0 },
     settlePillText: { flexShrink: 1, fontSize: type.size.label, fontFamily: type.fontFamily.bold },
-    actionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
-    actionPill: {
-      maxWidth: "100%",
-      height: 30,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: space.sm + 2,
-      borderRadius: radius.round,
-      borderWidth: 1,
-      backgroundColor: c.surface
-    },
-    actionPillIcon: { width: 30, paddingHorizontal: 0, justifyContent: "center" },
     chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
     expandButton: { width: 32, height: 32, borderRadius: radius.round, backgroundColor: c.surfaceSoft, alignItems: "center", justifyContent: "center" },
     childBranch: { paddingBottom: space.sm },
@@ -1411,13 +1421,6 @@ const useStyles = makeStyles((t) => {
     childProgress: { marginTop: space.sm, height: 4 },
     // Lines up with the debt's text (mark + gap).
     childActions: { marginLeft: CHILD_MARK + space.md, paddingBottom: space.sm, flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-    paymentBranch: { paddingBottom: space.xs },
-    // Amounts end where the debt amounts above end (before the chevron column).
-    paymentLine: { minHeight: PAYMENT_LINE, paddingRight: space.lg + 24 + space.md, flexDirection: "row", alignItems: "center", gap: space.sm },
-    paymentDate: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
-    paymentNote: { flex: 1, color: c.text, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
-    paymentAmount: { flexShrink: 0, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
-    paymentEmpty: { minHeight: PAYMENT_LINE, lineHeight: PAYMENT_LINE, color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
     historyPanel: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft, overflow: "hidden" },
     historyEmpty: {
       marginHorizontal: space.lg,
