@@ -13,6 +13,7 @@ import {
   Card,
   CounterpartyIcon,
   Field,
+  FitText,
   Icon,
   IconButton,
   IconName,
@@ -205,8 +206,14 @@ export function ContactDetailScreen({
         {open.length > 0 ? (
           <Card style={[styles.netCard, { backgroundColor: softTint(theme, netColor, undefined, 0.7) }]}>
             <View style={styles.netTexts}>
-              {/* Deeper than the amounts below: it sits on its own tint. */}
-              <Text style={[styles.net, { color: theme.dark ? netColor : mixColor(netColor, colors.text, 0.62) }]}>{netText}</Text>
+              {/* Deeper than the amounts below: it sits on its own tint. One line on the card's full width,
+                  a little smaller when it must, so an amount never breaks inside the number. */}
+              <FitText
+                text={netText}
+                size={theme.typography.size.title}
+                minSize={theme.typography.size.body}
+                style={[styles.net, { color: theme.dark ? netColor : mixColor(netColor, colors.text, 0.62) }]}
+              />
               {owed > 0 && offset > 0 ? (
                 <Text style={styles.netMeta}>
                   {t("They owe {{amount}}", { amount: approx(formatVnd(owed), unsure("they_owe_me")) })}
@@ -218,8 +225,8 @@ export function ContactDetailScreen({
             </View>
             {canRemind(person.id, debts) ? (
               <View style={styles.netActions}>
-                <PrimaryButton compact icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} />
-                <SecondaryButton compact icon="qr" text={t("Request with QR")} onPress={() => onRequestQr(person, personRequestAmount(mine))} />
+                <PrimaryButton compact icon="bell" text={t("Remind to pay")} style={styles.netAction} onPress={() => onRemind(person)} />
+                <SecondaryButton compact icon="qr" text={t("Request with QR")} style={styles.netAction} onPress={() => onRequestQr(person, personRequestAmount(mine))} />
               </View>
             ) : null}
           </Card>
@@ -522,10 +529,13 @@ const useStyles = makeStyles((t) => {
     note: { flexDirection: "row", gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.surfaceSoft },
     noteIcon: { marginTop: 1 },
     noteText: { flex: 1, color: c.subtle, ...line(type.size.label + 1), fontFamily: f.medium },
-    // With large text the button moves under the total.
-    netCard: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
-    netTexts: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+    // The total and its lines take the card's full width; Remind / Request with QR go on a row under
+    // them (side by side, wrapping with large text), so they never squeeze the amount.
+    netCard: { gap: space.md },
+    netTexts: { alignSelf: "stretch" },
     netActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    // Each fills its share of the row: side by side when both fit, full width each when they wrap.
+    netAction: { flexGrow: 1 },
     net: { ...line(type.size.title, 1.4), fontFamily: f.extraBold },
     netMeta: { color: c.subtle, ...line(type.size.label), fontFamily: f.medium, marginTop: 2 },
     // Leading dot or avatar at the top, level with the title (amount on the title line); the
