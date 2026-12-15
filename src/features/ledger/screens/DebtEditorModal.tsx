@@ -361,7 +361,7 @@ export function DebtEditorModal({
           <>
             <View style={styles.groupsHead}>
               <Text style={common.fieldLabel}>{t("Groups")}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={t("Manage saved groups")} hitSlop={8} style={({ pressed }) => [styles.manage, pressed && common.pressed]} onPress={() => setGroupsOpen(true)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Manage saved groups")} hitSlop={12} style={({ pressed }) => [styles.manage, pressed && common.pressed]} onPress={() => setGroupsOpen(true)}>
                 <Icon name="edit" size={14} color={colors.accent} />
                 <Text style={styles.manageText}>{t("Manage")}</Text>
               </Pressable>
@@ -542,7 +542,7 @@ const useStyles = makeStyles((t) => {
     moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     groupsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
-    manage: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36, paddingHorizontal: space.sm },
+    manage: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 24, paddingHorizontal: space.sm },
     manageText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold },
     pill: {
       flexDirection: "row",
