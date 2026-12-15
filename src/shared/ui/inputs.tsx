@@ -363,10 +363,21 @@ export function Field({
   );
 }
 
-export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+/** `onFocusChange`: told when the box gains or loses focus (a collapsing list header stays shown meanwhile). */
+export function SearchBox({
+  value,
+  onChangeText,
+  placeholder,
+  onFocusChange
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  onFocusChange?: (focused: boolean) => void;
+}) {
   const styles = useStyles();
   const { colors, radius } = useTheme();
-  const focus = useFieldFocus();
+  const focus = useFieldFocus({ onFocus: () => onFocusChange?.(true), onBlur: () => onFocusChange?.(false) });
   return (
     <FocusFrame tone={focus.tone} radius={radius.round}>
       <View style={[styles.search, focus.box(colors.surface)]}>

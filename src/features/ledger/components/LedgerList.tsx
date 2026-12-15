@@ -1,23 +1,10 @@
-import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Animated,
-  Easing,
-  FlatList,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { memo, ReactNode, RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { FlatList, NativeScrollEvent, NativeSyntheticEvent, StyleSheet, Text, View } from "react-native";
 import { Transaction } from "../../../domain/types";
-import { EmptyState, Icon, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
+import { EmptyState, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
-import { FrostedFill } from "../../../shared/ui/frosted";
 import { formatNumber } from "../../../shared/format";
 import { t } from "../../../i18n";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type LedgerListProps = {
   transactions: Transaction[];
@@ -34,6 +21,12 @@ type LedgerListProps = {
   onOpenTransaction: (tx: Transaction) => void;
   onToggleSelection: (id: number) => void;
   onScrollOffsetChange: (offset: number) => void;
+  /** Also told of every scroll (the screen's collapsing header and back-to-top button). */
+  onScrollEvent?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** Content top padding: the height of the block laid over the list's top (default: the usual gap). */
+  topInset?: number;
+  /** Lets the screen scroll the list (back to the top). */
+  listRef?: RefObject<FlatList<Transaction> | null>;
 };
 
 /** Memoized: typing in the search box or opening the filter sheet does not redraw the list. */
@@ -48,22 +41,20 @@ export const LedgerList = memo(function LedgerList({
   onLoadMore,
   onOpenTransaction,
   onToggleSelection,
-  onScrollOffsetChange
+  onScrollOffsetChange,
+  onScrollEvent,
+  topInset,
+  listRef: givenRef
 }: LedgerListProps) {
   const styles = useStyles();
-  const theme = useTheme();
-  const { space } = theme;
-  const listRef = useRef<FlatList<Transaction>>(null);
-  const topButtonProgress = useRef(new Animated.Value(0)).current;
-  const [currentScrollY, setCurrentScrollY] = useState(scrollOffset);
-  const [atListEnd, setAtListEnd] = useState(false);
+  const { space } = useTheme();
+  const ownRef = useRef<FlatList<Transaction>>(null);
+  const listRef = givenRef ?? ownRef;
   const selectionMode = selectedIds.length > 0;
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const canLoadMore = transactions.length < totalCount;
   // One page at a time, even if the end is reached several times while it loads.
   const loadingMore = useRef(false);
-  // Hidden at the end of the list, where it would cover the last row.
-  const showBackToTop = currentScrollY > 520 && !atListEnd;
 
   // The rows sit in one card, like the Debts list. Each row draws its own part
   // of the card (the first one the top, the last one the bottom) so the list
@@ -100,33 +91,14 @@ export const LedgerList = memo(function LedgerList({
   }, [canLoadMore, onLoadMore]);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    const offsetY = Math.max(0, contentOffset.y);
-    setCurrentScrollY(offsetY);
-    setAtListEnd(contentSize.height - (offsetY + layoutMeasurement.height) <= space.pageBottom + bottomInset);
-    onScrollOffsetChange(offsetY);
-  };
-
-  const scrollToTop = () => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: true });
-    setCurrentScrollY(0);
-    onScrollOffsetChange(0);
+    onScrollOffsetChange(Math.max(0, event.nativeEvent.contentOffset.y));
+    onScrollEvent?.(event);
   };
 
   useEffect(() => {
     const timeout = setTimeout(() => listRef.current?.scrollToOffset({ offset: scrollOffset, animated: false }), 0);
-    setCurrentScrollY(scrollOffset);
     return () => clearTimeout(timeout);
   }, [scrollOffset]);
-
-  useEffect(() => {
-    Animated.timing(topButtonProgress, {
-      toValue: showBackToTop ? 1 : 0,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true
-    }).start();
-  }, [showBackToTop, topButtonProgress]);
 
   return (
     <View style={styles.shell}>
@@ -134,7 +106,7 @@ export const LedgerList = memo(function LedgerList({
         ref={listRef}
         data={transactions}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={[styles.content, { paddingBottom: space.pageBottom + bottomInset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: space.pageBottom + bottomInset }, topInset !== undefined && { paddingTop: topInset }]}
         renderItem={renderTransaction}
         initialNumToRender={8}
         maxToRenderPerBatch={12}
@@ -161,25 +133,6 @@ export const LedgerList = memo(function LedgerList({
           ) : null
         }
       />
-      <AnimatedPressable
-        pointerEvents={showBackToTop ? "auto" : "none"}
-        style={[
-          styles.topButton,
-          { bottom: space.pageBottom + bottomInset - space.sm },
-          {
-            opacity: topButtonProgress,
-            transform: [
-              { translateY: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
-              { scale: topButtonProgress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }
-            ]
-          }
-        ]}
-        onPress={scrollToTop}
-      >
-        <FrostedFill />
-        <Icon name="arrow-up" size={16} color={theme.colors.accent} />
-        <Text style={styles.topButtonText}>{t("Top")}</Text>
-      </AnimatedPressable>
     </View>
   );
 });
@@ -232,22 +185,6 @@ const useStyles = makeStyles((t) => {
     cardSide: { ...side, overflow: "hidden" },
     cardTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
     cardBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
-    footer: { paddingVertical: space.md, textAlign: "center", color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold },
-    topButton: {
-      position: "absolute",
-      alignSelf: "center",
-      minHeight: 40,
-      borderRadius: radius.round,
-      borderWidth: 1,
-      borderColor: c.floatingBorder,
-      overflow: "hidden",
-      paddingHorizontal: space.md,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.xs,
-      zIndex: 4,
-      ...t.shadow.raised
-    },
-    topButtonText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold }
+    footer: { paddingVertical: space.md, textAlign: "center", color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.semiBold }
   };
 });
