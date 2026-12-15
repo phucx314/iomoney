@@ -47,6 +47,8 @@ import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate } from "../../..
 import { debtToPay } from "../../../domain/quickPay";
 import { debtRequestAmount } from "../../../domain/requestQr";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
+import { CollapsingHeader, useScrollChrome } from "../../../shared/ui/collapsingHeader";
+import { usePeopleSwitch } from "./PeopleTab";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
 import type { IconName } from "../../../shared/icons/Icon";
@@ -170,6 +172,10 @@ export function DebtsScreen({
   const selectedDebtSet = useMemo(() => new Set(selectedDebtIds), [selectedDebtIds]);
   const selectedDebts = useMemo(() => debts.filter((debt) => selectedDebtSet.has(debt.id)), [debts, selectedDebtSet]);
   const selectionMode = selectedDebtIds.length > 0;
+  // The Debts | Contacts switch, search and filter slide away while the list scrolls down.
+  const peopleSwitch = usePeopleSwitch();
+  const [searchFocused, setSearchFocused] = useState(false);
+  const chrome = useScrollChrome({ endGap: space.pageBottom + insets.bottom, forceVisible: searchFocused || filtersOpen || selectionMode });
   const selectedPaymentDebt = paymentDraft ? debts.find((debt) => debt.id === paymentDraft.debtId) : null;
   const peopleById = useMemo(() => new Map(counterparties.map((person) => [person.id, person])), [counterparties]);
   // "Minh · …286" when two people share a name (domain/people.ts).
@@ -287,6 +293,11 @@ export function DebtsScreen({
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     onScrollOffsetChange(event.nativeEvent.contentOffset.y);
+    chrome.onScroll(event);
+  };
+  const scrollToTop = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    onScrollOffsetChange(0);
   };
 
   // Stable, so the memoized list and its rows skip renders that do not concern them
@@ -336,8 +347,15 @@ export function DebtsScreen({
   return (
     <LegacyPaymentAction.Provider value={onAddLegacyToLedger}>
     <View style={common.content}>
+      <CollapsingHeader
+        chrome={chrome}
+        bottomInset={insets.bottom}
+        onScrollToTop={scrollToTop}
+        block={
+      <>
+      {peopleSwitch}
       <View style={headerStyles.panel}>
-        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search counterparty or note")} />
+        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search counterparty or note")} onFocusChange={setSearchFocused} />
         <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
         {selectionMode ? (
           <SelectionToolbar count={selectedDebtIds.length} onClear={() => setSelectedDebtIds([])}>
@@ -378,10 +396,12 @@ export function DebtsScreen({
           </SelectionToolbar>
         ) : null}
       </View>
-
+      </>
+        }
+      >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[common.contentPad, { paddingBottom: space.pageBottom + insets.bottom }]}
+        contentContainerStyle={[common.contentPad, { paddingTop: chrome.blockHeight, paddingBottom: space.pageBottom + insets.bottom }]}
         onScroll={handleScroll}
         scrollEventThrottle={100}
       >
@@ -424,6 +444,7 @@ export function DebtsScreen({
           onDeleteDebts={onDeleteDebts}
         />
       </ScrollView>
+      </CollapsingHeader>
 
       <PersonActionsSheet
         group={actionsGroup}
