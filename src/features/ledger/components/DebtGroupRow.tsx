@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { canRemind } from "../../../domain/people";
 import { Counterparty, DebtPaymentHistory, DebtSummary } from "../../../domain/types";
-import { CounterpartyIcon, Icon, PillButton, ProgressBar, SelectionMark, TreeBranch, TreeStem, useCommonStyles } from "../../../shared/components";
+import { CounterpartyIcon, Icon, PillButton, ProgressBar, SelectedMark, TreeBranch, TreeStem, useCommonStyles } from "../../../shared/components";
 import { pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import type { IconName } from "../../../shared/icons/Icon";
@@ -69,7 +69,7 @@ export function DebtGroupRow({
   const { colors, space } = useTheme();
   const first = item.debts[0];
   // Centre of the split's mark (after the selection mark when it shows): where the thread line runs.
-  const markX = space.lg + (selectionMode ? SELECTION_MARK + space.md : 0) + MARK / 2;
+  const markX = space.lg + MARK / 2;
   const owedToMe = first.direction === "they_owe_me";
   const tone = owedToMe ? colors.debtReceivable : colors.debtPayable;
   const today = pickerDateToCsvDate(new Date());
@@ -77,6 +77,9 @@ export function DebtGroupRow({
   const whole = allDebts.filter((debt) => debt.groupId === item.groupId && !debt.deletedAt);
   const someSelected = item.debts.some((debt) => selectedDebtSet.has(debt.id));
   const allSelected = item.debts.every((debt) => selectedDebtSet.has(debt.id));
+  // The whole split selected: one tint over the card, the thread's gutter included. Some of it:
+  // the header (while folded) and the selected people's rows.
+  const cardSelected = selectionMode && allSelected;
   const meta = [
     t("{{paid}} of {{count}} paid", { paid: item.settledCount, count: item.debts.length }),
     t("Total {{amount}}", { amount: formatVnd(item.principal) }),
@@ -87,19 +90,23 @@ export function DebtGroupRow({
   // Long press: the whole split in or out of the selection.
   const toggleSelection = () => item.debts.forEach((debt) => (allSelected || !selectedDebtSet.has(debt.id) ? onToggleDebtSelection(debt.id) : undefined));
   return (
-    <View style={!last && styles.divider}>
+    <View style={[!last && styles.divider, cardSelected && styles.selected]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         accessibilityLabel={[title, formatVnd(item.remaining), meta].join(", ")}
-        style={({ pressed }) => [styles.row, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
+        style={({ pressed }) => [styles.row, someSelected && !cardSelected && !expanded && styles.selected, pressed && !someSelected && styles.pressed]}
         onPress={selectionMode ? toggleSelection : onToggle}
         onLongPress={toggleSelection}
       >
-        {selectionMode ? <SelectionMark selected={allSelected} /> : null}
-        <View style={[styles.mark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
-          <Icon name="people" size={20} color={tone} />
-        </View>
+        {/* Selected, the split's mark turns into a check, as a person's photo does. */}
+        {cardSelected ? (
+          <SelectedMark size={MARK} />
+        ) : (
+          <View style={[styles.mark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+            <Icon name="people" size={20} color={tone} />
+          </View>
+        )}
         <View style={styles.text}>
           <View style={styles.header}>
             <Text style={[styles.title, styles.name]} numberOfLines={2}>
@@ -121,7 +128,12 @@ export function DebtGroupRow({
       </Pressable>
       {expanded ? (
         <View>
-          <TreeBranch lineX={markX} anchorY={CHILD_PAD_V + AVATAR / 2} onCollapse={onToggle}>
+          <TreeBranch
+            lineX={markX}
+            anchorY={CHILD_PAD_V + AVATAR / 2}
+            onCollapse={onToggle}
+            itemStyle={(index) => (!cardSelected && selectedDebtSet.has(item.debts[index]?.id) ? styles.selectedItem : null)}
+          >
             {item.debts.map((debt) => {
               const name = nameOf(debt.counterpartyId, debt.counterpartyName);
               const open = debt.remainingAmount > 0;
@@ -136,11 +148,16 @@ export function DebtGroupRow({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={[name, formatVnd(debt.remainingAmount), status].join(", ")}
-                      style={({ pressed }) => [styles.child, selected && styles.selected, pressed && !selected && styles.pressed]}
+                      // Selected: the tint is on the thread's item (TreeBranch itemStyle), so it reaches the gutter.
+                      style={({ pressed }) => [styles.child, pressed && !selected && styles.pressed]}
                       onPress={() => (selectionMode ? onToggleDebtSelection(debt.id) : onOpenPayment(debt))}
                       onLongPress={() => onToggleDebtSelection(debt.id)}
                     >
-                      <CounterpartyIcon type={debt.counterpartyType} color={tone} size={AVATAR} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
+                      {selected ? (
+                        <SelectedMark size={AVATAR} />
+                      ) : (
+                        <CounterpartyIcon type={debt.counterpartyType} color={tone} size={AVATAR} photoUri={peopleById.get(debt.counterpartyId)?.avatarUri} name={debt.counterpartyName} />
+                      )}
                       <View style={common.flex}>
                         <View style={styles.header}>
                           <Text style={[styles.childName, styles.name]} numberOfLines={2}>
@@ -175,8 +192,6 @@ export function DebtGroupRow({
                           </View>
                         ) : null}
                       </View>
-                      {/* At the end, so the photo stays where the thread's elbow meets it. */}
-                      {selectionMode ? <SelectionMark selected={selected} /> : null}
                     </Pressable>
                     {historyOpen ? <TreeStem x={AVATAR / 2} top={CHILD_PAD_V + AVATAR + 3} onCollapse={toggleHistory} /> : null}
                   </View>
@@ -239,8 +254,6 @@ const NO_PAYMENTS: DebtPaymentHistory[] = [];
 const MARK = 42;
 const AVATAR = 30;
 const CHILD_PAD_V = 10;
-/** Width of SelectionMark (shared/ui/layout.tsx). */
-const SELECTION_MARK = 22;
 
 const useStyles = makeStyles((theme) => {
   const { colors: c, space, radius, typography: type } = theme;
@@ -250,6 +263,9 @@ const useStyles = makeStyles((theme) => {
     divider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     row: { padding: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
     selected: { backgroundColor: c.selection },
+    // A selected item on a thread: reaches 1px under the next one, so two selected neighbours meet
+    // without a hairline seam (rounding at their shared edge); the layout is unchanged.
+    selectedItem: { backgroundColor: c.selection, marginBottom: -1, paddingBottom: 1 },
     pressed: { backgroundColor: c.surfaceSoft },
     mark: { width: MARK, height: MARK, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     text: { flex: 1, minHeight: MARK, justifyContent: "center" },

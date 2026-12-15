@@ -6,6 +6,8 @@ export const en: Record<string, string> = {
   "{{count}} plans in another currency have no rate yet and are left out._one": "{{count}} plan in another currency has no rate yet and is left out.",
   "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
   "{{count}} subscriptions_one": "{{count}} subscription",
+  "Delete {{count}} debts_one": "Delete {{count}} debt",
+  "Delete {{count}} debts?_one": "Delete {{count}} debt?",
   "{{count}} plans_one": "{{count}} plan",
   "{{count}} accounts to check_one": "{{count}} account to check",
   "{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers._one":

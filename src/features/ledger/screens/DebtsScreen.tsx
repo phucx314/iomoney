@@ -12,6 +12,7 @@ import {
   AmountField,
   BottomSheetModal,
   CheckboxRow,
+  DangerButton,
   CounterpartyIcon,
   DateField,
   DetailRow,
@@ -29,7 +30,7 @@ import {
   SectionHeader,
   SegmentedControl,
   SelectButton,
-  SelectionMark,
+  SelectedMark,
   SuggestionChips,
   TreeBranch,
   TreeStem,
@@ -178,6 +179,10 @@ export function DebtsScreen({
   // The Debts | Contacts switch, search and filter slide away while the list scrolls down.
   const peopleSwitch = usePeopleSwitch();
   const [searchFocused, setSearchFocused] = useState(false);
+  // The search box leaves while selecting (the bar takes its place): it may not report its blur.
+  useEffect(() => {
+    if (selectionMode) setSearchFocused(false);
+  }, [selectionMode]);
   const chrome = useScrollChrome({ endGap: space.pageBottom + insets.bottom, forceVisible: searchFocused || filtersOpen || selectionMode });
   const selectedPaymentDebt = paymentDraft ? debts.find((debt) => debt.id === paymentDraft.debtId) : null;
   const peopleById = useMemo(() => new Map(counterparties.map((person) => [person.id, person])), [counterparties]);
@@ -358,10 +363,10 @@ export function DebtsScreen({
       <>
       {peopleSwitch}
       <View style={headerStyles.panel}>
-        <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search counterparty or note")} onFocusChange={setSearchFocused} />
-        <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
+        {/* The selection bar takes the search box's place (about its height): the block keeps its height, so the list under it does not move and nothing hides behind it. */}
         {selectionMode ? (
-          <SelectionToolbar count={selectedDebtIds.length} onClear={() => setSelectedDebtIds([])}>
+          // One debt: Duplicate and Edit join the bar, and "Delete 1 debt" says the count.
+          <SelectionToolbar count={selectedDebtIds.length} showCount={selectedDebts.length !== 1} onClear={() => setSelectedDebtIds([])}>
             {selectedDebts.length === 1 ? (
               <IconButton
                 icon="copy"
@@ -386,18 +391,20 @@ export function DebtsScreen({
                 }}
               />
             ) : null}
-            <IconButton
+            <DangerButton
+              compact
               icon="trash"
-              label={t("Delete selected debts")}
-              color={colors.danger}
-              style={styles.toolbarButton}
+              text={t("Delete {{count}} debts", { count: selectedDebts.length })}
               onPress={() => {
                 onDeleteDebts(selectedDebts);
                 setSelectedDebtIds([]);
               }}
             />
           </SelectionToolbar>
-        ) : null}
+        ) : (
+          <SearchBox value={searchText} onChangeText={setSearchText} placeholder={t("Search counterparty or note")} onFocusChange={setSearchFocused} />
+        )}
+        <FilterButton label={t("Filter")} value={filterSummary} onPress={openFilters} onReset={resetFiltersNow} resetVisible={hasActiveFilters} />
       </View>
       </>
         }
@@ -815,8 +822,11 @@ function DebtRow({
         onPress={onPress}
         onLongPress={onLongPress}
       >
-        {selectionMode ? <SelectionMark selected={selected} /> : null}
-        <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={42} photoUri={photoUri} name={debt.counterpartyName} />
+        {selected ? (
+          <SelectedMark size={42} />
+        ) : (
+          <CounterpartyIcon type={debt.counterpartyType} color={tone} badge={debtArrowIcon(debt)} size={42} photoUri={photoUri} name={debt.counterpartyName} />
+        )}
         <View style={common.flex}>
           <RowHeader name={displayName ?? debt.counterpartyName} amount={formatVndMaybe(debt.remainingAmount, debt.amountUncertain)} color={tone} />
           <Text style={styles.rowMeta} numberOfLines={2}>
@@ -926,8 +936,11 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const netTone = group.net >= 0 ? colors.debtReceivable : colors.debtPayable;
   const hasBothDirections = group.receivable > 0 && group.payable > 0;
   const today = expanded ? pickerDateToCsvDate(new Date()) : "";
-  // Centre of the avatar (after the selection mark when it shows): where the thread line runs.
-  const avatarX = space.lg + (selectionMode ? SELECTION_MARK + space.md : 0) + 21;
+  // Centre of the avatar: where the thread line runs.
+  const avatarX = space.lg + 21;
+  // All of the person's debts selected: the whole card, the thread's gutter included, takes one tint.
+  // Some: the header (while folded) and the selected debts' rows.
+  const cardSelected = selectionMode && allSelected;
   const metaParts = hasBothDirections
     ? [t("They owe {{amount}}", { amount: compactVnd(group.receivable) }), t("I owe {{amount}}", { amount: compactVnd(group.payable) }), t("{{count}} active", { count: group.activeCount })]
     : [
@@ -937,22 +950,27 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
       ].filter(Boolean);
 
   return (
-    <View style={!last && styles.rowDivider}>
+    <View style={[!last && styles.rowDivider, cardSelected && styles.selected]}>
       <Pressable
-        style={({ pressed }) => [styles.groupRow, someSelected && styles.selected, pressed && !someSelected && styles.pressed]}
+        style={({ pressed }) => [styles.groupRow, someSelected && !cardSelected && !expanded && styles.selected, pressed && !someSelected && styles.pressed]}
         onPress={onPress}
         onLongPress={onLongPress}
       >
         <View style={styles.groupTop}>
-          {selectionMode ? <SelectionMark selected={allSelected} /> : null}
+          {/* While selecting, the photo selects the person (it opens their page otherwise); selected, it turns into a check. */}
           <Pressable
-            accessibilityLabel={t("About {{name}}", { name: displayName })}
+            accessibilityLabel={selectionMode ? displayName : t("About {{name}}", { name: displayName })}
             onPress={(event) => {
               event.stopPropagation();
-              onOpenPerson(group.debts[0].counterpartyId);
+              if (selectionMode) onLongPress();
+              else onOpenPerson(group.debts[0].counterpartyId);
             }}
           >
-            <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
+            {cardSelected ? (
+              <SelectedMark size={42} />
+            ) : (
+              <CounterpartyIcon type={group.counterpartyType} color={netTone} size={42} photoUri={person?.avatarUri} name={group.counterpartyName} />
+            )}
           </Pressable>
           <View style={styles.groupText}>
             <RowHeader name={displayName} amount={approx(formatVnd(group.net), group.debts.some((debt) => debt.amountUncertain && debt.status !== "settled"))} color={netTone} />
@@ -995,7 +1013,13 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
       </Pressable>
       {expanded ? (
         // A thread, like nested comments: the line from the person's avatar carries their debts.
-        <TreeBranch lineX={avatarX} anchorY={CHILD_ANCHOR_Y} onCollapse={onPress} style={styles.childBranch}>
+        <TreeBranch
+          lineX={avatarX}
+          anchorY={CHILD_ANCHOR_Y}
+          onCollapse={onPress}
+          style={styles.childBranch}
+          itemStyle={(index) => (!cardSelected && selectedDebtSet.has(group.debts[index]?.id) ? styles.selectedItem : null)}
+        >
           {group.debts.map((debt) => (
             <NestedDebtRow
               key={debt.id}
@@ -1025,8 +1049,6 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
 const CHILD_PAD_V = 10;
 const CHILD_MARK = 26;
 const CHILD_ANCHOR_Y = CHILD_PAD_V + CHILD_MARK / 2;
-/** Width of SelectionMark (shared/ui/layout.tsx). */
-const SELECTION_MARK = 22;
 
 /**
  * One debt on an opened person's thread. The person is named in the row above, so the note
@@ -1080,13 +1102,18 @@ function NestedDebtRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={[title, directionText, amount, meta].filter(Boolean).join(", ")}
-          style={({ pressed }) => [styles.childRow, selected && styles.selected, pressed && !selected && styles.pressed]}
+          // Selected: the tint is on the thread's item (TreeBranch itemStyle), so it reaches the gutter.
+          style={({ pressed }) => [styles.childRow, pressed && !selected && styles.pressed]}
           onPress={onPress}
           onLongPress={onLongPress}
         >
-          <View style={[styles.childMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
-            <Icon name={debtArrowIcon(debt)} size={13} color={tone} />
-          </View>
+          {selected ? (
+            <SelectedMark size={CHILD_MARK} />
+          ) : (
+            <View style={[styles.childMark, { backgroundColor: owedToMe ? colors.debtReceivableSoft : colors.debtPayableSoft }]}>
+              <Icon name={debtArrowIcon(debt)} size={13} color={tone} />
+            </View>
+          )}
           <View style={common.flex}>
             <Text style={styles.childTitle} numberOfLines={2}>
               {title}
@@ -1101,22 +1128,17 @@ function NestedDebtRow({
             </View>
             {debt.status === "partial" ? <ProgressBar ratio={debt.principal > 0 ? Math.min(1, debt.paidAmount / debt.principal) : 0} color={tone} style={styles.childProgress} /> : null}
           </View>
-          {/* The selection mark goes at the end, so the arrow stays where the thread's elbow meets it. */}
-          {selectionMode ? (
-            <SelectionMark selected={selected} />
-          ) : (
-            <Pressable
-              accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
-              hitSlop={12}
-              style={styles.chevron}
-              onPress={(event) => {
-                event.stopPropagation();
-                onToggleHistory();
-              }}
-            >
-              <Icon name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityLabel={expanded ? t("Hide payment history") : t("Show payment history")}
+            hitSlop={12}
+            style={styles.chevron}
+            onPress={(event) => {
+              event.stopPropagation();
+              onToggleHistory();
+            }}
+          >
+            <Icon name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.subtle} />
+          </Pressable>
         </Pressable>
         {expanded && !selectionMode && debt.remainingAmount > 0 ? (
           <View style={styles.childActions}>
@@ -1405,6 +1427,9 @@ const useStyles = makeStyles((t) => {
     // 32 high like the pill; IconButton's hitSlop takes the touch target to 44.
     smallIconButton: { width: 32, height: 32 },
     selected: { backgroundColor: c.selection },
+    // A selected item on a thread: reaches 1px under the next one, so two selected neighbours meet
+    // without a hairline seam (rounding at their shared edge); the layout is unchanged.
+    selectedItem: { backgroundColor: c.selection, marginBottom: -1, paddingBottom: 1 },
     pressed: { backgroundColor: c.surfaceSoft },
     // The name takes what the amount leaves and wraps; the amount never shrinks or moves down.
     rowHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },

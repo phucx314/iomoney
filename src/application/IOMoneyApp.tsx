@@ -1515,7 +1515,13 @@ export function IOMoneyApp() {
   const requestDeleteDebts = (targetDebts: DebtSummary[]) => {
     if (targetDebts.length === 0) return;
     const ids = targetDebts.map((debt) => debt.id);
-    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : t("{{count}} debts", { count: targetDebts.length });
+    // Says what goes: how many debts (whose, for one) and that their payments go with them.
+    const title =
+      targetDebts.length === 1
+        ? t("Delete the debt with {{name}}?", { name: targetDebts[0].counterpartyName })
+        : t("Delete {{count}} debts?", { count: targetDebts.length });
+    const paymentCount = targetDebts.reduce((sum, debt) => sum + debt.paymentCount, 0);
+    const paymentsGo = paymentCount > 0 ? t("Their payments ({{count}}) are deleted too.", { count: paymentCount }) : "";
     const run = async (deleteLedgerRows: boolean) => {
       setChoiceSheet(null);
       setBusy(true);
@@ -1533,9 +1539,9 @@ export function IOMoneyApp() {
     const hasLedgerRows = targetDebts.some((debt) => debt.kind === "cash" || debt.paymentCount > 0);
     if (!hasLedgerRows) {
       requestConfirmation({
-        title: t("Delete debt"),
-        message: t("Delete {{label}}? It goes to Trash.", { label }),
-        confirmText: t("Delete"),
+        title,
+        message: [paymentsGo, t("Everything goes to Trash, where you can restore it.")].filter(Boolean).join(" "),
+        confirmText: t("Delete {{count}} debts", { count: targetDebts.length }),
         confirmIcon: "trash",
         destructive: true,
         onConfirm: () => run(false)
@@ -1543,8 +1549,8 @@ export function IOMoneyApp() {
       return;
     }
     setChoiceSheet({
-      title: t("Delete {{label}}?", { label }),
-      message: t("Its payments are already in your ledger. Keep those rows (your balances stay as they are), or delete them too?"),
+      title,
+      message: [paymentsGo, t("The money is already in your ledger. Keep those rows (your balances stay as they are), or delete them too?")].filter(Boolean).join(" "),
       options: [
         { label: t("Delete debt, keep ledger rows"), icon: "trash", onPress: () => run(false) },
         { label: t("Delete debt and its ledger rows"), icon: "trash-forever", destructive: true, onPress: () => run(true) }
