@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.39.0 · 2026-12-15
+
+- Ledger and Debts hide the search, tabs and filter while you scroll down and bring them back when you scroll up a little; Debts also gets the Top button.
+  - Sổ và Nợ ẩn ô tìm kiếm, tab và bộ lọc khi bạn cuộn xuống, cuộn lên một đoạn là hiện lại; màn Nợ cũng có nút Lên đầu.
+
 ## 2.38.0 · 2026-12-15
 
 - Edit group on a split debt opens the whole split at once: change the total, shares, people or note, and every debt updates together; one undo reverts it.

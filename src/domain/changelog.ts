@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.39.0",
+    date: "2026-12-15",
+    items: [
+      { en: "Ledger and Debts hide the search, tabs and filter while you scroll down and bring them back when you scroll up a little; Debts also gets the Top button.", vi: "Sổ và Nợ ẩn ô tìm kiếm, tab và bộ lọc khi bạn cuộn xuống, cuộn lên một đoạn là hiện lại; màn Nợ cũng có nút Lên đầu." },
+    ]
+  },
+  {
     version: "2.38.0",
     date: "2026-12-15",
     items: [
