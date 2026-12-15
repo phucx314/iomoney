@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.39.1 · 2026-12-15
+
+- Selecting debts is clearer: the whole card tints evenly, a check replaces the avatar, × clears the selection and the red button says how many debts it deletes.
+  - Chọn nhiều khoản nợ rõ hơn: cả thẻ tô đều, dấu ✓ thay ảnh đại diện, × để bỏ chọn và nút đỏ ghi rõ xóa bao nhiêu khoản nợ.
+
 ## 2.39.0 · 2026-12-15
 
 - Ledger and Debts hide the search, tabs and filter while you scroll down and bring them back when you scroll up a little; Debts also gets the Top button.
