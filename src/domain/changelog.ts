@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.39.3",
+    date: "2026-12-16",
+    items: [
+      { en: "Saving a subscription with no price or 0 now says why, right under the price field, and jumps to it.", vi: "Lưu gói đăng ký khi chưa nhập giá hoặc giá bằng 0 giờ báo lý do ngay dưới ô giá và nhảy tới ô đó." },
+    ]
+  },
+  {
     version: "2.39.2",
     date: "2026-12-15",
     items: [

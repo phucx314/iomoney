@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.39.3 · 2026-12-16
+
+- Saving a subscription with no price or 0 now says why, right under the price field, and jumps to it.
+  - Lưu gói đăng ký khi chưa nhập giá hoặc giá bằng 0 giờ báo lý do ngay dưới ô giá và nhảy tới ô đó.
+
 ## 2.39.2 · 2026-12-15
 
 - On a contact, the amount owed no longer breaks mid-number: it sits on its own line with Remind and Request with QR below.
