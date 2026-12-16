@@ -28,7 +28,7 @@ const liveTx = () => h.raw().prepare("SELECT note, amount, date FROM transaction
     const tables = h.raw().prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
     assert.ok(tables.includes("subscriptions") && tables.includes("subscription_payments"));
     await assert.rejects(() => sr.createSubscription(draft({ name: " " })), /name/i);
-    await assert.rejects(() => sr.createSubscription(draft({ amount: 0 })), /price/i);
+    await assert.rejects(() => sr.createSubscription(draft({ amount: 0 })), /amount above 0/i);
     await assert.rejects(() => sr.createSubscription(draft({ nextRenewal: "31/02/2026" })), /renewal/i);
     await assert.rejects(() => sr.createSubscription(draft({ trial: true, trialEnd: "" })), /trial/i);
   });

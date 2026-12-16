@@ -32,6 +32,7 @@ import { insertDebtInside } from "./debtRepository";
 import { getSetting, setSetting } from "./settingsRepository";
 import { getFetchedRates } from "./exchangeRateRepository";
 import { normalizeManageUrl } from "../domain/manageLinks";
+import { subscriptionDraftProblem } from "../domain/subscriptionDraft";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -263,12 +264,9 @@ function cleanIconSlug(value: string | undefined) {
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
 function checked(draft: SubscriptionDraft): SubscriptionDraft {
+  const problem = subscriptionDraftProblem(draft);
+  if (problem) throw new Error(problem.message);
   const name = draft.name.trim();
-  if (!name) throw new Error(t("Enter a name."));
-  if (!(draft.amount > 0)) throw new Error(t("Enter a price."));
-  if (!(draft.cycleCount >= 1)) throw new Error(t("Enter how often it renews."));
-  if (!isDate(draft.nextRenewal)) throw new Error(t("Choose the next renewal date."));
-  if (draft.trial && !isDate(draft.trialEnd)) throw new Error(t("Choose when the trial ends."));
   const currency = draft.currency || "VND";
   const link = normalizeManageUrl(draft.manageUrl ?? "");
   if (!link.ok) throw new Error(t("Enter a web link, e.g. https://netflix.com/account."));
