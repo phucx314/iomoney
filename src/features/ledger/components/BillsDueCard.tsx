@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { billsDueSoon, billState, BillState } from "../../../domain/bills";
+import { billsDueSoon, billState, BillState, isBill } from "../../../domain/bills";
 import { Subscription } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, PillButton, SectionHeader, useCommonStyles } from "../../../shared/components";
@@ -25,32 +25,57 @@ export function billLineText(bill: Subscription, today: string) {
 }
 
 /**
- * Home: bills that are overdue, due today or due within their reminder days, most urgent first,
- * each with "Paid" (the amount is asked, then the expense is recorded). Nothing shows when no bill
- * is near. `masked` hides the amounts.
+ * Home: first the bills closed from a reminder whose amount is not recorded yet ("Enter amount"),
+ * then the bills that are overdue, due today or due within their reminder days, most urgent first,
+ * each with "Mark paid" (the amount is asked, then the expense is recorded). Nothing shows when no
+ * bill needs anything. `masked` hides the amounts.
  */
 export const BillsDueCard = memo(function BillsDueCard({
   subscriptions,
   today,
   masked = false,
   onOpen,
-  onPaid
+  onPaid,
+  onConfirm
 }: {
   subscriptions: Subscription[];
   today: string;
   masked?: boolean;
   onOpen: () => void;
   onPaid: (bill: Subscription) => void;
+  /** A bill closed from its reminder: its amount, then recorded (or not). */
+  onConfirm: (bill: Subscription) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
   const due = billsDueSoon(subscriptions, today);
-  if (due.length === 0) return null;
+  const toConfirm = subscriptions.filter((item) => isBill(item) && item.paidUnconfirmed);
+  if (due.length === 0 && toConfirm.length === 0) return null;
   return (
     <>
       <SectionHeader title={t("Bills due")} actionText={t("Open")} actionIcon="chevron-right" onAction={onOpen} />
       <Card style={common.rowsCard}>
+        {toConfirm.map((bill, index) => (
+          <Pressable
+            key={`confirm-${bill.uid}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })}
+            style={({ pressed }) => [common.rowsCardRow, styles.row, (index < toConfirm.length - 1 || due.length > 0) && common.rowDivider, pressed && styles.pressed]}
+            onPress={() => onConfirm(bill)}
+          >
+            <SubscriptionIcon plan={bill} size={32} />
+            <View style={common.flex}>
+              <Text style={common.rowTitle} numberOfLines={1}>
+                {bill.name}
+              </Text>
+              <Text style={[common.rowMeta, { color: colors.accent }]} numberOfLines={2}>
+                {t("Paid for {{date}} · amount not recorded", { date: (bill.paidUnconfirmed ?? "").slice(0, 5) })}
+              </Text>
+            </View>
+            <PillButton icon="edit" text={t("Enter amount")} accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })} onPress={() => onConfirm(bill)} />
+          </Pressable>
+        ))}
         {due.map(({ bill, state }, index) => {
           const tone = state.kind === "overdue" ? colors.dangerText : state.kind === "today" ? colors.warning : colors.muted;
           const when = billStateText(state, bill.nextRenewal);

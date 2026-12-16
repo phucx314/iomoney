@@ -114,7 +114,7 @@ const emptyDraft = (account: string, category: string): SubscriptionDraft => {
     kind: "subscription",
     remindDays: DEFAULT_REMIND_DAYS,
     remindTime: DEFAULT_REMIND_TIME,
-    recordOnPaid: true
+    recordOnPaid: false
   };
 };
 
@@ -137,7 +137,7 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   kind: item.kind ?? "subscription",
   remindDays: item.remindDays ?? DEFAULT_REMIND_DAYS,
   remindTime: item.remindTime ?? DEFAULT_REMIND_TIME,
-  recordOnPaid: item.recordOnPaid !== false,
+  recordOnPaid: item.recordOnPaid === true,
   anchorDate: item.anchorDate
 });
 
@@ -180,6 +180,7 @@ export function SubscriptionEditorSheet({
   const [amountText, setAmountText] = useState("");
   const [countText, setCountText] = useState("1");
   const [dueDayText, setDueDayText] = useState("");
+  const dueDayRef = useRef<TextInput>(null);
   const [problem, setProblem] = useState("");
   // A field that stops the save: its message shows under it, and the box gets the focus.
   const [fieldError, setFieldError] = useState<{ field: SubscriptionField; message: string } | null>(null);
@@ -189,8 +190,8 @@ export function SubscriptionEditorSheet({
   const linkRef = useRef<TextInput>(null);
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
-  const [help, setHelp] = useState<"price" | "rate" | "manage" | null>(null);
-  const toggleHelp = (which: "price" | "rate" | "manage") => setHelp((open) => (open === which ? null : which));
+  const [help, setHelp] = useState<"price" | "rate" | "manage" | "remind" | null>(null);
+  const toggleHelp = (which: "price" | "rate" | "manage" | "remind") => setHelp((open) => (open === which ? null : which));
 
   useEffect(() => {
     if (!visible) return;
@@ -252,6 +253,7 @@ export function SubscriptionEditorSheet({
   const setDueDay = (text: string) => {
     const digits = text.replace(/\D/g, "").slice(0, 2);
     setDueDayText(digits);
+    setFieldError((current) => (current?.field === "dueDay" ? null : current));
     const day = Number(digits);
     if (day < 1 || day > 31) return;
     const nextRenewal = nextDueDate(day, dateOf(new Date()));
@@ -259,11 +261,12 @@ export function SubscriptionEditorSheet({
   };
 
   const save = async () => {
-    const found = subscriptionDraftProblem(draft);
+    // A monthly bill's due day is checked as typed, before the date it gives.
+    const found = subscriptionDraftProblem(monthlyBill ? { ...draft, dueDay: Number(dueDayText) } : draft);
     if (found) {
       setFieldError(found);
       setProblem("");
-      const box = { name: nameRef, amount: amountRef, cycleCount: countRef, manageUrl: linkRef, nextRenewal: null, trialEnd: null }[found.field];
+      const box = { name: nameRef, amount: amountRef, cycleCount: countRef, manageUrl: linkRef, dueDay: dueDayRef, nextRenewal: null, trialEnd: null, remindDays: null, remindTime: null }[found.field];
       // Focusing scrolls the sheet to the box (useKeepFocusedFieldVisible).
       box?.current?.focus();
       return;
@@ -427,7 +430,8 @@ export function SubscriptionEditorSheet({
             onChangeText={setDueDay}
             onBlur={() => setDueDayText(String(billDueDay({ anchorDate: draft.anchorDate ?? draft.nextRenewal, nextRenewal: draft.nextRenewal })))}
             hint={t("Next due date: {{date}}", { date: draft.nextRenewal })}
-            error={errorFor("nextRenewal")}
+            error={errorFor("dueDay") ?? errorFor("nextRenewal")}
+            inputRef={dueDayRef}
           />
         ) : null}
         {bill && !monthlyBill ? (
@@ -435,7 +439,11 @@ export function SubscriptionEditorSheet({
         ) : null}
         {bill ? (
           <>
-            <Text style={common.fieldLabel}>{t("Remind me")}</Text>
+            <View style={styles.labelLine}>
+              <Text style={common.fieldLabel}>{t("Remind me")}</Text>
+              <HelpButton open={help === "remind"} onPress={() => toggleHelp("remind")} label={t("When do bill reminders come?")} />
+            </View>
+            {help === "remind" ? <HelpNote lines={[t("Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.")]} /> : null}
             <ChipGroup
               options={REMIND_DAYS}
               value={draft.remindDays ?? DEFAULT_REMIND_DAYS}
@@ -453,9 +461,9 @@ export function SubscriptionEditorSheet({
             <View style={styles.switchLine}>
               <View style={common.flex}>
                 <Text style={common.rowTitle}>{t("Record the expense when paid")}</Text>
-                <Text style={common.rowMeta}>{t("\"Mark paid\" on a reminder adds the usual amount to your ledger.")}</Text>
+                <Text style={common.rowMeta}>{t("Off: \"Mark paid\" on a reminder only closes it, and Home asks for the amount.")}</Text>
               </View>
-              <ToggleSwitch value={draft.recordOnPaid !== false} onValueChange={(recordOnPaid) => change({ recordOnPaid })} accessibilityLabel={t("Record the expense when paid")} />
+              <ToggleSwitch value={draft.recordOnPaid === true} onValueChange={(recordOnPaid) => change({ recordOnPaid })} accessibilityLabel={t("Record the expense when paid")} />
             </View>
           </>
         ) : null}
@@ -539,12 +547,15 @@ export function SubscriptionDueSheet({
   busy,
   rates,
   charged = null,
+  confirming = false,
   onRecord,
   onSkip,
   onEnded,
   onClose
 }: {
   subscription: Subscription | null;
+  /** A bill closed from its reminder: only its amount is asked (Record, or Don't record). */
+  confirming?: boolean;
   today: string;
   accounts: string[];
   busy: boolean;
@@ -580,11 +591,19 @@ export function SubscriptionDueSheet({
   return (
     <BottomSheetModal
       visible={Boolean(subscription)}
-      title={subscription ? (bill ? t("Pay bill: {{name}}", { name: subscription.name }) : t("{{name}} renewal", { name: subscription.name })) : ""}
+      title={
+        subscription
+          ? confirming
+            ? t("Amount paid: {{name}}", { name: subscription.name })
+            : bill
+              ? t("Pay bill: {{name}}", { name: subscription.name })
+              : t("{{name}} renewal", { name: subscription.name })
+          : ""
+      }
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon={bill ? "check" : "close"} text={bill ? t("Paid, no record") : t("Skip")} onPress={onSkip} disabled={busy} />
+          <SecondaryButton icon={bill ? "check" : "close"} text={confirming ? t("Don't record") : bill ? t("Paid, no record") : t("Skip")} onPress={onSkip} disabled={busy} />
           <PrimaryButton icon="check" text={bill ? t("Record payment") : t("Record")} onPress={() => onRecord(amount, account)} disabled={busy || amount <= 0} />
         </>
       }
@@ -593,7 +612,13 @@ export function SubscriptionDueSheet({
         <View style={styles.stack}>
           <View style={styles.hintRow}>
             <Icon name={bill ? "clock" : "repeat"} size={16} color={colors.warning} />
-            <Text style={[common.rowTitle, common.flex]}>{bill ? billQuestion(subscription, today) : dueQuestion(subscription, subscription.amount, today)}</Text>
+            <Text style={[common.rowTitle, common.flex]}>
+              {confirming
+                ? t("You marked {{name}} paid for {{date}}: how much was it?", { name: subscription.name, date: subscription.paidUnconfirmed ?? "" })
+                : bill
+                  ? billQuestion(subscription, today)
+                  : dueQuestion(subscription, subscription.amount, today)}
+            </Text>
           </View>
           <AmountField
             label={bill ? t("Amount paid") : subscription.currency !== "VND" ? t("Amount charged (VND)") : t("Amount charged")}
@@ -626,7 +651,9 @@ export function SubscriptionDueSheet({
             {...look.picker(accountOptions.length ? accountOptions : [""], setAccount, t("Choose an account"))}
           />
           <Text style={common.hint}>
-            {bill
+            {confirming
+              ? t("Record adds this expense to your ledger on that day, with Undo.")
+              : bill
               ? t("Record adds this expense to your ledger, with Undo; \"Paid, no record\" only marks it paid.")
               : t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}
           </Text>
@@ -863,6 +890,7 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
+    labelLine: { flexDirection: "row", alignItems: "center", gap: t.space.sm },
     stack: { gap: space.md },
     problem: { color: c.dangerText, fontSize: type.size.label + 1, fontFamily: f.semiBold },
     fieldError: { color: c.dangerText },

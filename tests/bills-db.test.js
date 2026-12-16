@@ -29,9 +29,9 @@ const draft = (extra = {}) => ({
   kind: "bill",
   remindDays: 3,
   remindTime: "09:00",
-  recordOnPaid: true,
   ...extra
 });
+const tx = (note, amount, date) => ({ externalId: null, note, amount, category: "Internet", reportGroup: "expense", debtId: null, account: "Bank", currency: "VND", date, event: "", excludeReport: false, important: false });
 const byName = async (name) => (await sr.listSubscriptions()).find((item) => item.name === name);
 const live = (name) => h.raw().prepare("SELECT note, amount, category, account, date FROM transactions WHERE deleted_at IS NULL AND note = ? ORDER BY id").all(name);
 
@@ -40,9 +40,13 @@ const live = (name) => h.raw().prepare("SELECT note, amount, category, account, 
   await db.initDb();
 
   await test("a bill is saved with its reminder settings; a bill may have no amount yet", async () => {
-    await sr.createSubscription(draft({ remindDays: 40, remindTime: "7:30" }));
+    // the same checks as the form, under the field
+    await assert.rejects(() => sr.createSubscription(draft({ remindDays: 40 })), /up to 14 days/);
+    await assert.rejects(() => sr.createSubscription(draft({ remindTime: "25:00" })), /time of day/);
+    await sr.createSubscription(draft({ remindDays: 5, remindTime: "07:30" }));
     const bill = await byName("Tiền điện test");
-    assert.deepEqual([bill.kind, bill.remindDays, bill.remindTime, bill.recordOnPaid], ["bill", 14, "07:30", true]);
+    // "Record the expense when paid" is off unless turned on
+    assert.deepEqual([bill.kind, bill.remindDays, bill.remindTime, bill.recordOnPaid, bill.paidUnconfirmed], ["bill", 5, "07:30", false, ""]);
     await sr.createSubscription(draft({ name: "Nước test", amount: 0 }));
     assert.equal((await byName("Nước test")).amount, 0);
     // a subscription still needs its price
@@ -51,14 +55,13 @@ const live = (name) => h.raw().prepare("SELECT note, amount, category, account, 
     await sr.createSubscription(draft({ name: "Spotify test", kind: undefined, remindDays: undefined, remindTime: undefined, recordOnPaid: undefined }));
     assert.deepEqual(
       (({ kind, remindDays, remindTime, recordOnPaid }) => ({ kind, remindDays, remindTime, recordOnPaid }))(await byName("Spotify test")),
-      { kind: "subscription", remindDays: 3, remindTime: "09:00", recordOnPaid: true }
+      { kind: "subscription", remindDays: 3, remindTime: "09:00", recordOnPaid: false }
     );
-    await sr.updateSubscription(bill.id, draft({ remindDays: 2, remindTime: "20:00", recordOnPaid: false }));
-    assert.deepEqual((({ remindDays, remindTime, recordOnPaid }) => ({ remindDays, remindTime, recordOnPaid }))(await byName("Tiền điện test")), { remindDays: 2, remindTime: "20:00", recordOnPaid: false });
-    await sr.updateSubscription(bill.id, draft());
+    await sr.updateSubscription(bill.id, draft({ remindDays: 2, remindTime: "20:00", recordOnPaid: true }));
+    assert.deepEqual((({ remindDays, remindTime, recordOnPaid }) => ({ remindDays, remindTime, recordOnPaid }))(await byName("Tiền điện test")), { remindDays: 2, remindTime: "20:00", recordOnPaid: true });
   });
 
-  await test("paid from a notice: the expense is recorded with the usual amount, once; a stale action changes nothing", async () => {
+  await test("recording turned on: \"Mark paid\" on a notice records the usual amount, once; a stale action changes nothing", async () => {
     const bill = await byName("Tiền điện test");
     const settled = await sr.applyBillPaidActions(
       [
@@ -75,17 +78,57 @@ const live = (name) => h.raw().prepare("SELECT note, amount, category, account, 
     assert.equal(settled, 1);
     assert.deepEqual(live("Tiền điện test"), [{ note: "Tiền điện test", amount: -850000, category: "Electricity", account: "Cash", date: "10/12/2026" }]);
     assert.equal((await byName("Tiền điện test")).nextRenewal, "10/01/2027");
+    assert.equal((await byName("Tiền điện test")).paidUnconfirmed, "");
+    await sr.updateSubscription(bill.id, draft({ nextRenewal: "10/01/2027" }));
   });
 
-  await test("paid with no amount (or recording off): only marked paid, nothing in the ledger", async () => {
+  await test("recording off (the default): \"Mark paid\" on a notice only closes it; Home asks the amount, recorded on that day", async () => {
+    await sr.createSubscription(draft({ name: "Internet test", amount: 220000, category: "Internet" }));
+    const net = await byName("Internet test");
+    assert.equal(await sr.applyBillPaidActions([{ billId: net.id, dueDate: "10/12/2026" }], "11/12/2026"), 1);
+    // nothing recorded without the user's tap
+    assert.deepEqual(live("Internet test"), []);
+    assert.deepEqual([(await byName("Internet test")).nextRenewal, (await byName("Internet test")).paidUnconfirmed], ["10/01/2027", "10/12/2026"]);
+    // the amount, confirmed on Home: dated on the due date, linked to it; the next due date stays
+    await sr.confirmBillPayment(net.id, { amount: 231000, account: "Bank" });
+    assert.deepEqual(live("Internet test"), [{ note: "Internet test", amount: -231000, category: "Internet", account: "Bank", date: "10/12/2026" }]);
+    const after = await byName("Internet test");
+    assert.deepEqual([after.nextRenewal, after.paidUnconfirmed], ["10/01/2027", ""]);
+    assert.deepEqual(
+      (await sr.listSubscriptionPayments()).filter((p) => p.subscriptionUid === net.uid).map((p) => [p.dueDate, p.amount]),
+      [["10/12/2026", 231000]]
+    );
+    // next month: closed from the notice, then "Don't record"
+    await sr.applyBillPaidActions([{ billId: net.id, dueDate: "10/01/2027" }], "10/01/2027");
+    assert.equal((await byName("Internet test")).paidUnconfirmed, "10/01/2027");
+    await sr.dismissBillConfirm(net.id);
+    assert.deepEqual([(await byName("Internet test")).paidUnconfirmed, live("Internet test").length], ["", 1]);
+    // marked paid in the app ("Paid, no record"): the user chose, nothing is asked later
+    await sr.markBillPaid(net.id, "10/02/2027", {}, "10/02/2027");
+    assert.equal((await byName("Internet test")).paidUnconfirmed, "");
+  });
+
+  await test("a payment found in the ledger closes the due date and stops its reminders; any amount for a bill that varies", async () => {
     const water = await byName("Nước test");
-    assert.equal((await sr.markBillPaid(water.id, "10/12/2026", {}, "10/12/2026")).kind, "marked");
-    assert.deepEqual(live("Nước test"), []);
+    const before = reminders.billAlarmItems(await sr.listSubscriptions(), "11/12/2026", bills.reminderAt("11/12/2026", "08:00"));
+    assert.ok(before.some((item) => item.title === "Nước test" && item.dueDate === "10/12/2026" && item.body.startsWith("1 day overdue")));
+    await db.createTransactions([tx("Thanh toan Nước test thang 12", -187500, "11/12/2026")]);
+    await sr.runSubscriptionUpkeep("11/12/2026");
     assert.equal((await byName("Nước test")).nextRenewal, "10/01/2027");
+    const after = reminders.billAlarmItems(await sr.listSubscriptions(), "11/12/2026", bills.reminderAt("11/12/2026", "08:00"));
+    assert.ok(after.filter((item) => item.title === "Nước test").every((item) => item.dueDate === "10/01/2027"));
+    assert.equal(water.amount, 0);
+  });
+
+  await test("paid in the app with no amount: only marked paid, nothing in the ledger", async () => {
+    const water = await byName("Nước test");
+    assert.equal((await sr.markBillPaid(water.id, "10/01/2027", {}, "10/01/2027")).kind, "marked");
+    assert.equal((await byName("Nước test")).nextRenewal, "10/02/2027");
+    await sr.updateSubscription(water.id, draft({ name: "Nước test", amount: 0, nextRenewal: "10/01/2027" }));
     // typed in the app: recorded with that amount
     const result = await sr.markBillPaid(water.id, "10/01/2027", { amount: 123000, account: "Bank" }, "12/01/2027");
     assert.equal(result.kind, "recorded");
-    assert.deepEqual(live("Nước test"), [{ note: "Nước test", amount: -123000, category: "Electricity", account: "Bank", date: "10/01/2027" }]);
+    assert.deepEqual(live("Nước test").map((row) => [row.amount, row.date]), [[-123000, "10/01/2027"]]);
     await sr.undoRenewal(result.record);
     assert.equal((await byName("Nước test")).nextRenewal, "10/01/2027");
   });
@@ -124,7 +167,7 @@ const live = (name) => h.raw().prepare("SELECT note, amount, category, account, 
   await test("backups carry the bill settings; an older backup's subscriptions stay subscriptions", async () => {
     const records = await sr.allSubscriptionsForExport();
     const bill = records.find((item) => item.name === "Tiền điện test");
-    assert.deepEqual([bill.kind, bill.remindDays, bill.remindTime, bill.recordOnPaid], ["bill", 3, "09:00", true]);
+    assert.deepEqual([bill.kind, bill.remindDays, bill.remindTime, bill.recordOnPaid], ["bill", 3, "09:00", false]);
     h.freshDb();
     await db.initDb();
     const old = records.map(({ kind, remindDays, remindTime, recordOnPaid, ...rest }) => rest);
@@ -133,10 +176,24 @@ const live = (name) => h.raw().prepare("SELECT note, amount, category, account, 
     assert.deepEqual(
       back.map((item) => [item.name, item.kind, item.remindTime]).sort(),
       [
+        ["Internet test", "subscription", "09:00"],
         ["Nước test", "subscription", "09:00"],
         ["Spotify test", "subscription", "09:00"],
         ["Tiền điện test", "bill", "18:45"]
       ]
     );
+  });
+
+  await test("the form's checks for a bill: due day 1–31, reminder days, time of day; a bill may leave the amount at 0", () => {
+    const { subscriptionDraftProblem } = require(path.join(BUILD, "domain/subscriptionDraft.js"));
+    const base = { name: "Tiền điện test", amount: 0, cycleCount: 1, nextRenewal: "10/12/2026", trial: false, trialEnd: "", kind: "bill" };
+    assert.equal(subscriptionDraftProblem(base), null);
+    assert.equal(subscriptionDraftProblem({ ...base, kind: "subscription" }).field, "amount");
+    assert.equal(subscriptionDraftProblem({ ...base, dueDay: 0 }).field, "dueDay");
+    assert.equal(subscriptionDraftProblem({ ...base, dueDay: 32 }).field, "dueDay");
+    assert.equal(subscriptionDraftProblem({ ...base, dueDay: 31 }), null);
+    assert.equal(subscriptionDraftProblem({ ...base, remindDays: 15 }).field, "remindDays");
+    assert.equal(subscriptionDraftProblem({ ...base, remindTime: "9:00" }).field, "remindTime");
+    assert.equal(subscriptionDraftProblem({ ...base, remindTime: "23:59", remindDays: 0 }), null);
   });
 })();

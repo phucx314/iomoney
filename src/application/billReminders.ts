@@ -1,4 +1,4 @@
-import { applyBillPaidActions, listSubscriptions } from "../data/subscriptionRepository";
+import { applyBillPaidActions, listSubscriptions, runSubscriptionUpkeep } from "../data/subscriptionRepository";
 import { isBill } from "../domain/bills";
 import { dateOf } from "../domain/subscriptions";
 import { t } from "../i18n";
@@ -22,6 +22,16 @@ export async function syncBillReminders(now = new Date()) {
 export async function settleBillActions() {
   const actions = takeBillActions();
   return actions.length ? applyBillPaidActions(actions) : 0;
+}
+
+/**
+ * The background run for bills: "Mark paid" from notices first, then upkeep (a payment found in the
+ * ledger closes its due date, which stops its reminders), then the reminders to come.
+ */
+export async function runBillUpkeep() {
+  await settleBillActions();
+  await runSubscriptionUpkeep();
+  await syncBillReminders();
 }
 
 /** Whether there is any bill (the background task then has work to do). */

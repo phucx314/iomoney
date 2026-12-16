@@ -6,7 +6,7 @@ import { AUTO_BACKUP_SETTINGS, runAutoBackupIfDue } from "../data/autoBackup";
 import { getSetting } from "../data/db";
 import { loadSavedLanguage } from "../i18n";
 import { runSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
-import { hasBills, settleBillActions, syncBillReminders } from "./billReminders";
+import { hasBills, runBillUpkeep } from "./billReminders";
 
 /**
  * Background work: Android WorkManager wakes the app roughly every 12 hours (no exact alarm; the
@@ -14,8 +14,9 @@ import { hasBills, settleBillActions, syncBillReminders } from "./billReminders"
  * - the daily backup's fallback (same rules: once per local day, skipped when nothing changed,
  *   locked against a run already in progress; the main trigger is opening the app);
  * - subscription reminders, when turned on (subscriptionReminders.ts);
- * - bills: "Paid" pressed on their notices is recorded, and their next reminders are handed to the
- *   phone's alarms again (billReminders.ts; the alarms themselves need no background run).
+ * - bills: "Mark paid" pressed on their notices closes those due dates, a payment found in the
+ *   ledger closes its due date too, and the next reminders are handed to the phone's alarms again
+ *   (billReminders.ts; the alarms themselves need no background run).
  * The task is registered while any of them is on.
  */
 export const AUTO_BACKUP_TASK = "iomoney-auto-backup";
@@ -33,12 +34,10 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
       () => true,
       () => false
     );
-    const bills = await settleBillActions()
-      .then(() => syncBillReminders())
-      .then(
-        () => true,
-        () => false
-      );
+    const bills = await runBillUpkeep().then(
+      () => true,
+      () => false
+    );
     const reminders = await runSubscriptionReminders().then(
       () => true,
       () => false

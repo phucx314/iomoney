@@ -128,6 +128,7 @@ type DbSubscription = {
   remind_days?: number | null;
   remind_time?: string | null;
   record_on_paid?: number | null;
+  paid_unconfirmed?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -174,7 +175,8 @@ function fromDb(row: DbSubscription): Subscription {
     kind: row.kind === "bill" ? "bill" : "subscription",
     remindDays: cleanRemindDays(row.remind_days),
     remindTime: cleanRemindTime(row.remind_time),
-    recordOnPaid: row.record_on_paid !== 0,
+    recordOnPaid: row.record_on_paid === 1,
+    paidUnconfirmed: isDate(row.paid_unconfirmed ?? "") ? (row.paid_unconfirmed as string) : "",
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -307,7 +309,7 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
     kind: draft.kind === "bill" ? "bill" : "subscription",
     remindDays: cleanRemindDays(draft.remindDays),
     remindTime: cleanRemindTime(draft.remindTime),
-    recordOnPaid: draft.recordOnPaid !== false
+    recordOnPaid: draft.recordOnPaid === true
   };
 }
 
@@ -341,7 +343,7 @@ export async function createSubscription(input: SubscriptionDraft) {
       draft.kind ?? "subscription",
       draft.remindDays ?? 3,
       draft.remindTime ?? "09:00",
-      draft.recordOnPaid === false ? 0 : 1,
+      draft.recordOnPaid ? 1 : 0,
       now,
       now
     ]
@@ -388,7 +390,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       draft.kind ?? "subscription",
       draft.remindDays ?? 3,
       draft.remindTime ?? "09:00",
-      draft.recordOnPaid === false ? 0 : 1,
+      draft.recordOnPaid ? 1 : 0,
       new Date().toISOString(),
       id
     ]
@@ -541,34 +543,83 @@ export async function skipRenewal(id: number) {
 }
 
 /**
- * A bill paid (from its reminder, or "Paid" in the app). With an amount (typed, or the bill's usual
- * one when it records on paid) the expense goes in the ledger as a recorded renewal; without one the
- * due date is only marked paid. Only the due date given is settled: a reminder answered after the
- * bill was already paid changes nothing. Returns what happened, for Undo.
+ * A bill paid. From the app with an amount the user typed, the expense is recorded (a recorded
+ * renewal). From its reminder ("Mark paid"), the due date is closed and the expense recorded with
+ * the usual amount only when the bill records on paid (off by default); otherwise nothing goes in the
+ * ledger and Home asks for the amount (paidUnconfirmed). Only the due date given is settled: a
+ * reminder answered after the bill was already paid changes nothing. Returns what happened.
  */
 export async function markBillPaid(
   id: number,
   dueDate: string,
-  payment: { amount?: number; account?: string } = {},
+  payment: { amount?: number; account?: string; fromReminder?: boolean } = {},
   today = dateOf(new Date())
 ): Promise<{ kind: "recorded"; record: RenewalRecord } | { kind: "marked"; before: SubscriptionState } | { kind: "already" }> {
   const db = await database();
   const saved = await getInside(db, id);
   const live = await db.getFirstAsync<{ id: number }>("SELECT id FROM subscriptions WHERE id = ? AND deleted_at IS NULL", [id]);
   if (!saved || !live || saved.status !== "active" || saved.nextRenewal !== dueDate) return { kind: "already" };
-  const amount = payment.amount ?? (saved.recordOnPaid !== false ? saved.amount : 0);
+  const amount = payment.amount ?? (payment.fromReminder && saved.recordOnPaid ? saved.amount : 0);
   if (amount > 0 && saved.currency === "VND") return { kind: "recorded", record: await recordRenewal(id, { amount, account: payment.account || saved.account }, today) };
-  return { kind: "marked", before: await skipRenewal(id) };
+  const before = await skipRenewal(id);
+  // Closed from the reminder with nothing recorded: the amount is asked on Home.
+  if (payment.fromReminder) await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = ? WHERE id = ?", [dueDate, id]);
+  return { kind: "marked", before };
 }
 
-/** "Paid" pressed on bill notices while the app was closed: each settles the due date it was about. */
+/** "Mark paid" pressed on bill notices while the app was closed: each closes the due date it was about. */
 export async function applyBillPaidActions(actions: { billId: number; dueDate: string }[], today = dateOf(new Date())) {
   let settled = 0;
   for (const action of actions) {
-    const result = await markBillPaid(action.billId, action.dueDate, {}, today).catch(() => ({ kind: "already" as const }));
+    const result = await markBillPaid(action.billId, action.dueDate, { fromReminder: true }, today).catch(() => ({ kind: "already" as const }));
     if (result.kind !== "already") settled += 1;
   }
   return settled;
+}
+
+/**
+ * The amount of a bill closed from its reminder, confirmed on Home: the expense goes in the ledger,
+ * dated on that due date and linked to it (the next due date stays as it is). Returns the ledger
+ * row's id, for Undo.
+ */
+export async function confirmBillPayment(id: number, payment: { amount: number; account: string }) {
+  const amount = Math.round(Math.abs(payment.amount));
+  if (!(amount > 0)) throw new Error(t("Enter an amount above 0."));
+  const db = await database();
+  const now = new Date().toISOString();
+  let transactionId = 0;
+  await db.withTransactionAsync(async () => {
+    const saved = await getInside(db, id);
+    const dueDate = saved?.paidUnconfirmed ?? "";
+    if (!saved || !isDate(dueDate)) throw new Error("bill not found");
+    const paid = await db.getFirstAsync<{ id: number }>("SELECT id FROM subscription_payments WHERE subscription_uid = ? AND due_date = ? AND deleted_at IS NULL", [saved.uid, dueDate]);
+    const txUid = makeUid("sub-tx");
+    if (!paid) {
+      const tx = await db.runAsync(
+        `INSERT INTO transactions
+           (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+         VALUES (?, NULL, ?, ?, ?, 'expense', NULL, ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
+        [txUid, saved.name, -amount, saved.category, payment.account || saved.account, dueDate, now, now]
+      );
+      transactionId = Number(tx.lastInsertRowId);
+      await captureTransactionCreateUndoInside(db, [transactionId], t("Added transaction"));
+      const paymentUid = makeUid("subpay");
+      await db.runAsync(
+        `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, currency, original_amount, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, 'manual', 'VND', NULL, ?, ?, NULL)`,
+        [paymentUid, saved.uid, dueDate, txUid, amount, now, now]
+      );
+      await shareDebtsInside(db, saved, { uid: paymentUid, amount, dueDate, date: dueDate }, now);
+    }
+    await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = '', updated_at = ? WHERE id = ?", [now, id]);
+  });
+  return transactionId;
+}
+
+/** "Don't record": the bill closed from its reminder stays paid, with no amount asked any more. */
+export async function dismissBillConfirm(id: number) {
+  const db = await database();
+  await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = '', updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
 }
 
 /** The user had cancelled it before this renewal: ended, usable until the day before. Returns the state before. */
@@ -937,9 +988,10 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     await db.runAsync(
       `INSERT INTO subscriptions
          (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, icon_slug,
-          kind, remind_days, remind_time, record_on_paid, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, kind = excluded.kind, remind_days = excluded.remind_days, remind_time = excluded.remind_time, record_on_paid = excluded.record_on_paid, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url, icon_slug = excluded.icon_slug,
+          kind, remind_days, remind_time, record_on_paid, paid_unconfirmed, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, kind = excluded.kind, remind_days = excluded.remind_days, remind_time = excluded.remind_time,
+         record_on_paid = excluded.record_on_paid, paid_unconfirmed = excluded.paid_unconfirmed, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url, icon_slug = excluded.icon_slug,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -973,7 +1025,8 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
         item.kind === "bill" ? "bill" : "subscription",
         cleanRemindDays(item.remindDays),
         cleanRemindTime(item.remindTime),
-        item.recordOnPaid === false ? 0 : 1,
+        item.recordOnPaid === true ? 1 : 0,
+        isDate(item.paidUnconfirmed ?? "") ? (item.paidUnconfirmed as string) : "",
         item.createdAt,
         item.updatedAt,
         item.deletedAt

@@ -1959,7 +1959,6 @@ export const vi: Record<string, string> = {
   "At": "Lúc",
   "Then every day while it is overdue, until you mark it paid.": "Quá hạn thì nhắc mỗi ngày cho tới khi bạn bấm Đã đóng.",
   "Record the expense when paid": "Ghi chi tiêu khi đóng",
-  "\"Mark paid\" on a reminder adds the usual amount to your ledger.": "Bấm \"Đã đóng\" trên thông báo sẽ ghi số tiền thường đóng vào sổ.",
   "Paid, no record": "Đã đóng, không ghi",
   "Record payment": "Ghi khoản đóng",
   "Amount paid": "Số tiền đã đóng",
@@ -1969,5 +1968,18 @@ export const vi: Record<string, string> = {
   "{{name}} is due on {{date}}.": "{{name}} đến hạn ngày {{date}}.",
   "Pay bill: {{name}}": "Đóng {{name}}",
   "Due on {{date}}": "Hạn {{date}}",
-  "Amount varies": "Số tiền thay đổi"
+  "Amount varies": "Số tiền thay đổi",
+  "Enter a day from 1 to 31.": "Nhập ngày từ 1 đến 31.",
+  "Choose up to {{count}} days before.": "Chọn trước tối đa {{count}} ngày.",
+  "Choose a time of day.": "Chọn giờ nhắc.",
+  "Enter the amount paid for {{name}}": "Nhập số tiền đã đóng cho {{name}}",
+  "Paid for {{date}} · amount not recorded": "Đã đóng kỳ {{date}} · chưa ghi số tiền",
+  "Enter amount": "Nhập số tiền",
+  "When do bill reminders come?": "Khi nào hoá đơn được nhắc?",
+  "Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.": "Android có thể hiện nhắc trễ vài phút, vì IOMoney không dùng báo thức chính xác giờ.",
+  "Off: \"Mark paid\" on a reminder only closes it, and Home asks for the amount.": "Tắt: bấm \"Đã đóng\" trên thông báo chỉ khép kỳ, Trang chủ sẽ hỏi số tiền.",
+  "Amount paid: {{name}}": "Số tiền đã đóng: {{name}}",
+  "Don't record": "Không ghi",
+  "You marked {{name}} paid for {{date}}: how much was it?": "Bạn đã đóng {{name}} kỳ {{date}}: hết bao nhiêu?",
+  "Record adds this expense to your ledger on that day, with Undo.": "Ghi khoản đóng sẽ thêm chi tiêu vào sổ đúng ngày đó, có Hoàn tác."
 };

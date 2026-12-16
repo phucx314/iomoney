@@ -150,6 +150,8 @@ import {
   restoreSubscriptionState,
   resumeSubscription,
   runSubscriptionUpkeep,
+  confirmBillPayment,
+  dismissBillConfirm,
   skipRenewal,
   SubscriptionDraft,
   SubscriptionState,
@@ -425,6 +427,8 @@ export function IOMoneyApp() {
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
   const [detailSubscriptionId, setDetailSubscriptionId] = useState<number | null>(null);
   const [dueSubscriptionId, setDueSubscriptionId] = useState<number | null>(null);
+  // A bill closed from its reminder whose amount Home asks for.
+  const [confirmBillId, setConfirmBillId] = useState<number | null>(null);
   /** The amount a bank notification showed for the renewal asked about (null: none). */
   const [dueCharged, setDueCharged] = useState<number | null>(null);
   const [cancelSubscriptionId, setCancelSubscriptionId] = useState<number | null>(null);
@@ -1988,6 +1992,25 @@ export function IOMoneyApp() {
     }
   };
 
+  /** The amount of a bill closed from its reminder: recorded on its due date, or not recorded at all. */
+  const answerBillConfirm = async (amount: number | null, account: string) => {
+    const item = findSubscription(confirmBillId);
+    setConfirmBillId(null);
+    if (!item) return;
+    setBusy(true);
+    try {
+      if (amount === null) await dismissBillConfirm(item.id);
+      else await confirmBillPayment(item.id, { amount, account });
+      await refresh();
+      await refreshSubscriptions();
+      if (amount !== null) notify(t("Recorded {{amount}} for {{name}}.", { amount: formatVnd(amount), name: item.name }));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveMembers = async (members: MemberDraft[], autoDebts: boolean): Promise<string | null> => {
     const item = findSubscription(sharingSubscriptionId);
     if (!item) return null;
@@ -2845,7 +2868,14 @@ export function IOMoneyApp() {
     () => (
       <>
         {/* Bills near or past their due date first; the subscriptions card is about the others. */}
-        <BillsDueCard subscriptions={subscriptions} today={today} masked={totalsHidden} onOpen={() => openSubscriptions()} onPaid={(item) => setDueSubscriptionId(item.id)} />
+        <BillsDueCard
+          subscriptions={subscriptions}
+          today={today}
+          masked={totalsHidden}
+          onOpen={() => openSubscriptions()}
+          onPaid={(item) => setDueSubscriptionId(item.id)}
+          onConfirm={(item) => setConfirmBillId(item.id)}
+        />
         <SubscriptionsCard
           subscriptions={subscriptions.filter((item) => !isBill(item))}
           members={subscriptionMembers}
@@ -2924,6 +2954,7 @@ export function IOMoneyApp() {
     markSelectedImportant: () => setSelectedTransactionsImportant(true),
     unmarkSelectedImportant: () => setSelectedTransactionsImportant(false),
     deleteSelectedTransactions,
+    answerBillConfirm,
     openDebtEdit,
     openDebtGroupEdit,
     quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
@@ -3935,6 +3966,18 @@ export function IOMoneyApp() {
         onSave={h.saveMembers}
       />
       <SubscriptionCancelSheet subscription={findSubscription(cancelSubscriptionId)} busy={busy} onConfirm={h.confirmCancelSubscription} onClose={() => setCancelSubscriptionId(null)} />
+      <SubscriptionDueSheet
+        subscription={findSubscription(confirmBillId)}
+        confirming
+        today={today}
+        accounts={pickableAccountNames}
+        busy={busy}
+        rates={estimateRates}
+        onRecord={(amount, account) => void h.answerBillConfirm(amount, account)}
+        onSkip={() => void h.answerBillConfirm(null, "")}
+        onEnded={() => setConfirmBillId(null)}
+        onClose={() => setConfirmBillId(null)}
+      />
       <SubscriptionDueSheet
         subscription={findSubscription(dueSubscriptionId)}
         today={today}
