@@ -648,6 +648,8 @@ export const vi: Record<string, string> = {
   "{{count}} completed": "{{count}} đã xong",
   "New debt with {{name}}": "Khoản nợ mới với {{name}}",
   "Settle with {{name}}": "Tất toán với {{name}}",
+  "Save as a group": "Lưu thành nhóm",
+  "Change which way, account and date": "Đổi chiều nợ, tài khoản và ngày",
   "{{count}} selected": "Đã chọn {{count}}",
   "Clear selection": "Bỏ chọn",
   "Delete {{count}} debts": "Xóa {{count}} khoản nợ",

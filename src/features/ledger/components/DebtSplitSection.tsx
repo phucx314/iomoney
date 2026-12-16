@@ -3,7 +3,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { DebtSplitDraft, DebtSplitMode, SplitPerson, splitDebt, splitIncludesMe, SplitResult } from "../../../domain/debtSplit";
 import { categoryLabel } from "../../../domain/category";
 import { DebtDirection, DebtKind } from "../../../domain/types";
-import { Card, categoryLeading, Field, Icon, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { Card, categoryLeading, Field, Icon, PillButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { ToggleSwitch } from "../../../shared/ui/inputs";
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
@@ -51,7 +51,9 @@ function problemText(problem: SplitResult["problem"]) {
 
 /**
  * How a debt between several people is split: me in or not, even parts or set amounts, what my
- * part counts as when money moved, and keeping the people as a group for next time.
+ * part counts as when money moved, and keeping the people as a group for next time. The summary
+ * line is the one confirmation of the split; "Your part counts as" shows only when I am in and
+ * money moved, and the group name only after "Save as a group".
  */
 export function DebtSplitSection({
   split,
@@ -62,7 +64,8 @@ export function DebtSplitSection({
   recentCategories,
   nameOf,
   problem,
-  onChange
+  onChange,
+  onMyCategoryPicked
 }: {
   split: DebtSplitDraft;
   total: number;
@@ -75,11 +78,14 @@ export function DebtSplitSection({
   /** Why it cannot be saved beyond the split itself (an edited split: someone already paid more). */
   problem?: string;
   onChange: (split: DebtSplitDraft) => void;
+  /** The user chose "Your part counts as" here: it no longer follows the note. */
+  onMyCategoryPicked?: () => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
   const { colors } = useTheme();
   const [help, setHelp] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(Boolean(split.saveAs));
   // What is typed in each person's amount box, until it leaves the box.
   const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
   const result = splitOf(split, total, direction);
@@ -104,10 +110,8 @@ export function DebtSplitSection({
 
       {theyOwe ? (
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: split.includeMe }} style={styles.switchRow} onPress={() => onChange({ ...split, includeMe: !split.includeMe })}>
-          <View style={common.flex}>
-            <Text style={styles.switchLabel}>{t("Count me in")}</Text>
-            <Text style={common.hint}>{split.includeMe ? t("Split between {{count}} people, you included.", { count: split.people.length + 1 }) : t("Split between the {{count}} people only.", { count: split.people.length })}</Text>
-          </View>
+          {/* The summary below says how many share it. */}
+          <Text style={[styles.switchLabel, common.flex]}>{t("Count me in")}</Text>
           <ToggleSwitch value={split.includeMe} onValueChange={(includeMe) => onChange({ ...split, includeMe })} accessibilityLabel={t("Count me in")} />
         </Pressable>
       ) : null}
@@ -149,14 +153,23 @@ export function DebtSplitSection({
           title={t("Your part counts as")}
           options={Array.from(new Set([...(split.myCategory ? [split.myCategory] : []), ...categories]))}
           value={split.myCategory}
-          onChange={(myCategory) => onChange({ ...split, myCategory })}
+          onChange={(myCategory) => {
+            onMyCategoryPicked?.();
+            onChange({ ...split, myCategory });
+          }}
           label={categoryLabel}
           leading={categoryLeading}
           recent={recentCategories}
         />
       ) : null}
 
-      <Field label={t("Save these people as a group")} value={split.saveAs} onChangeText={(saveAs) => onChange({ ...split, saveAs })} placeholder={t("Optional, e.g. Room 4B")} />
+      {groupOpen ? (
+        <Field label={t("Group name")} value={split.saveAs} onChangeText={(saveAs) => onChange({ ...split, saveAs })} placeholder={t("Optional, e.g. Room 4B")} />
+      ) : (
+        <View style={styles.groupChip}>
+          <PillButton icon="add" text={t("Save as a group")} onPress={() => setGroupOpen(true)} />
+        </View>
+      )}
     </Card>
   );
 }
@@ -183,6 +196,7 @@ const useStyles = makeStyles((theme) => {
       fontSize: type.size.bodyLarge,
       fontFamily: type.fontFamily.medium
     },
+    groupChip: { flexDirection: "row" },
     summary: { flexDirection: "row", alignItems: "flex-start", gap: space.sm, borderRadius: radius.lg, padding: space.md },
     summaryText: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.medium, lineHeight: 20 }
   };
