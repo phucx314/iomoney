@@ -1972,7 +1972,7 @@ export const vi: Record<string, string> = {
   "Choose up to {{count}} days before.": "Chọn trước tối đa {{count}} ngày.",
   "Choose a time of day.": "Chọn giờ nhắc.",
   "Enter the amount paid for {{name}}": "Nhập số tiền đã đóng cho {{name}}",
-  "Paid for {{date}} · amount not recorded": "Đã đóng kỳ {{date}} · chưa ghi số tiền",
+  "Paid {{date}} · not recorded": "Đã đóng {{date}} · chưa ghi",
   "When do bill reminders come?": "Khi nào hoá đơn được nhắc?",
   "Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.": "Android có thể hiện nhắc trễ vài phút, vì IOMoney không dùng báo thức chính xác giờ.",
   "Off: \"Mark paid\" on a reminder only closes it, and Home asks for the amount.": "Tắt: bấm \"Đã đóng\" trên thông báo chỉ khép kỳ, Trang chủ sẽ hỏi số tiền.",

@@ -74,10 +74,13 @@ export const BillsDueCard = memo(function BillsDueCard({
                 {bill.name}
               </Text>
               <Text style={[common.rowMeta, { color: colors.accent }]} numberOfLines={2}>
-                {t("Paid for {{date}} · amount not recorded", { date: (bill.paidUnconfirmed ?? "").slice(0, 5) })}
+                {t("Paid {{date}} · not recorded", { date: (bill.paidUnconfirmed ?? "").slice(0, 5) })}
               </Text>
+              {/* Under the text, so the line keeps its width at 360dp. */}
+              <View style={styles.actions}>
+                <PillButton icon="edit" text={t("Record expense")} accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })} onPress={() => onConfirm(bill)} />
+              </View>
             </View>
-            <PillButton icon="edit" text={t("Record expense")} accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })} onPress={() => onConfirm(bill)} />
             <IconButton icon="close" label={t("Don't record {{name}}", { name: bill.name })} color={colors.muted} onPress={() => onDismiss(bill)} />
           </Pressable>
         ))}
@@ -116,6 +119,7 @@ const useStyles = makeStyles((theme) => {
   return {
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
     pressed: { opacity: PRESSED_OPACITY },
-    urgent: { fontFamily: type.fontFamily.bold }
+    urgent: { fontFamily: type.fontFamily.bold },
+    actions: { flexDirection: "row", marginTop: space.sm }
   };
 });
