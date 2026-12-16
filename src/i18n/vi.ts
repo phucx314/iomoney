@@ -1648,6 +1648,7 @@ export const vi: Record<string, string> = {
   "{{count}} subscriptions": "{{count}} gói",
   "/month": "/tháng",
   "Enter a price.": "Nhập giá.",
+  "Enter an amount above 0.": "Nhập số tiền lớn hơn 0.",
   "Enter how often it renews.": "Nhập chu kỳ gia hạn.",
   "Choose the next renewal date.": "Chọn ngày gia hạn tới.",
   "Choose when the trial ends.": "Chọn ngày hết dùng thử.",

@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { memo, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, ReactNode, RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
@@ -253,16 +253,27 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
  * Thousands grouped while typing in an amount box (typeMoneyInput), with the caret kept after the
  * same digit: once the new text is drawn, the caret is put back where the edit left it.
  */
-function useMoneyTyping(value: string, onChangeText: (value: string) => void, { enabled = true, decimals = false }: { enabled?: boolean; decimals?: boolean }) {
-  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined);
+function useMoneyTyping(
+  value: string,
+  onChangeText: (value: string) => void,
+  { enabled = true, decimals = false, inputRef }: { enabled?: boolean; decimals?: boolean; inputRef?: RefObject<TextInput | null> }
+) {
+  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined, inputRef);
 }
 
 /**
  * A box that formats itself while typing: `format` turns the box's text before and after an edit
  * into the text to show and where the caret goes. Without `format`, text passes through.
+ * `inputRef`: the caller's ref to the box (to focus it), used instead of an own one.
  */
-function useFormattedTyping(value: string, onChangeText: (value: string) => void, format?: (before: string, after: string) => MoneyEdit) {
-  const ref = useRef<TextInput>(null);
+function useFormattedTyping(
+  value: string,
+  onChangeText: (value: string) => void,
+  format?: (before: string, after: string) => MoneyEdit,
+  inputRef?: RefObject<TextInput | null>
+) {
+  const ownRef = useRef<TextInput>(null);
+  const ref = inputRef ?? ownRef;
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
     const at = caret.current;
@@ -310,12 +321,15 @@ export function Field({
   labelAction,
   money,
   decimals,
-  format
+  format,
+  inputRef
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** The text box, for the form to focus it (on a field that stops a save, say). */
+  inputRef?: RefObject<TextInput | null>;
   keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address" | "url";
   /** An amount: thousands are grouped while typing (see typeMoneyInput). */
   money?: boolean;
@@ -336,7 +350,7 @@ export function Field({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
-  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined));
+  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined), inputRef);
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />
@@ -836,12 +850,15 @@ export function AmountField({
   error,
   autoFocus,
   labelAction,
-  decimals
+  decimals,
+  inputRef
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** The amount box, for the form to focus it (when the amount stops a save, say). */
+  inputRef?: RefObject<TextInput | null>;
   /** Amounts that often have decimals (a USD price, a rate): see typeMoneyInput. */
   decimals?: boolean;
   calculatorValue: number;
@@ -859,7 +876,7 @@ export function AmountField({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
-  const typing = useMoneyTyping(value, onChangeText, { decimals });
+  const typing = useMoneyTyping(value, onChangeText, { decimals, inputRef });
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />

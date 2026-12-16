@@ -1,8 +1,8 @@
 import { AccountMark, useAccountLook } from "./accountLook";
 import { BrandTile, SubscriptionIcon, useBrandIcons } from "./brandIconLook";
 import { ICON_MONOGRAM, matchBrandIcon } from "../../../domain/brandIcons";
-import { ReactNode, useEffect, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { Linking, Text, TextInput, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
 import { categoryLabel } from "../../../domain/category";
 import {
@@ -45,6 +45,7 @@ import { makeStyles, useTheme } from "../../../theme";
 import { ActionOption } from "./BulkActionsToolbar";
 import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
+import { SubscriptionField, subscriptionDraftProblem } from "../../../domain/subscriptionDraft";
 import { HelpButton, HelpNote } from "./HelpTip";
 import { MANAGE_PRESETS, orderedPresets } from "../../../domain/manageLinks";
 import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
@@ -145,6 +146,12 @@ export function SubscriptionEditorSheet({
   const [amountText, setAmountText] = useState("");
   const [countText, setCountText] = useState("1");
   const [problem, setProblem] = useState("");
+  // A field that stops the save: its message shows under it, and the box gets the focus.
+  const [fieldError, setFieldError] = useState<{ field: SubscriptionField; message: string } | null>(null);
+  const nameRef = useRef<TextInput>(null);
+  const amountRef = useRef<TextInput>(null);
+  const countRef = useRef<TextInput>(null);
+  const linkRef = useRef<TextInput>(null);
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
   const [help, setHelp] = useState<"price" | "rate" | "manage" | null>(null);
@@ -159,6 +166,7 @@ export function SubscriptionEditorSheet({
     setKeywordsText((next.merchantKeywords ?? []).join(", "));
     setHelp(null);
     setProblem("");
+    setFieldError(null);
   }, [visible, subscription?.id]);
   const currency = draft.currency ?? "VND";
   // What the plan's last charge taught, while it is still in that currency.
@@ -189,12 +197,23 @@ export function SubscriptionEditorSheet({
   const change = (part: Partial<SubscriptionDraft>) => {
     setDraft((current) => ({ ...current, ...part }));
     setProblem("");
+    setFieldError((current) => (current && current.field in part ? null : current));
   };
+  const errorFor = (field: SubscriptionField) => (fieldError?.field === field ? fieldError.message : undefined);
   // Editing a trial's end moves its first charge with it.
   const setTrialEnd = (trialEnd: string) => change({ trialEnd, nextRenewal: trialEnd });
   const setTrial = (trial: boolean) => change(trial ? { trial, trialEnd: isDate(draft.trialEnd) ? draft.trialEnd : draft.nextRenewal } : { trial });
 
   const save = async () => {
+    const found = subscriptionDraftProblem(draft);
+    if (found) {
+      setFieldError(found);
+      setProblem("");
+      const box = { name: nameRef, amount: amountRef, cycleCount: countRef, manageUrl: linkRef, nextRenewal: null, trialEnd: null }[found.field];
+      // Focusing scrolls the sheet to the box (useKeepFocusedFieldVisible).
+      box?.current?.focus();
+      return;
+    }
     const error = await onSave(draft);
     if (error) setProblem(error);
   };
@@ -232,7 +251,7 @@ export function SubscriptionEditorSheet({
     >
       <View style={styles.stack}>
         {problem ? <FormProblem text={problem} /> : null}
-        <Field label={t("Name")} value={draft.name} onChangeText={setName} placeholder={t("e.g. Netflix, Spotify, iCloud")} />
+        <Field label={t("Name")} value={draft.name} onChangeText={setName} placeholder={t("e.g. Netflix, Spotify, iCloud")} error={errorFor("name")} inputRef={nameRef} />
         <SelectButton
           title={t("Icon")}
           options={iconOptions}
@@ -248,6 +267,8 @@ export function SubscriptionEditorSheet({
           label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
           labelAction={currency !== "VND" ? <HelpButton open={help === "price"} onPress={() => toggleHelp("price")} label={t("Why can the charge differ from the price?")} /> : undefined}
           hint={currency !== "VND" ? t("The price you see at checkout. Your bank may take more for tax, card fees or its own rate.") : undefined}
+          error={errorFor("amount")}
+          inputRef={amountRef}
           value={amountText}
           decimals={currency !== "VND"}
           onChangeText={(value) => {
@@ -313,6 +334,8 @@ export function SubscriptionEditorSheet({
             <Field
               label={t("Every")}
               value={countText}
+              error={errorFor("cycleCount")}
+              inputRef={countRef}
               keyboardType="numeric"
               onChangeText={(value) => {
                 const digits = value.replace(/\D/g, "");
@@ -342,6 +365,10 @@ export function SubscriptionEditorSheet({
         ) : (
           <DateField label={t("Next renewal")} value={draft.nextRenewal} onChange={(nextRenewal) => change({ nextRenewal })} />
         )}
+        {/* A date field has no error line of its own: the same red hint as the other fields. */}
+        {errorFor(draft.trial ? "trialEnd" : "nextRenewal") ? (
+          <Text style={[common.hint, styles.fieldError]}>{errorFor(draft.trial ? "trialEnd" : "nextRenewal")}</Text>
+        ) : null}
         <SelectButton
           title={t("Paid from")}
           value={draft.account}
@@ -364,6 +391,8 @@ export function SubscriptionEditorSheet({
           labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
           value={draft.manageUrl ?? ""}
           onChangeText={(manageUrl) => change({ manageUrl })}
+          error={errorFor("manageUrl")}
+          inputRef={linkRef}
           keyboardType="url"
           placeholder="https://"
         />
@@ -710,6 +739,7 @@ const useStyles = makeStyles((t) => {
   return {
     stack: { gap: space.md },
     problem: { color: c.dangerText, fontSize: type.size.label + 1, fontFamily: f.semiBold },
+    fieldError: { color: c.dangerText },
     // Two fields of equal width: their labels and controls line up.
     cycleRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
