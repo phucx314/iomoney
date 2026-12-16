@@ -1967,5 +1967,7 @@ export const vi: Record<string, string> = {
   "{{name}} is due today.": "{{name}} đến hạn hôm nay.",
   "{{name}} was due on {{date}}.": "{{name}} đã đến hạn ngày {{date}}.",
   "{{name}} is due on {{date}}.": "{{name}} đến hạn ngày {{date}}.",
-  "Pay bill: {{name}}": "Đóng {{name}}"
+  "Pay bill: {{name}}": "Đóng {{name}}",
+  "Due on {{date}}": "Hạn {{date}}",
+  "Amount varies": "Số tiền thay đổi"
 };

@@ -33,7 +33,9 @@ export function formatPrice(amount: number, currency = "VND") {
 }
 
 /** "260.000đ / month", "12,99 USD / month". */
-export function priceText(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit"> & { currency?: string }) {
+export function priceText(subscription: Pick<Subscription, "amount" | "cycleCount" | "cycleUnit"> & { currency?: string; kind?: Subscription["kind"] }) {
+  // A bill whose amount changes every time (left at 0).
+  if (subscription.kind === "bill" && !(subscription.amount > 0)) return `${t("Amount varies")} ${cycleText(subscription)}`;
   return `${formatPrice(subscription.amount, subscription.currency ?? "VND")} ${cycleText(subscription)}`;
 }
 

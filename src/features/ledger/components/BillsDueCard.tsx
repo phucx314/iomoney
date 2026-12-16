@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { billsDueSoon, BillState } from "../../../domain/bills";
+import { billsDueSoon, billState, BillState } from "../../../domain/bills";
 import { Subscription } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
 import { Card, PillButton, SectionHeader, useCommonStyles } from "../../../shared/components";
@@ -15,6 +15,13 @@ export function billStateText(state: BillState, dueDate: string) {
   if (state.kind === "today") return t("Due today");
   if (state.kind === "soon") return t("Due in {{count}} days · {{date}}", { count: state.days, date: dueDate.slice(0, 5) });
   return "";
+}
+
+/** A bill's next date for any list: overdue, today, soon, or "Due on 10/01". */
+export function billLineText(bill: Subscription, today: string) {
+  const state = billState(bill, today);
+  if (state.kind === "later") return t("Due on {{date}}", { date: bill.nextRenewal });
+  return billStateText(state, bill.nextRenewal);
 }
 
 /**

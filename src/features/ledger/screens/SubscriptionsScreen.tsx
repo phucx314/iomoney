@@ -32,6 +32,8 @@ import { formatVnd } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
 import { HelpButton, HelpNote } from "../components/HelpTip";
+import { isBill } from "../../../domain/bills";
+import { billLineText } from "../components/BillsDueCard";
 import { SubscriptionIcon } from "../components/brandIconLook";
 import type { CardWarning } from "../../../domain/accounts";
 import { cardWarningPlans, cardWarningTitle } from "../components/accountText";
@@ -164,7 +166,7 @@ export function SubscriptionsScreen({
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), renewalText(renewalInfo(item, today), today)].join(", ")}
+                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), isBill(item) ? billLineText(item, today) : renewalText(renewalInfo(item, today), today)].join(", ")}
                   style={({ pressed }) => [common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider, pressed && styles.pressed]}
                   onPress={() => onOpen(item)}
                 >
@@ -199,8 +201,10 @@ function RenewalLine({ item, today }: { item: Subscription; today: string }) {
   const common = useCommonStyles();
   const { colors } = useTheme();
   const info = renewalInfo(item, today);
-  const urgency = renewalUrgency(info);
-  const text = renewalText(info, today);
+  // A bill: due today or overdue stands out until it is paid; its words are about paying, not renewing.
+  const bill = isBill(item) && item.status === "active";
+  const urgency = bill && isDue(item, today) ? "now" : renewalUrgency(info);
+  const text = bill ? billLineText(item, today) : renewalText(info, today);
   if (urgency) {
     return (
       <View style={[styles.renewalLine, urgency === "now" && [styles.renewalNow, { backgroundColor: colors.warningSoft }]]}>
