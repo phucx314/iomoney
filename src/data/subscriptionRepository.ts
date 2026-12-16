@@ -267,6 +267,8 @@ export type SubscriptionDraft = {
   iconSlug?: string;
   /** "bill": a bill reminded before its due date (left out: a subscription). */
   kind?: SubscriptionKind;
+  /** Where renewals count from when not the next renewal itself (a bill due on the 31st: billAnchor). */
+  anchorDate?: string;
   remindDays?: number;
   remindTime?: string;
   recordOnPaid?: boolean;
@@ -275,6 +277,13 @@ export type SubscriptionDraft = {
 /** An icon choice as kept: a slug (lower-case letters and digits), "monogram", or "". */
 function cleanIconSlug(value: string | undefined) {
   return value && /^[a-z0-9]{1,40}$/.test(value) ? value : "";
+}
+
+/** Where renewals count from: the draft's anchor when it is a real date on or before the next renewal (and leads to it), else the next renewal. */
+function anchorOf(draft: SubscriptionDraft) {
+  const anchor = draft.anchorDate;
+  if (!anchor || !isDate(anchor) || compareDates(anchor, draft.nextRenewal) > 0) return draft.nextRenewal;
+  return renewalAfter(anchor, draft, addDays(draft.nextRenewal, -1)) === draft.nextRenewal ? anchor : draft.nextRenewal;
 }
 
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
@@ -317,7 +326,7 @@ export async function createSubscription(input: SubscriptionDraft) {
       draft.amount,
       draft.cycleCount,
       draft.cycleUnit,
-      draft.nextRenewal,
+      anchorOf(draft),
       draft.nextRenewal,
       draft.account,
       draft.category,
@@ -349,7 +358,11 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const db = await database();
   const saved = await getInside(db, id);
   if (!saved) throw new Error("subscription not found");
-  const rescheduled = saved.nextRenewal !== draft.nextRenewal || saved.cycleCount !== draft.cycleCount || saved.cycleUnit !== draft.cycleUnit;
+  const rescheduled =
+    saved.nextRenewal !== draft.nextRenewal ||
+    saved.cycleCount !== draft.cycleCount ||
+    saved.cycleUnit !== draft.cycleUnit ||
+    (draft.anchorDate !== undefined && anchorOf(draft) !== saved.anchorDate);
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
@@ -360,7 +373,7 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       draft.amount,
       draft.cycleCount,
       draft.cycleUnit,
-      rescheduled ? draft.nextRenewal : saved.anchorDate,
+      rescheduled ? anchorOf(draft) : saved.anchorDate,
       draft.nextRenewal,
       draft.account,
       draft.category,

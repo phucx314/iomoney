@@ -128,3 +128,17 @@ test("all bills' reminders in time order; one notice id per bill", () => {
   ]);
   assert.equal(bills.billNoticeId(1), 100001);
 });
+
+test("a bill due on the 31st keeps the 31st: its anchor is the last month that has it", () => {
+  const monthly = { cycleCount: 1, cycleUnit: "month" };
+  assert.equal(bills.billAnchor(31, "30/04/2026", monthly), "31/03/2026");
+  assert.equal(bills.billAnchor(31, "31/05/2026", monthly), "31/05/2026");
+  assert.equal(bills.billAnchor(30, "28/02/2026", monthly), "30/01/2026");
+  assert.equal(bills.billAnchor(10, "10/01/2027", monthly), "10/01/2027");
+  // counted from it: 30/04, then 31/05
+  const anchor = bills.billAnchor(31, "30/04/2026", monthly);
+  assert.deepEqual([1, 2].map((i) => subs.renewalAt(anchor, monthly, i)), ["30/04/2026", "31/05/2026"]);
+  assert.equal(bills.billDueDay({ anchorDate: anchor, nextRenewal: "30/04/2026" }), 31);
+  // not monthly: the date itself
+  assert.equal(bills.billAnchor(31, "30/04/2026", { cycleCount: 2, cycleUnit: "month" }), "30/04/2026");
+});

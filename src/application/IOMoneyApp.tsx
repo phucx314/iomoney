@@ -1930,6 +1930,12 @@ export function IOMoneyApp() {
       else await createSubscription(draft);
       setEditingSubscriptionId(undefined);
       await subscriptionUpkeep();
+      if (draft.kind === "bill") {
+        // A bill reminds on the phone: the permission is asked here (never when the app opens), and
+        // the background task keeps its reminders up to date.
+        void askToShowNotices().catch(() => undefined);
+        void syncBackgroundWork();
+      }
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : t("Could not save.");
@@ -3009,7 +3015,7 @@ export function IOMoneyApp() {
     skipDueRenewal: () => {
       const item = findSubscription(dueSubscriptionId);
       setDueSubscriptionId(null);
-      if (item) void changeSubscription(() => skipRenewal(item.id), t("Skipped this {{name}} renewal", { name: item.name }));
+      if (item) void changeSubscription(() => skipRenewal(item.id), isBill(item) ? t("{{name}} marked paid", { name: item.name }) : t("Skipped this {{name}} renewal", { name: item.name }));
     },
     endDueSubscription: () => {
       const item = findSubscription(dueSubscriptionId);

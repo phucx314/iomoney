@@ -68,6 +68,33 @@ export function nextDueDate(dueDay: number, today: string) {
   return month === 12 ? dueDateIn(year + 1, 1, dueDay) : dueDateIn(year, month + 1, dueDay);
 }
 
+/**
+ * Where a bill's renewals count from, so a due day the month may lack comes back: the latest date on
+ * or before `nextDue` whose month has `dueDay` (31/03 for a bill due on the 31st next due 30/04).
+ * Renewals counted from it land on `nextDue` and on the right day after. Monthly bills only; any
+ * other cycle counts from `nextDue` itself.
+ */
+export function billAnchor(dueDay: number, nextDue: string, cycle: Pick<Subscription, "cycleCount" | "cycleUnit">) {
+  const day = Math.min(31, Math.max(1, Math.round(dueDay)));
+  if (cycle.cycleUnit !== "month" || cycle.cycleCount !== 1 || !isDate(nextDue)) return nextDue;
+  for (let back = 0; back < 12; back += 1) {
+    const month = addMonths(nextDue, -back);
+    const { month: m, year } = parts(month);
+    const candidate = `${String(day).padStart(2, "0")}/${String(m).padStart(2, "0")}/${year}`;
+    if (isDate(candidate) && compareDates(candidate, nextDue) <= 0) {
+      // Counted from it, the renewal `back` months on must be nextDue itself.
+      return renewalAt(candidate, cycle, back) === nextDue ? candidate : nextDue;
+    }
+  }
+  return nextDue;
+}
+
+/** The day of the month a bill is due on: its anchor's day (the 31st stays the 31st). */
+export function billDueDay(bill: Pick<Subscription, "anchorDate" | "nextRenewal">) {
+  const from = isDate(bill.anchorDate) ? bill.anchorDate : bill.nextRenewal;
+  return isDate(from) ? parts(from).day : 1;
+}
+
 /** The moment a reminder on `date` at `time` goes off, in ms on the phone's own clock. */
 export function reminderAt(date: string, time: string) {
   const { day, month, year } = parts(date);
