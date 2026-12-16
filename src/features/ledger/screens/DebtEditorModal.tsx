@@ -45,6 +45,8 @@ type DebtEditorModalProps = {
 };
 
 const DIRECTIONS: DebtDirection[] = ["i_owe_them", "they_owe_me"];
+// A split is most often "I paid for the group": that way first.
+const SPLIT_DIRECTIONS: DebtDirection[] = ["they_owe_me", "i_owe_them"];
 const KINDS: DebtKind[] = ["deferred", "cash"];
 const QUICK_AMOUNTS = [50_000, 100_000, 200_000, 500_000];
 type DateChoice = "today" | "yesterday" | "pick";
@@ -297,7 +299,18 @@ export function DebtEditorModal({
   };
   const defaultMyCategory = recentExpenseCategories[0] ?? (categories.includes("Other") ? "Other" : categories[0] ?? "");
   const setSplit = (next: DebtSplitDraft) => onChange({ ...draft, split: next });
-  const startSplit = (people: SplitPerson[]) => onChange({ ...draft, counterpartyId: null, newCounterpartyName: "", newCounterpartyType: "person", split: { ...EMPTY_SPLIT, myCategory: defaultMyCategory, people } });
+  // A new split starts as "They owe me" (I paid for the group), whatever a single debt's default is.
+  const startSplit = (people: SplitPerson[]) =>
+    onChange(
+      withAutoCategory({
+        ...draft,
+        direction: "they_owe_me",
+        counterpartyId: null,
+        newCounterpartyName: "",
+        newCounterpartyType: "person",
+        split: { ...EMPTY_SPLIT, myCategory: defaultMyCategory, people }
+      })
+    );
   const addToSplit = (person: SplitPerson) => {
     if (!split) return;
     const people = split.people.some((item) => samePerson(item, person)) ? split.people : [...split.people, person];
@@ -442,27 +455,27 @@ export function DebtEditorModal({
     </>
   );
 
+  const pickDirection = (direction: DebtDirection) => {
+    if (!locked) onChange(withAutoCategory({ ...draft, direction }));
+  };
+  const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
+  const kindControl = (
+    <SegmentedControl
+      title={t("Did money change hands now?")}
+      options={KINDS}
+      value={draft.kind}
+      onChange={(kind) => {
+        if (!locked) onChange(withAutoCategory({ ...draft, kind }));
+      }}
+      label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+    />
+  );
+  const lockedHint = locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null;
   const directionBlock = (
     <>
-      <SegmentedControl
-        title={t("Which way")}
-        options={DIRECTIONS}
-        value={draft.direction}
-        onChange={(direction) => {
-          if (!locked) onChange(withAutoCategory({ ...draft, direction }));
-        }}
-        label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
-      />
-      <SegmentedControl
-        title={t("Did money change hands now?")}
-        options={KINDS}
-        value={draft.kind}
-        onChange={(kind) => {
-          if (!locked) onChange(withAutoCategory({ ...draft, kind }));
-        }}
-        label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
-      />
-      {locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null}
+      <SegmentedControl title={t("Which way")} options={DIRECTIONS} value={draft.direction} onChange={pickDirection} label={directionLabel} />
+      {kindControl}
+      {lockedHint}
     </>
   );
 
@@ -511,8 +524,8 @@ export function DebtEditorModal({
 
   /**
    * A split's one category, right under its note and there from the start: the debt's own when
-   * nothing moves now, my part's when money moved and I am in. Otherwise no category applies, and
-   * the field stays, switched off, with why.
+   * nothing moves now, my part's when money moved and I am in. Otherwise no category applies: one
+   * line in its place says why (the way it goes is the switch just above).
    */
   const includeMe = split ? splitIncludesMe(split, draft.direction) : false;
   const myPartIsZero = Boolean(splitReady && splitResult && !splitResult.problem && includeMe && splitResult.mine === 0);
@@ -541,10 +554,10 @@ export function DebtEditorModal({
       recent={recentCategories}
     />
   ) : noCategoryReason ? (
-    <>
-      <SelectButton title={t("Category")} options={[""]} value="" onChange={() => undefined} label={() => t("Not needed")} disabled />
-      <Text style={common.hint}>{noCategoryReason}</Text>
-    </>
+    <View style={styles.noCategory}>
+      <Icon name="info" size={14} color={colors.muted} />
+      <Text style={[common.hint, common.flex]}>{noCategoryReason}</Text>
+    </View>
   ) : (
     <SelectButton
       title={t("Your part counts as")}
@@ -601,10 +614,9 @@ export function DebtEditorModal({
     />
   );
 
-  // A split: the total, what for (its category) and who first; the usual choices (which way, money
+  // A split: which way, the total, what for (its category) and who first; the usual choices (money
   // moved, account, date) as one line that opens them; then the split, its summary the one check.
   const defaultsLine = [
-    theyOwe ? t("They owe me") : t("I owe them"),
     draft.kind === "cash" ? t("Money moved") : t("Pay later"),
     draft.kind === "cash" ? look.label(draft.account) : "",
     dateChoice === "today" ? t("Today") : dateChoice === "yesterday" ? t("Yesterday") : draft.date,
@@ -633,6 +645,8 @@ export function DebtEditorModal({
       {split ? (
         <>
           <Card>
+            <SegmentedControl options={SPLIT_DIRECTIONS} value={draft.direction} onChange={pickDirection} label={directionLabel} />
+            {lockedHint}
             {amountField}
             {noteBlock}
             {splitCategory}
@@ -642,7 +656,7 @@ export function DebtEditorModal({
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: detailsOpen }}
-              accessibilityLabel={`${defaultsLine}. ${detailsOpen ? t("Hide more options") : t("Change which way, account and date")}`}
+              accessibilityLabel={`${defaultsLine}. ${detailsOpen ? t("Hide more options") : t("Show more options")}`}
               style={({ pressed }) => [styles.defaults, pressed && common.pressed]}
               onPress={() => setDetailsOpen((open) => !open)}
             >
@@ -652,7 +666,7 @@ export function DebtEditorModal({
             </Pressable>
             {detailsOpen ? (
               <>
-                {directionBlock}
+                {kindControl}
                 <Text style={common.hint}>{amountHint}</Text>
                 {draft.kind === "cash" ? accountSelect : null}
                 {dateBlock}
@@ -752,6 +766,7 @@ const useStyles = makeStyles((t) => {
     more: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.sm },
     // A split's usual choices on one line; it opens them.
     defaults: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: sizing.control, borderRadius: radius.lg },
+    noCategory: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 24 },
     defaultsText: { flex: 1, minWidth: 0, color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.medium, lineHeight: 20 },
     moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
