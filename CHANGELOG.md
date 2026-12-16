@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.40.0 · 2026-12-16
+
+- The split debt form is shorter: total, note and people first; direction, account and date fold into one line you can open.
+  - Form chia nợ gọn hơn: tổng tiền, ghi chú và người lên trước; chiều nợ, tài khoản và ngày gộp thành một dòng, chạm để mở.
+- In a split, your share now gets a suggested category from the note, like when adding a transaction.
+  - Khi chia nợ, phần của bạn giờ được gợi ý danh mục theo ghi chú, giống lúc nhập giao dịch.
+
 ## 2.39.3 · 2026-12-16
 
 - Saving a subscription with no price or 0 now says why, right under the price field, and jumps to it.
