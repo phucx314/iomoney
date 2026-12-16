@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.3 · 2026-12-17
+
+- A new split debt starts on They owe me, with the direction switch at the top of the form, so the category is ready without digging.
+  - Khoản chia nợ mới mở sẵn ở Họ nợ tôi, nút đổi chiều nợ nằm ngay đầu form, nên danh mục có sẵn mà không phải tìm.
+
 ## 2.41.2 · 2026-12-16
 
 - The split debt form shows its category again, right under the note, suggested from what you type; when no category applies it says why.
