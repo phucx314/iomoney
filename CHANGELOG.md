@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.2 · 2026-12-16
+
+- The split debt form shows its category again, right under the note, suggested from what you type; when no category applies it says why.
+  - Form chia nợ hiện lại danh mục ngay dưới ghi chú, gợi ý theo những gì bạn gõ; khi không cần danh mục thì ghi rõ lý do.
+
 ## 2.41.1 · 2026-12-16
 
 - A bill marked paid from its reminder now waits on Home with Record expense or ×, and ? next to Remind me explains when reminders arrive.
