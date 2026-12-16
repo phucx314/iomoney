@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { billsDueSoon, billState, BillState, isBill } from "../../../domain/bills";
 import { Subscription } from "../../../domain/subscriptions";
 import { t } from "../../../i18n";
-import { Card, PillButton, SectionHeader, useCommonStyles } from "../../../shared/components";
+import { Card, IconButton, PillButton, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { formatVnd, maskAmount } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
@@ -25,7 +25,8 @@ export function billLineText(bill: Subscription, today: string) {
 }
 
 /**
- * Home: first the bills closed from a reminder whose amount is not recorded yet ("Enter amount"),
+ * Home: first the bills closed from a reminder whose amount is not recorded yet ("Record expense"
+ * opens the amount, prefilled with the usual one; × leaves it unrecorded),
  * then the bills that are overdue, due today or due within their reminder days, most urgent first,
  * each with "Mark paid" (the amount is asked, then the expense is recorded). Nothing shows when no
  * bill needs anything. `masked` hides the amounts.
@@ -36,7 +37,8 @@ export const BillsDueCard = memo(function BillsDueCard({
   masked = false,
   onOpen,
   onPaid,
-  onConfirm
+  onConfirm,
+  onDismiss
 }: {
   subscriptions: Subscription[];
   today: string;
@@ -45,6 +47,8 @@ export const BillsDueCard = memo(function BillsDueCard({
   onPaid: (bill: Subscription) => void;
   /** A bill closed from its reminder: its amount, then recorded (or not). */
   onConfirm: (bill: Subscription) => void;
+  /** × on that item: it stays paid, nothing is recorded. */
+  onDismiss: (bill: Subscription) => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -70,10 +74,14 @@ export const BillsDueCard = memo(function BillsDueCard({
                 {bill.name}
               </Text>
               <Text style={[common.rowMeta, { color: colors.accent }]} numberOfLines={2}>
-                {t("Paid for {{date}} · amount not recorded", { date: (bill.paidUnconfirmed ?? "").slice(0, 5) })}
+                {t("Paid {{date}} · not recorded", { date: (bill.paidUnconfirmed ?? "").slice(0, 5) })}
               </Text>
+              {/* Under the text, so the line keeps its width at 360dp. */}
+              <View style={styles.actions}>
+                <PillButton icon="edit" text={t("Record expense")} accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })} onPress={() => onConfirm(bill)} />
+              </View>
             </View>
-            <PillButton icon="edit" text={t("Enter amount")} accessibilityLabel={t("Enter the amount paid for {{name}}", { name: bill.name })} onPress={() => onConfirm(bill)} />
+            <IconButton icon="close" label={t("Don't record {{name}}", { name: bill.name })} color={colors.muted} onPress={() => onDismiss(bill)} />
           </Pressable>
         ))}
         {due.map(({ bill, state }, index) => {
@@ -111,6 +119,7 @@ const useStyles = makeStyles((theme) => {
   return {
     row: { flexDirection: "row", alignItems: "center", gap: space.md },
     pressed: { opacity: PRESSED_OPACITY },
-    urgent: { fontFamily: type.fontFamily.bold }
+    urgent: { fontFamily: type.fontFamily.bold },
+    actions: { flexDirection: "row", marginTop: space.sm }
   };
 });

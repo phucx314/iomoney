@@ -1957,7 +1957,6 @@ export const vi: Record<string, string> = {
   "On the day only": "Chỉ đúng ngày",
   "{{count}} days before": "Trước {{count}} ngày",
   "At": "Lúc",
-  "Then every day while it is overdue, until you mark it paid.": "Quá hạn thì nhắc mỗi ngày cho tới khi bạn bấm Đã đóng.",
   "Record the expense when paid": "Ghi chi tiêu khi đóng",
   "Paid, no record": "Đã đóng, không ghi",
   "Record payment": "Ghi khoản đóng",
@@ -1973,13 +1972,17 @@ export const vi: Record<string, string> = {
   "Choose up to {{count}} days before.": "Chọn trước tối đa {{count}} ngày.",
   "Choose a time of day.": "Chọn giờ nhắc.",
   "Enter the amount paid for {{name}}": "Nhập số tiền đã đóng cho {{name}}",
-  "Paid for {{date}} · amount not recorded": "Đã đóng kỳ {{date}} · chưa ghi số tiền",
-  "Enter amount": "Nhập số tiền",
+  "Paid {{date}} · not recorded": "Đã đóng {{date}} · chưa ghi",
   "When do bill reminders come?": "Khi nào hoá đơn được nhắc?",
   "Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.": "Android có thể hiện nhắc trễ vài phút, vì IOMoney không dùng báo thức chính xác giờ.",
   "Off: \"Mark paid\" on a reminder only closes it, and Home asks for the amount.": "Tắt: bấm \"Đã đóng\" trên thông báo chỉ khép kỳ, Trang chủ sẽ hỏi số tiền.",
   "Amount paid: {{name}}": "Số tiền đã đóng: {{name}}",
   "Don't record": "Không ghi",
   "You marked {{name}} paid for {{date}}: how much was it?": "Bạn đã đóng {{name}} kỳ {{date}}: hết bao nhiêu?",
-  "Record adds this expense to your ledger on that day, with Undo.": "Ghi khoản đóng sẽ thêm chi tiêu vào sổ đúng ngày đó, có Hoàn tác."
+  "Record adds this expense to your ledger on that day, with Undo.": "Ghi khoản đóng sẽ thêm chi tiêu vào sổ đúng ngày đó, có Hoàn tác.",
+  "Record expense": "Ghi chi tiêu",
+  "Don't record {{name}}": "Không ghi {{name}}",
+  "An overdue bill is reminded every day until you mark it paid.": "Hoá đơn quá hạn được nhắc mỗi ngày cho tới khi bạn bấm Đã đóng.",
+  "A matching payment in your ledger (from a bank notification, say) marks it paid by itself.": "Khi sổ có khoản chi khớp (ví dụ từ thông báo ngân hàng), hoá đơn tự được đánh dấu đã đóng.",
+  "Daily while overdue.": "Quá hạn: nhắc mỗi ngày."
 };

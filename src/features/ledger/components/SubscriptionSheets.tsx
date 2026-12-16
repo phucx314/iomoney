@@ -443,7 +443,15 @@ export function SubscriptionEditorSheet({
               <Text style={common.fieldLabel}>{t("Remind me")}</Text>
               <HelpButton open={help === "remind"} onPress={() => toggleHelp("remind")} label={t("When do bill reminders come?")} />
             </View>
-            {help === "remind" ? <HelpNote lines={[t("Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.")]} /> : null}
+            {help === "remind" ? (
+              <HelpNote
+                lines={[
+                  t("Android may show a reminder a few minutes late, as IOMoney uses no exact alarms."),
+                  t("An overdue bill is reminded every day until you mark it paid."),
+                  t("A matching payment in your ledger (from a bank notification, say) marks it paid by itself.")
+                ]}
+              />
+            ) : null}
             <ChipGroup
               options={REMIND_DAYS}
               value={draft.remindDays ?? DEFAULT_REMIND_DAYS}
@@ -457,7 +465,7 @@ export function SubscriptionEditorSheet({
               onChange={(remindTime) => change({ remindTime })}
               label={(time) => time}
             />
-            <Text style={common.hint}>{t("Then every day while it is overdue, until you mark it paid.")}</Text>
+            <Text style={common.hint}>{t("Daily while overdue.")}</Text>
             <View style={styles.switchLine}>
               <View style={common.flex}>
                 <Text style={common.rowTitle}>{t("Record the expense when paid")}</Text>
