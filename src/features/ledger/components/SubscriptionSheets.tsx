@@ -495,17 +495,20 @@ export function SubscriptionEditorSheet({
           placeholder={bill ? "EVN" : "NETFLIX.COM"}
           hint={t("Used to find its charge in the ledger and in bank notifications. Separate with commas.")}
         />
-        <Field
-          label={t("Manage link")}
-          labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
-          value={draft.manageUrl ?? ""}
-          onChangeText={(manageUrl) => change({ manageUrl })}
-          error={errorFor("manageUrl")}
-          inputRef={linkRef}
-          keyboardType="url"
-          placeholder="https://"
-        />
-        {help === "manage" ? <HelpNote lines={[t("Where you cancel or change the plan, usually Google Play or the App Store.")]} /> : null}
+        {/* Where a plan is managed or cancelled: not a bill's. */}
+        {bill ? null : (
+          <Field
+            label={t("Manage link")}
+            labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
+            value={draft.manageUrl ?? ""}
+            onChangeText={(manageUrl) => change({ manageUrl })}
+            error={errorFor("manageUrl")}
+            inputRef={linkRef}
+            keyboardType="url"
+            placeholder="https://"
+          />
+        )}
+        {!bill && help === "manage" ? <HelpNote lines={[t("Where you cancel or change the plan, usually Google Play or the App Store.")]} /> : null}
         {/* The usual places, the one the name points to first; a tap fills the link (never on its own). */}
         {!bill && !MANAGE_PRESETS.some((preset) => preset.url === draft.manageUrl) ? (
           <SuggestionChips
