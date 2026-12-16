@@ -171,7 +171,8 @@ import {
   postNotifyPayNotice,
   setNotifyPayCodes,
   setNotifyPayKeywords,
-  takeNotifyPayMatches
+  takeNotifyPayMatches,
+  onBillAction
 } from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { makeShowUndo } from "./undoNotice";
@@ -224,6 +225,7 @@ import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContact
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
+import { settleBillActions, syncBillReminders } from "./billReminders";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
@@ -1893,6 +1895,9 @@ export function IOMoneyApp() {
   };
   const subscriptionUpkeepNow = async () => {
     try {
+      // "Paid" pressed on bill notices first: those due dates are settled before anything else looks.
+      const billsPaid = await settleBillActions().catch(() => 0);
+      if (billsPaid > 0) await refresh();
       const result = await runSubscriptionUpkeep();
       await notifySubscriptions();
       // Cards that expire or were closed while plans are still charged to them: once each, in the bell.
@@ -1909,6 +1914,8 @@ export function IOMoneyApp() {
       await refreshSubscriptions();
       // The listener's merchant words follow the renewals.
       await syncPayCodes().catch(() => undefined);
+      // Bills' next reminders, to the phone's alarms.
+      await syncBillReminders().catch(() => undefined);
     }
   };
 
@@ -2815,7 +2822,14 @@ export function IOMoneyApp() {
     const state = AppState.addEventListener("change", (next) => {
       if (next === "active") void h.subscriptionUpkeep().catch(() => undefined);
     });
-    return () => state.remove();
+    // "Paid" on a bill notice while the app is open (the notification shade does not leave the app).
+    const billPaid = onBillAction(() => {
+      if (subscriptionsStarted.current) void h.subscriptionUpkeep().catch(() => undefined);
+    });
+    return () => {
+      state.remove();
+      billPaid.remove();
+    };
   }, []);
   const today = dateOf(new Date());
   const subscriptionsCard = useMemo(

@@ -14,6 +14,8 @@ export type SubscriptionDraftFields = {
   trial: boolean;
   trialEnd: string;
   manageUrl?: string;
+  /** "bill": its amount may be left at 0 (not known yet, e.g. electricity). */
+  kind?: "subscription" | "bill";
 };
 
 /**
@@ -23,7 +25,7 @@ export type SubscriptionDraftFields = {
  */
 export function subscriptionDraftProblem(draft: SubscriptionDraftFields): { field: SubscriptionField; message: string } | null {
   if (!draft.name.trim()) return { field: "name", message: t("Enter a name.") };
-  if (!(draft.amount > 0)) return { field: "amount", message: t("Enter an amount above 0.") };
+  if (!(draft.amount > 0) && !(draft.kind === "bill" && draft.amount === 0)) return { field: "amount", message: t("Enter an amount above 0.") };
   if (!(draft.cycleCount >= 1)) return { field: "cycleCount", message: t("Enter how often it renews.") };
   // During a trial its end is the next renewal, and only that date is in the form.
   if (draft.trial && !(isDate(draft.trialEnd) && isDate(draft.nextRenewal))) return { field: "trialEnd", message: t("Choose when the trial ends.") };

@@ -24,13 +24,15 @@ class NotifyPayModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("NotifyPay")
-    Events("onMatch")
+    Events("onMatch", "onBillAction")
 
     OnCreate {
       PayMatchStore.onMatch = { sendEvent("onMatch", mapOf("matched" to true)) }
+      BillAlarms.onAction = { sendEvent("onBillAction", mapOf("paid" to true)) }
     }
     OnDestroy {
       PayMatchStore.onMatch = null
+      BillAlarms.onAction = null
     }
 
     /** Whether this build declares the listener (-PiomoneyNotifyPay=on). */
@@ -89,6 +91,19 @@ class NotifyPayModule : Module() {
      */
     Function("postReminder") { id: Int, title: String, body: String ->
       post(REMINDER_CHANNEL, "Reminders", REMINDER_BASE + id, title, body)
+    }
+
+    /**
+     * Bill reminders to come (a JSON list of {id, billId, dueDate, at, title, body}), replacing the
+     * ones before, and the notice's words ({paid, later, channel}). See BillAlarms.
+     */
+    Function("setBillAlarms") { items: String, labels: String ->
+      BillAlarms.set(context, items, labels)
+    }
+
+    /** Bill due dates marked paid from a notice (JSON list of {billId, dueDate, at}); each handed over once. */
+    Function("takeBillActions") {
+      BillAlarms.takeActions(context)
     }
   }
 

@@ -1,4 +1,4 @@
-import { addDays, addMonths, compareDates, daysBetween, isDate, renewalAt, Subscription } from "./subscriptions";
+import { addDays, addMonths, compareDates, daysBetween, isDate, renewalAt, Subscription, SubscriptionKind } from "./subscriptions";
 
 /**
  * Bills (electricity, water, internet, rent...): subscriptions marked as a bill. A bill is due on its
@@ -8,7 +8,7 @@ import { addDays, addMonths, compareDates, daysBetween, isDate, renewalAt, Subsc
  * are dd/MM/yyyy, times "HH:mm" on the phone's own clock.
  */
 
-export type SubscriptionKind = "subscription" | "bill";
+export type { SubscriptionKind };
 
 export const DEFAULT_REMIND_DAYS = 3;
 export const MAX_REMIND_DAYS = 14;

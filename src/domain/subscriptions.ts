@@ -54,9 +54,19 @@ export type Subscription = {
    * out while nothing was paid yet, and for VND plans.
    */
   learnedRate?: number | null;
+  /** "bill" (electricity, rent...): due on its renewal and reminded until paid (bills.ts). Left out: a subscription. */
+  kind?: SubscriptionKind;
+  /** Bills: days before the due date the first reminder comes (0–14). */
+  remindDays?: number;
+  /** Bills: the time of day reminders come, "HH:mm". */
+  remindTime?: string;
+  /** Bills: "Paid" on a reminder records the expense (with the usual amount), not only marks it paid. */
+  recordOnPaid?: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+export type SubscriptionKind = "subscription" | "bill";
 
 /** One renewal that was settled: paid (a ledger row linked to it) or not. */
 export type SubscriptionPayment = {

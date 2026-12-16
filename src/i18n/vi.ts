@@ -1927,5 +1927,16 @@ export const vi: Record<string, string> = {
   "Split updated.": "Đã cập nhật khoản chia.",
   "Edited split {{amount}} between {{count}} people": "Sửa khoản chia {{amount}} cho {{count}} người",
   "{{name}} has already paid {{amount}}, so they stay in the split.": "{{name}} đã trả {{amount}} nên không bỏ ra được.",
-  "{{name}} has already paid {{amount}}, so their part cannot be less.": "{{name}} đã trả {{amount}} nên phần của họ không thể ít hơn."
+  "{{name}} has already paid {{amount}}, so their part cannot be less.": "{{name}} đã trả {{amount}} nên phần của họ không thể ít hơn.",
+  "{{name}} was due on {{date}} ({{amount}}). Mark it paid once you pay.": "{{name}} đến hạn ngày {{date}} ({{amount}}). Đóng xong thì bấm Đã đóng.",
+  "{{name}} was due on {{date}}. Mark it paid once you pay.": "{{name}} đến hạn ngày {{date}}. Đóng xong thì bấm Đã đóng.",
+  "Due in {{count}} days ({{date}}): {{amount}}.": "Còn {{count}} ngày đến hạn ({{date}}): {{amount}}.",
+  "Due in {{count}} days ({{date}}).": "Còn {{count}} ngày đến hạn ({{date}}).",
+  "Due today: {{amount}}.": "Đến hạn hôm nay: {{amount}}.",
+  "Due today.": "Đến hạn hôm nay.",
+  "{{count}} days overdue (due {{date}}): {{amount}}.": "Quá hạn {{count}} ngày (hạn {{date}}): {{amount}}.",
+  "{{count}} days overdue (due {{date}}).": "Quá hạn {{count}} ngày (hạn {{date}}).",
+  "Mark paid": "Đã đóng",
+  "Remind me later": "Nhắc lại sau",
+  "Reminders": "Nhắc nhở"
 };
