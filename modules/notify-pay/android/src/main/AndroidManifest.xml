@@ -1,8 +1,23 @@
 <!--
   iomoneyNotifyPay=off (default): no listener. See ../build.gradle.
-  POST_NOTIFICATIONS (Android 13+): IOMoney's own notices (subscription reminders, matched transfers).
+  POST_NOTIFICATIONS (Android 13+): IOMoney's own notices (subscription and bill reminders, matched transfers).
   Asked for only when the user turns on something that sends them; never when the app opens.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Already in the APK (WorkManager, expo-background-task): bill reminders are set again after a restart. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <application>
+    <!-- Bill reminders (BillAlarms.kt): the alarm and the notice's buttons; not reachable from other apps. -->
+    <receiver android:name="expo.modules.notifypay.BillAlarmReceiver" android:exported="false" />
+    <!-- After a restart, an update or a clock change, the next bill reminder is set again. -->
+    <receiver android:name="expo.modules.notifypay.BillRescheduleReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+  </application>
 </manifest>

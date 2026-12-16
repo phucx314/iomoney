@@ -6,6 +6,7 @@ import { Linking, Text, TextInput, View } from "react-native";
 import type { SubscriptionDraft } from "../../../data/subscriptionRepository";
 import { categoryLabel } from "../../../domain/category";
 import {
+  compareDates,
   dateOf,
   isDate,
   paymentHistory,
@@ -26,6 +27,7 @@ import {
   AmountField,
   BottomSheetModal,
   categoryLeading,
+  ChipGroup,
   DateField,
   DetailRow,
   Field,
@@ -34,6 +36,7 @@ import {
   PillButton,
   PrimaryButton,
   SecondaryButton,
+  SegmentedControl,
   SelectButton,
   SuggestionChips,
   ToggleSwitch,
@@ -49,6 +52,14 @@ import { SubscriptionField, subscriptionDraftProblem } from "../../../domain/sub
 import { HelpButton, HelpNote } from "./HelpTip";
 import { MANAGE_PRESETS, orderedPresets } from "../../../domain/manageLinks";
 import { fetchedAtText, FetchedRates, rateOrigin } from "../../../domain/exchangeRates";
+import { billAnchor, billDueDay, DEFAULT_REMIND_DAYS, DEFAULT_REMIND_TIME, isBill, nextDueDate, SubscriptionKind } from "../../../domain/bills";
+
+/** Bills: how many days before the due date the first reminder comes, and at what time. */
+const REMIND_DAYS = [0, 1, 2, 3, 5, 7];
+const REMIND_TIMES = ["07:00", "09:00", "12:00", "18:00", "20:00"];
+const KINDS: SubscriptionKind[] = ["subscription", "bill"];
+/** A new bill's category until the user picks one. */
+const BILL_CATEGORY = "Electricity";
 
 /** "Automatic" in the icon picker: matched by name or link. */
 const AUTO_ICON = "";
@@ -86,7 +97,25 @@ function FormProblem({ text }: { text: string }) {
 
 const emptyDraft = (account: string, category: string): SubscriptionDraft => {
   const today = dateOf(new Date());
-  return { name: "", amount: 0, cycleCount: 1, cycleUnit: "month", nextRenewal: today, account, category, note: "", startDate: today, trial: false, trialEnd: "", currency: "VND", merchantKeywords: [] };
+  return {
+    name: "",
+    amount: 0,
+    cycleCount: 1,
+    cycleUnit: "month",
+    nextRenewal: today,
+    account,
+    category,
+    note: "",
+    startDate: today,
+    trial: false,
+    trialEnd: "",
+    currency: "VND",
+    merchantKeywords: [],
+    kind: "subscription",
+    remindDays: DEFAULT_REMIND_DAYS,
+    remindTime: DEFAULT_REMIND_TIME,
+    recordOnPaid: false
+  };
 };
 
 const draftOf = (item: Subscription): SubscriptionDraft => ({
@@ -104,7 +133,12 @@ const draftOf = (item: Subscription): SubscriptionDraft => ({
   currency: item.currency,
   merchantKeywords: item.merchantKeywords,
   manageUrl: item.manageUrl,
-  iconSlug: item.iconSlug
+  iconSlug: item.iconSlug,
+  kind: item.kind ?? "subscription",
+  remindDays: item.remindDays ?? DEFAULT_REMIND_DAYS,
+  remindTime: item.remindTime ?? DEFAULT_REMIND_TIME,
+  recordOnPaid: item.recordOnPaid === true,
+  anchorDate: item.anchorDate
 });
 
 /**
@@ -145,6 +179,8 @@ export function SubscriptionEditorSheet({
   const [draft, setDraft] = useState<SubscriptionDraft>(() => emptyDraft(accounts[0] ?? "", fallbackCategory));
   const [amountText, setAmountText] = useState("");
   const [countText, setCountText] = useState("1");
+  const [dueDayText, setDueDayText] = useState("");
+  const dueDayRef = useRef<TextInput>(null);
   const [problem, setProblem] = useState("");
   // A field that stops the save: its message shows under it, and the box gets the focus.
   const [fieldError, setFieldError] = useState<{ field: SubscriptionField; message: string } | null>(null);
@@ -154,8 +190,8 @@ export function SubscriptionEditorSheet({
   const linkRef = useRef<TextInput>(null);
   const [keywordsText, setKeywordsText] = useState("");
   const [rateText, setRateText] = useState("");
-  const [help, setHelp] = useState<"price" | "rate" | "manage" | null>(null);
-  const toggleHelp = (which: "price" | "rate" | "manage") => setHelp((open) => (open === which ? null : which));
+  const [help, setHelp] = useState<"price" | "rate" | "manage" | "remind" | null>(null);
+  const toggleHelp = (which: "price" | "rate" | "manage" | "remind") => setHelp((open) => (open === which ? null : which));
 
   useEffect(() => {
     if (!visible) return;
@@ -163,6 +199,7 @@ export function SubscriptionEditorSheet({
     setDraft(next);
     setAmountText(next.amount > 0 ? formatMoneyInput(next.amount) : "");
     setCountText(String(next.cycleCount));
+    setDueDayText(String(billDueDay({ anchorDate: next.anchorDate ?? next.nextRenewal, nextRenewal: next.nextRenewal })));
     setKeywordsText((next.merchantKeywords ?? []).join(", "));
     setHelp(null);
     setProblem("");
@@ -203,13 +240,33 @@ export function SubscriptionEditorSheet({
   // Editing a trial's end moves its first charge with it.
   const setTrialEnd = (trialEnd: string) => change({ trialEnd, nextRenewal: trialEnd });
   const setTrial = (trial: boolean) => change(trial ? { trial, trialEnd: isDate(draft.trialEnd) ? draft.trialEnd : draft.nextRenewal } : { trial });
+  const bill = isBill(draft);
+  // A monthly bill is set by its due day; the 31st comes back after shorter months (billAnchor).
+  const monthlyBill = bill && draft.cycleUnit === "month" && draft.cycleCount === 1;
+  const setKind = (kind: SubscriptionKind) =>
+    change(
+      kind === "bill"
+        ? // "Subscriptions" is no bill's category: the usual one instead (the user may pick another).
+          { kind, trial: false, currency: "VND", category: draft.category === SUBSCRIPTION_CATEGORY ? (categories.includes(BILL_CATEGORY) ? BILL_CATEGORY : categories[0] ?? draft.category) : draft.category }
+        : { kind }
+    );
+  const setDueDay = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, 2);
+    setDueDayText(digits);
+    setFieldError((current) => (current?.field === "dueDay" ? null : current));
+    const day = Number(digits);
+    if (day < 1 || day > 31) return;
+    const nextRenewal = nextDueDate(day, dateOf(new Date()));
+    change({ nextRenewal, anchorDate: billAnchor(day, nextRenewal, draft) });
+  };
 
   const save = async () => {
-    const found = subscriptionDraftProblem(draft);
+    // A monthly bill's due day is checked as typed, before the date it gives.
+    const found = subscriptionDraftProblem(monthlyBill ? { ...draft, dueDay: Number(dueDayText) } : draft);
     if (found) {
       setFieldError(found);
       setProblem("");
-      const box = { name: nameRef, amount: amountRef, cycleCount: countRef, manageUrl: linkRef, nextRenewal: null, trialEnd: null }[found.field];
+      const box = { name: nameRef, amount: amountRef, cycleCount: countRef, manageUrl: linkRef, dueDay: dueDayRef, nextRenewal: null, trialEnd: null, remindDays: null, remindTime: null }[found.field];
       // Focusing scrolls the sheet to the box (useKeepFocusedFieldVisible).
       box?.current?.focus();
       return;
@@ -240,7 +297,7 @@ export function SubscriptionEditorSheet({
   return (
     <BottomSheetModal
       visible={visible}
-      title={subscription ? t("Edit subscription") : t("New subscription")}
+      title={bill ? (subscription ? t("Edit bill") : t("New bill")) : subscription ? t("Edit subscription") : t("New subscription")}
       onClose={onClose}
       footer={
         <>
@@ -251,7 +308,15 @@ export function SubscriptionEditorSheet({
     >
       <View style={styles.stack}>
         {problem ? <FormProblem text={problem} /> : null}
-        <Field label={t("Name")} value={draft.name} onChangeText={setName} placeholder={t("e.g. Netflix, Spotify, iCloud")} error={errorFor("name")} inputRef={nameRef} />
+        <SegmentedControl<SubscriptionKind> options={KINDS} value={draft.kind ?? "subscription"} onChange={setKind} label={(kind) => (kind === "bill" ? t("Bill") : t("Subscription"))} />
+        <Field
+          label={t("Name")}
+          value={draft.name}
+          onChangeText={setName}
+          placeholder={bill ? t("e.g. Electricity, Water, Rent") : t("e.g. Netflix, Spotify, iCloud")}
+          error={errorFor("name")}
+          inputRef={nameRef}
+        />
         <SelectButton
           title={t("Icon")}
           options={iconOptions}
@@ -262,11 +327,17 @@ export function SubscriptionEditorSheet({
           searchable
           pinned={[AUTO_ICON, ICON_MONOGRAM]}
         />
-        <SelectButton title={t("Currency")} options={SUBSCRIPTION_CURRENCIES} value={currency} onChange={(value) => change({ currency: value })} />
+        {bill ? null : <SelectButton title={t("Currency")} options={SUBSCRIPTION_CURRENCIES} value={currency} onChange={(value) => change({ currency: value })} />}
         <AmountField
-          label={currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
+          label={bill ? t("Usual amount") : currency === "VND" ? t("Price per renewal") : t("Price per renewal ({{currency}})", { currency })}
           labelAction={currency !== "VND" ? <HelpButton open={help === "price"} onPress={() => toggleHelp("price")} label={t("Why can the charge differ from the price?")} /> : undefined}
-          hint={currency !== "VND" ? t("The price you see at checkout. Your bank may take more for tax, card fees or its own rate.") : undefined}
+          hint={
+            bill
+              ? t("Leave empty if it changes every time.")
+              : currency !== "VND"
+                ? t("The price you see at checkout. Your bank may take more for tax, card fees or its own rate.")
+                : undefined
+          }
           error={errorFor("amount")}
           inputRef={amountRef}
           value={amountText}
@@ -349,9 +420,55 @@ export function SubscriptionEditorSheet({
             <SelectButton<SubscriptionCycleUnit> title={t("Unit")} options={SUBSCRIPTION_UNITS} value={draft.cycleUnit} onChange={(cycleUnit) => change({ cycleUnit })} label={unitLabel} />
           </View>
         </View>
-        <Text style={common.hint}>{t("Renews {{every}}", { every: everyText(draft) })}</Text>
+        {bill ? null : <Text style={common.hint}>{t("Renews {{every}}", { every: everyText(draft) })}</Text>}
 
-        {!subscription || subscription.status === "trial" || subscription.status === "active" ? (
+        {monthlyBill ? (
+          <Field
+            label={t("Due day (1–31)")}
+            value={dueDayText}
+            keyboardType="numeric"
+            onChangeText={setDueDay}
+            onBlur={() => setDueDayText(String(billDueDay({ anchorDate: draft.anchorDate ?? draft.nextRenewal, nextRenewal: draft.nextRenewal })))}
+            hint={t("Next due date: {{date}}", { date: draft.nextRenewal })}
+            error={errorFor("dueDay") ?? errorFor("nextRenewal")}
+            inputRef={dueDayRef}
+          />
+        ) : null}
+        {bill && !monthlyBill ? (
+          <DateField label={t("Next due date")} value={draft.nextRenewal} onChange={(nextRenewal) => change({ nextRenewal, anchorDate: undefined })} />
+        ) : null}
+        {bill ? (
+          <>
+            <View style={styles.labelLine}>
+              <Text style={common.fieldLabel}>{t("Remind me")}</Text>
+              <HelpButton open={help === "remind"} onPress={() => toggleHelp("remind")} label={t("When do bill reminders come?")} />
+            </View>
+            {help === "remind" ? <HelpNote lines={[t("Android may show a reminder a few minutes late, as IOMoney uses no exact alarms.")]} /> : null}
+            <ChipGroup
+              options={REMIND_DAYS}
+              value={draft.remindDays ?? DEFAULT_REMIND_DAYS}
+              onChange={(remindDays) => change({ remindDays })}
+              label={(days) => (days === 0 ? t("On the day only") : t("{{count}} days before", { count: days }))}
+            />
+            <Text style={common.fieldLabel}>{t("At")}</Text>
+            <ChipGroup
+              options={Array.from(new Set([...REMIND_TIMES, draft.remindTime ?? DEFAULT_REMIND_TIME])).sort()}
+              value={draft.remindTime ?? DEFAULT_REMIND_TIME}
+              onChange={(remindTime) => change({ remindTime })}
+              label={(time) => time}
+            />
+            <Text style={common.hint}>{t("Then every day while it is overdue, until you mark it paid.")}</Text>
+            <View style={styles.switchLine}>
+              <View style={common.flex}>
+                <Text style={common.rowTitle}>{t("Record the expense when paid")}</Text>
+                <Text style={common.rowMeta}>{t("Off: \"Mark paid\" on a reminder only closes it, and Home asks for the amount.")}</Text>
+              </View>
+              <ToggleSwitch value={draft.recordOnPaid === true} onValueChange={(recordOnPaid) => change({ recordOnPaid })} accessibilityLabel={t("Record the expense when paid")} />
+            </View>
+          </>
+        ) : null}
+
+        {bill ? null : !subscription || subscription.status === "trial" || subscription.status === "active" ? (
           <View style={styles.switchLine}>
             <View style={common.flex}>
               <Text style={common.rowTitle}>{t("Free trial")}</Text>
@@ -360,13 +477,13 @@ export function SubscriptionEditorSheet({
             <ToggleSwitch value={draft.trial} onValueChange={setTrial} accessibilityLabel={t("Free trial")} />
           </View>
         ) : null}
-        {draft.trial ? (
+        {bill ? null : draft.trial ? (
           <DateField label={t("Trial ends (first charge)")} value={draft.trialEnd} onChange={setTrialEnd} />
         ) : (
           <DateField label={t("Next renewal")} value={draft.nextRenewal} onChange={(nextRenewal) => change({ nextRenewal })} />
         )}
         {/* A date field has no error line of its own: the same red hint as the other fields. */}
-        {errorFor(draft.trial ? "trialEnd" : "nextRenewal") ? (
+        {!monthlyBill && errorFor(draft.trial ? "trialEnd" : "nextRenewal") ? (
           <Text style={[common.hint, styles.fieldError]}>{errorFor(draft.trial ? "trialEnd" : "nextRenewal")}</Text>
         ) : null}
         <SelectButton
@@ -383,22 +500,25 @@ export function SubscriptionEditorSheet({
             setKeywordsText(value);
             change({ merchantKeywords: parseKeywords(value) });
           }}
-          placeholder="NETFLIX.COM"
+          placeholder={bill ? "EVN" : "NETFLIX.COM"}
           hint={t("Used to find its charge in the ledger and in bank notifications. Separate with commas.")}
         />
-        <Field
-          label={t("Manage link")}
-          labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
-          value={draft.manageUrl ?? ""}
-          onChangeText={(manageUrl) => change({ manageUrl })}
-          error={errorFor("manageUrl")}
-          inputRef={linkRef}
-          keyboardType="url"
-          placeholder="https://"
-        />
-        {help === "manage" ? <HelpNote lines={[t("Where you cancel or change the plan, usually Google Play or the App Store.")]} /> : null}
+        {/* Where a plan is managed or cancelled: not a bill's. */}
+        {bill ? null : (
+          <Field
+            label={t("Manage link")}
+            labelAction={<HelpButton open={help === "manage"} onPress={() => toggleHelp("manage")} label={t("What is the manage link?")} />}
+            value={draft.manageUrl ?? ""}
+            onChangeText={(manageUrl) => change({ manageUrl })}
+            error={errorFor("manageUrl")}
+            inputRef={linkRef}
+            keyboardType="url"
+            placeholder="https://"
+          />
+        )}
+        {!bill && help === "manage" ? <HelpNote lines={[t("Where you cancel or change the plan, usually Google Play or the App Store.")]} /> : null}
         {/* The usual places, the one the name points to first; a tap fills the link (never on its own). */}
-        {!MANAGE_PRESETS.some((preset) => preset.url === draft.manageUrl) ? (
+        {!bill && !MANAGE_PRESETS.some((preset) => preset.url === draft.manageUrl) ? (
           <SuggestionChips
             icon="open"
             scroll
@@ -427,12 +547,15 @@ export function SubscriptionDueSheet({
   busy,
   rates,
   charged = null,
+  confirming = false,
   onRecord,
   onSkip,
   onEnded,
   onClose
 }: {
   subscription: Subscription | null;
+  /** A bill closed from its reminder: only its amount is asked (Record, or Don't record). */
+  confirming?: boolean;
   today: string;
   accounts: string[];
   busy: boolean;
@@ -462,27 +585,43 @@ export function SubscriptionDueSheet({
 
   const look = useAccountLook();
   const accountOptions = accounts.includes(account) || !account ? accounts : [account, ...accounts];
+  // A bill: paid (recorded, or only marked paid), never "cancelled".
+  const bill = Boolean(subscription && isBill(subscription));
 
   return (
     <BottomSheetModal
       visible={Boolean(subscription)}
-      title={subscription ? t("{{name}} renewal", { name: subscription.name }) : ""}
+      title={
+        subscription
+          ? confirming
+            ? t("Amount paid: {{name}}", { name: subscription.name })
+            : bill
+              ? t("Pay bill: {{name}}", { name: subscription.name })
+              : t("{{name}} renewal", { name: subscription.name })
+          : ""
+      }
       onClose={onClose}
       footer={
         <>
-          <SecondaryButton icon="close" text={t("Skip")} onPress={onSkip} disabled={busy} />
-          <PrimaryButton icon="check" text={t("Record")} onPress={() => onRecord(amount, account)} disabled={busy || amount <= 0} />
+          <SecondaryButton icon={bill ? "check" : "close"} text={confirming ? t("Don't record") : bill ? t("Paid, no record") : t("Skip")} onPress={onSkip} disabled={busy} />
+          <PrimaryButton icon="check" text={bill ? t("Record payment") : t("Record")} onPress={() => onRecord(amount, account)} disabled={busy || amount <= 0} />
         </>
       }
     >
       {subscription ? (
         <View style={styles.stack}>
           <View style={styles.hintRow}>
-            <Icon name="repeat" size={16} color={colors.warning} />
-            <Text style={[common.rowTitle, common.flex]}>{dueQuestion(subscription, subscription.amount, today)}</Text>
+            <Icon name={bill ? "clock" : "repeat"} size={16} color={colors.warning} />
+            <Text style={[common.rowTitle, common.flex]}>
+              {confirming
+                ? t("You marked {{name}} paid for {{date}}: how much was it?", { name: subscription.name, date: subscription.paidUnconfirmed ?? "" })
+                : bill
+                  ? billQuestion(subscription, today)
+                  : dueQuestion(subscription, subscription.amount, today)}
+            </Text>
           </View>
           <AmountField
-            label={subscription.currency !== "VND" ? t("Amount charged (VND)") : t("Amount charged")}
+            label={bill ? t("Amount paid") : subscription.currency !== "VND" ? t("Amount charged (VND)") : t("Amount charged")}
             // What explains the amount sits under it, as the field's hint: the bank's figure, the foreign price.
             hint={
               [
@@ -511,14 +650,28 @@ export function SubscriptionDueSheet({
             value={account}
             {...look.picker(accountOptions.length ? accountOptions : [""], setAccount, t("Choose an account"))}
           />
-          <Text style={common.hint}>{t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}</Text>
-          <View style={styles.pills}>
-            <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} />
-          </View>
+          <Text style={common.hint}>
+            {confirming
+              ? t("Record adds this expense to your ledger on that day, with Undo.")
+              : bill
+              ? t("Record adds this expense to your ledger, with Undo; \"Paid, no record\" only marks it paid.")
+              : t("Record adds this expense to your ledger, with Undo. Skip records nothing and waits for the next renewal.")}
+          </Text>
+          {bill ? null : (
+            <View style={styles.pills}>
+              <PillButton icon="close" text={t("I had cancelled it")} onPress={onEnded} />
+            </View>
+          )}
         </View>
       ) : null}
     </BottomSheetModal>
   );
+}
+
+/** "Electricity is due on 10/12." / "... is due today." / "... was due on 10/12." */
+function billQuestion(bill: Pick<Subscription, "name" | "nextRenewal">, today: string) {
+  if (bill.nextRenewal === today) return t("{{name}} is due today.", { name: bill.name });
+  return compareDates(bill.nextRenewal, today) < 0 ? t("{{name}} was due on {{date}}.", { name: bill.name, date: bill.nextRenewal }) : t("{{name}} is due on {{date}}.", { name: bill.name, date: bill.nextRenewal });
 }
 
 // ---------------------------------------------------------------------------
@@ -737,6 +890,7 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
+    labelLine: { flexDirection: "row", alignItems: "center", gap: t.space.sm },
     stack: { gap: space.md },
     problem: { color: c.dangerText, fontSize: type.size.label + 1, fontFamily: f.semiBold },
     fieldError: { color: c.dangerText },

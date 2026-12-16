@@ -5,7 +5,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!-- The same as src/main/AndroidManifest.xml (this file replaces it when the listener is on). -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application>
+    <!-- Bill reminders (BillAlarms.kt): the alarm and the notice's buttons; not reachable from other apps. -->
+    <receiver android:name="expo.modules.notifypay.BillAlarmReceiver" android:exported="false" />
+    <!-- After a restart, an update or a clock change, the next bill reminder is set again. -->
+    <receiver android:name="expo.modules.notifypay.BillRescheduleReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
     <service
       android:name="expo.modules.notifypay.PayNotificationListener"
       android:label="IOMoney"

@@ -54,9 +54,21 @@ export type Subscription = {
    * out while nothing was paid yet, and for VND plans.
    */
   learnedRate?: number | null;
+  /** "bill" (electricity, rent...): due on its renewal and reminded until paid (bills.ts). Left out: a subscription. */
+  kind?: SubscriptionKind;
+  /** Bills: days before the due date the first reminder comes (0–14). */
+  remindDays?: number;
+  /** Bills: the time of day reminders come, "HH:mm". */
+  remindTime?: string;
+  /** Bills: "Paid" on a reminder records the expense with the usual amount (off by default: Home asks instead). */
+  recordOnPaid?: boolean;
+  /** Bills: a due date closed from its reminder whose amount is not recorded yet; Home asks for it. "" or left out: none. */
+  paidUnconfirmed?: string;
   createdAt: string;
   updatedAt: string;
 };
+
+export type SubscriptionKind = "subscription" | "bill";
 
 /** One renewal that was settled: paid (a ledger row linked to it) or not. */
 export type SubscriptionPayment = {
@@ -389,7 +401,7 @@ export type LedgerRow = { uid: string; note: string; amount: number; date: strin
  * or when a foreign price has no forecast.
  */
 export function findRenewalRow(
-  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords" | "learnedRate">>,
+  subscription: Pick<Subscription, "name" | "amount"> & Partial<Pick<Subscription, "currency" | "merchantKeywords" | "learnedRate" | "kind">>,
   dueDate: string,
   rows: LedgerRow[],
   taken: Set<string>,
@@ -400,10 +412,12 @@ export function findRenewalRow(
   const price = forecastVnd(subscription, rates);
   if (words.length === 0 || price === null) return null;
   const margin = price * (currency === "VND" ? MATCH_AMOUNT_SHARE : MATCH_FOREIGN_SHARE);
+  const anyAmount = subscription.kind === "bill" && !(subscription.amount > 0);
   const matches = rows.filter((row) => {
     if (row.deletedAt || row.amount >= 0 || taken.has(row.uid) || !isDate(row.date)) return false;
     if (Math.abs(daysBetween(dueDate, row.date)) > MATCH_DAYS) return false;
-    if (Math.abs(Math.abs(row.amount) - price) > margin) return false;
+    // A bill whose amount changes every time (left at 0) matches by its words and date only.
+    if (!anyAmount && Math.abs(Math.abs(row.amount) - price) > margin) return false;
     const note = plainText(row.note);
     return words.some((word) => note.includes(word));
   });
