@@ -1,7 +1,8 @@
 import { useAccountLook } from "../components/accountLook";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions, listSplitGroups, splitEditBlockText } from "../../../data/db";
+import { CategorySuggester, suggestedCategory } from "../../../application/categorySuggester";
 import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, planSplitEdit, SavedSplitGroup, samePerson, SplitPerson } from "../../../domain/debtSplit";
 import { SplitGroupsSheet } from "../components/SplitGroupsSheet";
 import { DebtSplitSection, needsMyCategory, splitOf, splitPersonKey } from "../components/DebtSplitSection";
@@ -80,6 +81,8 @@ export function DebtEditorModal({
   const [amountText, setAmountText] = useState("");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
+  // A split: the line "They owe me · Money moved · Cash · Today" opened to its controls.
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [dateChoice, setDateChoice] = useState<DateChoice>("today");
   const [dueChoice, setDueChoice] = useState<DueChoice>("none");
   // Set once the user picks a category here; until then it follows the toggles.
@@ -98,6 +101,7 @@ export function DebtEditorModal({
     setDateChoice(draft.date === today ? "today" : draft.date === addDaysToCsvDate(today, -1) ? "yesterday" : "pick");
     setDueChoice(draft.dueDate ? "pick" : "none");
     setMoreOpen(Boolean(draft.dueDate));
+    setDetailsOpen(Boolean(draft.dueDate));
     setCategoryPicked(false);
     setClearUncertainOnType(Boolean(editing && draft.amountUncertain));
     // What the pickers show is what gets saved: fill an empty category / account with the real default.
@@ -143,6 +147,47 @@ export function DebtEditorModal({
         .then((items) => setNoteSuggestions(items.filter((item) => item !== draft?.note).slice(0, 5)))
         .catch(() => setNoteSuggestions([]));
     }, 180);
+    return () => clearTimeout(timeout);
+  }, [draft?.note]);
+
+  // A split's "Your part counts as" follows the note, as a transaction's category does
+  // (application/categorySuggester.ts), until the user picks one. My part is an expense.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const myCategorySuggester = useRef<CategorySuggester<{ note: string; category: string }> | null>(null);
+  if (!myCategorySuggester.current) {
+    myCategorySuggester.current = new CategorySuggester<{ note: string; category: string }>({
+      getDraft: () => {
+        const current = draftRef.current;
+        return current?.split ? { note: current.note, category: current.split.myCategory } : null;
+      },
+      guess: (note, sign) => suggestedCategory(note, sign, categoriesRef.current),
+      apply: (_shown, myCategory) => {
+        const current = draftRef.current;
+        if (current?.split) onChangeRef.current({ ...current, split: { ...current.split, myCategory } });
+      },
+      sign: () => -1,
+      fixed: () => false
+    });
+  }
+  const splitOn = Boolean(visible && draft?.split && !editing);
+  // A new split (opened, or turned on from one person): a note typed already counts too. An edited
+  // split keeps the category it was saved with.
+  useEffect(() => {
+    if (!splitOn || !draft?.split) return;
+    myCategorySuggester.current?.open({ note: "", category: draft.split.myCategory }, Boolean(draft.split.edit));
+    if (draft.note.trim()) myCategorySuggester.current?.suggest(draft.note).catch(() => undefined);
+  }, [splitOn, resetKey]);
+  useEffect(() => {
+    const note = draft?.note ?? "";
+    if (!splitOn || !myCategorySuggester.current?.wants(note)) return;
+    const timeout = setTimeout(() => {
+      myCategorySuggester.current?.suggest(note).catch(() => undefined);
+    }, 400);
     return () => clearTimeout(timeout);
   }, [draft?.note]);
 
@@ -284,6 +329,203 @@ export function DebtEditorModal({
           : t("{{amount}} leaves your account now. Not counted as expense.", { amount: formatVnd(draft.amount) })
         : t("{{amount}} comes into your account now. Not counted as income.", { amount: formatVnd(draft.amount) });
 
+  const peopleBlock = (
+    <>
+      <Text style={[common.fieldLabel, nameFocus.label]}>{split ? t("Split with") : t("Who")}</Text>
+      {split && split.people.length > 0 ? (
+        <View style={styles.pills}>
+          {split.people.map((person, index) => (
+            <Pressable
+              key={splitPersonKey(person)}
+              accessibilityRole="button"
+              accessibilityLabel={t("Remove {{name}}", { name: splitName(person) })}
+              hitSlop={4}
+              style={({ pressed }) => [styles.pill, pressed && common.pressed]}
+              onPress={() => removeFromSplit(index)}
+            >
+              <Text style={styles.pillText} numberOfLines={1}>
+                {splitName(person)}
+              </Text>
+              <Icon name="close" size={14} color={colors.muted} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <FocusFrame tone={nameFocus.tone} radius={theme.radius.lg}>
+      <View style={[styles.nameRow, nameFocus.box(colors.surfaceSoft)]}>
+        <Icon name="person" size={18} color={nameFocus.tone ?? colors.subtle} />
+        <TextInput
+          value={personQuery}
+          onChangeText={typePerson}
+          onFocus={nameFocus.onFocus}
+          onBlur={nameFocus.onBlur}
+          style={styles.nameInput}
+          placeholder={split ? t("Add a person") : t("Name")}
+          onSubmitEditing={() => {
+            if (typedNew) addToSplit({ counterpartyId: null, name: typedNew, share: null });
+          }}
+          placeholderTextColor={colors.placeholder}
+          autoFocus={!editing && !split && !draft.counterpartyId && !focusAmount}
+        />
+        <Pressable accessibilityLabel={t("Choose from contacts")} style={styles.contactsButton} onPress={onPickFromContacts}>
+          <Icon name="people" size={16} color={colors.accent} />
+          <Text style={styles.contactsText}>{t("Contacts")}</Text>
+        </Pressable>
+      </View>
+      </FocusFrame>
+      {typedNew ? <SuggestionChips items={[t("Add \"{{name}}\"", { name: typedNew })]} icon="add" onPick={() => addToSplit({ counterpartyId: null, name: typedNew, share: null })} /> : null}
+      {matches.length > 0 ? (
+        <SuggestionChips items={matches.map(label)} icon="person" onPick={(text) => choosePerson(matches.find((item) => label(item) === text)!)} />
+      ) : !draft.counterpartyId && recentChips.length > 0 && !personQuery.trim() ? (
+        <ChipGroup options={recentChips.map((item) => item.id)} value={null} onChange={(id) => choosePerson(recentChips.find((item) => item.id === id)!)} label={(id) => {
+            const person = recentChips.find((item) => item.id === id);
+            return person ? label(person) : "";
+          }} />
+      ) : null}
+      {!split && !draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
+      {!split && selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
+      {pillNotice ? <Text style={[common.hint, { color: colors.dangerText }]}>{pillNotice}</Text> : null}
+      {split && !splitReady ? <Text style={common.hint}>{t("Add one more person to split.")}</Text> : null}
+      {!editing && !split && !draft.counterpartyId && !personQuery.trim() && liveGroups.length > 0 ? (
+        <>
+          <View style={styles.groupsHead}>
+            <Text style={common.fieldLabel}>{t("Groups")}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Manage saved groups")} hitSlop={12} style={({ pressed }) => [styles.manage, pressed && common.pressed]} onPress={() => setGroupsOpen(true)}>
+              <Icon name="edit" size={14} color={colors.accent} />
+              <Text style={styles.manageText}>{t("Manage")}</Text>
+            </Pressable>
+          </View>
+          <ChipGroup options={liveGroups.map((group) => group.name)} value={null} onChange={(name) => pickGroup(liveGroups.find((group) => group.name === name)!)} label={(name) => name} />
+        </>
+      ) : null}
+      {!editing && !split && (draft.counterpartyId || draft.newCounterpartyName.trim()) ? (
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && common.pressed]} onPress={splitFromHere}>
+          <Icon name="people" size={16} color={colors.accent} />
+          <Text style={styles.moreText}>{t("Split with more people")}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+
+  const directionBlock = (
+    <>
+      <SegmentedControl
+        title={t("Which way")}
+        options={DIRECTIONS}
+        value={draft.direction}
+        onChange={(direction) => {
+          if (!locked) onChange(withAutoCategory({ ...draft, direction }));
+        }}
+        label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
+      />
+      <SegmentedControl
+        title={t("Did money change hands now?")}
+        options={KINDS}
+        value={draft.kind}
+        onChange={(kind) => {
+          if (!locked) onChange(withAutoCategory({ ...draft, kind }));
+        }}
+        label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+      />
+      {locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null}
+    </>
+  );
+
+  const amountField = (
+    <AmountField
+      label={split ? t("Total") : t("Amount")}
+      value={amountText}
+      onChangeText={setAmount}
+      onBlur={() => setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "")}
+      calculatorValue={draft.amount}
+      onCalculatorApply={(amount) => setAmount(formatMoneyInput(amount))}
+      autoFocus={focusAmount}
+      sign={<Icon name={theyOwe ? "arrow-up" : "arrow-down"} size={18} color={tone} />}
+    />
+  );
+
+  const categoryOrAccount =
+    draft.kind === "deferred" ? (
+      categoryOptions.length > 0 ? (
+        <SelectButton
+          title={t("Category (what it was for)")}
+          options={categoryOptions}
+          value={draft.category}
+          onChange={(category) => {
+            setCategoryPicked(true);
+            onChange({ ...draft, category });
+          }}
+          label={categoryLabel}
+          leading={categoryLeading}
+          recent={recentCategories}
+        />
+      ) : (
+        <Field
+          label={t("Category (what it was for)")}
+          value={draft.category}
+          onChangeText={(category) => {
+            setCategoryPicked(true);
+            onChange({ ...draft, category });
+          }}
+        />
+      )
+    ) : (
+      <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
+    );
+
+  const noteBlock = (
+    <>
+      <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Lunch, tickets, rent...")} />
+      <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
+    </>
+  );
+
+  const dateBlock = (
+    <>
+      <Text style={common.fieldLabel}>{t("Date")}</Text>
+      <ChipGroup options={["today", "yesterday", "pick"] as DateChoice[]} value={dateChoice} onChange={pickDate} label={(choice) => (choice === "today" ? t("Today") : choice === "yesterday" ? t("Yesterday") : t("Other day"))} />
+      {dateChoice === "pick" ? <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} /> : null}
+    </>
+  );
+
+  const dueBlock = (
+    <>
+      <Text style={common.fieldLabel}>{t("Due date")}</Text>
+      <ChipGroup
+        options={["none", "week", "month_end", "month", "pick"] as DueChoice[]}
+        value={dueChoice}
+        onChange={pickDue}
+        label={(choice) => (choice === "none" ? t("None") : choice === "week" ? t("1 week") : choice === "month_end" ? t("End of month") : choice === "month" ? t("1 month") : t("Pick"))}
+      />
+      {draft.dueDate ? <DateField label={t("Due date")} value={draft.dueDate} onChange={(dueDate) => onChange({ ...draft, dueDate })} /> : null}
+    </>
+  );
+
+  const groupsSheet = (
+    <SplitGroupsSheet
+      visible={groupsOpen}
+      groups={liveGroups}
+      nameOf={(id) => {
+        const person = counterparties.find((item) => item.id === id);
+        return person ? label(person) : "";
+      }}
+      onClose={() => setGroupsOpen(false)}
+      onChanged={loadGroups}
+    />
+  );
+
+  // A split: the total, what for and who first; the usual choices (which way, money moved,
+  // account, date) as one line that opens them; then the split, its summary the one check.
+  const defaultsLine = [
+    theyOwe ? t("They owe me") : t("I owe them"),
+    draft.kind === "cash" ? t("Money moved") : t("Pay later"),
+    draft.kind === "cash" ? look.label(draft.account) : categoryLabel(draft.category),
+    dateChoice === "today" ? t("Today") : dateChoice === "yesterday" ? t("Yesterday") : draft.date,
+    draft.dueDate ? t("Due {{date}}", { date: draft.dueDate }) : ""
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <PageModal
       visible={visible}
@@ -301,202 +543,87 @@ export function DebtEditorModal({
         </>
       }
     >
-      <Card>
-        <Text style={[common.fieldLabel, nameFocus.label]}>{split ? t("Split with") : t("Who")}</Text>
-        {split && split.people.length > 0 ? (
-          <View style={styles.pills}>
-            {split.people.map((person, index) => (
-              <Pressable
-                key={splitPersonKey(person)}
-                accessibilityRole="button"
-                accessibilityLabel={t("Remove {{name}}", { name: splitName(person) })}
-                hitSlop={4}
-                style={({ pressed }) => [styles.pill, pressed && common.pressed]}
-                onPress={() => removeFromSplit(index)}
-              >
-                <Text style={styles.pillText} numberOfLines={1}>
-                  {splitName(person)}
-                </Text>
-                <Icon name="close" size={14} color={colors.muted} />
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-        <FocusFrame tone={nameFocus.tone} radius={theme.radius.lg}>
-        <View style={[styles.nameRow, nameFocus.box(colors.surfaceSoft)]}>
-          <Icon name="person" size={18} color={nameFocus.tone ?? colors.subtle} />
-          <TextInput
-            value={personQuery}
-            onChangeText={typePerson}
-            onFocus={nameFocus.onFocus}
-            onBlur={nameFocus.onBlur}
-            style={styles.nameInput}
-            placeholder={split ? t("Add a person") : t("Name")}
-            onSubmitEditing={() => {
-              if (typedNew) addToSplit({ counterpartyId: null, name: typedNew, share: null });
-            }}
-            placeholderTextColor={colors.placeholder}
-            autoFocus={!editing && !draft.counterpartyId && !focusAmount}
-          />
-          <Pressable accessibilityLabel={t("Choose from contacts")} style={styles.contactsButton} onPress={onPickFromContacts}>
-            <Icon name="people" size={16} color={colors.accent} />
-            <Text style={styles.contactsText}>{t("Contacts")}</Text>
-          </Pressable>
-        </View>
-        </FocusFrame>
-        {typedNew ? <SuggestionChips items={[t("Add \"{{name}}\"", { name: typedNew })]} icon="add" onPick={() => addToSplit({ counterpartyId: null, name: typedNew, share: null })} /> : null}
-        {matches.length > 0 ? (
-          <SuggestionChips items={matches.map(label)} icon="person" onPick={(text) => choosePerson(matches.find((item) => label(item) === text)!)} />
-        ) : !draft.counterpartyId && recentChips.length > 0 && !personQuery.trim() ? (
-          <ChipGroup options={recentChips.map((item) => item.id)} value={null} onChange={(id) => choosePerson(recentChips.find((item) => item.id === id)!)} label={(id) => {
-              const person = recentChips.find((item) => item.id === id);
-              return person ? label(person) : "";
-            }} />
-        ) : null}
-        {!split && !draft.counterpartyId && draft.newCounterpartyName.trim() ? <Text style={common.hint}>{t("New person: {{name}}", { name: draft.newCounterpartyName.trim() })}</Text> : null}
-        {!split && selected && extras.has(selected.id) ? <Text style={common.hint}>{label(selected)}</Text> : null}
-        {pillNotice ? <Text style={[common.hint, { color: colors.dangerText }]}>{pillNotice}</Text> : null}
-        {split && !splitReady ? <Text style={common.hint}>{t("Add one more person to split.")}</Text> : null}
-        {!editing && !split && !draft.counterpartyId && !personQuery.trim() && liveGroups.length > 0 ? (
-          <>
-            <View style={styles.groupsHead}>
-              <Text style={common.fieldLabel}>{t("Groups")}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={t("Manage saved groups")} hitSlop={12} style={({ pressed }) => [styles.manage, pressed && common.pressed]} onPress={() => setGroupsOpen(true)}>
-                <Icon name="edit" size={14} color={colors.accent} />
-                <Text style={styles.manageText}>{t("Manage")}</Text>
-              </Pressable>
-            </View>
-            <ChipGroup options={liveGroups.map((group) => group.name)} value={null} onChange={(name) => pickGroup(liveGroups.find((group) => group.name === name)!)} label={(name) => name} />
-          </>
-        ) : null}
-        {!editing && !split && (draft.counterpartyId || draft.newCounterpartyName.trim()) ? (
-          <Pressable accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && common.pressed]} onPress={splitFromHere}>
-            <Icon name="people" size={16} color={colors.accent} />
-            <Text style={styles.moreText}>{t("Split with more people")}</Text>
-          </Pressable>
-        ) : null}
-
-        <SegmentedControl
-          title={t("Which way")}
-          options={DIRECTIONS}
-          value={draft.direction}
-          onChange={(direction) => {
-            if (!locked) onChange(withAutoCategory({ ...draft, direction }));
-          }}
-          label={(direction) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"))}
-        />
-        <SegmentedControl
-          title={t("Did money change hands now?")}
-          options={KINDS}
-          value={draft.kind}
-          onChange={(kind) => {
-            if (!locked) onChange(withAutoCategory({ ...draft, kind }));
-          }}
-          label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
-        />
-        {locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null}
-      </Card>
-
-      <Card>
-        <AmountField
-          label={split ? t("Total") : t("Amount")}
-          value={amountText}
-          onChangeText={setAmount}
-          onBlur={() => setAmountText(draft.amount ? formatMoneyInput(draft.amount) : "")}
-          calculatorValue={draft.amount}
-          onCalculatorApply={(amount) => setAmount(formatMoneyInput(amount))}
-          autoFocus={focusAmount}
-          sign={<Icon name={theyOwe ? "arrow-up" : "arrow-down"} size={18} color={tone} />}
-        />
-        {split ? null : <ChipGroup options={amountChips} value={draft.amount || null} onChange={(amount) => setAmount(formatMoneyInput(amount))} label={(amount) => compactVnd(amount)} />}
-        {split ? null : <CheckboxRow
-          checked={Boolean(draft.amountUncertain)}
-          label={t("Not sure of the amount")}
-          hint={draft.amountUncertain ? t("Enter an estimate, or leave 0 if you don't know yet. Find these later with the \"Amount not sure\" filter.") : undefined}
-          onPress={() => {
-            setClearUncertainOnType(false);
-            onChange({ ...draft, amountUncertain: !draft.amountUncertain });
-          }}
-        />}
-        <Text style={common.hint}>{amountHint}</Text>
-
-        {draft.kind === "deferred" ? (
-          categoryOptions.length > 0 ? (
-            <SelectButton
-              title={t("Category (what it was for)")}
-              options={categoryOptions}
-              value={draft.category}
-              onChange={(category) => {
-                setCategoryPicked(true);
-                onChange({ ...draft, category });
-              }}
-              label={categoryLabel}
-              leading={categoryLeading}
-              recent={recentCategories}
+      {split ? (
+        <>
+          <Card>
+            {amountField}
+            {noteBlock}
+            {peopleBlock}
+          </Card>
+          <Card>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: detailsOpen }}
+              accessibilityLabel={`${defaultsLine}. ${detailsOpen ? t("Hide more options") : t("Change which way, account and date")}`}
+              style={({ pressed }) => [styles.defaults, pressed && common.pressed]}
+              onPress={() => setDetailsOpen((open) => !open)}
+            >
+              <Icon name={locked ? "lock" : "settings"} size={18} color={colors.subtle} />
+              <Text style={styles.defaultsText}>{defaultsLine}</Text>
+              <Icon name={detailsOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.accent} />
+            </Pressable>
+            {detailsOpen ? (
+              <>
+                {directionBlock}
+                <Text style={common.hint}>{amountHint}</Text>
+                {categoryOrAccount}
+                {dateBlock}
+                {dueBlock}
+              </>
+            ) : null}
+          </Card>
+          {splitReady ? (
+            <DebtSplitSection
+              split={split}
+              total={draft.amount}
+              direction={draft.direction}
+              kind={draft.kind}
+              categories={sortCategoriesByLabel(categories)}
+              recentCategories={recentExpenseCategories}
+              nameOf={splitName}
+              problem={editBlock}
+              onChange={setSplit}
+              onMyCategoryPicked={() => myCategorySuggester.current?.markPicked()}
             />
-          ) : (
-            <Field
-              label={t("Category (what it was for)")}
-              value={draft.category}
-              onChangeText={(category) => {
-                setCategoryPicked(true);
-                onChange({ ...draft, category });
+          ) : null}
+          {groupsSheet}
+        </>
+      ) : (
+        <>
+          <Card>
+            {peopleBlock}
+            {directionBlock}
+          </Card>
+
+          <Card>
+            {amountField}
+            <ChipGroup options={amountChips} value={draft.amount || null} onChange={(amount) => setAmount(formatMoneyInput(amount))} label={(amount) => compactVnd(amount)} />
+            <CheckboxRow
+              checked={Boolean(draft.amountUncertain)}
+              label={t("Not sure of the amount")}
+              hint={draft.amountUncertain ? t("Enter an estimate, or leave 0 if you don't know yet. Find these later with the \"Amount not sure\" filter.") : undefined}
+              onPress={() => {
+                setClearUncertainOnType(false);
+                onChange({ ...draft, amountUncertain: !draft.amountUncertain });
               }}
             />
-          )
-        ) : (
-          <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
-        )}
-      </Card>
+            <Text style={common.hint}>{amountHint}</Text>
+            {categoryOrAccount}
+          </Card>
+          {groupsSheet}
 
-      {split && splitReady ? (
-        <DebtSplitSection
-          split={split}
-          total={draft.amount}
-          direction={draft.direction}
-          kind={draft.kind}
-          categories={sortCategoriesByLabel(categories)}
-          recentCategories={recentExpenseCategories}
-          nameOf={splitName}
-          problem={editBlock}
-          onChange={setSplit}
-        />
-      ) : null}
-      <SplitGroupsSheet
-        visible={groupsOpen}
-        groups={liveGroups}
-        nameOf={(id) => {
-          const person = counterparties.find((item) => item.id === id);
-          return person ? label(person) : "";
-        }}
-        onClose={() => setGroupsOpen(false)}
-        onChanged={loadGroups}
-      />
+          <Card>
+            {noteBlock}
+            {dateBlock}
 
-      <Card>
-        <Field label={t("Note")} value={draft.note} onChangeText={(note) => onChange({ ...draft, note })} placeholder={t("Lunch, tickets, rent...")} />
-        <SuggestionChips items={noteSuggestions} onPick={(note) => onChange({ ...draft, note })} icon="leaf" />
-        <Text style={common.fieldLabel}>{t("Date")}</Text>
-        <ChipGroup options={["today", "yesterday", "pick"] as DateChoice[]} value={dateChoice} onChange={pickDate} label={(choice) => (choice === "today" ? t("Today") : choice === "yesterday" ? t("Yesterday") : t("Other day"))} />
-        {dateChoice === "pick" ? <DateField label={t("Date")} value={draft.date} onChange={(date) => onChange({ ...draft, date })} /> : null}
-
-        <Pressable style={styles.more} onPress={() => setMoreOpen((open) => !open)} accessibilityLabel={moreOpen ? t("Hide more options") : t("Show more options")}>
-          <Text style={styles.moreText}>{t("More")}</Text>
-          <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.accent} />
-        </Pressable>
-        {moreOpen ? (
-          <>
-            <Text style={common.fieldLabel}>{t("Due date")}</Text>
-            <ChipGroup
-              options={["none", "week", "month_end", "month", "pick"] as DueChoice[]}
-              value={dueChoice}
-              onChange={pickDue}
-              label={(choice) => (choice === "none" ? t("None") : choice === "week" ? t("1 week") : choice === "month_end" ? t("End of month") : choice === "month" ? t("1 month") : t("Pick"))}
-            />
-            {draft.dueDate ? <DateField label={t("Due date")} value={draft.dueDate} onChange={(dueDate) => onChange({ ...draft, dueDate })} /> : null}
-          </>
-        ) : null}
-      </Card>
+            <Pressable style={styles.more} onPress={() => setMoreOpen((open) => !open)} accessibilityLabel={moreOpen ? t("Hide more options") : t("Show more options")}>
+              <Text style={styles.moreText}>{t("More")}</Text>
+              <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.accent} />
+            </Pressable>
+            {moreOpen ? dueBlock : null}
+          </Card>
+        </>
+      )}
     </PageModal>
   );
 }
@@ -539,6 +666,9 @@ const useStyles = makeStyles((t) => {
     },
     contactsText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: type.fontFamily.bold },
     more: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingVertical: space.sm },
+    // A split's usual choices on one line; it opens them.
+    defaults: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: sizing.control, borderRadius: radius.lg },
+    defaultsText: { flex: 1, minWidth: 0, color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.medium, lineHeight: 20 },
     moreText: { color: c.accent, fontSize: type.size.body, fontFamily: type.fontFamily.bold },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     groupsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },

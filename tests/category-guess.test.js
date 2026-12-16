@@ -166,6 +166,31 @@ test("form: the Settings default gives way to the note's category", async () => 
   assert.equal(f.state.draft.category, "Food & Beverage");
 });
 
+test("another form's draft (a split's own part): its sign is asked, the note sets the category until one is picked", async () => {
+  const state = { draft: { note: "", category: "Other" } };
+  const signs = [];
+  const suggester = new CategorySuggester({
+    getDraft: () => state.draft,
+    apply: (base, category) => (state.draft = { ...base, category }),
+    guess: async (note, sign) => {
+      signs.push(sign);
+      return note.includes("cafe") ? "Breakfast" : null;
+    },
+    sign: () => -1,
+    fixed: () => false
+  });
+  suggester.open(state.draft, false);
+  state.draft = { ...state.draft, note: "cafe sang" };
+  await suggester.suggest("cafe sang");
+  assert.equal(state.draft.category, "Breakfast");
+  assert.deepEqual(signs, [-1]);
+  suggester.markPicked();
+  state.draft = { note: "cafe chieu", category: "Eating out" };
+  assert.equal(suggester.wants("cafe chieu"), false);
+  await suggester.suggest("cafe chieu");
+  assert.equal(state.draft.category, "Eating out");
+});
+
 test("form: a category the user picked is never replaced", async () => {
   const f = form(blank);
   f.suggester.markPicked();
