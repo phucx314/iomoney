@@ -226,6 +226,8 @@ import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImage
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
 import { settleBillActions, syncBillReminders } from "./billReminders";
+import { isBill } from "../domain/bills";
+import { BillsDueCard } from "../features/ledger/components/BillsDueCard";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
@@ -2835,16 +2837,20 @@ export function IOMoneyApp() {
   const subscriptionsCard = useMemo(
     // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
     () => (
-      <SubscriptionsCard
-        subscriptions={subscriptions}
-        members={subscriptionMembers}
-        rates={estimateRates}
-        today={today}
-        masked={totalsHidden}
-        onOpen={() => openSubscriptions()}
-        onAdd={() => setEditingSubscriptionId(null)}
-        onSettle={(item) => setDueSubscriptionId(item.id)}
-      />
+      <>
+        {/* Bills near or past their due date first; the subscriptions card is about the others. */}
+        <BillsDueCard subscriptions={subscriptions} today={today} masked={totalsHidden} onOpen={() => openSubscriptions()} onPaid={(item) => setDueSubscriptionId(item.id)} />
+        <SubscriptionsCard
+          subscriptions={subscriptions.filter((item) => !isBill(item))}
+          members={subscriptionMembers}
+          rates={estimateRates}
+          today={today}
+          masked={totalsHidden}
+          onOpen={() => openSubscriptions()}
+          onAdd={() => setEditingSubscriptionId(null)}
+          onSettle={(item) => setDueSubscriptionId(item.id)}
+        />
+      </>
     ),
     // totalsHidden: the eye button hides the card's monthly total too.
     [subscriptions, subscriptionMembers, estimateRates, today, totalsHidden]

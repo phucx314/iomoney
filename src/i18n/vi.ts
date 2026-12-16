@@ -1938,5 +1938,9 @@ export const vi: Record<string, string> = {
   "{{count}} days overdue (due {{date}}).": "Quá hạn {{count}} ngày (hạn {{date}}).",
   "Mark paid": "Đã đóng",
   "Remind me later": "Nhắc lại sau",
-  "Reminders": "Nhắc nhở"
+  "Reminders": "Nhắc nhở",
+  "Bills due": "Hoá đơn sắp đến hạn",
+  "Due today": "Đến hạn hôm nay",
+  "Due in {{count}} days · {{date}}": "Còn {{count}} ngày · {{date}}",
+  "Mark {{name}} paid": "Đánh dấu đã đóng {{name}}"
 };
