@@ -191,6 +191,25 @@ test("another form's draft (a split's own part): its sign is asked, the note set
   assert.equal(state.draft.category, "Eating out");
 });
 
+test("isGuess: only the category the note put there, until one is picked", async () => {
+  const state = { draft: { note: "", category: "Debt - payment" } };
+  const suggester = new CategorySuggester({
+    getDraft: () => state.draft,
+    apply: (base, category) => (state.draft = { ...base, category }),
+    guess: async (note) => (note.includes("cafe") ? "Breakfast" : null),
+    sign: () => -1,
+    fixed: () => false
+  });
+  suggester.open(state.draft, false);
+  assert.equal(suggester.isGuess("Debt - payment"), false);
+  state.draft = { ...state.draft, note: "cafe sang" };
+  await suggester.suggest("cafe sang");
+  assert.equal(suggester.isGuess("Breakfast"), true);
+  assert.equal(suggester.isGuess("Eating out"), false);
+  suggester.markPicked();
+  assert.equal(suggester.isGuess("Breakfast"), false);
+});
+
 test("form: a category the user picked is never replaced", async () => {
   const f = form(blank);
   f.suggester.markPicked();

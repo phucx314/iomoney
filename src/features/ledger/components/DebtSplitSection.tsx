@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { DebtSplitDraft, DebtSplitMode, SplitPerson, splitDebt, splitIncludesMe, SplitResult } from "../../../domain/debtSplit";
-import { categoryLabel } from "../../../domain/category";
 import { DebtDirection, DebtKind } from "../../../domain/types";
-import { Card, categoryLeading, Field, Icon, PillButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { Card, Field, Icon, PillButton, SegmentedControl, useCommonStyles } from "../../../shared/components";
 import { ToggleSwitch } from "../../../shared/ui/inputs";
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
@@ -50,36 +49,26 @@ function problemText(problem: SplitResult["problem"]) {
 }
 
 /**
- * How a debt between several people is split: me in or not, even parts or set amounts, what my
- * part counts as when money moved, and keeping the people as a group for next time. The summary
- * line is the one confirmation of the split; "Your part counts as" shows only when I am in and
- * money moved, and the group name only after "Save as a group".
+ * How a debt between several people is split: me in or not, even parts or set amounts, and keeping
+ * the people as a group for next time. The summary line is the one confirmation of the split; the
+ * group name shows only after "Save as a group". What my part counts as sits under the note
+ * (DebtEditorModal), the form's one category field.
  */
 export function DebtSplitSection({
   split,
   total,
   direction,
-  kind,
-  categories,
-  recentCategories,
   nameOf,
   problem,
-  onChange,
-  onMyCategoryPicked
+  onChange
 }: {
   split: DebtSplitDraft;
   total: number;
   direction: DebtDirection;
-  kind: DebtKind;
-  /** Expense categories for my part. */
-  categories: string[];
-  recentCategories: string[];
   nameOf: (person: SplitPerson) => string;
   /** Why it cannot be saved beyond the split itself (an edited split: someone already paid more). */
   problem?: string;
   onChange: (split: DebtSplitDraft) => void;
-  /** The user chose "Your part counts as" here: it no longer follows the note. */
-  onMyCategoryPicked?: () => void;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -147,21 +136,6 @@ export function DebtSplitSection({
         <Icon name={blocked ? "alert" : "people"} size={16} color={blocked ? colors.dangerText : colors.accent} />
         <Text style={[styles.summaryText, blocked ? { color: colors.dangerText } : null]}>{result.problem ? problemText(result.problem) : problem || summaryText(result, split.people, nameOf)}</Text>
       </View>
-
-      {needsMyCategory(split, result, kind) ? (
-        <SelectButton
-          title={t("Your part counts as")}
-          options={Array.from(new Set([...(split.myCategory ? [split.myCategory] : []), ...categories]))}
-          value={split.myCategory}
-          onChange={(myCategory) => {
-            onMyCategoryPicked?.();
-            onChange({ ...split, myCategory });
-          }}
-          label={categoryLabel}
-          leading={categoryLeading}
-          recent={recentCategories}
-        />
-      ) : null}
 
       {groupOpen ? (
         <Field label={t("Group name")} value={split.saveAs} onChangeText={(saveAs) => onChange({ ...split, saveAs })} placeholder={t("Optional, e.g. Room 4B")} />

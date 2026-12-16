@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { listDebtPaymentNoteSuggestions, listSplitGroups, splitEditBlockText } from "../../../data/db";
 import { CategorySuggester, suggestedCategory } from "../../../application/categorySuggester";
-import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, planSplitEdit, SavedSplitGroup, samePerson, SplitPerson } from "../../../domain/debtSplit";
+import { DebtSplitDraft, EMPTY_SPLIT, MIN_SPLIT_PEOPLE, planSplitEdit, SavedSplitGroup, samePerson, splitIncludesMe, SplitPerson } from "../../../domain/debtSplit";
 import { SplitGroupsSheet } from "../components/SplitGroupsSheet";
 import { DebtSplitSection, needsMyCategory, splitOf, splitPersonKey } from "../components/DebtSplitSection";
 import { nameDisambiguators, personLabel } from "../../../domain/people";
@@ -150,8 +150,9 @@ export function DebtEditorModal({
     return () => clearTimeout(timeout);
   }, [draft?.note]);
 
-  // A split's "Your part counts as" follows the note, as a transaction's category does
-  // (application/categorySuggester.ts), until the user picks one. My part is an expense.
+  // A split's category follows the note, as a transaction's does (application/categorySuggester.ts),
+  // until the user picks one: "Your part counts as" (an expense) when money moved, and the debt's
+  // own category when nothing moves now (income when they owe me, an expense when I owe them).
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const categoriesRef = useRef(categories);
@@ -168,28 +169,60 @@ export function DebtEditorModal({
       guess: (note, sign) => suggestedCategory(note, sign, categoriesRef.current),
       apply: (_shown, myCategory) => {
         const current = draftRef.current;
-        if (current?.split) onChangeRef.current({ ...current, split: { ...current.split, myCategory } });
+        if (current?.split) changeNow({ ...current, split: { ...current.split, myCategory } });
       },
       sign: () => -1,
       fixed: () => false
     });
   }
+  const debtCategorySuggester = useRef<CategorySuggester<{ note: string; category: string }> | null>(null);
+  if (!debtCategorySuggester.current) {
+    debtCategorySuggester.current = new CategorySuggester<{ note: string; category: string }>({
+      getDraft: () => {
+        const current = draftRef.current;
+        return current?.split ? { note: current.note, category: current.category } : null;
+      },
+      guess: (note, sign) => suggestedCategory(note, sign, categoriesRef.current),
+      apply: (_shown, category) => {
+        const current = draftRef.current;
+        // No guess any more: the automatic category for the toggles as they are now.
+        if (current?.split) changeNow({ ...current, category: isDebtAutoCategory(category) ? debtAutoCategory(current.direction, current.kind) : category });
+      },
+      sign: () => (draftRef.current?.direction === "they_owe_me" ? 1 : -1),
+      fixed: () => draftRef.current?.kind !== "deferred"
+    });
+  }
+  // Both guesses may land before the next render: each builds on the one before.
+  function changeNow(next: DebtDraft) {
+    draftRef.current = next;
+    onChangeRef.current(next);
+  }
+  const suggestFromNote = (note: string) =>
+    myCategorySuggester.current
+      ?.suggest(note)
+      .catch(() => undefined)
+      .then(() => debtCategorySuggester.current?.suggest(note))
+      .catch(() => undefined);
   const splitOn = Boolean(visible && draft?.split && !editing);
   // A new split (opened, or turned on from one person): a note typed already counts too. An edited
   // split keeps the category it was saved with.
   useEffect(() => {
     if (!splitOn || !draft?.split) return;
     myCategorySuggester.current?.open({ note: "", category: draft.split.myCategory }, Boolean(draft.split.edit));
-    if (draft.note.trim()) myCategorySuggester.current?.suggest(draft.note).catch(() => undefined);
+    debtCategorySuggester.current?.open({ note: "", category: draft.category }, Boolean(draft.split.edit));
+    if (draft.note.trim()) suggestFromNote(draft.note);
   }, [splitOn, resetKey]);
   useEffect(() => {
     const note = draft?.note ?? "";
-    if (!splitOn || !myCategorySuggester.current?.wants(note)) return;
-    const timeout = setTimeout(() => {
-      myCategorySuggester.current?.suggest(note).catch(() => undefined);
-    }, 400);
+    if (!splitOn || !(myCategorySuggester.current?.wants(note) || debtCategorySuggester.current?.wants(note))) return;
+    const timeout = setTimeout(() => suggestFromNote(note), 400);
     return () => clearTimeout(timeout);
   }, [draft?.note]);
+  // Pay later, or the other way round: the note is read again as income or an expense.
+  useEffect(() => {
+    if (!splitOn || draft?.kind !== "deferred" || !draft.note.trim()) return;
+    debtCategorySuggester.current?.suggest(draft.note).catch(() => undefined);
+  }, [draft?.kind, draft?.direction]);
 
   // What a pay-later debt is for: its payments are expenses when I owe them, income when they owe me.
   const recentCategories = useRecentCategories(visible, categories, draft?.direction === "they_owe_me" ? "income" : "expense");
@@ -244,7 +277,9 @@ export function DebtEditorModal({
    * duplicated or existing debt's "Eating out") is never replaced.
    */
   const withAutoCategory = (next: DebtDraft): DebtDraft =>
-    !categoryPicked && (!next.category.trim() || isDebtAutoCategory(next.category)) ? { ...next, category: debtAutoCategory(next.direction, next.kind) } : next;
+    !categoryPicked && (!next.category.trim() || isDebtAutoCategory(next.category) || Boolean(debtCategorySuggester.current?.isGuess(next.category)))
+      ? { ...next, category: debtAutoCategory(next.direction, next.kind) }
+      : next;
 
   /**
    * Choosing a person changes only who: which way, money moved and the account stay as they are
@@ -444,6 +479,7 @@ export function DebtEditorModal({
     />
   );
 
+  const accountSelect = <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />;
   const categoryOrAccount =
     draft.kind === "deferred" ? (
       categoryOptions.length > 0 ? (
@@ -470,8 +506,59 @@ export function DebtEditorModal({
         />
       )
     ) : (
-      <SelectButton title={t("Account")} value={draft.account} {...look.picker(accountOptions, (account) => onChange({ ...draft, account }))} />
+      accountSelect
     );
+
+  /**
+   * A split's one category, right under its note and there from the start: the debt's own when
+   * nothing moves now, my part's when money moved and I am in. Otherwise no category applies, and
+   * the field stays, switched off, with why.
+   */
+  const includeMe = split ? splitIncludesMe(split, draft.direction) : false;
+  const myPartIsZero = Boolean(splitReady && splitResult && !splitResult.problem && includeMe && splitResult.mine === 0);
+  const noCategoryReason =
+    draft.kind === "deferred"
+      ? ""
+      : !theyOwe
+        ? t("Borrowed money isn't income, so no category is needed.")
+        : !includeMe
+          ? t("Your part isn't counted, so no category is needed.")
+          : myPartIsZero
+            ? t("Your part is 0, so no category is needed.")
+            : "";
+  const splitCategory = !split ? null : draft.kind === "deferred" ? (
+    <SelectButton
+      title={t("Category")}
+      options={categoryOptions}
+      value={draft.category}
+      onChange={(category) => {
+        setCategoryPicked(true);
+        debtCategorySuggester.current?.markPicked();
+        onChange({ ...draft, category });
+      }}
+      label={categoryLabel}
+      leading={categoryLeading}
+      recent={recentCategories}
+    />
+  ) : noCategoryReason ? (
+    <>
+      <SelectButton title={t("Category")} options={[""]} value="" onChange={() => undefined} label={() => t("Not needed")} disabled />
+      <Text style={common.hint}>{noCategoryReason}</Text>
+    </>
+  ) : (
+    <SelectButton
+      title={t("Your part counts as")}
+      options={Array.from(new Set([...(split.myCategory ? [split.myCategory] : []), ...sortCategoriesByLabel(categories)]))}
+      value={split.myCategory}
+      onChange={(myCategory) => {
+        myCategorySuggester.current?.markPicked();
+        setSplit({ ...split, myCategory });
+      }}
+      label={categoryLabel}
+      leading={categoryLeading}
+      recent={recentExpenseCategories}
+    />
+  );
 
   const noteBlock = (
     <>
@@ -514,12 +601,12 @@ export function DebtEditorModal({
     />
   );
 
-  // A split: the total, what for and who first; the usual choices (which way, money moved,
-  // account, date) as one line that opens them; then the split, its summary the one check.
+  // A split: the total, what for (its category) and who first; the usual choices (which way, money
+  // moved, account, date) as one line that opens them; then the split, its summary the one check.
   const defaultsLine = [
     theyOwe ? t("They owe me") : t("I owe them"),
     draft.kind === "cash" ? t("Money moved") : t("Pay later"),
-    draft.kind === "cash" ? look.label(draft.account) : categoryLabel(draft.category),
+    draft.kind === "cash" ? look.label(draft.account) : "",
     dateChoice === "today" ? t("Today") : dateChoice === "yesterday" ? t("Yesterday") : draft.date,
     draft.dueDate ? t("Due {{date}}", { date: draft.dueDate }) : ""
   ]
@@ -548,6 +635,7 @@ export function DebtEditorModal({
           <Card>
             {amountField}
             {noteBlock}
+            {splitCategory}
             {peopleBlock}
           </Card>
           <Card>
@@ -566,7 +654,7 @@ export function DebtEditorModal({
               <>
                 {directionBlock}
                 <Text style={common.hint}>{amountHint}</Text>
-                {categoryOrAccount}
+                {draft.kind === "cash" ? accountSelect : null}
                 {dateBlock}
                 {dueBlock}
               </>
@@ -577,13 +665,9 @@ export function DebtEditorModal({
               split={split}
               total={draft.amount}
               direction={draft.direction}
-              kind={draft.kind}
-              categories={sortCategoriesByLabel(categories)}
-              recentCategories={recentExpenseCategories}
               nameOf={splitName}
               problem={editBlock}
               onChange={setSplit}
-              onMyCategoryPicked={() => myCategorySuggester.current?.markPicked()}
             />
           ) : null}
           {groupsSheet}

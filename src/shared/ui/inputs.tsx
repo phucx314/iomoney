@@ -582,7 +582,8 @@ export function SelectButton<T extends string>({
   leading,
   recent,
   searchable,
-  pinned
+  pinned,
+  disabled
 }: {
   title: string;
   options: T[];
@@ -600,6 +601,8 @@ export function SelectButton<T extends string>({
   searchable?: boolean;
   /** Options that stay in the list whatever is searched ("Other", "Add account"). */
   pinned?: T[];
+  /** Shown but not open to a choice (the form says why next to it). */
+  disabled?: boolean;
 }) {
   const styles = useStyles();
   const common = useCommonStyles();
@@ -623,7 +626,9 @@ export function SelectButton<T extends string>({
     <View style={common.field}>
       <Text style={common.fieldLabel}>{title}</Text>
       <Pressable
-        style={styles.select}
+        style={[styles.select, disabled && common.disabled]}
+        disabled={disabled}
+        accessibilityState={{ disabled: Boolean(disabled) }}
         onPress={() => {
           setQuery("");
           setOpen(true);
