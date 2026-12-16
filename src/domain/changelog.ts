@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.1",
+    date: "2026-12-16",
+    items: [
+      { en: "A bill marked paid from its reminder now waits on Home with Record expense or ×, and ? next to Remind me explains when reminders arrive.", vi: "Hoá đơn bấm Đã đóng từ thông báo giờ chờ ở Trang chủ với nút Ghi chi tiêu hoặc ×, và dấu ? cạnh Nhắc tôi giải thích khi nào nhắc hiện ra." },
+    ]
+  },
+  {
     version: "2.41.0",
     date: "2026-12-16",
     items: [

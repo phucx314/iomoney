@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.1 · 2026-12-16
+
+- A bill marked paid from its reminder now waits on Home with Record expense or ×, and ? next to Remind me explains when reminders arrive.
+  - Hoá đơn bấm Đã đóng từ thông báo giờ chờ ở Trang chủ với nút Ghi chi tiêu hoặc ×, và dấu ? cạnh Nhắc tôi giải thích khi nào nhắc hiện ra.
+
 ## 2.41.0 · 2026-12-16
 
 - Bills: add electricity, water, rent or internet as a bill with a due day, and IOMoney reminds you before and on the day, then daily until it is paid.
