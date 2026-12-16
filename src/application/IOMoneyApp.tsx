@@ -1993,8 +1993,8 @@ export function IOMoneyApp() {
   };
 
   /** The amount of a bill closed from its reminder: recorded on its due date, or not recorded at all. */
-  const answerBillConfirm = async (amount: number | null, account: string) => {
-    const item = findSubscription(confirmBillId);
+  const answerBillConfirm = async (amount: number | null, account: string, billId = confirmBillId) => {
+    const item = findSubscription(billId);
     setConfirmBillId(null);
     if (!item) return;
     setBusy(true);
@@ -2875,6 +2875,7 @@ export function IOMoneyApp() {
           onOpen={() => openSubscriptions()}
           onPaid={(item) => setDueSubscriptionId(item.id)}
           onConfirm={(item) => setConfirmBillId(item.id)}
+          onDismiss={(item) => void h.answerBillConfirm(null, "", item.id)}
         />
         <SubscriptionsCard
           subscriptions={subscriptions.filter((item) => !isBill(item))}
