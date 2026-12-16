@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.0 · 2026-12-16
+
+- Bills: add electricity, water, rent or internet as a bill with a due day, and IOMoney reminds you before and on the day, then daily until it is paid.
+  - Hoá đơn: thêm tiền điện, nước, nhà hay mạng dưới dạng hoá đơn có ngày đến hạn, IOMoney sẽ nhắc trước và đúng ngày, rồi nhắc mỗi ngày cho tới khi đóng.
+- Bills due soon show on Home; tap Paid there or on the reminder, and confirm the amount when you are ready.
+  - Hoá đơn sắp đến hạn hiện ở Trang chủ; bấm Đã đóng ở đó hoặc ngay trên thông báo, rồi xác nhận số tiền khi tiện.
+
 ## 2.40.0 · 2026-12-16
 
 - The split debt form is shorter: total, note and people first; direction, account and date fold into one line you can open.

@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.0",
+    date: "2026-12-16",
+    items: [
+      { en: "Bills: add electricity, water, rent or internet as a bill with a due day, and IOMoney reminds you before and on the day, then daily until it is paid.", vi: "Hoá đơn: thêm tiền điện, nước, nhà hay mạng dưới dạng hoá đơn có ngày đến hạn, IOMoney sẽ nhắc trước và đúng ngày, rồi nhắc mỗi ngày cho tới khi đóng." },
+      { en: "Bills due soon show on Home; tap Paid there or on the reminder, and confirm the amount when you are ready.", vi: "Hoá đơn sắp đến hạn hiện ở Trang chủ; bấm Đã đóng ở đó hoặc ngay trên thông báo, rồi xác nhận số tiền khi tiện." },
+    ]
+  },
+  {
     version: "2.40.0",
     date: "2026-12-16",
     items: [
