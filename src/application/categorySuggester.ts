@@ -66,6 +66,11 @@ export class CategorySuggester<D extends NotedDraft = TransactionInput> {
     this.picked = true;
   }
 
+  /** Whether `category` is the guess this suggester put there (not a pick, not the opening one). */
+  isGuess(category: string) {
+    return !this.picked && this.guessed !== null && category === this.guessed;
+  }
+
   /** Whether a note is worth a look: the note the form opened with keeps its category. */
   wants(note: string) {
     if (this.editing || this.picked) return false;
