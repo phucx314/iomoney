@@ -432,7 +432,7 @@ export function DashboardScreen({
                 {miniFlow("income", t("Income"), calendar.income)}
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
-              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
+              <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} masked={amountsHidden} />
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
@@ -565,6 +565,7 @@ export function DashboardScreen({
             summary={summary}
             onOpenCashflow={onOpenCashflow}
             onOpenCategories={onOpenCategories}
+            masked={amountsHidden}
           />
 
           <SectionHeader title={t("Recent")} actionText={t("All")} actionIcon="list" onAction={onOpenTransactions} />

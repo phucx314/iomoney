@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary } from "../../../domain/types";
 import { Card, CategoryIcon, Icon, IconName, SectionHeader, SignalCard, useCategoryColor, useCommonStyles } from "../../../shared/components";
-import { compactVnd } from "../../../shared/format";
+import { compactVnd, maskAmount } from "../../../shared/format";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
 import { CashflowBars, ChartLegend } from "./CashflowBars";
 import { categoryLabel } from "../../../domain/category";
@@ -14,6 +14,8 @@ type DashboardGraphsProps = {
   summary: MonthlySummary | null;
   onOpenCashflow: () => void;
   onOpenCategories: () => void;
+  /** Amounts hidden: every amount shows as the mask; the shares (bars, percents) stay. */
+  masked: boolean;
 };
 
 const useStyles = makeStyles((t) => {
@@ -33,7 +35,7 @@ const useStyles = makeStyles((t) => {
   };
 });
 
-export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashflow, onOpenCategories }: DashboardGraphsProps) {
+export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashflow, onOpenCategories, masked }: DashboardGraphsProps) {
   const styles = useStyles();
   const common = useCommonStyles();
   const theme = useTheme();
@@ -43,7 +45,7 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
   const dashboardTrend = trend.slice(-6);
   const expenseCategories = categories.filter((item) => item.flow === "expense").slice(0, 4);
   const totalExpenseMix = expenseCategories.reduce((sum, item) => sum + item.amount, 0);
-  const signal = buildSignal(theme, summary, debt, expenseCategories);
+  const signal = buildSignal(theme, summary, debt, expenseCategories, (value) => maskAmount(compactVnd(value), masked));
 
   return (
     <>
@@ -54,7 +56,7 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
           {dashboardTrend.length === 0 ? (
             <Text style={common.muted}>{t("No trend data yet.")}</Text>
           ) : (
-            <CashflowBars points={dashboardTrend} showNet />
+            <CashflowBars points={dashboardTrend} showNet masked={masked} />
           )}
           <ChartLegend
             items={[
@@ -83,7 +85,7 @@ export function DashboardGraphs({ trend, debts, categories, summary, onOpenCashf
                   <Text style={styles.mixLabel} numberOfLines={1}>
                     {categoryLabel(item.category)}
                   </Text>
-                  <Text style={styles.mixValue}>{compactVnd(item.amount)}</Text>
+                  <Text style={[styles.mixValue, masked && { color: colors.muted }]}>{maskAmount(compactVnd(item.amount), masked)}</Text>
                   <Text style={styles.mixShare}>{Math.round((item.amount / Math.max(1, totalExpenseMix)) * 100)}%</Text>
                 </View>
               ))}
@@ -127,7 +129,9 @@ function buildSignal(
   theme: ThemeTokens,
   summary: MonthlySummary | null,
   debt: { receivable: number; payable: number },
-  categories: CategorySummary[]
+  categories: CategorySummary[],
+  /** Writes an amount into a sentence (the mask while amounts are hidden). */
+  money: (value: number) => string
 ): { icon: IconName; color: string; title: string; text: string } {
   const c = theme.colors;
   if (!summary || summary.count === 0) {
@@ -144,7 +148,7 @@ function buildSignal(
       icon: "alert",
       color: c.expense,
       title: t("Cash out is ahead"),
-      text: t("This period is {{amount}} below break-even. Top pressure: {{category}}.", { amount: compactVnd(Math.abs(summary.net)), category: categories[0] ? categoryLabel(categories[0].category) : t("spending") })
+      text: t("This period is {{amount}} below break-even. Top pressure: {{category}}.", { amount: money(Math.abs(summary.net)), category: categories[0] ? categoryLabel(categories[0].category) : t("spending") })
     };
   }
   if (burnRate > 0.75) {
@@ -160,13 +164,13 @@ function buildSignal(
       icon: "trending-down",
       color: c.debtPayable,
       title: t("Debt pressure"),
-      text: t("You owe {{amount}} more than people owe you.", { amount: compactVnd(debt.payable - debt.receivable) })
+      text: t("You owe {{amount}} more than people owe you.", { amount: money(debt.payable - debt.receivable) })
     };
   }
   return {
     icon: "leaf",
     color: c.income,
     title: t("Positive position"),
-    text: t("Net cashflow is {{amount}} for this period. Keep watching the spending mix.", { amount: compactVnd(summary.net) })
+    text: t("Net cashflow is {{amount}} for this period. Keep watching the spending mix.", { amount: money(summary.net) })
   };
 }

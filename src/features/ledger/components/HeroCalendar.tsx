@@ -52,7 +52,8 @@ export function HeroCalendar({
   calendar,
   flow,
   solidBase,
-  onOpenDay
+  onOpenDay,
+  masked = false
 }: {
   /** "yyyy-mm". */
   month: string;
@@ -62,6 +63,8 @@ export function HeroCalendar({
   /** The hero's middle color, under the grid. */
   solidBase: string;
   onOpenDay: (date: string, flow: CalendarFlow) => void;
+  /** Amounts hidden: no amount under the days and no gain / loss tint, like the hero's own totals. */
+  masked?: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -84,11 +87,13 @@ export function HeroCalendar({
     return { positive: levels(colors.income), negative: levels(colors.expense) } as Record<Exclude<HeatTone, "neutral">, { background: string; ink: string }[]>;
   }, [colors.income, colors.expense, colors.heroStart, colors.onHero, base]);
   const dayLabel = (date: string, day: CalendarDay) =>
-    flow === "income"
-      ? t("{{date}}: income {{amount}}", { date, amount: compactVnd(day.income) })
-      : flow === "expense"
-        ? t("{{date}}: expense {{amount}}", { date, amount: compactVnd(day.expense) })
-        : t("{{date}}: income {{income}}, expense {{expense}}", { date, income: compactVnd(day.income), expense: compactVnd(day.expense) });
+    masked
+      ? date
+      : flow === "income"
+        ? t("{{date}}: income {{amount}}", { date, amount: compactVnd(day.income) })
+        : flow === "expense"
+          ? t("{{date}}: expense {{amount}}", { date, amount: compactVnd(day.expense) })
+          : t("{{date}}: income {{income}}, expense {{expense}}", { date, income: compactVnd(day.income), expense: compactVnd(day.expense) });
   const signed = (value: number) => (value > 0 ? `+${compactVnd(value)}` : compactVnd(value));
 
   return (
@@ -106,7 +111,7 @@ export function HeroCalendar({
             if (!cell) return <View key={column} style={styles.cell} />;
             const day = calendar.days[cell.date];
             const isToday = cell.date === today.date;
-            const tint = day && day.tone !== "neutral" && day.heat > 0 ? tints[day.tone][day.heat] : null;
+            const tint = !masked && day && day.tone !== "neutral" && day.heat > 0 ? tints[day.tone][day.heat] : null;
             return (
               <Pressable
                 key={column}
@@ -124,7 +129,7 @@ export function HeroCalendar({
                 <Text style={[styles.dayNumber, tint ? { color: tint.ink } : null]}>{cell.day}</Text>
                 {/* Always there (a no-break space without an amount), so every day number sits at the same height. A net of 0 shows "0". */}
                 <Text style={[styles.net, day ? { color: tint ? tint.ink : signColor(day.value) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {day ? signed(day.value) : " "}
+                  {day && !masked ? signed(day.value) : " "}
                 </Text>
               </Pressable>
             );
