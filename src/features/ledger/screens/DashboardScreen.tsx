@@ -218,6 +218,13 @@ export function DashboardScreen({
   const [incomeBreakdownOpen, setIncomeBreakdownOpen] = useState(false);
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
   const [netFormulaOpen, setNetFormulaOpen] = useState(false);
+  // The breakdown sheets show the amounts: hiding them closes a sheet that is open.
+  useEffect(() => {
+    if (!amountsHidden) return;
+    setIncomeBreakdownOpen(false);
+    setNetBreakdownOpen(false);
+    setNetFormulaOpen(false);
+  }, [amountsHidden]);
   const [draftPeriod, setDraftPeriod] = useState<PeriodFilter>(period);
   // Short in the chip (compactRangeLabel); the filter sheet and the Ledger keep the full dates.
   const periodSummary = periodChipLabel(period, true);
@@ -442,20 +449,25 @@ export function DashboardScreen({
                 {shown(formatSignedNumber(net))}
               </Text>
             </Pressable>
-            <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
-              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              <Icon name="help" size={16} color={colors.onHero} />
-            </Pressable>
+            {/* Opens the amounts: not there while they are hidden. */}
+            {amountsHidden ? null : (
+              <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
+                <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                <Icon name="help" size={16} color={colors.onHero} />
+              </Pressable>
+            )}
           </View>
           <View style={styles.heroFlows}>
-            <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={() => setIncomeBreakdownOpen(true)}>
+            <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={amountsHidden ? undefined : () => setIncomeBreakdownOpen(true)}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>{t("Income")}</Text>
-                <Pressable accessibilityLabel={t("Show income breakdown")} hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
-                  <Icon name="info" size={14} color={colors.onHeroMuted} />
-                </Pressable>
+                {amountsHidden ? null : (
+                  <Pressable accessibilityLabel={t("Show income breakdown")} hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
+                    <Icon name="info" size={14} color={colors.onHeroMuted} />
+                  </Pressable>
+                )}
               </View>
               <FitText
                 text={shown(formatSignedNumber(summary?.totalInflow ?? 0))}
@@ -528,8 +540,8 @@ export function DashboardScreen({
         <>
           <Text style={styles.debtFlowTitle}>{t("Due in the next {{count}} days or overdue", { count: DUE_SOON_DAYS })}</Text>
           <MetricGrid>
-            <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
-            <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+            <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" masked={amountsHidden} onPress={() => onOpenDebts("i_owe_them")} />
+            <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" masked={amountsHidden} onPress={() => onOpenDebts("they_owe_me")} />
           </MetricGrid>
         </>
       ) : null}
