@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.4",
+    date: "2026-12-17",
+    items: [
+      { en: "With amounts hidden, nothing on Home shows money any more: the ? and info buttons are gone, open breakdowns close, and the due-soon cards, charts, insights and calendar are masked too.", vi: "Khi ẩn số tiền, Trang chủ không còn lộ tiền ở đâu: nút ? và nút thông tin được ẩn, bảng chi tiết đang mở tự đóng, thẻ sắp đến hạn, biểu đồ, nhận định và lịch cũng được che." },
+    ]
+  },
+  {
     version: "2.41.3",
     date: "2026-12-17",
     items: [

@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.4 · 2026-12-17
+
+- With amounts hidden, nothing on Home shows money any more: the ? and info buttons are gone, open breakdowns close, and the due-soon cards, charts, insights and calendar are masked too.
+  - Khi ẩn số tiền, Trang chủ không còn lộ tiền ở đâu: nút ? và nút thông tin được ẩn, bảng chi tiết đang mở tự đóng, thẻ sắp đến hạn, biểu đồ, nhận định và lịch cũng được che.
+
 ## 2.41.3 · 2026-12-17
 
 - A new split debt starts on They owe me, with the direction switch at the top of the form, so the category is ready without digging.
