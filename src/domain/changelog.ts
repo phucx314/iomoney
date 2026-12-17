@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.5",
+    date: "2026-12-17",
+    items: [
+      { en: "With amounts hidden, the Home calendar shows each day’s amount again; only the totals above it stay hidden.", vi: "Khi ẩn số tiền, lịch ở Trang chủ hiện lại số tiền từng ngày; chỉ các số tổng phía trên vẫn được che." },
+    ]
+  },
+  {
     version: "2.41.4",
     date: "2026-12-17",
     items: [

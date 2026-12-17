@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.5 · 2026-12-17
+
+- With amounts hidden, the Home calendar shows each day’s amount again; only the totals above it stay hidden.
+  - Khi ẩn số tiền, lịch ở Trang chủ hiện lại số tiền từng ngày; chỉ các số tổng phía trên vẫn được che.
+
 ## 2.41.4 · 2026-12-17
 
 - With amounts hidden, nothing on Home shows money any more: the ? and info buttons are gone, open breakdowns close, and the due-soon cards, charts, insights and calendar are masked too.
