@@ -121,7 +121,7 @@ export function LegacyReviewScreen({
       onAnswer={(answer, category, addPaymentIds) =>
         act(
           () => resolveLegacyDebt(review.itemId, answer, { category, addPaymentIds }),
-          answer === "cash" ? t("Kept: money moved.") : t("Now pay later: payments count as {{category}}.", { category: categoryLabel(category) })
+          answer === "cash" ? t("Kept: money went through your account.") : t("Now pay later: payments count as {{category}}.", { category: categoryLabel(category) })
         )
       }
     />
@@ -146,7 +146,7 @@ export function LegacyReviewScreen({
           <>
             <SectionHeader
               title={t("Old debts")}
-              subtitle={t("Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did.")}
+              subtitle={t("Older versions treated every debt as money that went through your account on the day it was made. Tell us which ones really did.")}
               first
             />
             {/* The obvious first choice: answer nothing, change nothing. */}
@@ -211,7 +211,7 @@ export function LegacyReviewScreen({
                               total: formatVnd(total),
                               category: categoryLabel(category)
                             })
-                          : t("{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.", {
+                          : t("{{count}} fully paid debts ({{total}}) stay as money that went through your account; their opening rows stay as debt money.", {
                               count: reviews.length,
                               total: formatVnd(total)
                             }),
@@ -666,7 +666,7 @@ function answerEffects(review: LegacyDebtReview, answer: Answer, storedCategory:
   const opening = { amount: formatVnd(debt.principal), date: debt.date, category };
   const parts: string[] = [];
   if (answer === "deferred") {
-    parts.push(t("The opening debt row ({{amount}} on {{date}}) goes to Trash: no money moved that day.", opening));
+    parts.push(t("The opening debt row ({{amount}} on {{date}}) goes to Trash: no money went through your account that day.", opening));
     if (review.ledgerPaymentCount > 0) {
       parts.push(
         theyOwe
@@ -747,7 +747,7 @@ function BatchAnswerCard({
       <View style={s.question}>
         <AnswerOption
           icon="restaurant"
-          title={t("No money moved that day")}
+          title={t("No money went through your account that day")}
           text={t("Someone paid for something, or goods and work on credit. Payments count as spending or income.")}
           selected={answer === "deferred"}
           radio
@@ -755,7 +755,7 @@ function BatchAnswerCard({
         />
         <AnswerOption
           icon="cash"
-          title={t("Money moved that day")}
+          title={t("Money went through your account that day")}
           text={t("Cash or transfers lent or borrowed. Payments stay debt repayments, not spending or income.")}
           selected={answer === "cash"}
           radio

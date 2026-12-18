@@ -607,11 +607,19 @@ export function SettingsScreen({
               label={directionLabel}
             />
             <SegmentedControl
-              title={t("Did money change hands now?")}
+              title={t("Does money go through your account now?")}
               options={DEBT_KINDS}
               value={entryDefaults.debtKind}
               onChange={(debtKind) => changeDefaults({ debtKind })}
-              label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+              label={(kind) =>
+                kind === "cash"
+                  ? theyOwe
+                    ? t("Yes, I give them money")
+                    : t("Yes, they give me money")
+                  : theyOwe
+                    ? t("No, record income when they pay")
+                    : t("No, record expense when I pay")
+              }
             />
             <SelectButton
               title={t("Account")}

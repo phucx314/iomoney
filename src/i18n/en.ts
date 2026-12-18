@@ -51,8 +51,8 @@ export const en: Record<string, string> = {
     "Kept both copies of {{count}} repeated row you had edited. Choose which to keep in Review old data.",
   "{{count}} debt rows in the ledger now show under Debt cashflow, not income or expense._one":
     "{{count}} debt row in the ledger now shows under Debt cashflow, not income or expense.",
-  'Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as cash: confirm each one in Review old data._one':
-    'Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debt was kept as cash: confirm it in Review old data.',
+  'Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as money that went through your account: confirm each one in Review old data._one':
+    'Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debt was kept as money that went through your account: confirm it in Review old data.',
   '{{count}} old debt payments had no ledger row. They are kept and marked "legacy"._one': '{{count}} old debt payment had no ledger row. It is kept and marked "legacy".',
   "Added {{count}} recurring transactions_one": "Added {{count}} recurring transaction",
   "{{count}} backups are stored inside the app, where uninstalling deletes them. Move them to the new folder?_one":

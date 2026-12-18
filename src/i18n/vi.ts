@@ -302,8 +302,8 @@ export const vi: Record<string, string> = {
   "{{count}} debt rows in the ledger now show under Debt cashflow, not income or expense.":
     "{{count}} dòng nợ trong sổ giờ hiện ở Dòng tiền nợ, không tính là thu nhập hay chi tiêu.",
   "Older Undo entries were cleared because they were saved in the old format.": "Các mục hoàn tác cũ đã bị xóa vì được lưu theo định dạng cũ.",
-  'Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as cash: confirm each one in Review old data.':
-    'Giờ khoản nợ có hai loại: "đã trao tiền" (tiền đã đổi tay) và "trả sau" (mỗi lần trả là một khoản chi tiêu hoặc thu nhập thật). {{count}} khoản nợ cũ được giữ là "đã trao tiền": hãy xác nhận từng khoản trong Xem lại dữ liệu cũ.',
+  'Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as money that went through your account: confirm each one in Review old data.':
+    'Giờ khoản nợ có hai loại: có tiền đi qua tài khoản, và "trả sau" (mỗi lần trả là một khoản chi tiêu hoặc thu nhập thật). {{count}} khoản nợ cũ được giữ là có tiền đi qua tài khoản: hãy xác nhận từng khoản trong Xem lại dữ liệu cũ.',
   '{{count}} old debt payments had no ledger row. They are kept and marked "legacy".': '{{count}} lần trả nợ cũ chưa có dòng trong sổ. Chúng được giữ lại và đánh dấu "cũ".',
   "Pre-migration backup could not be written.": "Không ghi được bản sao lưu trước khi cập nhật dữ liệu.",
 
@@ -584,14 +584,19 @@ export const vi: Record<string, string> = {
   "Choose from contacts": "Chọn từ danh bạ",
   "Which way": "Chiều nào",
   "They owe me": "Họ nợ tôi",
-  "Did money change hands now?": "Tiền đã trao tay chưa?",
-  "No, record income when paid": "Chưa, ghi thu nhập khi được trả",
-  "No, record expense when paid": "Chưa, ghi chi tiêu khi trả",
-  "Yes, money moved": "Rồi, tiền đã trao",
+  "Does money go through your account now?": "Lúc này có tiền đi qua tài khoản của bạn không?",
+  "Yes, I give them money": "Có, tôi đưa tiền cho họ",
+  "No, record income when they pay": "Không, ghi thu nhập khi họ trả",
+  "Yes, they give me money": "Có, họ đưa tiền cho tôi",
+  "No, record expense when I pay": "Không, ghi chi tiêu khi tôi trả",
+  "Gave them money": "Đã đưa tiền",
+  "They gave me money": "Họ đưa tiền",
+  "Income when paid": "Ghi thu nhập khi trả",
+  "Expense when paid": "Ghi chi tiêu khi trả",
   "This debt has payments, so its direction and kind stay as they are.": "Khoản nợ này đã có lần trả nên chiều và loại được giữ nguyên.",
   Amount: "Số tiền",
-  "Nothing moves now. When they pay, {{amount}} is saved as income.": "Chưa có tiền nào di chuyển. Khi họ trả, {{amount}} được lưu thành thu nhập.",
-  "Nothing moves now. When you pay, {{amount}} is saved as an expense.": "Chưa có tiền nào di chuyển. Khi bạn trả, {{amount}} được lưu thành chi tiêu.",
+  "No money goes through your account now. When they pay, {{amount}} is saved as income.": "Lúc này chưa có tiền đi qua tài khoản. Khi họ trả, {{amount}} được lưu thành thu nhập.",
+  "No money goes through your account now. When you pay, {{amount}} is saved as an expense.": "Lúc này chưa có tiền đi qua tài khoản. Khi bạn trả, {{amount}} được lưu thành chi tiêu.",
   "{{amount}} leaves your account now. Not counted as expense.": "{{amount}} rời tài khoản của bạn ngay bây giờ. Không tính là chi tiêu.",
   "{{amount}} comes into your account now. Not counted as income.": "{{amount}} vào tài khoản của bạn ngay bây giờ. Không tính là thu nhập.",
   "Category (what it was for)": "Danh mục (khoản này để làm gì)",
@@ -718,9 +723,9 @@ export const vi: Record<string, string> = {
   "All clear": "Đã ổn hết",
   "Nothing in your old data needs a decision.": "Dữ liệu cũ của bạn không còn gì cần quyết định.",
   "Old debts": "Khoản nợ cũ",
-  "Older versions treated every debt as money that moved on the day it was made. Tell us which ones really did.":
-    "Phiên bản cũ coi mọi khoản nợ là tiền đã trao ngay ngày tạo. Hãy cho biết khoản nào thật sự như vậy.",
-  "Kept: money moved.": "Đã giữ: tiền đã trao.",
+  "Older versions treated every debt as money that went through your account on the day it was made. Tell us which ones really did.":
+    "Phiên bản cũ coi mọi khoản nợ là có tiền đi qua tài khoản ngay ngày tạo. Hãy cho biết khoản nào thật sự như vậy.",
+  "Kept: money went through your account.": "Đã giữ: có tiền đi qua tài khoản.",
   "Now pay later: payments count as {{category}}.": "Giờ là trả sau: các lần trả tính vào {{category}}.",
   "Repeated twice": "Bị lặp hai lần",
   "An older version added these repeating rows twice. You edited one copy, so the app kept both.": "Phiên bản cũ đã thêm các dòng định kỳ này hai lần. Bạn đã sửa một bản nên ứng dụng giữ cả hai.",
@@ -1080,14 +1085,14 @@ export const vi: Record<string, string> = {
   "Or answer each debt below.": "Hoặc trả lời từng khoản bên dưới.",
 
   // ---------- Review old data: old debt cards ----------
-  "Answered old debt: money moved": "Trả lời khoản nợ cũ: tiền đã trao",
+  "Answered old debt: money through your account": "Trả lời khoản nợ cũ: có tiền qua tài khoản",
   "Answered old debt: pay later": "Trả lời khoản nợ cũ: trả sau",
   "Answered {{count}} old debts": "Trả lời {{count}} khoản nợ cũ",
   "Answer {{count}} old debts?": "Trả lời {{count}} khoản nợ cũ?",
   "{{count}} fully paid debts ({{total}}) become pay later in {{category}}. Their opening rows go to Trash.":
     "{{count}} khoản nợ đã trả hết ({{total}}) chuyển thành trả sau trong {{category}}. Các dòng mở khoản nợ vào Thùng rác.",
-  "{{count}} fully paid debts ({{total}}) stay as money that moved; their opening rows stay as debt money.":
-    "{{count}} khoản nợ đã trả hết ({{total}}) giữ là tiền đã trao; các dòng mở khoản nợ vẫn là tiền nợ.",
+  "{{count}} fully paid debts ({{total}}) stay as money that went through your account; their opening rows stay as debt money.":
+    "{{count}} khoản nợ đã trả hết ({{total}}) giữ là có tiền đi qua tài khoản; các dòng mở khoản nợ vẫn là tiền nợ.",
   "{{count}} old payments ({{total}}) are added to the ledger as expense (debts you owed) or income (debts owed to you).":
     "{{count}} lần trả cũ ({{total}}) được thêm vào sổ thành chi tiêu (khoản bạn nợ) hoặc thu nhập (khoản người khác nợ bạn).",
   "{{count}} old payments ({{total}}) are added to the ledger as debt repayments.": "{{count}} lần trả cũ ({{total}}) được thêm vào sổ dưới dạng trả nợ.",
@@ -1099,11 +1104,11 @@ export const vi: Record<string, string> = {
   "Still owed {{amount}}": "Còn nợ {{amount}}",
   "What was it for? (category of the money you get back)": "Khoản này để làm gì? (danh mục của tiền được trả lại)",
   "Save: pay later": "Lưu: trả sau",
-  "Save: money moved": "Lưu: tiền đã trao",
+  "Save: money through your account": "Lưu: có tiền qua tài khoản",
   "Add {{amount}} on {{date}} to {{account}} as debt repayment": "Thêm {{amount}} ngày {{date}} vào {{account}} dưới dạng trả nợ",
   "Add {{amount}} on {{date}} as {{category}} income": "Thêm {{amount}} ngày {{date}} thành thu nhập {{category}}",
   "Add {{amount}} on {{date}} as {{category}} expense": "Thêm {{amount}} ngày {{date}} thành chi tiêu {{category}}",
-  "The opening debt row ({{amount}} on {{date}}) goes to Trash: no money moved that day.": "Dòng mở khoản nợ ({{amount}} ngày {{date}}) vào Thùng rác: hôm đó không có tiền di chuyển.",
+  "The opening debt row ({{amount}} on {{date}}) goes to Trash: no money went through your account that day.": "Dòng mở khoản nợ ({{amount}} ngày {{date}}) vào Thùng rác: hôm đó không có tiền đi qua tài khoản.",
   "{{count}} payments already in the ledger become income in {{category}} on their own dates.": "{{count}} lần trả đã có trong sổ trở thành thu nhập trong {{category}} vào đúng ngày của chúng.",
   "{{count}} payments already in the ledger become expense in {{category}} on their own dates.": "{{count}} lần trả đã có trong sổ trở thành chi tiêu trong {{category}} vào đúng ngày của chúng.",
   "Ticked old payments are added as income in {{category}} on their dates and accounts.": "Các lần trả cũ được tick sẽ thêm thành thu nhập trong {{category}}, đúng ngày và tài khoản của chúng.",
@@ -1118,7 +1123,6 @@ export const vi: Record<string, string> = {
   "Unticked old payments stay out of the ledger, so your account balances do not include them.": "Lần trả cũ không tick vẫn nằm ngoài sổ, nên số dư tài khoản không tính chúng.",
   "Answer all fully paid debts at once": "Trả lời một lần cho mọi khoản đã trả hết",
   "{{count}} fully paid debts, {{total}} in total.": "{{count}} khoản nợ đã trả hết, tổng {{total}}.",
-  "Money moved": "Tiền đã trao",
   "Category for all of them": "Danh mục cho tất cả",
   "Add their {{count}} old payments to the ledger": "Thêm {{count}} lần trả cũ của chúng vào sổ",
   "As expense (debts you owed) or income (debts owed to you), on each payment's date and account.":
@@ -1142,10 +1146,10 @@ export const vi: Record<string, string> = {
   "Added as {{category}} income": "Thêm thành thu nhập {{category}}",
   "Added as {{category}} expense": "Thêm thành chi tiêu {{category}}",
   "Save answer": "Lưu câu trả lời",
-  "No money moved that day": "Hôm đó không có tiền trao tay",
+  "No money went through your account that day": "Hôm đó không có tiền đi qua tài khoản",
   "Someone paid for something, or goods and work on credit. Payments count as spending or income.":
     "Người khác trả hộ, hoặc mua hàng, làm công ghi nợ. Các lần trả tính là chi tiêu hoặc thu nhập.",
-  "Money moved that day": "Hôm đó có tiền trao tay",
+  "Money went through your account that day": "Hôm đó có tiền đi qua tài khoản",
   "Cash or transfers lent or borrowed. Payments stay debt repayments, not spending or income.":
     "Cho vay hoặc đi vay bằng tiền mặt, chuyển khoản. Các lần trả vẫn là trả nợ, không tính là chi tiêu hay thu nhập.",
   "{{count}} rows in {{currency}}": "{{count}} dòng bằng {{currency}}",

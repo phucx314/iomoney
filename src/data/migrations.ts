@@ -407,7 +407,7 @@ async function migrateDebtModel(db: SQLiteDatabase) {
   const lines: string[] = [];
   if (debts.length > 0) {
     lines.push(
-      t('Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as cash: confirm each one in Review old data.', { count: debts.length })
+      t('Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as money that went through your account: confirm each one in Review old data.', { count: debts.length })
     );
   }
   if ((legacyPayments?.total ?? 0) > 0) {

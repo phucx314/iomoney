@@ -83,7 +83,7 @@ export function DebtEditorModal({
   const [amountText, setAmountText] = useState("");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
-  // A split: the line "They owe me · Money moved · Cash · Today" opened to its controls.
+  // A split: the line "They owe me · Gave them money · Cash · Today" opened to its controls.
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dateChoice, setDateChoice] = useState<DateChoice>("today");
   const [dueChoice, setDueChoice] = useState<DueChoice>("none");
@@ -274,7 +274,7 @@ export function DebtEditorModal({
   const tone = draft.direction === "they_owe_me" ? colors.debtReceivable : colors.debtPayable;
   const theyOwe = draft.direction === "they_owe_me";
   /**
-   * The category follows "Which way" and "Did money change hands now?" (debtAutoCategory) until
+   * The category follows "Which way" and "Does money go through your account now?" (debtAutoCategory) until
    * the user picks one in this form; a category that is not one of the automatic ones (e.g. a
    * duplicated or existing debt's "Eating out") is never replaced.
    */
@@ -369,8 +369,8 @@ export function DebtEditorModal({
   const amountHint =
     draft.kind === "deferred"
       ? theyOwe
-        ? t("Nothing moves now. When they pay, {{amount}} is saved as income.", { amount: formatVnd(draft.amount) })
-        : t("Nothing moves now. When you pay, {{amount}} is saved as an expense.", { amount: formatVnd(draft.amount) })
+        ? t("No money goes through your account now. When they pay, {{amount}} is saved as income.", { amount: formatVnd(draft.amount) })
+        : t("No money goes through your account now. When you pay, {{amount}} is saved as an expense.", { amount: formatVnd(draft.amount) })
       : theyOwe
         ? split && splitResult?.includeMe
           ? t("{{amount}} leaves your account now: their parts as money lent, your part as an expense.", { amount: formatVnd(draft.amount) })
@@ -461,13 +461,21 @@ export function DebtEditorModal({
   const directionLabel = (direction: DebtDirection) => (direction === "i_owe_them" ? t("I owe them") : t("They owe me"));
   const kindControl = (
     <SegmentedControl
-      title={t("Did money change hands now?")}
+      title={t("Does money go through your account now?")}
       options={KINDS}
       value={draft.kind}
       onChange={(kind) => {
         if (!locked) onChange(withAutoCategory({ ...draft, kind }));
       }}
-      label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+      label={(kind) =>
+        kind === "cash"
+          ? theyOwe
+            ? t("Yes, I give them money")
+            : t("Yes, they give me money")
+          : theyOwe
+            ? t("No, record income when they pay")
+            : t("No, record expense when I pay")
+      }
     />
   );
   const lockedHint = locked ? <Text style={common.hint}>{t("This debt has payments, so its direction and kind stay as they are.")}</Text> : null;
@@ -617,7 +625,14 @@ export function DebtEditorModal({
   // A split: which way, the total, what for (its category) and who first; the usual choices (money
   // moved, account, date) as one line that opens them; then the split, its summary the one check.
   const defaultsLine = [
-    draft.kind === "cash" ? t("Money moved") : t("Pay later"),
+    // Short, by direction: what happened now (the kind control says it in full).
+    draft.kind === "cash"
+      ? theyOwe
+        ? t("Gave them money")
+        : t("They gave me money")
+      : theyOwe
+        ? t("Income when paid")
+        : t("Expense when paid"),
     draft.kind === "cash" ? look.label(draft.account) : "",
     dateChoice === "today" ? t("Today") : dateChoice === "yesterday" ? t("Yesterday") : draft.date,
     draft.dueDate ? t("Due {{date}}", { date: draft.dueDate }) : ""

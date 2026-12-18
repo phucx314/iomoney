@@ -151,7 +151,7 @@ export async function resolveLegacyDebt(itemId: number, answer: "cash" | "deferr
   const now = new Date().toISOString();
   await db.withTransactionAsync(async () => {
     const snapshot = await resolveLegacyDebtInside(db, itemId, { answer, ...choice }, now);
-    await recordDebtSnapshotsUndoInside(db, [snapshot], answer === "cash" ? t("Answered old debt: money moved") : t("Answered old debt: pay later"));
+    await recordDebtSnapshotsUndoInside(db, [snapshot], answer === "cash" ? t("Answered old debt: money through your account") : t("Answered old debt: pay later"));
   });
 }
 
