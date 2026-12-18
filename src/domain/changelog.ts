@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.6",
+    date: "2026-12-18",
+    items: [
+      { en: "The debt form now asks plainly whether money goes through your account now, with answers that match who owes whom.", vi: "Form nợ giờ hỏi rõ lúc này có tiền đi qua tài khoản của bạn không, với câu trả lời theo đúng chiều ai nợ ai." },
+    ]
+  },
+  {
     version: "2.41.5",
     date: "2026-12-17",
     items: [

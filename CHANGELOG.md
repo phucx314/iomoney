@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.6 · 2026-12-18
+
+- The debt form now asks plainly whether money goes through your account now, with answers that match who owes whom.
+  - Form nợ giờ hỏi rõ lúc này có tiền đi qua tài khoản của bạn không, với câu trả lời theo đúng chiều ai nợ ai.
+
 ## 2.41.5 · 2026-12-17
 
 - With amounts hidden, the Home calendar shows each day’s amount again; only the totals above it stay hidden.
