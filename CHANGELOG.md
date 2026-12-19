@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.8 · 2026-12-19
+
+- The bottom tab bar gives the selected tab room for its name and slides the highlight smoothly when you switch tabs.
+  - Thanh tab dưới cùng giãn rộng tab đang chọn cho vừa tên, và nền chọn trượt mượt khi bạn đổi tab.
+
 ## 2.41.7 · 2026-12-19
 
 - When the Debts list is filtered, a person’s Pay all, Collect all, Remind and account buttons act only on the debts shown in that row.
