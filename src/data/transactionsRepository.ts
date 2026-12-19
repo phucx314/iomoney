@@ -21,6 +21,7 @@ const TRANSACTION_SELECT = `
   (SELECT d.uid FROM debts d WHERE d.id = transactions.debt_id) AS debt_uid,
   (SELECT p.uid FROM debt_payments p WHERE p.id = transactions.debt_payment_id) AS debt_payment_uid,
   (SELECT c.name FROM debts d JOIN counterparties c ON c.id = d.counterparty_id WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_counterparty_name,
+  (SELECT d.note FROM debts d WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_note,
   (SELECT d.direction FROM debts d WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_direction,
   (SELECT d.kind FROM debts d WHERE d.id = ${DEBT_OF_ROW("transactions")}) AS debt_kind
 `;

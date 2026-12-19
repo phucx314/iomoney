@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
+import { ledgerRowTitle } from "../../domain/ledgerRowTitle";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
@@ -47,7 +48,6 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
-    stackBadge: { right: 10 },
     // Same metrics as the Debts rows (DebtsScreen debtRow): space.lg on all four sides and no
     // minimum height, so one-line and two-line rows keep the same padding around their content.
     // Top-aligned like every row with a leading icon: the icon's top meets the title's, and the
@@ -120,14 +120,12 @@ export function CategoryIcon({
   icon,
   flow,
   flowTone,
-  cashFlowStacked,
   size = 40
 }: {
   category: string;
   icon?: IconName;
   flow?: "income" | "expense";
   flowTone?: TransactionFlowTone;
-  cashFlowStacked?: boolean;
   size?: number;
 }) {
   const styles = useStyles();
@@ -141,11 +139,6 @@ export function CategoryIcon({
       {flow ? (
         <View style={[styles.badge, { backgroundColor: badgeColor }]}>
           <Icon name={flowBadgeIcon(flow, flowTone)} size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
-        </View>
-      ) : null}
-      {cashFlowStacked ? (
-        <View style={[styles.badge, styles.stackBadge, { backgroundColor: flow === "expense" ? theme.colors.expense : theme.colors.income }]}>
-          <Icon name="minus" size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
         </View>
       ) : null}
     </View>
@@ -253,8 +246,6 @@ export function TransactionListItem({
   const amountStyle = useAmountStyle();
   const positive = tx.amount > 0;
   const amountTone = transactionFlowTone(tx);
-  // A pay-later payment is a real expense / income that also settles a debt: show both badges.
-  const showDebtCashFlowStack = Boolean(tx.debtPaymentId) && tx.debtKind === "deferred";
   return (
     <Pressable
       style={({ pressed }) => [
@@ -274,10 +265,10 @@ export function TransactionListItem({
           <SelectionMark selected={Boolean(selected)} />
         </View>
       ) : null}
-      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
+      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} size={42} />
       <View style={common.flex}>
         <Text style={styles.txTitle} numberOfLines={2}>
-          {tx.note}
+          {ledgerRowTitle(tx)}
         </Text>
         <View style={styles.txMeta}>
           <Text style={styles.txMetaText} numberOfLines={1}>

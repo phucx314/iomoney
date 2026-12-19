@@ -16,6 +16,8 @@ export type Transaction = {
   debtPaymentUid?: string | null;
   /** Who the linked debt is with, for the "Debt payment · X" label. */
   debtCounterpartyName?: string | null;
+  /** What the linked debt was for (its note), the title of a payment row without a note of its own. */
+  debtNote?: string | null;
   debtDirection?: DebtDirection | null;
   debtKind?: DebtKind | null;
   /** Shared by both legs of a transfer between accounts. */

@@ -1,5 +1,6 @@
 import { Text, View } from "react-native";
 import { categoryLabel, transactionFlowTone } from "../../../domain/category";
+import { ledgerRowTitle } from "../../../domain/ledgerRowTitle";
 import { REPORT_GROUP_LABEL } from "../../../domain/reportGroup";
 import { Transaction } from "../../../domain/types";
 import { BottomSheetModal, CategoryIcon, DangerButton, DetailRow, Pill, PrimaryButton, useAmountStyle, useCommonStyles } from "../../../shared/components";
@@ -44,7 +45,7 @@ export function TransactionDetailsModal({ transaction, onClose, onEdit, onDelete
       <View style={styles.hero}>
         <CategoryIcon category={transaction.category} flow={transaction.amount > 0 ? "income" : "expense"} flowTone={amountTone} size={56} />
         <View style={common.flex}>
-          <Text style={styles.title}>{transaction.note}</Text>
+          <Text style={styles.title}>{ledgerRowTitle(transaction)}</Text>
           <Text style={[amountStyle(amountTone), styles.amount]}>{formatVndMaybe(transaction.amount, transaction.amountUncertain, formatSignedVnd)}</Text>
           <View style={styles.pills}>
             {transaction.amountUncertain ? <Pill text={t("Amount not sure")} icon="help" color={colors.warning} background={colors.warningSoft} /> : null}
