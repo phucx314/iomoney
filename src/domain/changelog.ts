@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.42.0",
+    date: "2026-12-19",
+    items: [
+      { en: "Every category picker now has a search box: type without accents to find a category, or create a new one straight from the search.", vi: "Mọi chỗ chọn danh mục đều có ô tìm kiếm: gõ không dấu vẫn ra, và tạo danh mục mới ngay từ ô tìm." },
+    ]
+  },
+  {
     version: "2.41.9",
     date: "2026-12-19",
     items: [

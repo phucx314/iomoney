@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.42.0 · 2026-12-19
+
+- Every category picker now has a search box: type without accents to find a category, or create a new one straight from the search.
+  - Mọi chỗ chọn danh mục đều có ô tìm kiếm: gõ không dấu vẫn ra, và tạo danh mục mới ngay từ ô tìm.
+
 ## 2.41.9 · 2026-12-19
 
 - The Ledger tab is now called Thu chi in Vietnamese, the tab bar animates smoothly without waiting for the new screen, and Vietnamese accent marks are no longer clipped.
