@@ -44,6 +44,7 @@ import { ActionOption, SelectionToolbar } from "../components/BulkActionsToolbar
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
 import { remindedAgo } from "./ReminderSheet";
 import { canRemind, nameDisambiguators, personLabel } from "../../../domain/people";
+import { debtShown, personRowScope } from "../../../domain/personRowActions";
 import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { debtToPay } from "../../../domain/quickPay";
 import { debtRequestAmount } from "../../../domain/requestQr";
@@ -192,7 +193,7 @@ export function DebtsScreen({
     const person = peopleById.get(counterpartyId);
     return person ? personLabel(person, nameExtras) : fallback;
   };
-  // Every open debt per person, whatever the filters show: settle-all and reminders use these.
+  // Every open debt per person, whatever the filters show: whose account or QR is worth offering.
   const openDebtsByPerson = useMemo(() => {
     const map = new Map<number, DebtSummary[]>();
     for (const debt of debts) {
@@ -248,21 +249,8 @@ export function DebtsScreen({
     [debts]
   );
   const visibleDebts = useMemo(() => {
-    const cleanQuery = query.trim().toLowerCase();
-    return debts.filter((debt) => {
-      const statusMatch =
-        filters.status === "all" ||
-        (filters.status === "active" && debt.status !== "settled") ||
-        (filters.status === "completed" && debt.status === "settled") ||
-        (filters.status === "uncertain" && Boolean(debt.amountUncertain));
-      const directionMatch = directionFilter === "all" || debt.direction === directionFilter;
-      const queryMatch =
-        !cleanQuery ||
-        debt.counterpartyName.toLowerCase().includes(cleanQuery) ||
-        debt.note.toLowerCase().includes(cleanQuery) ||
-        debt.status.toLowerCase().includes(cleanQuery);
-      return statusMatch && directionMatch && queryMatch;
-    }).sort((a, b) => compareDebts(a, b, filters.sort));
+    const shown = { status: filters.status, direction: directionFilter, query };
+    return debts.filter((debt) => debtShown(debt, shown)).sort((a, b) => compareDebts(a, b, filters.sort));
   }, [debts, directionFilter, filters, query]);
   const visibleGroups = useMemo(() => groupDebtsByCounterparty(visibleDebts, filters.sort), [visibleDebts, filters.sort]);
 
@@ -436,7 +424,6 @@ export function DebtsScreen({
           paymentsByDebtId={paymentsByDebtId}
           peopleById={peopleById}
           nameExtras={nameExtras}
-          openDebtsByPerson={openDebtsByPerson}
           firstPaintOnly={scrollOffset < 300}
           onToggleGroup={toggleCounterpartyGroup}
           onSelectGroup={toggleCounterpartySelection}
@@ -465,8 +452,7 @@ export function DebtsScreen({
             ? personActions({
                 counterpartyId: actionsGroup.debts[0].counterpartyId,
                 displayName: nameOf(actionsGroup.debts[0].counterpartyId, actionsGroup.counterpartyName),
-                remindable: canRemind(actionsGroup.debts[0].counterpartyId, debts),
-                openDebts: openDebtsByPerson.get(actionsGroup.debts[0].counterpartyId) ?? NO_DEBTS,
+                shown: actionsGroup.debts,
                 payCodes: payCodesByPerson.get(actionsGroup.debts[0].counterpartyId),
                 onRemindPerson,
                 onQuickSettle,
@@ -623,7 +609,6 @@ type DebtListProps = {
   paymentsByDebtId: Map<number, DebtPaymentHistory[]>;
   peopleById: Map<number, Counterparty>;
   nameExtras: ReturnType<typeof nameDisambiguators>;
-  openDebtsByPerson: Map<number, DebtSummary[]>;
   /** Draw only the first rows in the tab's first frame (when it opens near the top). */
   firstPaintOnly: boolean;
   onToggleGroup: (key: string) => void;
@@ -658,7 +643,6 @@ const DebtList = memo(function DebtList({
   paymentsByDebtId,
   peopleById,
   nameExtras,
-  openDebtsByPerson,
   firstPaintOnly,
   onToggleGroup,
   onSelectGroup,
@@ -708,8 +692,6 @@ const DebtList = memo(function DebtList({
               onAddDebtForPerson={onAddDebtForPerson}
               person={peopleById.get(group.debts[0].counterpartyId)}
               displayName={nameOf(group.debts[0].counterpartyId, group.counterpartyName)}
-              remindable={canRemind(group.debts[0].counterpartyId, debts)}
-              allOpenDebts={openDebtsByPerson.get(group.debts[0].counterpartyId) ?? NO_DEBTS}
               onOpenPerson={onOpenPerson}
               onRemindPerson={onRemindPerson}
               payCodes={payCodesByPerson.get(group.debts[0].counterpartyId)}
@@ -774,8 +756,6 @@ const DebtList = memo(function DebtList({
     </ListCard>
   );
 });
-
-const NO_DEBTS: DebtSummary[] = [];
 
 function DebtRow({
   debt,
@@ -890,17 +870,11 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   payCodes,
   onPayAccount,
   onOpenActions,
-  displayName,
-  remindable,
-  allOpenDebts
+  displayName
 }: {
   person?: Counterparty;
   /** The person's name as listed ("Minh · …286" for same-name people). */
   displayName: string;
-  /** canRemind over ALL the person's debts (the group may be filtered). */
-  remindable: boolean;
-  /** Every open debt of the person, for settle-all (the group may be filtered). */
-  allOpenDebts: DebtSummary[];
   onOpenPerson: (counterpartyId: number) => void;
   onRemindPerson: (counterpartyId: number) => void;
   /** Their payment codes, when I owe them. */
@@ -927,7 +901,8 @@ const CounterpartyDebtGroupRow = memo(function CounterpartyDebtGroupRow({
   const common = useCommonStyles();
   const { colors, space } = useTheme();
   const counterpartyId = group.debts[0].counterpartyId;
-  const actions = personActions({ counterpartyId, displayName, remindable, openDebts: allOpenDebts, payCodes, onRemindPerson, onQuickSettle, onPayAccount });
+  // The pill and the "⋯" sheet act on the debts this row shows (personRowScope), never on hidden ones.
+  const actions = personActions({ counterpartyId, displayName, shown: group.debts, payCodes, onRemindPerson, onQuickSettle, onPayAccount });
   const primary = actions[0];
   const onPress = () => onToggleGroup(group.key);
   const onLongPress = () => onSelectGroup(group);
@@ -1178,13 +1153,12 @@ const NO_ACTIONS: PersonAction[] = [];
 /**
  * What can be done with a person, the one that fits them first (the row shows it, the "⋯" sheet
  * shows all): Remind when they owe me; when I owe them, their account (to pay) if I have it;
- * then settle everything open.
+ * then settle everything open. All of it over `shown`, the debts the row shows under the filters.
  */
 function personActions({
   counterpartyId,
   displayName,
-  remindable,
-  openDebts,
+  shown,
   payCodes,
   onRemindPerson,
   onQuickSettle,
@@ -1192,18 +1166,18 @@ function personActions({
 }: {
   counterpartyId: number;
   displayName: string;
-  remindable: boolean;
-  openDebts: DebtSummary[];
+  shown: DebtSummary[];
   payCodes?: PaymentQrCode[];
   onRemindPerson: (counterpartyId: number) => void;
   onQuickSettle: (debts: DebtSummary[], personName: string) => void;
   onPayAccount: (codes: PaymentQrCode[], personName: string, counterpartyId: number) => void;
 }): PersonAction[] {
+  const scope = personRowScope(shown);
   const actions: PersonAction[] = [];
-  if (remindable) {
+  if (scope.canRemind) {
     actions.push({ key: "remind", icon: "bell", text: t("Remind"), accessibilityLabel: t("Remind {{name}}", { name: displayName }), onPress: () => onRemindPerson(counterpartyId) });
   }
-  if (payCodes) {
+  if (payCodes && scope.canPay) {
     const hasAccount = payCodes.some((code) => code.accountNumber);
     actions.push({
       key: "pay",
@@ -1213,8 +1187,9 @@ function personActions({
       onPress: () => onPayAccount(payCodes, displayName, counterpartyId)
     });
   }
-  if (openDebts.length > 0) {
-    actions.push({ key: "settle", icon: "check-done", text: settleAllLabel(openDebts), accessibilityLabel: t("Settle with {{name}}", { name: displayName }), onPress: () => onQuickSettle(openDebts, displayName) });
+  if (scope.settle) {
+    const open = scope.openDebts;
+    actions.push({ key: "settle", icon: "check-done", text: SETTLE_LABEL[scope.settle](), accessibilityLabel: t("Settle with {{name}}", { name: displayName }), onPress: () => onQuickSettle(open, displayName) });
   }
   return actions;
 }
@@ -1247,12 +1222,8 @@ function PersonActionsSheet({
   );
 }
 
-/** "Collect all" when every open debt is owed to me, "Pay all" when I owe all of them, otherwise "Settle all". */
-function settleAllLabel(openDebts: DebtSummary[]) {
-  if (openDebts.every((debt) => debt.direction === "they_owe_me")) return t("Collect all");
-  if (openDebts.every((debt) => debt.direction === "i_owe_them")) return t("Pay all");
-  return t("Settle all");
-}
+/** "Collect all" when every open debt shown is owed to me, "Pay all" when I owe all of them, otherwise "Settle all". */
+const SETTLE_LABEL = { collect: () => t("Collect all"), pay: () => t("Pay all"), settle: () => t("Settle all") } as const;
 
 function DebtPaymentHistoryList({
   payments,
