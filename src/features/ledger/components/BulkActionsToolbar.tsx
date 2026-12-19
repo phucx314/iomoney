@@ -166,6 +166,7 @@ export function BulkActionsToolbar({
           label={moveLabel}
           leading={moveLeading}
           recent={recentCategories}
+          searchable
         />
       </BottomSheetModal>
     </>

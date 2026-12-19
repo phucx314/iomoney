@@ -597,6 +597,7 @@ function LegacyDebtCard({
               label={categoryLabel}
               leading={categoryLeading}
               recent={recentCategories}
+              searchable
             />
           ) : null}
           {legacyPayments.length > 0 ? (
@@ -763,7 +764,7 @@ function BatchAnswerCard({
         />
       </View>
       {answer === "deferred" ? (
-        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} leading={categoryLeading} recent={recentCategories} />
+        <SelectButton title={t("Category for all of them")} options={categories.length > 0 ? sortCategoriesByLabel(categories) : ["Other"]} value={category} onChange={setCategory} label={categoryLabel} leading={categoryLeading} recent={recentCategories} searchable />
       ) : null}
       {paymentCount > 0 ? (
         <TickRow
