@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.7 · 2026-12-19
+
+- When the Debts list is filtered, a person’s Pay all, Collect all, Remind and account buttons act only on the debts shown in that row.
+  - Khi lọc danh sách Nợ, các nút Trả hết, Thu hết, Nhắc và tài khoản trên dòng một người chỉ áp dụng cho các khoản đang hiện trong dòng đó.
+
 ## 2.41.6 · 2026-12-18
 
 - The debt form now asks plainly whether money goes through your account now, with answers that match who owes whom.

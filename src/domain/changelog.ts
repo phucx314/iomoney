@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.41.7",
+    date: "2026-12-19",
+    items: [
+      { en: "When the Debts list is filtered, a person’s Pay all, Collect all, Remind and account buttons act only on the debts shown in that row.", vi: "Khi lọc danh sách Nợ, các nút Trả hết, Thu hết, Nhắc và tài khoản trên dòng một người chỉ áp dụng cho các khoản đang hiện trong dòng đó." },
+    ]
+  },
+  {
     version: "2.41.6",
     date: "2026-12-18",
     items: [
