@@ -10,6 +10,8 @@ export type TabWidthRoom = {
   otherPad: number;
   /** The narrowest an item gets (its icon and a little room). */
   min: number;
+  /** The narrowest the selected item gets (its highlight's round ends: at least as wide as tall). */
+  selectedMin?: number;
 };
 
 /**
@@ -22,7 +24,9 @@ export function tabItemWidths(inner: number, labels: number[], selected: number,
   const count = labels.length;
   if (count === 0) return [];
   if (!(inner > 0)) return labels.map(() => 0);
-  const need = labels.map((width, index) => Math.max(room.min, width + 2 * (index === selected ? room.selectedPad : room.otherPad)));
+  const need = labels.map((width, index) =>
+    index === selected ? Math.max(room.min, room.selectedMin ?? 0, width + 2 * room.selectedPad) : Math.max(room.min, width + 2 * room.otherPad)
+  );
   const total = need.reduce((sum, width) => sum + width, 0);
   if (total <= inner) {
     const extra = (inner - total) / count;

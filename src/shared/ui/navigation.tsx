@@ -33,9 +33,11 @@ const BAR_BORDER = 1;
 const BAR_INSET = 6;
 /** Room each side of the selected label inside its highlight; of the others, so they never touch. */
 const ROOM = { selectedPad: 14, otherPad: 8, min: 40 };
-/** The highlight's slide and the widths' change: short, with the standard easing. */
+/** The highlight's slide and the items' move: short, with the standard easing. */
 const TAB_MS = 220;
 const TAB_EASING = Easing.bezier(0.4, 0, 0.2, 1);
+/** The highlight's middle piece, stretched (scaleX) to the width between its round ends. */
+const HIGHLIGHT_MIDDLE = 100;
 /** Labels grow with the system font size up to this, so they keep fitting the bar's height. */
 const LABEL_MAX_SCALE = 1.5;
 
@@ -72,18 +74,30 @@ const useStyles = makeStyles((t) => {
       paddingHorizontal: 4,
       borderRadius: radius.round,
       alignItems: "center",
-      justifyContent: "center",
-      gap: 3
+      justifyContent: "center"
     },
     tabButtonEqual: { flex: 1 },
+    // Icon over label; slides as one on a switch.
+    tabContent: { maxWidth: "100%", alignItems: "center", gap: 3 },
     tabButtonActive: { backgroundColor: c.tabActiveBackground },
     // The one highlight that slides: as tall as an item, the same room from the bar on every side.
-    tabHighlight: {
+    // Three pieces moved by transforms only: two round ends and a middle stretched between them.
+    tabHighlight: { position: "absolute", top: BAR_INSET, left: 0, height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET) },
+    tabHighlightEnd: {
       position: "absolute",
-      top: BAR_INSET,
+      top: 0,
       left: 0,
+      width: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       borderRadius: radius.round,
+      backgroundColor: c.tabActiveBackground
+    },
+    tabHighlightMiddle: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: HIGHLIGHT_MIDDLE,
+      height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       backgroundColor: c.tabActiveBackground
     },
     // A tight line box (no Android font padding) so icon and label sit in the item's middle, with
@@ -154,9 +168,14 @@ const useStyles = makeStyles((t) => {
 /**
  * The bottom bar: the four tabs in a rounded bar, and the separate + button. The selected tab is as
  * wide as its label and room each side inside the highlight; the others share the rest (their labels
- * cut first when the font is very large). On a switch the widths change and the one highlight slides
- * and resizes to the new tab, on the UI thread (Reanimated); the screen changes at once, and with
- * reduce motion it jumps to the end.
+ * cut first when the font is very large).
+ *
+ * A switch, without layout work per frame: the bar shows the new tab at once (its own state) and
+ * starts its animation; the screen changes on the next frame, so its render does not hold the bar
+ * back (it used to wait for the new screen's whole render before it moved).
+ * The items take their new widths in one go while their icons and labels slide from where they
+ * were; the highlight (two round ends and a stretched middle) slides and resizes. Only transforms
+ * animate, on the UI thread (Reanimated); reduce motion jumps to the end.
  */
 export function TabBar({
   tab,
@@ -172,16 +191,26 @@ export function TabBar({
   addOpen?: boolean;
 }) {
   const styles = useStyles();
-  const { space } = useTheme();
+  const { space, sizing } = useTheme();
   const reduceMotion = useReducedMotion();
   const labels = TAB_ITEMS.map((item) => item.label());
   const [barWidth, setBarWidth] = useState(0);
   const [labelWidths, setLabelWidths] = useState<(number | null)[]>(() => TAB_ITEMS.map(() => null));
-  const selected = TAB_ITEMS.findIndex((item) => item.tab === tab);
+  // The tab the bar shows: the tapped one right away; the app's own otherwise (Back, links).
+  const [shown, setShown] = useState(tab);
+  useEffect(() => setShown(tab), [tab]);
+  // The bar first (a small render that starts its animation), the screen one frame later.
+  const pick = (next: Tab) => {
+    setShown(next);
+    requestAnimationFrame(() => setTab(next));
+  };
+  const selected = TAB_ITEMS.findIndex((item) => item.tab === shown);
+  const itemHeight = sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET);
   const inner = barWidth - 2 * (BAR_BORDER + BAR_INSET);
   const measured = selected >= 0 && inner > 0 && labelWidths.every((width) => width !== null);
-  // Where the items and the highlight are going: widths, then the highlight's x and width.
-  const target = measured ? layoutOf(tabItemWidths(inner, labelWidths as number[], selected, ROOM), selected) : null;
+  const widths = measured ? tabItemWidths(inner, labelWidths as number[], selected, { ...ROOM, selectedMin: itemHeight }) : null;
+  // Where everything is going: the items' centres, then the highlight's x and width.
+  const target = widths ? layoutOf(widths, selected) : null;
   const targetKey = target ? target.map((value) => value.toFixed(1)).join(",") : "";
 
   // The animation runs between two layouts, `from` and `to`, by `progress` 0 -> 1.
@@ -212,13 +241,10 @@ export function TabBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey, reduceMotion]);
 
-  const highlightStyle = useAnimatedStyle(() => {
-    const count = to.value.length;
-    if (count < 2) return { opacity: 0 };
-    const lerp = (index: number) => from.value[index] + (to.value[index] - from.value[index]) * progress.value;
-    return { opacity: 1, transform: [{ translateX: lerp(count - 2) }], width: lerp(count - 1) };
-  });
-  const live = ready && measured;
+  const startStyle = useAnimatedStyle(() => highlightPiece("start", from.value, to.value, progress.value, itemHeight));
+  const middleStyle = useAnimatedStyle(() => highlightPiece("middle", from.value, to.value, progress.value, itemHeight));
+  const endStyle = useAnimatedStyle(() => highlightPiece("end", from.value, to.value, progress.value, itemHeight));
+  const live = ready && widths !== null;
 
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(space.md, bottomInset) }]} pointerEvents="box-none">
@@ -239,16 +265,23 @@ export function TabBar({
             </Text>
           ))}
         </View>
-        {live ? <Reanimated.View style={[styles.tabHighlight, highlightStyle]} pointerEvents="none" /> : null}
+        {live ? (
+          <View style={styles.tabHighlight} pointerEvents="none">
+            <Reanimated.View style={[styles.tabHighlightEnd, startStyle]} />
+            <Reanimated.View style={[styles.tabHighlightMiddle, middleStyle]} />
+            <Reanimated.View style={[styles.tabHighlightEnd, endStyle]} />
+          </View>
+        ) : null}
         {TAB_ITEMS.map((item, index) => (
           <TabButton
             key={item.tab}
             index={index}
             tab={item.tab}
-            current={tab}
-            setTab={setTab}
+            current={shown}
+            onPick={pick}
             icon={item.icon}
             label={labels[index]}
+            width={live && widths ? widths[index] : null}
             layout={live ? { from, to, progress } : null}
           />
         ))}
@@ -260,10 +293,30 @@ export function TabBar({
   );
 }
 
-/** The items' widths followed by the highlight's x and width: one array the animation runs on. */
+/**
+ * One piece of the highlight at `progress` between two layouts: the round ends move, the middle
+ * moves and stretches between them (transforms only, so no layout per frame).
+ */
+function highlightPiece(piece: "start" | "middle" | "end", from: number[], to: number[], progress: number, height: number) {
+  "worklet";
+  const count = to.length;
+  if (count < 2 || from.length !== count) return { opacity: 0 };
+  const x = from[count - 2] + (to[count - 2] - from[count - 2]) * progress;
+  const width = Math.max(height, from[count - 1] + (to[count - 1] - from[count - 1]) * progress);
+  if (piece === "start") return { opacity: 1, transform: [{ translateX: x }] };
+  if (piece === "end") return { opacity: 1, transform: [{ translateX: x + width - height }] };
+  const middle = width - height;
+  return {
+    opacity: 1,
+    transform: [{ translateX: x + height / 2 + middle / 2 - HIGHLIGHT_MIDDLE / 2 }, { scaleX: Math.max(0.001, middle / HIGHLIGHT_MIDDLE) }]
+  };
+}
+
+/** The items' centres followed by the highlight's x and width: one array the animation runs on. */
 function layoutOf(widths: number[], selected: number) {
   const highlight = tabHighlight(widths, selected, BAR_INSET);
-  return [...widths, highlight.x, highlight.width];
+  const centres = widths.map((width, index) => tabHighlight(widths, index, BAR_INSET).x + width / 2);
+  return [...centres, highlight.x, highlight.width];
 }
 
 type TabLayout = { from: SharedValue<number[]>; to: SharedValue<number[]>; progress: SharedValue<number> };
@@ -272,43 +325,50 @@ function TabButton({
   index,
   tab,
   current,
-  setTab,
+  onPick,
   icon,
   label,
+  width,
   layout
 }: {
   index: number;
   tab: Tab;
   current: Tab;
-  setTab: (tab: Tab) => void;
+  onPick: (tab: Tab) => void;
   icon: IconName;
   label: string;
-  /** The animated widths, once the labels are measured; null: equal widths, its own highlight. */
+  /** Its width once the labels are measured (set at once on a switch); null: equal widths. */
+  width: number | null;
+  /** The animation, for its icon and label to slide from where they were; null: its own highlight. */
   layout: TabLayout | null;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const active = tab === current;
-  const widthStyle = useAnimatedStyle(() => {
+  // Where its centre was, less where it is now: the content starts there and slides to 0.
+  const slideStyle = useAnimatedStyle(() => {
     if (!layout || layout.to.value.length <= index) return {};
     const start = layout.from.value[index];
-    return { width: start + (layout.to.value[index] - start) * layout.progress.value };
+    const end = layout.to.value[index];
+    return { transform: [{ translateX: (start - end) * (1 - layout.progress.value) }] };
   });
   return (
-    <Reanimated.View style={layout ? widthStyle : styles.tabButtonEqual}>
+    <View style={width === null ? styles.tabButtonEqual : { width }}>
       <Pressable
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
         accessibilityLabel={label}
         style={[styles.tabButton, !layout && active && styles.tabButtonActive]}
-        onPress={() => setTab(tab)}
+        onPress={() => onPick(tab)}
       >
-        <Icon name={icon} size={21} color={active ? colors.tabActive : colors.tabInactive} strokeWidth={active ? 2.1 : undefined} />
-        <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
-          {label}
-        </Text>
+        <Reanimated.View style={[styles.tabContent, slideStyle]}>
+          <Icon name={icon} size={21} color={active ? colors.tabActive : colors.tabInactive} strokeWidth={active ? 2.1 : undefined} />
+          <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
+            {label}
+          </Text>
+        </Reanimated.View>
       </Pressable>
-    </Reanimated.View>
+    </View>
   );
 }
 
