@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.42.1 · 2026-12-19
+
+- Going back to Home is much smoother: the page stays ready instead of being rebuilt, and its leaves and snow start moving once the switch is done.
+  - Quay về Trang chủ mượt hơn nhiều: trang được giữ sẵn thay vì dựng lại, và lá/tuyết bắt đầu bay sau khi chuyển tab xong.
+
 ## 2.42.0 · 2026-12-19
 
 - Every category picker now has a search box: type without accents to find a category, or create a new one straight from the search.
