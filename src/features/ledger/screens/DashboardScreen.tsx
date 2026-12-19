@@ -25,7 +25,7 @@ import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } fr
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { HeroModeSwitch } from "../components/HeroModeSwitch";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
-import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
+import { addDaysToCsvDate } from "../../../shared/date";
 import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
@@ -88,6 +88,11 @@ type DashboardScreenProps = {
   subscriptionsCard?: ReactNode;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /**
+   * Today's date, from the app's last render. Home stays mounted while other tabs show; a new
+   * day changes this, so Home draws "due soon" and "this month" again (it reads the date itself).
+   */
+  today: string;
 };
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
@@ -241,9 +246,11 @@ export function DashboardScreen({
       { owedToMe: 0, iOwe: 0 }
     );
   }, [debts, period]);
+  // Read on each render; the `today` prop makes a new day re-render Home, which stays mounted.
+  const today = calendarToday();
   // Due within two weeks, or already overdue: what the user has to pay / can ask for soon.
   const dueSoon = useMemo(() => {
-    const limit = csvDateToKey(addDaysToCsvDate(pickerDateToCsvDate(new Date()), DUE_SOON_DAYS));
+    const limit = csvDateToKey(addDaysToCsvDate(today.date, DUE_SOON_DAYS));
     return debts.reduce(
       (acc, debt) => {
         if (debt.remainingAmount <= 0 || !debt.dueDate || csvDateToKey(debt.dueDate) > limit) return acc;
@@ -258,7 +265,7 @@ export function DashboardScreen({
       },
       { pay: 0, payCount: 0, collect: 0, collectCount: 0 }
     );
-  }, [debts]);
+  }, [debts, today.date]);
   const openFilters = () => {
     setDraftPeriod(period);
     setFiltersOpen(true);
@@ -325,7 +332,7 @@ export function DashboardScreen({
   const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS).delay(SWITCH_DURATION_MS / 5) : undefined;
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
-  const thisMonth = calendarToday().month;
+  const thisMonth = today.month;
   // Back to this month: beside the month pill, only when another month is shown.
   const showToday = calendarMode && calendarMonth !== thisMonth;
   /**

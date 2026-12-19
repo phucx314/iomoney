@@ -1,8 +1,19 @@
-import { memo, ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, memo, ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Keyboard, LayoutChangeEvent, StyleSheet, View } from "react-native";
 
 /** Far below the screen: a parked page keeps its size but is out of sight (and, on Android, detached). */
 const PARKED_OFFSET = 30000;
+
+const PageShownContext = createContext(true);
+
+/**
+ * False while the page around it is parked by KeptScreen (another tab shows), true otherwise. A
+ * kept page is not rebuilt when it shows again, so what used to happen on mount (a sheet closed,
+ * a label shown for a moment) can follow this instead.
+ */
+export function usePageShown() {
+  return useContext(PageShownContext);
+}
 
 type KeptScreenProps = {
   /** Shown and interactive when true; parked off screen when false. */
@@ -61,7 +72,7 @@ export const KeptScreen = memo(
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
       >
         <View collapsable={false} style={styles.page}>
-          {children}
+          <PageShownContext.Provider value={active}>{children}</PageShownContext.Provider>
         </View>
       </View>
     );

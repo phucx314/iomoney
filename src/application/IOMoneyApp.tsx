@@ -267,7 +267,7 @@ import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
-import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
+import { AmbienceShown, makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
 import { useNotifications } from "./hooks/useNotifications";
@@ -536,6 +536,14 @@ export function IOMoneyApp() {
     const timer = setTimeout(() => startTransition(() => setLedgerKept(true)), LEDGER_PREWARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, [ledgerKept, ready, tab]);
+
+  // Home stays mounted too once opened (it is usually the first tab): rebuilding its cards,
+  // charts and art on every switch to it was the switch's stutter. Its art's animations stop
+  // while it is hidden (AmbienceShown).
+  const [homeKept, setHomeKept] = useState(false);
+  useEffect(() => {
+    if (tab === "dashboard") setHomeKept(true);
+  }, [tab]);
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
     scrollOffsets.current[targetTab] = offset;
@@ -3369,43 +3377,48 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "dashboard" ? (
-        <MemoDashboardScreen
-          key={`dashboard-${language}`}
-          period={dashboardPeriod}
-          setPeriod={setDashboardPeriod}
-          monthOptions={monthOptions}
-          summary={summary}
-          debts={debts}
-          fullCategorySummary={fullCategorySummary}
-          cashflowTrend={cashflowTrend}
-          recent={recent}
-          onOpenTransaction={h.openLedgerEntry}
-          onOpenTransactions={h.openTransactionsTab}
-          onOpenIncome={h.openIncome}
-          onOpenExpense={h.openExpense}
-          onOpenNet={h.openNet}
-          onOpenDay={h.openDay}
-          heroMode={dashboardHeroMode}
-          onHeroModeChange={h.changeDashboardHeroMode}
-          calendarMonth={dashboardCalendarMonth}
-          onCalendarMonthChange={setDashboardCalendarMonth}
-          calendarFlow={dashboardCalendarFlow}
-          onCalendarFlowChange={setDashboardCalendarFlow}
-          onOpenMonth={h.openMonth}
-          onOpenDebts={h.openDebtsWithDirection}
-          onOpenCashflow={h.openCashflowTab}
-          onOpenCategories={h.openDashboardCategories}
-          reviewCount={reviewCount}
-          onOpenReview={h.openReviewTab}
-          showDebtCashflow={showDebtCashflow}
-          backupUnhealthy={backupUnhealthy}
-          onOpenBackup={h.openBackupTab}
-          subscriptionsCard={subscriptionsCard}
-          scrollOffset={scrollOffsets.current.dashboard}
-          onScrollOffsetChange={h.saveDashboardScroll}
-          amountsHidden={totalsHidden}
-        />
+      {homeKept || tab === "dashboard" ? (
+        <AmbienceShown value={tab === "dashboard"}>
+          <KeptScreen active={tab === "dashboard"}>
+            <MemoDashboardScreen
+              key={`dashboard-${language}`}
+              period={dashboardPeriod}
+              setPeriod={setDashboardPeriod}
+              monthOptions={monthOptions}
+              summary={summary}
+              debts={debts}
+              fullCategorySummary={fullCategorySummary}
+              cashflowTrend={cashflowTrend}
+              recent={recent}
+              onOpenTransaction={h.openLedgerEntry}
+              onOpenTransactions={h.openTransactionsTab}
+              onOpenIncome={h.openIncome}
+              onOpenExpense={h.openExpense}
+              onOpenNet={h.openNet}
+              onOpenDay={h.openDay}
+              heroMode={dashboardHeroMode}
+              onHeroModeChange={h.changeDashboardHeroMode}
+              calendarMonth={dashboardCalendarMonth}
+              onCalendarMonthChange={setDashboardCalendarMonth}
+              calendarFlow={dashboardCalendarFlow}
+              onCalendarFlowChange={setDashboardCalendarFlow}
+              onOpenMonth={h.openMonth}
+              onOpenDebts={h.openDebtsWithDirection}
+              onOpenCashflow={h.openCashflowTab}
+              onOpenCategories={h.openDashboardCategories}
+              reviewCount={reviewCount}
+              onOpenReview={h.openReviewTab}
+              showDebtCashflow={showDebtCashflow}
+              backupUnhealthy={backupUnhealthy}
+              onOpenBackup={h.openBackupTab}
+              subscriptionsCard={subscriptionsCard}
+              scrollOffset={scrollOffsets.current.dashboard}
+              onScrollOffsetChange={h.saveDashboardScroll}
+              amountsHidden={totalsHidden}
+              today={today}
+            />
+          </KeptScreen>
+        </AmbienceShown>
       ) : null}
 
       {tab === "categories" ? (

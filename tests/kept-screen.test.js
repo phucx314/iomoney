@@ -77,3 +77,22 @@ test("changed while parked, then shown: the new views go inside the same inner v
   assert.deepEqual(ids(shown.children[0]), ["search", "filter-row", "filter", "reset"]);
   stop();
 });
+
+test("usePageShown: false while parked, true when shown (what used to happen on mount follows it)", async () => {
+  const { usePageShown } = require(path.join(BUILD, "shared/ui/keepAlive.js"));
+  const Probe = () => React.createElement(View, { testID: usePageShown() ? "shown" : "hidden" });
+  const page = (active) => React.createElement(KeptScreen, { active }, React.createElement(Probe));
+  const probe = (stop) => kept(stop)?.children[0]?.children[0]?.props.testID;
+  const stop = render(page(true));
+  await waitFor(() => probe(stop), "the first commit");
+  assert.equal(probe(stop), "shown");
+  stop.update(page(false));
+  await waitFor(() => probe(stop) === "hidden", "parked");
+  stop.update(page(true));
+  await waitFor(() => probe(stop) === "shown", "shown again");
+  stop();
+  const outside = render(React.createElement(Probe));
+  await waitFor(() => outside.tree()[0], "the first commit");
+  assert.equal(outside.tree()[0].props.testID, "shown", "outside a kept page: always shown");
+  outside();
+});

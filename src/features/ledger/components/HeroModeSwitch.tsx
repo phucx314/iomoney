@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageShown } from "../../../shared/ui/keepAlive";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import type { DashboardHeroMode } from "../../../domain/monthCalendar";
@@ -49,7 +50,8 @@ const useStyles = makeStyles((theme) => {
 });
 
 /**
- * The Home hero's Totals | Calendar switch. Words only when it appears and after every switch; after
+ * The Home hero's Totals | Calendar switch. Words only when it appears (Home shown again counts:
+ * Home is kept mounted while other tabs show) and after every switch; after
  * LABEL_HOLD_MS each segment folds to an icon in a circle (width, with the words fading out and the
  * icon in), which leaves the top row's room to the period. Each segment is 44dp tall to the touch
  * and keeps its full name for screen readers; reduce-motion swaps at once.
@@ -74,6 +76,7 @@ export function HeroModeSwitch({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const iconsOnlyRef = useRef(iconsOnly);
   iconsOnlyRef.current = iconsOnly;
+  const pageShown = usePageShown();
 
   const move = useCallback(
     (to: number) => {
@@ -82,12 +85,17 @@ export function HeroModeSwitch({
     [reduceMotion, shown]
   );
 
-  // On mount and on every switch (from here or elsewhere): words back, then fold after the hold;
-  // icons right away while iconsOnly.
+  // On mount, when Home shows again and on every switch (from here or elsewhere): words back,
+  // then fold after the hold; icons right away while iconsOnly. Hidden, it waits with its words
+  // out, so it shows again just as a newly built one would.
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (iconsOnlyRef.current) {
       move(0);
+      return;
+    }
+    if (!pageShown) {
+      shown.value = 1;
       return;
     }
     move(1);
@@ -95,7 +103,7 @@ export function HeroModeSwitch({
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [mode, move]);
+  }, [mode, move, pageShown, shown]);
   // Room taken mid-hold: fold now. Room given back: stay folded (no words for nothing being switched).
   useEffect(() => {
     if (!iconsOnly) return;

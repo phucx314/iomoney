@@ -1,15 +1,15 @@
 import { Children, createElement, isValidElement, ReactElement, ReactNode } from "react";
 import { View } from "react-native";
 import Svg from "react-native-svg";
-import { useAmbienceRunning } from "./engine";
+import { useAmbienceRunning, useAmbienceSettled } from "./engine";
 
 /**
  * The dashboard card's art with theme animations (Settings > Theme animations).
  *
  * The drawing itself never moves. An art component draws `<MovingArt>` where it would
  * draw `<Svg>`, and lists its small loose pieces (snowflakes, petals, gulls, sparkles) as
- * overlays (see scenes.tsx). Still (toggle off, reduce motion, app in the background):
- * one Svg, with each overlay's pieces drawn in place, exactly the still drawing. Running:
+ * overlays (see scenes.tsx). Still (toggle off, reduce motion, app in the background, its
+ * page hidden or only just shown: useAmbienceSettled): one Svg, with each overlay's pieces drawn in place, exactly the still drawing. Running:
  * the Svg without those pieces, and the same pieces moving over it, all clipped to the
  * art's box.
  */
@@ -31,7 +31,8 @@ function stillFormOf(node: ReactNode) {
 }
 
 export function MovingArt({ width, height, opacity, children }: { width: number; height: number; opacity?: number; children: ReactNode }) {
-  const running = useAmbienceRunning();
+  const settled = useAmbienceSettled();
+  const running = useAmbienceRunning() && settled;
   const all = Children.toArray(children);
   const overlays = all.filter((child) => stillFormOf(child) !== undefined);
   const art = running

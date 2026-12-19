@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { createContext, ReactNode, startTransition, useContext, useEffect, useState } from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -48,6 +48,33 @@ export function useAmbienceRunning() {
   }, [animationsEnabled]);
 
   return animationsEnabled && !reduceMotion && foreground;
+}
+
+/**
+ * Whether the page holding the art is on screen. A page kept mounted while another tab shows
+ * (KeptScreen) is wrapped in `<AmbienceShown value={active}>`; anything outside one counts as shown.
+ */
+const AmbienceShownContext = createContext(true);
+export const AmbienceShown = AmbienceShownContext.Provider;
+
+/** After the page shows: past the tab bar's slide (220 ms) and the page's own first frames. */
+const START_AFTER_MS = 350;
+
+/**
+ * True once the art's page has been on screen for a moment; false as soon as it hides. The pieces
+ * start moving from exactly where the still art draws them, so starting late shows no jump: the
+ * first frames of a tab switch only draw the still art, and the animations do not share the UI
+ * thread with the tab bar's slide. A hidden page's pieces stop right after the switch's own
+ * render instead of moving out of sight. Both are interruptible renders, never part of the switch.
+ */
+export function useAmbienceSettled() {
+  const shown = useContext(AmbienceShownContext);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => startTransition(() => setSettled(shown)), shown ? START_AFTER_MS : 0);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  return settled;
 }
 
 /** Same numbers on every render, so particles keep their places between mounts. */

@@ -2,7 +2,7 @@ export { contrastRatio, mixColor, opaqueColor, paletteColor, readableOn, softTin
 export { allThemeFonts, DEFAULT_THEME_ID, findTheme, resolveTheme, themes } from "./registry";
 export { makeStyles, ThemeProvider, useBlurEnabled, useTheme, useThemeController } from "./ThemeProvider";
 export { MASCOT_POSES, Mascot, MascotArt } from "./mascot";
-export { useAmbienceRunning } from "./ambience";
+export { AmbienceShown, useAmbienceRunning } from "./ambience";
 export type { MascotPose } from "./mascot";
 export type {
   ColorScheme,
