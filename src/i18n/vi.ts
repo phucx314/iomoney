@@ -1013,7 +1013,7 @@ export const vi: Record<string, string> = {
   Upcoming: "Sắp tới",
   "Not in reports": "Không vào báo cáo",
   Home: "Trang chủ",
-  Ledger: "Sổ",
+  Ledger: "Thu chi",
   "Close add menu": "Đóng menu thêm",
   "Open add menu": "Mở menu thêm",
   "Edit profile": "Sửa hồ sơ",

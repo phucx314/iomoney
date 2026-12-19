@@ -5,6 +5,7 @@ import { Transaction } from "../../../domain/types";
 import { BottomSheetModal, CategoryIcon, DangerButton, DetailRow, Pill, PrimaryButton, useAmountStyle, useCommonStyles } from "../../../shared/components";
 import { formatSignedVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { t } from "../../../i18n";
 
 type TransactionDetailsModalProps = {
@@ -16,7 +17,7 @@ type TransactionDetailsModalProps = {
 
 const useStyles = makeStyles((t) => ({
   hero: { flexDirection: "row", alignItems: "center", gap: t.space.md, paddingVertical: t.space.xs },
-  title: { color: t.colors.text, fontSize: t.typography.size.title + 1, includeFontPadding: false, fontFamily: t.typography.fontFamily.extraBold },
+  title: { color: t.colors.text, fontSize: t.typography.size.title + 1, includeFontPadding: false, ...markRoom(t.typography.size.title + 1), fontFamily: t.typography.fontFamily.extraBold },
   amount: { fontSize: t.typography.size.heading + 2, marginTop: 2 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: t.space.xs, marginTop: t.space.xs }
 }));

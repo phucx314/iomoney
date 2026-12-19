@@ -2,6 +2,7 @@ import { ReactNode, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { t } from "../../i18n";
 import { makeStyles, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 
 /**
@@ -76,11 +77,11 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, typography: type } = t;
   return {
     footer: { paddingVertical: space.xs },
-    note: { color: c.muted, fontSize: type.size.label, includeFontPadding: false, fontFamily: type.fontFamily.medium, marginTop: space.xs },
+    note: { color: c.muted, fontSize: type.size.label, includeFontPadding: false, ...markRoom(type.size.label, undefined, { top: space.xs }), fontFamily: type.fontFamily.medium },
     // Wraps on narrow screens or with large text.
     buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: space.lg },
     button: { minHeight: 44, flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.xs },
-    buttonText: { flexShrink: 1, color: c.accent, fontSize: type.size.body, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    buttonText: { flexShrink: 1, color: c.accent, fontSize: type.size.body, includeFontPadding: false, ...markRoom(type.size.body), fontFamily: type.fontFamily.bold },
     pressed: { opacity: 0.7 }
   };
 });

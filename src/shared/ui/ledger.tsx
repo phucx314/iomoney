@@ -3,6 +3,7 @@ import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native
 import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { csvDateToKeyLocal, localDateKey } from "../date";
 import { compactVnd, formatSignedVnd, formatVndMaybe, maskAmount } from "../format";
 import { FitText } from "./fitText";
@@ -62,13 +63,14 @@ const useStyles = makeStyles((t) => {
     txRowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     txRowSelected: { backgroundColor: c.selection },
     // Fixed line boxes without Android's font padding keep the note and the meta line close.
-    txTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    txTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: f.bold },
     txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 3 },
     txMetaText: {
       color: c.muted,
       fontSize: type.size.label,
       lineHeight: Math.round(type.size.label * 1.35),
       includeFontPadding: false,
+      ...markRoom(type.size.label, Math.round(type.size.label * 1.35)),
       fontFamily: f.medium,
       flexShrink: 1
     },
@@ -92,7 +94,7 @@ const useStyles = makeStyles((t) => {
       borderColor: c.border
     },
     tagIcon: { flexShrink: 0 },
-    tagText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, fontFamily: f.bold },
+    tagText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, ...markRoom(type.size.label - 1), fontFamily: f.bold },
     metric: {
       flexGrow: 1,
       flexBasis: "45%",

@@ -27,6 +27,7 @@ import {
 } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, softTint, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
@@ -139,7 +140,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     profileRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-    profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, fontFamily: f.extraBold },
+    profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, ...markRoom(type.size.title + 1), fontFamily: f.extraBold },
     themeList: { gap: space.sm, paddingBottom: space.md },
     appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     // A labelled group (entry defaults, effects): the group's heading sits close to its fields, and the
@@ -158,8 +159,8 @@ const useStyles = makeStyles((t) => {
     toolTile: { flexGrow: 1, flexBasis: "40%", gap: space.md },
     // Same chip as NavRow's icon.
     toolIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-    rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
-    rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, fontFamily: f.extraBold },
+    rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, ...markRoom(type.size.caption), fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, ...markRoom(type.size.bodyLarge, Math.round(type.size.bodyLarge * 1.35)), fontFamily: f.extraBold },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
     themeCard: {
       flexDirection: "row",

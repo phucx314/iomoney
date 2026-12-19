@@ -24,6 +24,7 @@ import {
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { formatSignedVnd } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
 
@@ -81,7 +82,7 @@ const useStyles = makeStyles((t) => {
     sheetFields: { gap: space.md },
     inbox: { gap: space.md },
     noteHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
-    noteText: { color: c.text, fontSize: type.size.body, lineHeight: titleLine, includeFontPadding: false, fontFamily: f.bold },
+    noteText: { color: c.text, fontSize: type.size.body, lineHeight: titleLine, includeFontPadding: false, ...markRoom(type.size.body, titleLine), fontFamily: f.bold },
     noteMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, marginTop: space.sm },
     noteMetaText: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium },
     // 32dp, pulled up so its dots sit on the note's first line.

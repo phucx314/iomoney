@@ -4,6 +4,7 @@ import Reanimated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, us
 import { tabHighlight, tabItemWidths } from "../../domain/tabBarLayout";
 import { Tab } from "../../domain/types";
 import { makeStyles, opaqueColor, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 import { IconButton } from "./buttons";
 import { UserAvatar } from "./avatar";
@@ -85,12 +86,14 @@ const useStyles = makeStyles((t) => {
       borderRadius: radius.round,
       backgroundColor: c.tabActiveBackground
     },
-    // A tight line box (no Android font padding) so icon and label sit in the item's middle.
+    // A tight line box (no Android font padding) so icon and label sit in the item's middle, with
+    // room for Vietnamese marks up to the label's largest font scale.
     tabLabel: {
       color: c.tabInactive,
       fontSize: type.size.micro + 1,
       lineHeight: Math.round((type.size.micro + 1) * 1.3),
       includeFontPadding: false,
+      ...markRoom(type.size.micro + 1, Math.round((type.size.micro + 1) * 1.3), undefined, LABEL_MAX_SCALE),
       fontFamily: f.bold
     },
     tabLabelActive: { color: c.tabActive },
@@ -110,12 +113,13 @@ const useStyles = makeStyles((t) => {
     avatarButton: { width: 46, height: 46, borderRadius: radius.round, alignItems: "center", justifyContent: "center", overflow: "hidden" },
     greetingBox: { flex: 1, justifyContent: "center" },
     // Tight line boxes (no Android font padding) keep the greeting close to the name.
-    greetingSmall: { color: c.muted, fontSize: type.size.label, lineHeight: 15, includeFontPadding: false, fontFamily: f.semiBold },
+    greetingSmall: { color: c.muted, fontSize: type.size.label, lineHeight: 15, includeFontPadding: false, ...markRoom(type.size.label, 15), fontFamily: f.semiBold },
     greetingName: {
       color: c.text,
       fontSize: type.size.title + 1,
       lineHeight: 22,
       includeFontPadding: false,
+      ...markRoom(type.size.title + 1, 22),
       fontFamily: f.extraBold,
       letterSpacing: type.letterSpacing.tight
     },

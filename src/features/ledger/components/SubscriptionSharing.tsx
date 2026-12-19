@@ -20,6 +20,7 @@ import {
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 
 type ShareMode = "even" | "fixed";
 type Row = { counterpartyUid: string; mode: ShareMode; amount: number; amountText: string };
@@ -247,16 +248,16 @@ export function SubscriptionMemberRows({
 }
 
 const useStyles = makeStyles((t) => {
-  const { colors: c, space, radius } = t;
+  const { colors: c, space, radius, typography: type } = t;
   return {
     stack: { gap: space.md },
     problem: { color: c.dangerText, fontSize: t.typography.size.label + 1, fontFamily: t.typography.fontFamily.semiBold },
     member: { gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceRaised },
     memberHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    mine: { marginTop: space.xs },
+    mine: { ...markMargins(type.size.body, Math.round(type.size.body * 1.35), { top: space.xs }) },
     switchLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     memberRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
     statusLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
-    statusText: { flexShrink: 1, marginTop: 0 }
+    statusText: { flexShrink: 1, ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }) }
   };
 });

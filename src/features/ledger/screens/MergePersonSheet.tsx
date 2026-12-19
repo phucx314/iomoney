@@ -5,6 +5,7 @@ import { Counterparty } from "../../../domain/types";
 import { t } from "../../../i18n";
 import { BottomSheetModal, CounterpartyIcon, PrimaryButton, SearchBox, SecondaryButton, SelectionMark, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 
 /** People shown before "show more"; a longer list also gets a search box. */
 const PAGE = 8;
@@ -121,7 +122,7 @@ export function MergePersonSheet({
 const useStyles = makeStyles((t) => {
   const { colors: c, space, typography: type } = t;
   return {
-    question: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    question: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: type.fontFamily.bold },
     // Avatar at the top, level with the name; the selection mark stays centred (markCenter).
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     markCenter: { alignSelf: "center" },

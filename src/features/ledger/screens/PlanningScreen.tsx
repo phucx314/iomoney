@@ -62,7 +62,8 @@ const useStyles = makeStyles((t) => {
     smallButton: { width: 34, height: 34 },
     // Planned rows are not money yet: dimmed so they never read as real entries.
     plannedAmount: { opacity: 0.6 },
-    emptyText: { paddingVertical: space.md }
+    // Its padding is room enough for the marks: no negative margins from common.muted.
+    emptyText: { paddingTop: space.md, paddingBottom: space.md, marginTop: 0, marginBottom: 0 }
   };
 });
 

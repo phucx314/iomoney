@@ -6,6 +6,7 @@ import { Card, GhostButton, Icon, NavRow, SectionHeader, useCommonStyles } from 
 import { formatVnd, maskAmount } from "../../../shared/format";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 import { SubscriptionIcon } from "./brandIconLook";
 import { renewalText, renewalUrgency } from "./subscriptionText";
 
@@ -23,7 +24,7 @@ const useStyles = makeStyles((theme) => {
     // The summary: the plans and their count, then the monthly amount; the chevron centred on it.
     summary: { flexDirection: "row", alignItems: "center", gap: space.md },
     countLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    count: { flexShrink: 1, marginTop: 0 },
+    count: { flexShrink: 1, ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }) },
     stack: { flexDirection: "row", alignItems: "center" },
     stackIcon: { borderRadius: radius.round, borderWidth: ICON_RING, borderColor: c.surface },
     stackIconTucked: { marginLeft: -ICON_OVERLAP },
@@ -37,11 +38,11 @@ const useStyles = makeStyles((theme) => {
       letterSpacing: type.letterSpacing.tight,
       includeFontPadding: false
     },
-    perMonth: { marginTop: 0, marginLeft: 2 },
+    perMonth: { ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }), marginLeft: 2 },
     // What comes next, under a divider: quiet unless it is near or waiting for an answer.
     footer: { paddingVertical: space.md, borderTopWidth: 1, borderTopColor: c.divider },
     footerLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
-    footerText: { flexShrink: 1, marginTop: 0 },
+    footerText: { flexShrink: 1, ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }) },
     // Today, tomorrow or waiting for an answer: a small tag, as in the Subscriptions list.
     footerTag: { alignSelf: "flex-start", paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.round },
     footerTagText: { fontFamily: type.fontFamily.bold }

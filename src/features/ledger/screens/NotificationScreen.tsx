@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppNotification } from "../../../domain/types";
 import { EmptyState, Icon, IconName, ScreenHeader, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { t } from "../../../i18n";
 
 type NotificationScreenProps = {
@@ -32,7 +33,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     header: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm, flexDirection: "row", alignItems: "center", gap: space.md },
-    title: { flex: 1, color: c.text, fontSize: type.size.display, includeFontPadding: false, fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
+    title: { flex: 1, color: c.text, fontSize: type.size.display, includeFontPadding: false, ...markRoom(type.size.display), fontFamily: f.display, letterSpacing: type.letterSpacing.tight },
     list: { paddingHorizontal: space.lg, gap: space.sm },
     sectionTitle: {
       color: c.muted,

@@ -8,6 +8,7 @@ import { groupAccountNumber, hasPaymentQr, quickPayAccount } from "../../../doma
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconName, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, mixColor, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { BankArt } from "./bankArt";
 import { BankMark, BankPlate, plateLogo } from "./BankMark";
 import { useCardColors } from "./BankQrCard";
@@ -378,8 +379,8 @@ export function AccountActionsSheet({
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
-  // Roomy line boxes: stacked Vietnamese tones on capitals get clipped otherwise.
-  const line = (fontSize: number, ratio: number) => ({ fontSize, lineHeight: Math.round(fontSize * ratio), includeFontPadding: false });
+  // Tight line boxes with room for Vietnamese marks (markRoom: stacked tones on capitals reach past them).
+  const line = (fontSize: number, ratio: number) => ({ fontSize, lineHeight: Math.round(fontSize * ratio), includeFontPadding: false, ...markRoom(fontSize, Math.round(fontSize * ratio)) });
   return {
     card: { minHeight: 132, borderRadius: radius.lg, overflow: "hidden", padding: space.md, justifyContent: "space-between", gap: space.lg },
     cardUnused: { borderWidth: 1, borderColor: c.border },
