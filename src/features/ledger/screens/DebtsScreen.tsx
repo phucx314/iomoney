@@ -575,7 +575,12 @@ export function DebtsScreen({
                   }}
                 />
                 <DateField label={t("Date")} value={paymentDraft.date} onChange={(date) => onPaymentChange({ ...paymentDraft, date })} />
-                <Field label={t("Note")} value={paymentDraft.note} onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })} />
+                <Field
+                  label={t("Payment note (optional)")}
+                  value={paymentDraft.note}
+                  onChangeText={(note) => onPaymentChange({ ...paymentDraft, note })}
+                  placeholder={t("e.g. first transfer")}
+                />
                 <SuggestionChips items={paymentNoteSuggestions} onPick={(note) => onPaymentChange({ ...paymentDraft, note })} />
                 <SelectButton
                   title={t("Account")}

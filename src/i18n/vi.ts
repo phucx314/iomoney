@@ -342,7 +342,7 @@ export const vi: Record<string, string> = {
   "Cash out": "Tiền ra",
   "Cash in": "Tiền vào",
   All: "Tất cả",
-  Operating: "Thu chi",
+  Operating: "Giao dịch",
   "All debt": "Mọi khoản nợ",
   "Debt in": "Nợ vào",
   "Debt out": "Nợ ra",
@@ -638,6 +638,8 @@ export const vi: Record<string, string> = {
   Status: "Trạng thái",
   "Start date": "Ngày bắt đầu",
   "Payment amount": "Số tiền trả",
+  "Payment note (optional)": "Ghi chú lần trả (không bắt buộc)",
+  "e.g. first transfer": "VD: chuyển khoản đợt 1",
   "Saved in your ledger as debt money: it moves this account, but is not income or expense.":
     "Lưu vào sổ dưới dạng tiền nợ: làm thay đổi tài khoản này nhưng không phải thu nhập hay chi tiêu.",
   "Saved in your ledger as income / {{category}} on this date.": "Lưu vào sổ thành thu nhập / {{category}} vào ngày này.",
