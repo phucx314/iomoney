@@ -34,6 +34,8 @@ import {
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 import { ActionOption } from "./BulkActionsToolbar";
 import { bankLeading, BankMark } from "./BankMark";
 import { FoundAccountsPicker } from "./FoundAccountsPicker";
@@ -336,7 +338,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         ) : undefined
       }
     >
-      {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
+      {problem ? <Text style={[common.hint, styles.hintProblem]}>{problem}</Text> : null}
 
       {picking && found ? (
         <FoundAccountsPicker read={found} from={readFrom} bankId={pickBank} onBankChange={setPickBank} onPick={pickFound} onNone={noneFound} />
@@ -403,7 +405,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
             label={bankLabel}
             leading={bankLeading}
           />
-          {showErrors && !bankChosen ? <Text style={[common.hint, styles.problem]}>{t("Choose the bank or wallet first.")}</Text> : null}
+          {showErrors && !bankChosen ? <Text style={[common.hint, styles.hintProblem]}>{t("Choose the bank or wallet first.")}</Text> : null}
           <Field
             label={findBank(draft.bankId)?.kind === "bank" ? t("Account number (not a card number)") : t("Account or phone number")}
             value={draft.accountNumber}
@@ -566,6 +568,8 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     problem: { color: c.danger, marginBottom: space.sm },
+    // The same under a common.hint, keeping its room for Vietnamese marks.
+    hintProblem: { color: c.danger, ...markMargins(type.size.label, HINT_LINE, { bottom: space.sm }) },
     stack: { gap: space.sm },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },

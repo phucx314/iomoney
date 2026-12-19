@@ -6,6 +6,8 @@ import { undoItem } from "../../../data/db";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Card, CheckboxRow, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import { makeStyles } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 
 /**
  * Settings > Backup > Contacts: the contact book with photos and payment QR codes as one file, and
@@ -149,6 +151,6 @@ const useStyles = makeStyles((t) => ({
   stack: { gap: t.space.sm, marginTop: t.space.sm },
   // Buttons flex in rows by default; in this column they size to their content.
   stackButton: { flex: 0, flexBasis: "auto" },
-  message: { marginTop: t.space.sm },
-  problem: { color: t.colors.danger, marginBottom: t.space.sm }
+  message: { ...markMargins(t.typography.size.label, HINT_LINE, { top: t.space.sm }) },
+  problem: { color: t.colors.danger, ...markMargins(t.typography.size.label, HINT_LINE, { bottom: t.space.sm }) }
 }));

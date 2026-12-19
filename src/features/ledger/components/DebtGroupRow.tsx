@@ -6,6 +6,7 @@ import { pickerDateToCsvDate, shortCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { t } from "../../../i18n";
 import type { DebtListItem } from "./debtGrouping";
 import { DebtPaymentThread } from "./DebtPaymentThread";
@@ -271,14 +272,14 @@ const useStyles = makeStyles((theme) => {
     text: { flex: 1, minHeight: MARK, justifyContent: "center" },
     header: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
     name: { flex: 1, minWidth: 0 },
-    title: { color: c.text, fontSize: type.size.body, lineHeight: line, includeFontPadding: false, fontFamily: f.bold },
+    title: { color: c.text, fontSize: type.size.body, lineHeight: line, includeFontPadding: false, ...markRoom(type.size.body, line), fontFamily: f.bold },
     amount: { marginLeft: "auto", lineHeight: line, includeFontPadding: false },
-    meta: { marginTop: 3, color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, fontFamily: f.medium },
+    meta: { color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, ...markRoom(type.size.label, Math.round(type.size.label * 1.35), { top: 3 }), fontFamily: f.medium },
     progress: { marginTop: space.sm, height: 6 },
     chevron: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
     // A person of the split, on the thread: no panel or dividers, the line and indent show the level.
     child: { minHeight: 52, paddingVertical: CHILD_PAD_V, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
-    childName: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
+    childName: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, ...markRoom(type.size.body - 1, 18), fontFamily: f.semiBold },
     childAmount: { marginLeft: "auto", fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.bold },
     // 12 from the amount, as the chevron column of the payment lines below (DebtPaymentThread); centred on the name's first line.
     childChevron: { marginLeft: space.xs, marginTop: -3 },

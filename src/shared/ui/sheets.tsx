@@ -3,6 +3,7 @@ import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } fr
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeStyles, mixColor, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 import { FIELD_KEYBOARD_GAP, useKeepFocusedFieldVisible, useKeyboardVisible } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
@@ -41,7 +42,7 @@ const useStyles = makeStyles((t) => {
       justifyContent: "space-between",
       gap: space.sm
     },
-    title: { flex: 1, color: c.text, fontSize: type.size.heading, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    title: { flex: 1, color: c.text, fontSize: type.size.heading, includeFontPadding: false, ...markRoom(type.size.heading), fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     headerActions: { flexDirection: "row", alignItems: "center", gap: space.xs },
     body: { paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg },
     footer: {

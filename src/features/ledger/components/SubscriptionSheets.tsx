@@ -45,6 +45,7 @@ import {
 import { formatVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 import { ActionOption } from "./BulkActionsToolbar";
 import { dueQuestion, everyText, formatPrice, priceText, renewalText, statusLabel, statusTone, unitLabel, vndEstimate } from "./subscriptionText";
 import { renewalInfo } from "../../../domain/subscriptions";
@@ -909,7 +910,7 @@ const useStyles = makeStyles((t) => {
     pills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     headLine: { flexDirection: "row", alignItems: "center", gap: space.md },
     price: { color: c.text, fontSize: type.size.display, fontFamily: f.extraBold, includeFontPadding: false },
-    total: { marginTop: space.sm },
+    total: { ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: space.sm }) },
     // A group of its own (Shared with, Payments, the actions): more room above than between fields.
     groupLabel: { marginTop: space.sm },
     paidFrom: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1 },

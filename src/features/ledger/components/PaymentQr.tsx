@@ -12,6 +12,8 @@ import { hasPaymentQr, quickPayAccount } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, IconButton, PillButton, PrimaryButton, SecondaryButton, SectionHeader, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 import { AccountActionsSheet, AccountCards } from "./AccountCards";
 import { BankAppRow } from "./BankAppButtons";
 import { BankMark } from "./BankMark";
@@ -465,7 +467,7 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   return {
-    emptyHint: { marginBottom: space.md },
+    emptyHint: { ...markMargins(type.size.label, HINT_LINE, { bottom: space.md }) },
     bankHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
     itemTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
     itemMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },

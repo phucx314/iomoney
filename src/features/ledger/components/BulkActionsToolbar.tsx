@@ -2,6 +2,7 @@ import { ReactNode, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BottomSheetModal, categoryLeading, Icon, IconButton, IconName, SelectButton } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { i18n, t } from "../../../i18n";
 import { useRecentCategories } from "./useRecentCategories";
@@ -34,7 +35,7 @@ export const useSelectionStyles = makeStyles((t) => {
       alignItems: "center",
       gap: space.sm
     },
-    title: { flex: 1, minWidth: 0, color: c.accent, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.extraBold },
+    title: { flex: 1, minWidth: 0, color: c.accent, fontSize: type.size.body, includeFontPadding: false, ...markRoom(type.size.body), fontFamily: f.extraBold },
     // "×" at the start ends the selection: an icon, so it is never read as a delete.
     clear: { width: 40, height: 40, backgroundColor: "transparent" },
     spacer: { flex: 1 },

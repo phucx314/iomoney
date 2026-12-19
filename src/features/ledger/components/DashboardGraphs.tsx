@@ -3,6 +3,7 @@ import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary } from
 import { Card, CategoryIcon, Icon, IconName, SectionHeader, SignalCard, useCategoryColor, useCommonStyles } from "../../../shared/components";
 import { compactVnd, maskAmount } from "../../../shared/format";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { CashflowBars, ChartLegend } from "./CashflowBars";
 import { categoryLabel } from "../../../domain/category";
 import { t } from "../../../i18n";
@@ -23,7 +24,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     cardHeader: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, includeFontPadding: false, fontFamily: f.extraBold },
+    cardTitle: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, includeFontPadding: false, ...markRoom(type.size.bodyLarge), fontFamily: f.extraBold },
     cardAction: { flexDirection: "row", alignItems: "center", gap: 2 },
     cardActionText: { color: c.accent, fontSize: type.size.label + 1, fontFamily: f.bold },
     mixTrack: { height: 14, borderRadius: radius.round, overflow: "hidden", flexDirection: "row", gap: 3, backgroundColor: c.surfaceSoft },

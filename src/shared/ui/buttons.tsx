@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LayoutChangeEvent, StyleProp, Pressable, Text, ViewStyle } from "react-native";
 import { makeStyles, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 import { PRESSED_OPACITY } from "./common";
 import { FrostedFill } from "./frosted";
@@ -40,7 +41,7 @@ const useStyles = makeStyles((t) => {
     // VND" in a half-width footer button), so icon + label stay one centred group. Not
     // adjustsFontSizeToFit: on Android it shrinks the glyphs (down to 4dp, minimumFontScale is
     // iOS-only) inside a box measured at full size, which drew them left of centre.
-    text: { flexShrink: 1, textAlign: "center", fontSize: type.size.body, lineHeight: LABEL_LINE, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    text: { flexShrink: 1, textAlign: "center", fontSize: type.size.body, lineHeight: LABEL_LINE, includeFontPadding: false, ...markRoom(type.size.body, LABEL_LINE), fontFamily: type.fontFamily.bold },
     buttonIcon: { flexShrink: 0 },
     disabled: { opacity: 0.45 },
     iconButton: {
@@ -69,7 +70,7 @@ const useStyles = makeStyles((t) => {
       gap: space.xs,
       backgroundColor: c.accentSoft
     },
-    pillText: { flexShrink: 1, color: c.accent, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: type.fontFamily.bold },
+    pillText: { flexShrink: 1, color: c.accent, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, ...markRoom(type.size.label, 16), fontFamily: type.fontFamily.bold },
     pillIcon: { flexShrink: 0 }
   };
 });

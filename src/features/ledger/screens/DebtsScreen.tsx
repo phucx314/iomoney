@@ -39,6 +39,7 @@ import {
 import { approx, compactVnd, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
 import { makeStyles, ThemeTokens, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { PayAccountSheet } from "../components/PaymentQr";
 import { ActionOption, SelectionToolbar } from "../components/BulkActionsToolbar";
 import { SummaryTile, useLedgerHeaderStyles } from "./TransactionsScreen";
@@ -1411,13 +1412,13 @@ const useStyles = makeStyles((t) => {
     rowHeader: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
     rowName: { flex: 1, minWidth: 0 },
     // Same text boxes as the Ledger rows (shared/ui/ledger.tsx txTitle / txMetaText).
-    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: f.bold },
     rowMeta: {
-      marginTop: 3,
       color: c.muted,
       fontSize: type.size.label,
       lineHeight: Math.round(type.size.label * 1.35),
       includeFontPadding: false,
+      ...markRoom(type.size.label, Math.round(type.size.label * 1.35), { top: 3 }),
       fontFamily: f.medium
     },
     rowAmount: { marginLeft: "auto", lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false },
@@ -1443,9 +1444,9 @@ const useStyles = makeStyles((t) => {
     childRow: { minHeight: 52, paddingVertical: CHILD_PAD_V, paddingRight: space.lg, flexDirection: "row", alignItems: "flex-start", gap: space.md },
     childMark: { width: CHILD_MARK, height: CHILD_MARK, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
     // A step under the person row: one size down, semi-bold, so the person's name and total lead.
-    childTitle: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, fontFamily: f.semiBold },
+    childTitle: { color: c.text, fontSize: type.size.body - 1, lineHeight: 18, includeFontPadding: false, ...markRoom(type.size.body - 1, 18), fontFamily: f.semiBold },
     childMetaRow: { marginTop: 3, flexDirection: "row", alignItems: "flex-start", gap: space.sm },
-    childMeta: { flex: 1, color: c.muted, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: f.medium },
+    childMeta: { flex: 1, color: c.muted, fontSize: type.size.label, lineHeight: 16, includeFontPadding: false, ...markRoom(type.size.label, 16), fontFamily: f.medium },
     childAmount: { flexShrink: 0, fontSize: type.size.body - 1, lineHeight: 16, includeFontPadding: false, fontFamily: f.bold },
     childProgress: { marginTop: space.sm, height: 4 },
     // Lines up with the debt's text (mark + gap).

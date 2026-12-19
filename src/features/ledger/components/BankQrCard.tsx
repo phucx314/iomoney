@@ -5,6 +5,7 @@ import { t } from "../../../i18n";
 import { Icon } from "../../../shared/icons/Icon";
 import { PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, mixColor, opaqueColor, useTheme } from "../../../theme";
+import { markRoomFor } from "../../../domain/textMarks";
 import { BankArt } from "./bankArt";
 import { brandCardColors, readableUnder } from "./bankColors";
 import { BankPlate, plateLogo } from "./BankMark";
@@ -122,12 +123,12 @@ export const BankQrCard = memo(
           {named ? (
             // The label sits at the right, ending at the panel's right edge.
             !thumbnail && subtitle ? (
-              <Text allowFontScaling={false} numberOfLines={2} style={[styles.label, ink, { fontSize: 13 * k, lineHeight: 18 * k }]}>
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.label, ink, textBox(13 * k, 18 * k)]}>
                 {subtitle}
               </Text>
             ) : null
           ) : (
-            <Text allowFontScaling={false} numberOfLines={thumbnail ? 1 : 2} style={[styles.title, ink, { fontSize: (thumbnail ? 9.6 : 20) * k, lineHeight: (thumbnail ? 15 : 28) * k }]}>
+            <Text allowFontScaling={false} numberOfLines={thumbnail ? 1 : 2} style={[styles.title, ink, textBox((thumbnail ? 9.6 : 20) * k, (thumbnail ? 15 : 28) * k)]}>
               {title}
             </Text>
           )}
@@ -141,12 +142,12 @@ export const BankQrCard = memo(
           <View style={{ marginTop: 16 * k, gap: 2 * k }}>
             {/* Beside a monogram the header holds the name, so the label comes here. */}
             {!named && subtitle ? (
-              <Text allowFontScaling={false} numberOfLines={2} style={[styles.subtitle, ink, { fontSize: 13 * k, lineHeight: 19 * k }]}>
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.subtitle, ink, textBox(13 * k, 19 * k)]}>
                 {subtitle}
               </Text>
             ) : null}
             {accountName ? (
-              <Text allowFontScaling={false} numberOfLines={2} style={[styles.accountName, ink, { fontSize: 14 * k, lineHeight: 21 * k, letterSpacing: 0.4 * k }]}>
+              <Text allowFontScaling={false} numberOfLines={2} style={[styles.accountName, ink, { ...textBox(14 * k, 21 * k), letterSpacing: 0.4 * k }]}>
                 {accountName.toLocaleUpperCase("vi")}
               </Text>
             ) : null}
@@ -182,6 +183,14 @@ export const BankQrCard = memo(
   })
 );
 
+/**
+ * A text's size and line box on the card, with room for Vietnamese marks: the holder's name is in
+ * capitals ("NGUYỄN", "ĐỖ"), whose stacked tones reach past any line box (the card does not scale with the font).
+ */
+function textBox(fontSize: number, lineHeight: number) {
+  return { fontSize, lineHeight, ...markRoomFor(fontSize, lineHeight, 1) };
+}
+
 const useStyles = makeStyles((tokens) => {
   const f = tokens.typography.fontFamily;
   return {
@@ -191,7 +200,6 @@ const useStyles = makeStyles((tokens) => {
     label: { flex: 1, textAlign: "right", fontFamily: f.medium, includeFontPadding: false },
     subtitle: { fontFamily: f.medium, includeFontPadding: false },
     panel: { backgroundColor: WHITE, overflow: "hidden" },
-    // Roomy line boxes: stacked Vietnamese tones on capitals get clipped otherwise.
     accountName: { fontFamily: f.bold, includeFontPadding: false },
     numberRow: { flexDirection: "row", alignItems: "center" },
     number: { flexShrink: 1, fontFamily: MONO, fontWeight: "700", includeFontPadding: false },

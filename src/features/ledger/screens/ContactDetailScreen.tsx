@@ -29,6 +29,7 @@ import {
 import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate as shortDate } from "../../../shared/date";
 import { approx, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, mixColor, softTint, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { PaymentQrList, PaymentQrListHandle } from "../components/PaymentQr";
 import type { SaveQrResult } from "../components/PaymentQrSheet";
@@ -507,7 +508,12 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   // Fixed line boxes without Android's font padding, as in common.ts.
-  const line = (fontSize: number, ratio = 1.35) => ({ fontSize, lineHeight: Math.round(fontSize * ratio), includeFontPadding: false });
+  const line = (fontSize: number, ratio = 1.35, margin?: { top?: number }) => ({
+    fontSize,
+    lineHeight: Math.round(fontSize * ratio),
+    includeFontPadding: false,
+    ...markRoom(fontSize, Math.round(fontSize * ratio), margin)
+  });
   return {
     hero: { flexDirection: "row", alignItems: "center", gap: space.md },
     name: { color: c.text, ...line(type.size.title + 1), fontFamily: f.extraBold },
@@ -537,7 +543,7 @@ const useStyles = makeStyles((t) => {
     // Each fills its share of the row: side by side when both fit, full width each when they wrap.
     netAction: { flexGrow: 1 },
     net: { ...line(type.size.title, 1.4), fontFamily: f.extraBold },
-    netMeta: { color: c.subtle, ...line(type.size.label), fontFamily: f.medium, marginTop: 2 },
+    netMeta: { color: c.subtle, ...line(type.size.label, undefined, { top: 2 }), fontFamily: f.medium },
     // Leading dot or avatar at the top, level with the title (amount on the title line); the
     // call / text buttons stay centred on the row (rowButtons).
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },

@@ -29,8 +29,9 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { HINT_LINE, PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 import { HelpButton, HelpNote } from "../components/HelpTip";
 import { isBill } from "../../../domain/bills";
 import { billLineText } from "../components/BillsDueCard";
@@ -120,7 +121,7 @@ export function SubscriptionsScreen({
                   ? t("{{amount}} a year for you · all plans {{total}} a month", { amount: formatVnd(mine.yearly), total: formatVnd(costs.monthly) })
                   : t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}
               </Text>
-              <Text style={[common.hint, styles.cardHint]}>
+              <Text style={[common.hint, styles.cardHintText]}>
                 {[
                   t("Plans in use and trials; a yearly plan counts as 1/12 a month."),
                   costs.unpriced ? t("{{count}} plans in another currency have no rate yet and are left out.", { count: costs.unpriced }) : ""
@@ -230,10 +231,12 @@ const useStyles = makeStyles((t) => {
   const { space, radius, colors: c, typography: type } = t;
   return {
     cardHint: { marginTop: space.xs },
+    // The same under a common.hint, keeping its room for Vietnamese marks.
+    cardHintText: { ...markMargins(type.size.label, HINT_LINE, { top: space.xs }) },
     // The card's label with a "?" at its end.
     labelLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     renewalLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
-    renewalText: { flexShrink: 1, marginTop: 0 },
+    renewalText: { flexShrink: 1, ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }) },
     // Today or tomorrow: a small tag around the line.
     renewalNow: { alignSelf: "flex-start", marginTop: space.xs, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.round },
     renewalNowText: { fontFamily: type.fontFamily.bold },

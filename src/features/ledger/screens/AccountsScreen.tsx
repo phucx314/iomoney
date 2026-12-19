@@ -51,8 +51,9 @@ import {
 import { typeExpiryInput } from "../../../shared/expiryInput";
 import { formatSignedVnd } from "../../../shared/format";
 import { formatMoneyInput, parseMoneyInput } from "../../../shared/moneyInput";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { HINT_LINE, PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 import { AccountKindIcon, AccountMark, useAccountLook } from "../components/accountLook";
 import { accountLabel, accountStatusLabel, kindGroupLabel, kindLabel } from "../components/accountText";
 import { bankLeading } from "../components/BankMark";
@@ -163,7 +164,7 @@ export function AccountsScreen({
       />
       <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
         {receivingMode && requestFor !== null ? (
-          <Text style={[common.hint, styles.lead]}>{t("Turn on receiving for the account {{name}} should pay into, or add it. The QR opens after you save.", { name: requestFor })}</Text>
+          <Text style={[common.hint, styles.leadHint]}>{t("Turn on receiving for the account {{name}} should pay into, or add it. The QR opens after you save.", { name: requestFor })}</Text>
         ) : null}
         {!receivingMode && toCheck.length > 0 ? (
           <SignalCard
@@ -653,6 +654,8 @@ const useStyles = makeStyles((theme) => ({
   receiveBox: { gap: theme.space.md },
   switchLine: { flexDirection: "row", alignItems: "center", gap: theme.space.md },
   lead: { marginBottom: theme.space.sm },
+  // The same under a common.hint, keeping its room for Vietnamese marks.
+  leadHint: { ...markMargins(theme.typography.size.label, HINT_LINE, { bottom: theme.space.sm }) },
   note: { marginTop: theme.space.md },
   qrButton: { marginRight: -theme.space.xs }
 }));

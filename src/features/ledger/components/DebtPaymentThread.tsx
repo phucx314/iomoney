@@ -6,6 +6,7 @@ import { shortCsvDate } from "../../../shared/date";
 import { formatVnd } from "../../../shared/format";
 import type { IconName } from "../../../shared/icons/Icon";
 import { makeStyles, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { t } from "../../../i18n";
 
 /** Height of one payment line: its elbow meets it half way down. */
@@ -125,7 +126,7 @@ const useStyles = makeStyles((theme) => {
     // Amounts end where the debt amounts above end (before the chevron column).
     line: { minHeight: PAYMENT_LINE, paddingRight: space.lg + 24 + space.md, flexDirection: "row", alignItems: "center", gap: space.sm },
     date: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
-    note: { flex: 1, color: c.text, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false },
+    note: { flex: 1, color: c.text, fontSize: type.size.label, fontFamily: f.medium, includeFontPadding: false, ...markRoom(type.size.label) },
     amount: { flexShrink: 0, fontSize: type.size.label, fontFamily: f.bold, includeFontPadding: false },
     // Centred on the 24dp chevron column (space.lg from the right edge).
     legacyAdd: { position: "absolute", top: 0, bottom: 0, right: space.lg + 12 - 15, justifyContent: "center" },

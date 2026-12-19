@@ -1,6 +1,7 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { Card, DangerButton, Icon, IconName, PrimaryButton, ScreenHeader, ScrollScreen, SecondaryButton, SectionHeader, StatRow, StatTile, useCommonStyles } from "../../../shared/components";
 import { makeStyles, softTint, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { t } from "../../../i18n";
 
 type SyncScreenProps = {
@@ -21,7 +22,7 @@ type SyncScreenProps = {
 const useStyles = makeStyles((t) => ({
   header: { flexDirection: "row", alignItems: "center", gap: t.space.md },
   icon: { width: 44, height: 44, borderRadius: t.radius.md, alignItems: "center", justifyContent: "center" },
-  title: { color: t.colors.text, fontSize: t.typography.size.bodyLarge + 1, includeFontPadding: false, fontFamily: t.typography.fontFamily.extraBold }
+  title: { color: t.colors.text, fontSize: t.typography.size.bodyLarge + 1, includeFontPadding: false, ...markRoom(t.typography.size.bodyLarge + 1), fontFamily: t.typography.fontFamily.extraBold }
 }));
 
 export function SyncScreen({
