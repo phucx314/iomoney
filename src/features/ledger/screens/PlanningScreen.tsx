@@ -212,7 +212,7 @@ export function PlanningScreen({
         footer={<PrimaryButton icon="save" text={t("Save budget")} onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
       >
         <SelectButton title={t("Month")} options={selectableMonths} value={budgetMonth} onChange={setBudgetMonth} label={monthLabel} />
-        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} leading={categoryLeading} />
+        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} leading={categoryLeading} searchable />
         <Field
           label={t("Limit amount")}
           value={budgetAmount}

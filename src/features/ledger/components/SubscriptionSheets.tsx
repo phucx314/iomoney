@@ -499,7 +499,7 @@ export function SubscriptionEditorSheet({
           value={draft.account}
           {...look.picker(accountOptions.length ? accountOptions : [""], (account) => change({ account }), t("Choose an account"))}
         />
-        <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} />
+        <SelectButton title={t("Category")} options={categoryOptions} value={draft.category} onChange={(category) => change({ category })} label={categoryLabel} leading={categoryLeading} searchable />
         <DateField label={t("Started on")} value={draft.startDate} onChange={(startDate) => change({ startDate })} />
         <Field
           label={t("Words on the bank notification")}

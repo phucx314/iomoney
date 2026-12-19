@@ -514,6 +514,7 @@ export function DebtEditorModal({
           }}
           label={categoryLabel}
           leading={categoryLeading}
+          searchable
           recent={recentCategories}
         />
       ) : (
@@ -559,6 +560,7 @@ export function DebtEditorModal({
       }}
       label={categoryLabel}
       leading={categoryLeading}
+      searchable
       recent={recentCategories}
     />
   ) : noCategoryReason ? (
@@ -577,6 +579,7 @@ export function DebtEditorModal({
       }}
       label={categoryLabel}
       leading={categoryLeading}
+      searchable
       recent={recentExpenseCategories}
     />
   );

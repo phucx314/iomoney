@@ -1993,5 +1993,8 @@ export const vi: Record<string, string> = {
   "Don't record {{name}}": "Không ghi {{name}}",
   "An overdue bill is reminded every day until you mark it paid.": "Hoá đơn quá hạn được nhắc mỗi ngày cho tới khi bạn bấm Đã đóng.",
   "A matching payment in your ledger (from a bank notification, say) marks it paid by itself.": "Khi sổ có khoản chi khớp (ví dụ từ thông báo ngân hàng), hoá đơn tự được đánh dấu đã đóng.",
-  "Daily while overdue.": "Quá hạn: nhắc mỗi ngày."
+  "Daily while overdue.": "Quá hạn: nhắc mỗi ngày.",
+  "Nothing matches \"{{text}}\".": "Không có kết quả cho \"{{text}}\".",
+  "Search categories": "Tìm danh mục",
+  "Create a new category": "Tạo danh mục mới"
 };

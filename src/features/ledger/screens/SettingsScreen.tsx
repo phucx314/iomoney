@@ -587,6 +587,8 @@ export function SettingsScreen({
               onChange={(transactionCategory) => changeDefaults({ transactionCategory })}
               label={categoryChoiceLabel}
               leading={categoryChoiceLeading}
+              searchable
+              pinned={[LAST_USED_CATEGORY]}
             />
             <SelectButton
               title={t("Account")}

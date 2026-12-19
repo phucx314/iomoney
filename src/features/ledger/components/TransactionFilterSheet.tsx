@@ -1,8 +1,8 @@
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import { categoryLabel, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
+import { categoryLabel, categoryMatches, flowFilterTitle, flowLabel, sortCategoriesByLabel } from "../../../domain/category";
 import { PeriodFilter, TransactionFilter } from "../../../domain/types";
-import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, PrimaryButton, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
+import { AllCategoriesIcon, BottomSheetModal, CategoryIcon, Checkbox, CheckboxRow, PrimaryButton, SearchBox, SecondaryButton, SegmentedControl, SelectButton, useCommonStyles } from "../../../shared/components";
 import { PeriodFields } from "./PeriodFields";
 import { makeStyles } from "../../../theme";
 import { i18n, t } from "../../../i18n";
@@ -133,6 +133,10 @@ const CategoryChecklist = memo(function CategoryChecklist({
   const { height } = useWindowDimensions();
   const [drawn, setDrawn] = useState(() => Math.max(6, Math.ceil((height * 0.9 - ABOVE_CATEGORIES) / CATEGORY_ROW)));
   const [slidIn, setSlidIn] = useState(false);
+  // Searching the categories (not focused on open); chosen ones stay chosen while hidden.
+  const [query, setQuery] = useState("");
+  const searching = query.trim();
+  const found = searching ? categories.filter((category) => categoryMatches(searching, category)) : categories;
 
   useEffect(() => {
     if (drawn >= categories.length) return;
@@ -149,11 +153,17 @@ const CategoryChecklist = memo(function CategoryChecklist({
 
   return (
     <View style={styles.panel}>
-      <CategoryOption category={ALL} label={t("All categories")} active={selected.length === 0} onPress={onToggle} />
-      {categories.slice(0, drawn).map((category) => (
+      {categories.length > 0 ? (
+        <View style={styles.search}>
+          <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search categories")} />
+        </View>
+      ) : null}
+      {searching ? null : <CategoryOption category={ALL} label={t("All categories")} active={selected.length === 0} onPress={onToggle} />}
+      {found.slice(0, searching ? found.length : drawn).map((category) => (
         <CategoryOption key={category} category={category} label={categoryLabel(category)} active={selected.includes(category)} onPress={onToggle} />
       ))}
       {categories.length === 0 ? <Text style={styles.empty}>{t("No categories yet.")}</Text> : null}
+      {searching && found.length === 0 ? <Text style={styles.empty}>{t("Nothing matches \"{{text}}\".", { text: searching })}</Text> : null}
     </View>
   );
 });
@@ -208,6 +218,7 @@ const useStyles = makeStyles((t) => {
     optionActive: { backgroundColor: c.selection },
     optionText: { flex: 1, color: c.text, fontSize: type.size.body, fontFamily: f.medium },
     optionTextActive: { color: c.accent, fontFamily: f.bold },
-    empty: { padding: space.md, color: c.muted, fontFamily: f.medium }
+    empty: { padding: space.md, color: c.muted, fontFamily: f.medium },
+    search: { padding: space.sm }
   };
 });

@@ -10,6 +10,8 @@ import { AmountCalculatorButton } from "./calculator";
 import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { searchMatches } from "../search";
 
 /** The amount box is this much taller than a plain field. */
 const AMOUNT_ROW_HEIGHT_EXTRA = 8;
@@ -79,6 +81,7 @@ const useStyles = makeStyles((t) => {
       gap: space.sm
     },
     selectText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.semiBold },
+    dropdownKeyboard: { flex: 1 },
     dropdownOverlay: { flex: 1, justifyContent: "center", padding: space.xl, backgroundColor: c.overlay },
     dropdownSheet: {
       maxHeight: "72%",
@@ -568,10 +571,6 @@ const plainLabel = (option: string) => option;
 /** Something drawn in front of an option's label (e.g. a category's icon), at the given size. */
 export type SelectLeading<T extends string> = (value: T, size: number) => ReactNode;
 
-/** Lower case without Vietnamese marks, for searching option labels ("vietcom" finds "Vietcombank"). */
-function plainSearch(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
-}
 
 export function SelectButton<T extends string>({
   title,
@@ -596,7 +595,11 @@ export function SelectButton<T extends string>({
    * too). Nothing extra when empty.
    */
   recent?: T[];
-  /** A search box over the options' labels (long lists: banks, icons). */
+  /**
+   * A search box over the options (long lists: banks, icons, categories): each typed word in the
+   * label or the option itself, without marks ("an ngoai" finds "Ăn ngoài"). Never focused on open:
+   * a tap on a recent one needs no keyboard. While searching, one flat list (no "Recent").
+   */
   searchable?: boolean;
   /** Options that stay in the list whatever is searched ("Other", "Add account"). */
   pinned?: T[];
@@ -606,8 +609,10 @@ export function SelectButton<T extends string>({
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const wanted = plainSearch(query);
-  const shown = searchable && wanted ? options.filter((item) => pinned?.includes(item) || plainSearch(label(item)).includes(wanted)) : options;
+  const wanted = searchable ? query.trim() : "";
+  const shown = wanted ? options.filter((item) => pinned?.includes(item) || searchMatches(wanted, label(item), item)) : options;
+  // Searching found nothing (pinned ones like "Other" may still be listed under the line).
+  const noMatch = Boolean(wanted) && shown.every((item) => pinned?.includes(item));
   const backdrop = useModalBackdrop(open);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -636,37 +641,42 @@ export function SelectButton<T extends string>({
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
-          <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownTitle}>{title}</Text>
-              <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
-            </View>
-            {searchable ? (
-              <View style={styles.dropdownSearch}>
-                <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+        {/* Typing in the search box: the list stays above the keyboard and scrolls there. */}
+        <KeyboardAvoidingView style={styles.dropdownKeyboard} behavior="padding">
+          <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
+            <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+              <View style={styles.dropdownHeader}>
+                <Text style={styles.dropdownTitle}>{title}</Text>
+                <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
               </View>
-            ) : null}
-            <FlatList
-              data={shown}
-              keyboardShouldPersistTaps="handled"
-              keyExtractor={(item) => item}
-              renderItem={renderItem}
-              ListHeaderComponent={
-                recent && recent.length > 0 && !wanted ? (
-                  <>
-                    <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
-                    {recent.map((item) => (
-                      <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
-                    ))}
-                    <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
-                  </>
-                ) : null
-              }
-              ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
-            />
+              {searchable ? (
+                <View style={styles.dropdownSearch}>
+                  <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+                </View>
+              ) : null}
+              <FlatList
+                data={shown}
+                keyboardShouldPersistTaps="handled"
+                keyExtractor={(item) => item}
+                renderItem={renderItem}
+                ListHeaderComponent={
+                  noMatch && shown.length > 0 ? (
+                    <Text style={styles.emptyOptions}>{t("Nothing matches \"{{text}}\".", { text: wanted })}</Text>
+                  ) : recent && recent.length > 0 && !wanted ? (
+                    <>
+                      <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
+                      {recent.map((item) => (
+                        <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
+                      ))}
+                      <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
+                    </>
+                  ) : null
+                }
+                ListEmptyComponent={<Text style={styles.emptyOptions}>{wanted ? t("Nothing matches \"{{text}}\".", { text: wanted }) : t("No options.")}</Text>}
+              />
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
