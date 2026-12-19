@@ -2,6 +2,15 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.41.9 · 2026-12-19
+
+- The Ledger tab is now called Thu chi in Vietnamese, the tab bar animates smoothly without waiting for the new screen, and Vietnamese accent marks are no longer clipped.
+  - Tab Sổ đổi tên thành Thu chi, thanh tab chuyển mượt mà không phải chờ màn mới, và dấu tiếng Việt không còn bị cắt.
+- Debt payment rows in the ledger use the note as their title instead of repeating the badge, show one icon badge, and money collected is labelled Debt collected.
+  - Dòng trả nợ trong Thu chi lấy ghi chú làm tiêu đề thay vì lặp lại nhãn, icon chỉ còn một huy hiệu, và khoản thu được ghi nhãn Thu nợ.
+- The payment form calls its note Payment note (optional), and the Ledger view in the middle is now Giao dịch in Vietnamese.
+  - Form trả nợ ghi rõ Ghi chú lần trả (không bắt buộc), và kiểu xem ở giữa màn Thu chi đổi thành Giao dịch.
+
 ## 2.41.8 · 2026-12-19
 
 - The bottom tab bar gives the selected tab room for its name and slides the highlight smoothly when you switch tabs.
