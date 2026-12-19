@@ -7,7 +7,7 @@ const path = require("path");
 const { BUILD } = require("./support/paths");
 const h = require("./support/harness");
 const db = require(path.join(BUILD, "data/db.js"));
-const { ledgerRowTitle, isDerivedPaymentNote } = require(path.join(BUILD, "domain/ledgerRowTitle.js"));
+const { ledgerRowTitle, ledgerRowHeading, debtRowLabel, isDerivedPaymentNote } = require(path.join(BUILD, "domain/ledgerRowTitle.js"));
 const { setLanguage } = require(path.join(BUILD, "i18n/index.js"));
 
 const pay = (extra) => ({ note: "", category: "Repair", debtPaymentId: 7, debtNote: "", ...extra });
@@ -26,6 +26,30 @@ nodeTest("derived notes in both languages, any name (the contact may be renamed)
     assert.ok(isDerivedPaymentNote(note), note);
   }
   for (const note of ["Trả nợ", "Sửa xe", "Trả nợ tiền ăn trưa", "Quốc Bảo"]) assert.ok(!isDerivedPaymentNote(note), note);
+});
+
+nodeTest("the meta line leaves the category out only when it is the title", () => {
+  assert.deepEqual(ledgerRowHeading(pay({ note: "Trả nợ · Minh Anh" })), { title: "Repair", isCategory: true });
+  assert.equal(ledgerRowHeading(pay({ note: "Trả nợ · Minh Anh", debtNote: "Sửa xe" })).isCategory, false);
+  assert.equal(ledgerRowHeading(pay({ note: "Tiền thay lốp" })).isCategory, false);
+  assert.equal(ledgerRowHeading({ note: "", category: "Food", debtPaymentId: null }).isCategory, false);
+});
+
+nodeTest("person tag: collected when they owe me, payment when I owe them", async () => {
+  const row = { debtId: null, debtPaymentId: 7, debtCounterpartyName: "Quốc Bảo" };
+  assert.equal(debtRowLabel({ ...row, debtDirection: "they_owe_me" }), "Debt collected · Quốc Bảo");
+  assert.equal(debtRowLabel({ ...row, debtDirection: "i_owe_them" }), "Debt payment · Quốc Bảo");
+  assert.equal(debtRowLabel({ ...row, debtPaymentId: null, debtId: 3, debtDirection: "they_owe_me" }), "Debt · Quốc Bảo");
+  assert.equal(debtRowLabel({ ...row, debtPaymentId: null, debtDirection: "they_owe_me" }), null);
+  h.freshDb();
+  await db.initDb();
+  await setLanguage("vi");
+  try {
+    assert.equal(debtRowLabel({ ...row, debtDirection: "they_owe_me" }), "Thu nợ · Quốc Bảo");
+    assert.equal(debtRowLabel({ ...row, debtDirection: "i_owe_them" }), "Trả nợ · Quốc Bảo");
+  } finally {
+    await setLanguage("en");
+  }
 });
 
 nodeTest("other rows keep their note", () => {

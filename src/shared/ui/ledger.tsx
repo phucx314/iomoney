@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
-import { ledgerRowTitle } from "../../domain/ledgerRowTitle";
+import { debtRowLabel, ledgerRowHeading } from "../../domain/ledgerRowTitle";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
 import { csvDateToKeyLocal, localDateKey } from "../date";
@@ -246,6 +246,7 @@ export function TransactionListItem({
   const amountStyle = useAmountStyle();
   const positive = tx.amount > 0;
   const amountTone = transactionFlowTone(tx);
+  const heading = ledgerRowHeading(tx);
   return (
     <Pressable
       style={({ pressed }) => [
@@ -268,13 +269,17 @@ export function TransactionListItem({
       <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} size={42} />
       <View style={common.flex}>
         <Text style={styles.txTitle} numberOfLines={2}>
-          {ledgerRowTitle(tx)}
+          {heading.title}
         </Text>
         <View style={styles.txMeta}>
-          <Text style={styles.txMetaText} numberOfLines={1}>
-            {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : categoryLabel(tx.category)}
-          </Text>
-          <View style={styles.txDot} />
+          {heading.isCategory ? null : (
+            <>
+              <Text style={styles.txMetaText} numberOfLines={1}>
+                {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : categoryLabel(tx.category)}
+              </Text>
+              <View style={styles.txDot} />
+            </>
+          )}
           <Text style={styles.txMetaText} numberOfLines={1}>
             {tx.date}
           </Text>
@@ -294,7 +299,7 @@ function TransactionTags({ tx }: { tx: Transaction }) {
   const styles = useStyles();
   const theme = useTheme();
   const upcoming = csvDateToKeyLocal(tx.date) > localDateKey();
-  const debtLabel = tx.debtPaymentId ? `${t("Debt payment")} · ${tx.debtCounterpartyName ?? t("debt")}` : tx.debtId ? `${t("Debt")} · ${tx.debtCounterpartyName ?? t("debt")}` : null;
+  const debtLabel = debtRowLabel(tx);
   if (!tx.transferId && !tx.excludeReport && !upcoming && !debtLabel) return null;
   return (
     <View style={styles.tagRow}>

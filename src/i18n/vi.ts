@@ -274,6 +274,7 @@ export const vi: Record<string, string> = {
   "Repaid by {{name}}": "{{name}} trả nợ",
   "Repaid to {{name}}": "Trả nợ cho {{name}}",
   "Debt payment": "Trả nợ",
+  "Debt collected": "Thu nợ",
   "Debt amount must be more than zero.": "Số tiền nợ phải lớn hơn 0.",
   "Choose a category: it is what each payment counts as.": "Hãy chọn danh mục: mỗi lần trả sẽ được tính vào danh mục này.",
   "Choose who this debt is with.": "Hãy chọn người của khoản nợ này.",

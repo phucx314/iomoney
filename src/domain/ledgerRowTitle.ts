@@ -1,5 +1,6 @@
 import { categoryLabel } from "./category";
 import type { Transaction } from "./types";
+import { t } from "../i18n";
 import { vi } from "../i18n/vi";
 
 /**
@@ -22,13 +23,29 @@ export function isDerivedPaymentNote(note: string) {
   return DERIVED_PATTERNS.some((pattern) => pattern.test(clean));
 }
 
+type TitleFields = Pick<Transaction, "note" | "category" | "debtPaymentId" | "debtNote">;
+
 /**
  * Title of a ledger row. A debt payment's badge already says "Debt payment · name", so its title
- * is the payment's own note, else what the debt was for, else the category.
+ * is the payment's own note, else what the debt was for, else the category. `isCategory`: the
+ * title is the category, so the meta line leaves it out.
  */
-export function ledgerRowTitle(tx: Pick<Transaction, "note" | "category" | "debtPaymentId" | "debtNote">) {
-  if (!tx.debtPaymentId) return tx.note;
+export function ledgerRowHeading(tx: TitleFields): { title: string; isCategory: boolean } {
+  if (!tx.debtPaymentId) return { title: tx.note, isCategory: false };
   const own = tx.note.trim();
-  if (own && !isDerivedPaymentNote(own)) return tx.note;
-  return tx.debtNote?.trim() || categoryLabel(tx.category);
+  if (own && !isDerivedPaymentNote(own)) return { title: tx.note, isCategory: false };
+  const debtNote = tx.debtNote?.trim();
+  if (debtNote) return { title: debtNote, isCategory: false };
+  return { title: categoryLabel(tx.category), isCategory: true };
+}
+
+export function ledgerRowTitle(tx: TitleFields) {
+  return ledgerRowHeading(tx).title;
+}
+
+/** The person tag of a debt row: "Debt payment · name", "Debt collected · name" or "Debt · name". */
+export function debtRowLabel(tx: Pick<Transaction, "debtId" | "debtPaymentId" | "debtDirection" | "debtCounterpartyName">) {
+  const name = tx.debtCounterpartyName ?? t("debt");
+  if (tx.debtPaymentId) return `${tx.debtDirection === "they_owe_me" ? t("Debt collected") : t("Debt payment")} · ${name}`;
+  return tx.debtId ? `${t("Debt")} · ${name}` : null;
 }
