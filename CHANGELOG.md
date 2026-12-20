@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.42.2 · 2026-12-19
+
+- Empty messages in cards (person debts, contacts, backups, planning) now have even spacing instead of touching the card edges.
+  - Các dòng báo trống trong thẻ (nợ của một người, danh bạ, sao lưu, kế hoạch) giờ có khoảng cách đều, không còn sát viền thẻ.
+
 ## 2.42.1 · 2026-12-19
 
 - Going back to Home is much smoother: the page stays ready instead of being rebuilt, and its leaves and snow start moving once the switch is done.

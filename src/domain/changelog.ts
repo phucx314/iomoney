@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.42.2",
+    date: "2026-12-19",
+    items: [
+      { en: "Empty messages in cards (person debts, contacts, backups, planning) now have even spacing instead of touching the card edges.", vi: "Các dòng báo trống trong thẻ (nợ của một người, danh bạ, sao lưu, kế hoạch) giờ có khoảng cách đều, không còn sát viền thẻ." },
+    ]
+  },
+  {
     version: "2.42.1",
     date: "2026-12-19",
     items: [
