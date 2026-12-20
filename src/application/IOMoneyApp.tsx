@@ -545,6 +545,18 @@ export function IOMoneyApp() {
     if (tab === "dashboard") setHomeKept(true);
   }, [tab]);
 
+  // Debts and Notes stay mounted too once opened: built fresh on every visit, they were most of a
+  // switch's work (Debts: its rows a frame after its first eight, thousands of views with many
+  // debts), right while the tab bar slides. Like Ledger, they keep their search, filters and
+  // scroll while another tab shows. They are built again on a new day (dates such as "3 days
+  // overdue" are worked out when a row draws) and, as before, when the language changes.
+  const [debtsKept, setDebtsKept] = useState(false);
+  const [notesKept, setNotesKept] = useState(false);
+  useEffect(() => {
+    if (tab === "debts") setDebtsKept(true);
+    if (tab === "smartNotes") setNotesKept(true);
+  }, [tab]);
+
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
     scrollOffsets.current[targetTab] = offset;
   }, []);
@@ -3480,8 +3492,10 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "smartNotes" ? (
+      {notesKept || tab === "smartNotes" ? (
+        <KeptScreen active={tab === "smartNotes"}>
         <SmartNotesScreen
+          key={`notes-${language}-${today}`}
           notes={smartNotes}
           text={smartNoteText}
           settings={smartParserSettings}
@@ -3504,6 +3518,7 @@ export function IOMoneyApp() {
           scrollOffset={scrollOffsets.current.smartNotes}
           onScrollOffsetChange={(offset) => saveScrollOffset("smartNotes", offset)}
         />
+        </KeptScreen>
       ) : null}
 
       {ledgerKept || tab === "transactions" ? (
@@ -3574,8 +3589,9 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "debts" ? (
-        <PeopleTab view={peopleView} onViewChange={setPeopleView}>
+      {debtsKept || tab === "debts" ? (
+        <KeptScreen active={tab === "debts"}>
+        <PeopleTab key={`people-${language}-${today}`} view={peopleView} onViewChange={setPeopleView}>
         {peopleView === "contacts" ? (
           <ContactsScreen
             onOpenPerson={h.openPerson}
@@ -3633,6 +3649,7 @@ export function IOMoneyApp() {
         />
         )}
         </PeopleTab>
+        </KeptScreen>
       ) : null}
 
       {tab === "settings" ? (

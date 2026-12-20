@@ -96,3 +96,28 @@ test("usePageShown: false while parked, true when shown (what used to happen on 
   assert.equal(outside.tree()[0].props.testID, "shown", "outside a kept page: always shown");
   outside();
 });
+
+test("parking does not render the page again; only what reads usePageShown updates", async () => {
+  const { usePageShown } = require(path.join(BUILD, "shared/ui/keepAlive.js"));
+  let pageRenders = 0;
+  const Probe = () => React.createElement(View, { testID: usePageShown() ? "shown" : "hidden" });
+  // Not memoized, like the Notes page: every render of its parent with a new element renders it.
+  const Page = ({ label }) => {
+    pageRenders += 1;
+    return React.createElement(View, { testID: label }, React.createElement(Probe));
+  };
+  const page = (active, label) => React.createElement(KeptScreen, { active }, React.createElement(Page, { label }));
+  const probe = (stop) => kept(stop)?.children[0]?.children[0]?.children[0]?.props.testID;
+  const label = (stop) => kept(stop)?.children[0]?.children[0]?.props.testID;
+  const stop = render(page(true, "first"));
+  await waitFor(() => probe(stop) === "shown", "the first commit");
+  const before = pageRenders;
+  stop.update(page(false, "second"));
+  await waitFor(() => probe(stop) === "hidden", "parked");
+  assert.equal(pageRenders, before, "the page itself did not render on parking");
+  assert.equal(label(stop), "first", "it keeps what it last showed");
+  stop.update(page(true, "third"));
+  await waitFor(() => probe(stop) === "shown", "shown again");
+  assert.equal(label(stop), "third", "shown again with the newest props");
+  stop();
+});

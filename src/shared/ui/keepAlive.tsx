@@ -42,6 +42,9 @@ type KeptScreenProps = {
  * turning clipping off then only put back views that had a size, and the new ones stayed
  * detached: an empty gap where the Filter button should be. With the inner view, new views are
  * inserted inside it (a plain view), and only the inner view, laid out long before, is clipped.
+ *
+ * No pointerEvents switch: a parked page is off screen, so touches cannot reach it anyway, and on
+ * web switching that inherited style restyled every element of the page on each show and hide.
  */
 export const KeptScreen = memo(
   function KeptScreen({ active, children }: KeptScreenProps) {
@@ -50,6 +53,10 @@ export const KeptScreen = memo(
     // it had the handler when it mounted, and a page built ahead mounts parked.
     const activeRef = useRef(active);
     activeRef.current = active;
+    // The page as it last showed. Parking renders it again unchanged, so React skips the page and
+    // only what reads usePageShown updates (a page that is not memoized would render in full).
+    const shownPage = useRef(children);
+    if (active) shownPage.current = children;
     const wasActive = useRef(active);
     useEffect(() => {
       // Leaving the page: a focused field in it (the search box) would keep the keyboard open.
@@ -66,13 +73,12 @@ export const KeptScreen = memo(
           const next = event.nativeEvent.layout.height;
           setHeight((current) => (current === next ? current : next));
         }}
-        pointerEvents={active ? "auto" : "none"}
         removeClippedSubviews={!active}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
       >
         <View collapsable={false} style={styles.page}>
-          <PageShownContext.Provider value={active}>{children}</PageShownContext.Provider>
+          <PageShownContext.Provider value={active}>{shownPage.current}</PageShownContext.Provider>
         </View>
       </View>
     );
