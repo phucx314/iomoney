@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.42.3 · 2026-12-19
+
+- Smoother tab switching: Debts, Contacts and Notes stay ready after the first visit and keep your search and filters.
+  - Chuyển tab mượt hơn: Nợ, Danh bạ và Ghi chú được giữ sẵn sau lần mở đầu, giữ nguyên ô tìm và bộ lọc.
+
 ## 2.42.2 · 2026-12-19
 
 - Empty messages in cards (person debts, contacts, backups, planning) now have even spacing instead of touching the card edges.

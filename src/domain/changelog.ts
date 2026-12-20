@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.42.3",
+    date: "2026-12-19",
+    items: [
+      { en: "Smoother tab switching: Debts, Contacts and Notes stay ready after the first visit and keep your search and filters.", vi: "Chuyển tab mượt hơn: Nợ, Danh bạ và Ghi chú được giữ sẵn sau lần mở đầu, giữ nguyên ô tìm và bộ lọc." },
+    ]
+  },
+  {
     version: "2.42.2",
     date: "2026-12-19",
     items: [
