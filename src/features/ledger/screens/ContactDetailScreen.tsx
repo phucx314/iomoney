@@ -234,7 +234,7 @@ export function ContactDetailScreen({
         ) : null}
         <Card style={[common.rowsCard, open.length > 0 && common.spaced]}>
           {open.length === 0 ? (
-            <Text style={[common.muted, common.rowsCardRow]}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text>
+            <Text style={common.rowsCardNote}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text>
           ) : null}
           <ShowMoreList
             key={person.id}

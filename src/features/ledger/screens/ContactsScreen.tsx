@@ -209,7 +209,7 @@ export function ContactsScreen({
 
         <SectionHeader title={t("Everyone")} subtitle={t("{{count}} people", { count: book.length })} />
         <Card style={common.rowsCard}>
-          {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
+          {book.length === 0 ? <Text style={common.rowsCardNote}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
           <ShowMoreList
             items={book}
             first={PEOPLE_BATCH}
@@ -421,7 +421,7 @@ function ContactImportModal({
         placeholder={t("Search contacts")}
       />
       <Card style={common.rowsCard}>
-        {visible.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{t("No contacts to show.")}</Text> : null}
+        {visible.length === 0 ? <Text style={common.rowsCardNote}>{t("No contacts to show.")}</Text> : null}
         <ShowMoreList
           items={visible}
           first={IMPORT_BATCH}

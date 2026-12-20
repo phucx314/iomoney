@@ -33,6 +33,8 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     // Beside a title in a row, the amount stays whole and the title wraps instead.
     flexShrink: 0
   });
+  const muted = { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false };
+  const mutedRoom = markRoom(type.size.body);
   return {
     flex: { flex: 1 },
     pressed: { opacity: PRESSED_OPACITY },
@@ -61,6 +63,12 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     // space.lg above and below, so every row is padded evenly on all four sides, edge rows included.
     rowsCard: { paddingVertical: 0, gap: 0 },
     rowsCardRow: { paddingVertical: space.lg },
+    /**
+     * A muted line in place of the rows ("No debts with this person yet."): a row's space.lg above
+     * and below, on top of muted's room for marks. Not [muted, rowsCardRow]: muted's paddingTop
+     * would win over the row's paddingVertical and leave the line against the card's edges.
+     */
+    rowsCardNote: { ...muted, ...mutedRoom, paddingTop: mutedRoom.paddingTop + space.lg, paddingBottom: mutedRoom.paddingBottom + space.lg },
     /** Other content after the last row. */
     rowsCardFooter: { paddingBottom: space.lg, gap: space.md },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
@@ -72,7 +80,7 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: f.bold },
     rowMeta: { color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, ...markRoom(type.size.label, Math.round(type.size.label * 1.35), { top: 2 }), fontFamily: f.medium },
     body: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20, includeFontPadding: false, ...markRoom(type.size.body, 20) },
-    muted: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false, ...markRoom(type.size.body) },
+    muted: { ...muted, ...mutedRoom },
     label: {
       color: c.muted,
       fontSize: type.size.caption,

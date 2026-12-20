@@ -248,7 +248,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
 
         <SectionHeader title={t("Backups")} subtitle={t("Newest first")} />
         <ListCard>
-          {backups.length === 0 ? <Text style={[common.muted, styles.empty]}>{t("No backups yet.")}</Text> : null}
+          {backups.length === 0 ? <Text style={common.rowsCardNote}>{t("No backups yet.")}</Text> : null}
           {backups.map((backup, index) => (
             <View key={backup.id} style={[common.rowsCardRow, styles.row, index < backups.length - 1 && common.rowDivider]}>
               <Text style={common.rowTitle} numberOfLines={1}>
@@ -328,6 +328,5 @@ const useStyles = makeStyles((t) => ({
   // Buttons flex in rows by default; in this column they size to their content.
   stackButton: { flex: 0, flexBasis: "auto" },
   // Its padding is room enough for the marks: no negative margins from common.muted.
-  empty: { padding: t.space.lg, paddingTop: t.space.lg, paddingBottom: t.space.lg, marginTop: 0, marginBottom: 0 },
   row: { paddingHorizontal: t.space.lg }
 }));

@@ -83,7 +83,7 @@ export function MergePersonSheet({
         />
       ) : null}
       <View>
-        {found.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{t("No one matches this search.")}</Text> : null}
+        {found.length === 0 ? <Text style={common.rowsCardNote}>{t("No one matches this search.")}</Text> : null}
         <ShowMoreList
           items={found}
           first={PAGE}

@@ -62,8 +62,6 @@ const useStyles = makeStyles((t) => {
     smallButton: { width: 34, height: 34 },
     // Planned rows are not money yet: dimmed so they never read as real entries.
     plannedAmount: { opacity: 0.6 },
-    // Its padding is room enough for the marks: no negative margins from common.muted.
-    emptyText: { paddingTop: space.md, paddingBottom: space.md, marginTop: 0, marginBottom: 0 }
   };
 });
 
@@ -142,7 +140,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Recurring rules")} />
         <Card style={common.rowsCard}>
-          {recurringRules.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Create a repeated transaction to save a rule here.")}</Text> : null}
+          {recurringRules.length === 0 ? <Text style={common.rowsCardNote}>{t("Create a repeated transaction to save a rule here.")}</Text> : null}
           {recurringRules.map((rule, index) => (
             <PlanningRow key={rule.id} last={index === recurringRules.length - 1}>
               <RowIcon icon="refresh" color={rule.active ? colors.sync : colors.muted} />
@@ -170,7 +168,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Planned")} subtitle={t("What your recurring rules will add. Each row is saved on its day.")} />
         <Card style={common.rowsCard}>
-          {upcomingRecurring.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Nothing planned in the next 45 days.")}</Text> : null}
+          {upcomingRecurring.length === 0 ? <Text style={common.rowsCardNote}>{t("Nothing planned in the next 45 days.")}</Text> : null}
           {upcomingRecurring.map((row, index) => (
             <PlanningRow key={`${row.ruleId}-${row.date}`} last={index === upcomingRecurring.length - 1}>
               <RowIcon icon="calendar" color={colors.muted} />
@@ -187,7 +185,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Debt reminders")} actionText={t("Notify")} actionIcon="bell" onAction={onGenerateDebtReminders} />
         <Card style={common.rowsCard}>
-          {reminders.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("No overdue or upcoming debts in the next 7 days.")}</Text> : null}
+          {reminders.length === 0 ? <Text style={common.rowsCardNote}>{t("No overdue or upcoming debts in the next 7 days.")}</Text> : null}
           {reminders.map((reminder, index) => {
             const overdue = reminder.daysUntilDue < 0;
             return (
