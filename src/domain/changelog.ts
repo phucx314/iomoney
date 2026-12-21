@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.43.1",
+    date: "2026-12-22",
+    items: [
+      { en: "Smoother switch to Home: its artwork stays drawn while you are on another tab, and the moving pieces no longer redraw the whole picture when they start or stop.", vi: "Chuyển về Trang chủ mượt hơn: tranh trang trí vẫn được giữ khi bạn ở tab khác, và các mảnh chuyển động không còn vẽ lại cả bức tranh khi bắt đầu hay dừng." },
+    ]
+  },
+  {
     version: "2.43.0",
     date: "2026-12-22",
     items: [

@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.43.1 · 2026-12-22
+
+- Smoother switch to Home: its artwork stays drawn while you are on another tab, and the moving pieces no longer redraw the whole picture when they start or stop.
+  - Chuyển về Trang chủ mượt hơn: tranh trang trí vẫn được giữ khi bạn ở tab khác, và các mảnh chuyển động không còn vẽ lại cả bức tranh khi bắt đầu hay dừng.
+
 ## 2.43.0 · 2026-12-22
 
 - Pull down to refresh on Home, Ledger, Debts, Contacts and Notes: reloads everything from your device, no internet needed.
