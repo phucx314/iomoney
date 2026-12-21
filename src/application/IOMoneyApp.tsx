@@ -267,6 +267,8 @@ import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
+import { PullRefreshProvider } from "../shared/ui/pullRefresh";
+import { dayRolledOver, settleAll } from "../domain/refreshAll";
 import { AmbienceShown, makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
@@ -488,7 +490,8 @@ export function IOMoneyApp() {
     monthOptions,
     categoryOptions,
     loadMoreTransactions,
-    refresh
+    refresh,
+    redrawRowsNext
   } = useLedgerData(notify);
   const scrollOffsets = useRef<Record<Tab, number>>({
     dashboard: 0,
@@ -645,14 +648,19 @@ export function IOMoneyApp() {
     }
   }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
+  /** Adds the rows of recurring rules that came due, once per local day. Returns how many it added. */
+  const runRecurringIfDue = useCallback(async () => {
+    const today = localDateKey();
+    if ((await getSetting("recurring_last_run")) === today) return 0;
+    const created = await runDueRecurringRules();
+    await setSetting("recurring_last_run", today);
+    return created;
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
-    const today = localDateKey();
-    getSetting("recurring_last_run")
-      .then(async (lastRun) => {
-        if (lastRun === today) return;
-        const created = await runDueRecurringRules();
-        await setSetting("recurring_last_run", today);
+    runRecurringIfDue()
+      .then(async (created) => {
         if (created > 0) {
           await refresh();
           notify(t("Generated {{count}} recurring transactions.", { count: created }));
@@ -664,7 +672,7 @@ export function IOMoneyApp() {
         subscriptionsStarted.current = true;
         void h.subscriptionUpkeep().catch(() => undefined);
       });
-  }, [notify, ready, refresh]);
+  }, [notify, ready, refresh, runRecurringIfDue]);
 
   const refreshReviewCount = useCallback(async () => {
     try {
@@ -2933,6 +2941,32 @@ export function IOMoneyApp() {
     };
   }, []);
 
+  // Pull to refresh on the main tabs: everything the app reads from the database at start, again.
+  // Local only (no download). Rows that did not change keep their objects, so only what changed redraws.
+  const loadedDay = useRef(localDateKey());
+  const refreshAll = async () => {
+    const today = localDateKey();
+    if (dayRolledOver(loadedDay.current, today)) {
+      // A new day: what the date drives first (writes, one at a time), and every row redrawn ("Upcoming").
+      const created = await runRecurringIfDue().catch(() => 0);
+      if (created > 0) notify(t("Generated {{count}} recurring transactions.", { count: created }));
+      await h.subscriptionUpkeep().catch(() => undefined);
+      redrawRowsNext();
+    }
+    const errors = await settleAll([
+      refresh,
+      refreshSmartNotes,
+      refreshSubscriptions,
+      refreshReviewCount,
+      refreshMyAccounts,
+      refreshPaymentQr,
+      refreshNotifications,
+      async () => setRequestMatches(await listRequestMatches())
+    ]);
+    if (errors.length === 0) loadedDay.current = today;
+    else notify(errors[0] instanceof Error ? errors[0].message : t("Refresh failed"));
+  };
+
   const h = useStableHandlers({
     openProfile,
     openNotifications,
@@ -3370,6 +3404,7 @@ export function IOMoneyApp() {
   }
 
   return (
+    <PullRefreshProvider refresh={refreshAll}>
     <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
       <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -4083,6 +4118,7 @@ export function IOMoneyApp() {
         }}
       />
     </SafeAreaView>
+    </PullRefreshProvider>
   );
 }
 

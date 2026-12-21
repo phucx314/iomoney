@@ -367,7 +367,7 @@ export function DashboardScreen({
   };
 
   return (
-    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} pullToRefresh>
       {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
       <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />

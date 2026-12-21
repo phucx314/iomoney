@@ -4,6 +4,7 @@ import { Transaction } from "../../../domain/types";
 import { EmptyState, TransactionListItem as BaseTransactionListItem } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
 import { formatNumber } from "../../../shared/format";
+import { PullRefreshControl } from "../../../shared/ui/pullRefresh";
 import { t } from "../../../i18n";
 
 type LedgerListProps = {
@@ -27,6 +28,8 @@ type LedgerListProps = {
   topInset?: number;
   /** Lets the screen scroll the list (back to the top). */
   listRef?: RefObject<FlatList<Transaction> | null>;
+  /** Pull down at the top to refresh (see PullRefreshControl). */
+  pullToRefresh?: boolean;
 };
 
 /** Memoized: typing in the search box or opening the filter sheet does not redraw the list. */
@@ -44,7 +47,8 @@ export const LedgerList = memo(function LedgerList({
   onScrollOffsetChange,
   onScrollEvent,
   topInset,
-  listRef: givenRef
+  listRef: givenRef,
+  pullToRefresh
 }: LedgerListProps) {
   const styles = useStyles();
   const { space } = useTheme();
@@ -117,6 +121,7 @@ export const LedgerList = memo(function LedgerList({
         onEndReachedThreshold={0.6}
         onScroll={handleScroll}
         scrollEventThrottle={100}
+        refreshControl={pullToRefresh ? <PullRefreshControl progressViewOffset={topInset} /> : undefined}
         ListHeaderComponent={<View>{header}</View>}
         ListEmptyComponent={
           <View style={[styles.cardSide, styles.cardTop, styles.cardBottom]}>

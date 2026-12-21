@@ -173,7 +173,7 @@ export function SmartNotesScreen({
 
   return (
     <>
-      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled" pullToRefresh>
         <View style={styles.titleRow}>
           {showBack ? <IconButton icon="chevron-left" label={t("Back")} onPress={onBack} bordered /> : null}
           <View style={common.flex}>

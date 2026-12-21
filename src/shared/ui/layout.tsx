@@ -21,6 +21,7 @@ import { PillButton } from "./buttons";
 import { HINT_LINE, PRESSED_OPACITY, useCommonStyles } from "./common";
 import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
+import { PullRefreshControl } from "./pullRefresh";
 import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
@@ -490,13 +491,16 @@ export function ScrollScreen({
   onScrollOffsetChange,
   children,
   contentStyle,
-  keyboardShouldPersistTaps
+  keyboardShouldPersistTaps,
+  pullToRefresh
 }: {
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   keyboardShouldPersistTaps?: "always" | "handled" | "never";
+  /** Pull down at the top to refresh (see PullRefreshControl): for the main tabs. */
+  pullToRefresh?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const common = useCommonStyles();
@@ -512,6 +516,7 @@ export function ScrollScreen({
       scrollEventThrottle={100}
       keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? "handled"}
       bottomOffset={FIELD_KEYBOARD_GAP}
+      refreshControl={pullToRefresh ? <PullRefreshControl /> : undefined}
     >
       {children}
     </KeyboardAwareScrollView>

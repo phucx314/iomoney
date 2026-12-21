@@ -169,7 +169,7 @@ export function ContactsScreen({
 
   return (
     <View style={common.content}>
-      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled" pullToRefresh>
         <SearchBox
           value={query}
           onChangeText={(text) => {

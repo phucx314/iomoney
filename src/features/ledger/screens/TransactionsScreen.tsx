@@ -210,6 +210,7 @@ export function TransactionsScreen({
           onScrollEvent={chrome.onScroll}
           topInset={chrome.blockHeight}
           listRef={listRef}
+          pullToRefresh
         />
       </CollapsingHeader>
       <TransactionFilterSheet

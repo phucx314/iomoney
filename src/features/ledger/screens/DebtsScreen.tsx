@@ -51,6 +51,7 @@ import { debtToPay } from "../../../domain/quickPay";
 import { debtRequestAmount } from "../../../domain/requestQr";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
 import { CollapsingHeader, useScrollChrome } from "../../../shared/ui/collapsingHeader";
+import { PullRefreshControl } from "../../../shared/ui/pullRefresh";
 import { usePeopleSwitch } from "./PeopleTab";
 import { t } from "../../../i18n";
 import { categoryLabel } from "../../../domain/category";
@@ -403,6 +404,8 @@ export function DebtsScreen({
         contentContainerStyle={[common.contentPad, { paddingTop: chrome.blockHeight, paddingBottom: space.pageBottom + insets.bottom }]}
         onScroll={handleScroll}
         scrollEventThrottle={100}
+        // Below the header that sits over the top of the list.
+        refreshControl={<PullRefreshControl progressViewOffset={chrome.blockHeight} />}
       >
         <View style={headerStyles.summaryRow}>
           <SummaryTile label={t("People owe me")} value={totals.owedToMe} color={colors.debtReceivable} icon="owed-to-me" masked={totalsHidden} />
