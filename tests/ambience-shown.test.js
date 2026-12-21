@@ -1,6 +1,6 @@
 // The hero art's animations wait for its page: Home stays mounted while another tab shows
-// (KeptScreen), wrapped in <AmbienceShown value={active}>. Hidden, the pieces stop right after
-// the switch; shown again, they start only once the tab switch is over, never during it.
+// (KeptScreen), wrapped in <AmbienceShown value={active}>. Hidden, the pieces stop once the
+// switch is over (at once on web); shown again, they start only once the tab switch is over.
 const { test } = require("node:test");
 const assert = require("assert");
 const path = require("path");
@@ -10,7 +10,7 @@ const { React, render, waitFor } = require("./support/render");
 
 // engine.js only needs these from its imports for useAmbienceSettled.
 const fakes = {
-  "react-native": { AccessibilityInfo: {}, AppState: { currentState: "active" } },
+  "react-native": { AccessibilityInfo: {}, AppState: { currentState: "active" }, Platform: { OS: "android" } },
   "react-native-reanimated": { useReducedMotion: () => false },
   "../ThemeProvider": { useThemeController: () => ({ animationsEnabled: true }) }
 };
@@ -38,11 +38,13 @@ test("shown: still at first, moving once the tab switch is over", async () => {
   stop();
 });
 
-test("hidden: stops right after the switch, and waits again when shown", async () => {
+test("hidden: stops once the switch is over, and waits again when shown", async () => {
   const stop = render(app(true));
   await waitFor(() => state(stop) === "moving", "the start", 2000);
   stop.update(app(false));
-  await waitFor(() => state(stop) === "still", "the stop", 100);
+  await wait(150);
+  assert.equal(state(stop), "moving", "not during the tab bar's slide: the hidden page stays attached and redrawing it costs frames");
+  await waitFor(() => state(stop) === "still", "the stop", 1000);
   stop.update(app(true));
   await wait(150);
   assert.equal(state(stop), "still", "back on the page: still during the switch");
@@ -64,4 +66,28 @@ test("outside any page wrapper the art counts as shown", async () => {
   const stop = render(React.createElement(Art));
   await waitFor(() => state(stop) === "moving", "the start", 2000);
   stop();
+});
+
+test("hidden and back before the stop: the pieces never stopped", async () => {
+  const stop = render(app(true));
+  await waitFor(() => state(stop) === "moving", "the start", 2000);
+  stop.update(app(false));
+  await wait(100);
+  stop.update(app(true));
+  await wait(500);
+  assert.equal(state(stop), "moving");
+  stop();
+});
+
+test("web: hidden, the pieces stop at once (they move on the JS thread there)", async () => {
+  fakes["react-native"].Platform.OS = "web";
+  try {
+    const stop = render(app(true));
+    await waitFor(() => state(stop) === "moving", "the start", 2000);
+    stop.update(app(false));
+    await waitFor(() => state(stop) === "still", "the stop", 100);
+    stop();
+  } finally {
+    fakes["react-native"].Platform.OS = "android";
+  }
 });

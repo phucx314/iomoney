@@ -18,6 +18,14 @@ export function usePageShown() {
 type KeptScreenProps = {
   /** Shown and interactive when true; parked off screen when false. */
   active: boolean;
+  /**
+   * Android: keep the page's views attached while parked (no removeClippedSubviews). For a page
+   * with large Svg art (Home): react-native-svg throws its drawing away when its view is detached
+   * and draws it again in software, on the UI thread, when it next shows, which was the first
+   * frames of the tab bar's slide. Parked, it is still off screen and not drawn there; it keeps
+   * its drawings in memory.
+   */
+  stayAttached?: boolean;
   children: ReactNode;
 };
 
@@ -47,7 +55,7 @@ type KeptScreenProps = {
  * web switching that inherited style restyled every element of the page on each show and hide.
  */
 export const KeptScreen = memo(
-  function KeptScreen({ active, children }: KeptScreenProps) {
+  function KeptScreen({ active, stayAttached, children }: KeptScreenProps) {
     const [height, setHeight] = useState<number | null>(null);
     // Read by the layout handler, which stays attached: on web a view only reports its size if
     // it had the handler when it mounted, and a page built ahead mounts parked.
@@ -73,7 +81,7 @@ export const KeptScreen = memo(
           const next = event.nativeEvent.layout.height;
           setHeight((current) => (current === next ? current : next));
         }}
-        removeClippedSubviews={!active}
+        removeClippedSubviews={!active && !stayAttached}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
       >

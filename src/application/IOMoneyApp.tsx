@@ -3426,7 +3426,7 @@ export function IOMoneyApp() {
 
       {homeKept || tab === "dashboard" ? (
         <AmbienceShown value={tab === "dashboard"}>
-          <KeptScreen active={tab === "dashboard"}>
+          <KeptScreen active={tab === "dashboard"} stayAttached>
             <MemoDashboardScreen
               key={`dashboard-${language}`}
               period={dashboardPeriod}

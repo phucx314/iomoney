@@ -1,5 +1,5 @@
 import { createContext, ReactNode, startTransition, useContext, useEffect, useState } from "react";
-import { AccessibilityInfo, AppState } from "react-native";
+import { AccessibilityInfo, AppState, Platform } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -59,19 +59,28 @@ export const AmbienceShown = AmbienceShownContext.Provider;
 
 /** After the page shows: past the tab bar's slide (220 ms) and the page's own first frames. */
 const START_AFTER_MS = 350;
+/**
+ * After the page hides, on the phone: past the tab bar's slide too. The hidden page stays
+ * attached (Home's KeptScreen), so going back to the still art redraws the hero's Svg there
+ * (react-native-svg draws in software, on the UI thread); during the slide that cost a frame or
+ * two. Until then the pieces only move off screen, on the UI thread. On web the pieces move on
+ * the JS thread, so they stop at once there.
+ */
+const stopAfterMs = () => (Platform.OS === "web" ? 0 : 300);
 
 /**
  * True once the art's page has been on screen for a moment; false as soon as it hides. The pieces
  * start moving from exactly where the still art draws them, so starting late shows no jump: the
  * first frames of a tab switch only draw the still art, and the animations do not share the UI
- * thread with the tab bar's slide. A hidden page's pieces stop right after the switch's own
- * render instead of moving out of sight. Both are interruptible renders, never part of the switch.
+ * thread with the tab bar's slide. A hidden page's pieces stop once the switch is over (at once on
+ * web) instead of moving out of sight; back before that, they never stopped. Both are
+ * interruptible renders, never part of the switch.
  */
 export function useAmbienceSettled() {
   const shown = useContext(AmbienceShownContext);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => startTransition(() => setSettled(shown)), shown ? START_AFTER_MS : 0);
+    const timer = setTimeout(() => startTransition(() => setSettled(shown)), shown ? START_AFTER_MS : stopAfterMs());
     return () => clearTimeout(timer);
   }, [shown]);
   return settled;

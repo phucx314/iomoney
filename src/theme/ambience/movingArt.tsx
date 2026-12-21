@@ -9,9 +9,9 @@ import { useAmbienceRunning, useAmbienceSettled } from "./engine";
  * The drawing itself never moves. An art component draws `<MovingArt>` where it would
  * draw `<Svg>`, and lists its small loose pieces (snowflakes, petals, gulls, sparkles) as
  * overlays (see scenes.tsx). Still (toggle off, reduce motion, app in the background, its
- * page hidden or only just shown: useAmbienceSettled): one Svg, with each overlay's pieces drawn in place, exactly the still drawing. Running:
- * the Svg without those pieces, and the same pieces moving over it, all clipped to the
- * art's box.
+ * page hidden or only just shown: useAmbienceSettled): the Svg with each overlay's pieces
+ * drawn in place, exactly the still drawing. Running: the same Svg without those pieces, and
+ * the same pieces moving over it, all clipped to the art's box.
  */
 
 type Overlay<P> = ((props: P) => ReactNode) & { stillForm?: (props: P) => ReactNode };
@@ -44,17 +44,17 @@ export function MovingArt({ width, height, opacity, children }: { width: number;
         return createElement(still, { ...element.props, key: element.key ?? undefined });
       });
   const moving = running && overlays.length > 0;
-  const drawing = (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none" opacity={moving ? undefined : opacity}>
-      {art}
-    </Svg>
-  );
-  if (!moving) return drawing;
-  // The whole art's opacity moves to the box, so the moving pieces get it too.
+  // One tree for both: starting or stopping only changes the Svg's pieces and adds or removes the
+  // moving ones. A different root (the bare Svg while still) made React build a new Svg view each
+  // time, which Android then drew again from scratch (react-native-svg draws in software, on the
+  // UI thread) just after a switch to Home. The art's opacity is on the box, so the moving pieces
+  // get it too; over one Svg it shows the same as the Svg's own opacity.
   return (
-    <View style={{ position: "absolute", left: 0, top: 0, width, height, overflow: "hidden", opacity }} pointerEvents="none">
-      {drawing}
-      {overlays}
+    <View style={{ width, height, overflow: "hidden", opacity }} pointerEvents="none">
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} pointerEvents="none">
+        {art}
+      </Svg>
+      {moving ? overlays : null}
     </View>
   );
 }
