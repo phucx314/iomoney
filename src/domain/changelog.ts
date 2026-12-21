@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.43.0",
+    date: "2026-12-22",
+    items: [
+      { en: "Pull down to refresh on Home, Ledger, Debts, Contacts and Notes: reloads everything from your device, no internet needed.", vi: "Kéo xuống để làm mới ở Trang chủ, Thu chi, Nợ, Danh bạ và Ghi chú: đọc lại toàn bộ dữ liệu trong máy, không cần mạng." },
+    ]
+  },
+  {
     version: "2.42.3",
     date: "2026-12-19",
     items: [

@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.43.0 · 2026-12-22
+
+- Pull down to refresh on Home, Ledger, Debts, Contacts and Notes: reloads everything from your device, no internet needed.
+  - Kéo xuống để làm mới ở Trang chủ, Thu chi, Nợ, Danh bạ và Ghi chú: đọc lại toàn bộ dữ liệu trong máy, không cần mạng.
+
 ## 2.42.3 · 2026-12-19
 
 - Smoother tab switching: Debts, Contacts and Notes stay ready after the first visit and keep your search and filters.
