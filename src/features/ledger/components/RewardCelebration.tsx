@@ -18,7 +18,7 @@ const useStyles = makeStyles((theme) => {
   const { space, radius, colors: c, typography: type } = theme;
   return {
     body: { alignItems: "center", gap: space.md, paddingBottom: space.md },
-    medal: { width: MEDAL, height: MEDAL, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    medal: { width: MEDAL, height: MEDAL, borderRadius: radius.round, alignItems: "center", justifyContent: "center", borderWidth: 3 },
     lines: { alignSelf: "stretch", gap: space.sm },
     line: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft },
     lineIcon: { width: 32, height: 32, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
@@ -49,7 +49,7 @@ export function RewardCelebration({
   const { colors } = theme;
   const reduceMotion = useReducedMotion();
   const firstBadge = rewards.map(findBadge).find((badge) => badge !== null) ?? null;
-  const medalColor = firstBadge ? tierColor(firstBadge.tier, colors) : colors.income;
+  const medalColor = firstBadge ? tierColor(firstBadge.tier, theme) : colors.income;
   const title = rewards.length > 0 ? t("Reward unlocked") : t("Challenge completed");
   const lines = [
     ...completed.map((challenge) => ({ key: challenge.uid, icon: "check-circle" as const, color: colors.income, text: challengeTitle(challenge, formatVnd) })),
@@ -58,7 +58,7 @@ export function RewardCelebration({
       return {
         key: rewardId,
         icon: badge ? ("award" as const) : ("palette" as const),
-        color: badge ? tierColor(badge.tier, colors) : colors.accent,
+        color: badge ? tierColor(badge.tier, theme) : colors.accent,
         text: badge ? t("New badge: {{name}}", { name: rewardName(rewardId, themes) }) : t("New theme: {{name}}", { name: rewardName(rewardId, themes) })
       };
     })
@@ -79,7 +79,7 @@ export function RewardCelebration({
       <View style={styles.body}>
         <Animated.View
           entering={reduceMotion ? undefined : ZoomIn.duration(POP_MS).easing(Easing.out(Easing.back(1.6)))}
-          style={[styles.medal, { backgroundColor: softTint(theme, medalColor) }]}
+          style={[styles.medal, { backgroundColor: softTint(theme, medalColor, undefined, 1.6), borderColor: medalColor }]}
         >
           <Icon name={firstBadge ? "award" : "trophy"} size={44} color={medalColor} />
         </Animated.View>

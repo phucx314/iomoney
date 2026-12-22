@@ -128,7 +128,7 @@ function usePingPong(duration: number, delay = 0) {
 
 /**
  * One of the art's own drawn pieces (a snowflake, a petal, a gull) travelling across the
- * card and wrapping around: "down" falls, "right" glides. It starts exactly where the art
+ * card and wrapping around: "down" falls, "up" rises, "right" glides. It starts exactly where the art
  * draws it (centre x, y), so switching animations on sets that piece moving instead of
  * adding a new one. It wobbles sideways by up to `wobble` px and can turn.
  */
@@ -144,7 +144,7 @@ export function Mover({
   spin = 0,
   children
 }: {
-  direction: "down" | "right";
+  direction: "down" | "up" | "right";
   /** Centre of the piece where the art draws it. Extra copies start outside the card. */
   x: number;
   y: number;
@@ -160,14 +160,15 @@ export function Mover({
   spin?: number;
   children: ReactNode;
 }) {
-  const home = direction === "down" ? y : x;
+  const home = direction === "right" ? x : y;
   const span = travel + size;
   // Share of the trip already behind the piece at its home spot (below 0 when it waits outside the card).
-  const start = (home + size / 2) / span;
+  // Rising pieces travel from below the card's bottom edge to above its top.
+  const start = direction === "up" ? (travel - home + size / 2) / span : (home + size / 2) / span;
   const progress = useCycle(duration, start);
   const sway = usePingPong(wobbleDuration);
   const style = useAnimatedStyle(() => {
-    const along = -size / 2 + progress.value * span - home;
+    const along = direction === "up" ? travel + size / 2 - progress.value * span - home : -size / 2 + progress.value * span - home;
     const side = sway.value * wobble;
     const rotate = `${(progress.value - start) * spin}deg`;
     if (direction === "right") return { transform: [{ translateX: along }, { translateY: side }, { rotate }] };
@@ -200,4 +201,90 @@ export function Twinkle({
   const glow = usePingPong(duration, delay);
   const style = useAnimatedStyle(() => ({ opacity: 1 - (1 - min) * glow.value }));
   return <Animated.View style={[{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size }, style]}>{children}</Animated.View>;
+}
+
+const box = (x: number, y: number, size: number) => ({ position: "absolute" as const, left: x - size / 2, top: y - size / 2, width: size, height: size });
+
+/**
+ * Turns back and forth around its centre (a dial, a sign on a hook) by up to `angle` degrees,
+ * eased. Starts at rest, as drawn.
+ */
+export function Turn({ x, y, size, angle, duration, delay = 0, children }: { x: number; y: number; size: number; angle: number; duration: number; delay?: number; children: ReactNode }) {
+  const swing = usePingPong(duration, delay);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${swing.value * angle}deg` }] }));
+  return <Animated.View style={[box(x, y, size), style]}>{children}</Animated.View>;
+}
+
+/** A ripple's scale over its trip: from RIPPLE_FROM to RIPPLE_TO of the drawn ring. */
+export const RIPPLE_FROM = 0.3;
+export const RIPPLE_TO = 1;
+
+/** How strong a ripple shows at a point of its trip: it fades in just after it starts and out before it ends. */
+export function rippleOpacity(progress: number) {
+  "worklet";
+  return Math.min(1, progress / 0.2) * Math.min(1, (1 - progress) / 0.45);
+}
+
+/**
+ * A ring widening from its centre and fading, again and again (a ripple on still water). The
+ * child is the ring at its widest; `phase` is the share of the trip at which the still art
+ * draws it, so it starts from exactly that size and strength.
+ */
+export function Ripple({ x, y, size, duration, phase, children }: { x: number; y: number; size: number; duration: number; phase: number; children: ReactNode }) {
+  const progress = useCycle(duration, phase);
+  const style = useAnimatedStyle(() => ({
+    opacity: rippleOpacity(progress.value),
+    transform: [{ scale: RIPPLE_FROM + (RIPPLE_TO - RIPPLE_FROM) * progress.value }]
+  }));
+  return <Animated.View style={[box(x, y, size), style]}>{children}</Animated.View>;
+}
+
+/**
+ * Lights that come on one after another (a path of lanterns, a row of lamps) and go out
+ * together, again and again. Starts lit, as drawn: all stay lit for `lit` ms, fade to `min`
+ * together, and then the `index`-th comes back `step` ms after the one before it.
+ */
+export function LightInTurn({
+  x,
+  y,
+  size,
+  index,
+  count,
+  step,
+  lit = 2400,
+  dark = 700,
+  min = 0.12,
+  children
+}: {
+  x: number;
+  y: number;
+  size: number;
+  index: number;
+  count: number;
+  step: number;
+  lit?: number;
+  dark?: number;
+  min?: number;
+  children: ReactNode;
+}) {
+  const glow = useSharedValue(1);
+  useEffect(() => {
+    const fade = 500;
+    const on = 360;
+    glow.value = 1;
+    glow.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: lit }),
+        withTiming(0, { duration: fade, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0, { duration: dark + index * step }),
+        withTiming(1, { duration: on, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: Math.max(1, (count - 1 - index) * step) })
+      ),
+      -1,
+      false
+    );
+    return () => cancelAnimation(glow);
+  }, [count, dark, glow, index, lit, step]);
+  const style = useAnimatedStyle(() => ({ opacity: min + (1 - min) * glow.value }));
+  return <Animated.View style={[box(x, y, size), style]}>{children}</Animated.View>;
 }

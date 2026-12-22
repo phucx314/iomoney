@@ -1,0 +1,227 @@
+import { vaultArtwork } from "../art/vault";
+import { baseRadius, baseSizing, baseSpace, baseTypography, bricolageFonts, softShadows } from "../base";
+import type { ThemeDefinition } from "../types";
+
+/**
+ * Treasure Vault, a reward for staying under a spending cap: a patina-green vault door with
+ * gold bolts, stacks of coins, lamps that light up in turn and a handle that turns. Teal is the
+ * action color by day, gold by night; brass is the highlight. Every text color reads at 4.5:1
+ * or more on its surfaces (placeholders excepted).
+ */
+const vaultTheme: ThemeDefinition = {
+  id: "vault",
+  name: "Treasure Vault",
+  description: "A patina vault door, glinting gold coins and a turning handle.",
+  order: 90,
+  fonts: bricolageFonts,
+  typography: baseTypography,
+  space: baseSpace,
+  radius: baseRadius,
+  sizing: baseSizing,
+  shadows: softShadows,
+  icon: { strokeWidth: 1.7, leafAccent: true, flourish: "diamond" },
+  artwork: vaultArtwork,
+  mascotOutfit: "vault",
+  // A reward: locked in the picker until three Spending cap challenges are completed (the silver badge).
+  unlockedBy: { kind: "cap", tier: "silver" },
+  palettes: {
+    light: {
+      colors: {
+        shell: "#F3F5EF",
+        background: "#F3F5EF",
+        surface: "#FBFCF8",
+        surfaceRaised: "#FFFFFF",
+        surfaceSoft: "#E9EFE6",
+        surfaceSunken: "#E1E9DD",
+        control: "#E4EBE0",
+        controlStrong: "#C9D6C3",
+        border: "#DCE4D6",
+        borderStrong: "#B9C9B2",
+        divider: "#E8EEE4",
+
+        text: "#14261F",
+        muted: "#4E6358",
+        subtle: "#2E4439",
+        placeholder: "#7F9187",
+
+        accent: "#0B6670",
+        accentStrong: "#074C54",
+        accentSoft: "#D5ECEE",
+        onAccent: "#FFFFFF",
+        highlight: "#765306",
+        highlightSoft: "#F4E9CC",
+        onHighlight: "#FFFFFF",
+
+        income: "#1C6B2E",
+        incomeSoft: "#DCF0DF",
+        expense: "#B0301F",
+        expenseSoft: "#FBE1DC",
+        neutral: "#2E4439",
+        neutralSoft: "#E4EBE0",
+        warning: "#8A4F00",
+        warningSoft: "#F8EBD2",
+        debtReceivable: "#1B5E96",
+        debtReceivableSoft: "#DDEAF6",
+        debtPayable: "#6E4A9E",
+        debtPayableSoft: "#ECE3F6",
+        danger: "#B0301F",
+        dangerSoft: "#FBE1DC",
+        dangerText: "#93271A",
+        sync: "#2B6F8F",
+        syncSoft: "#DCEDF4",
+        onSignal: "#FFFFFF",
+
+        selection: "#D5ECEE",
+        segmentTrack: "#E4EBE0",
+        segmentActive: "#0B6670",
+        onSegmentActive: "#FFFFFF",
+
+        heroStart: "#0B3A3F",
+        heroEnd: "#145A5E",
+        onHero: "#FFF8E6",
+        onHeroMuted: "rgba(255, 248, 230, 0.82)",
+        heroChip: "rgba(255, 248, 230, 0.16)",
+        onHeroPositive: "#B9F2C9",
+        onHeroNegative: "#FFCCBF",
+
+        tabBar: "rgba(251, 252, 248, 0.97)",
+        tabBarBorder: "#D8E1D2",
+        tabActive: "#0B6670",
+        tabActiveBackground: "#D5ECEE",
+        tabInactive: "#5F7268",
+
+        overlay: "rgba(20, 38, 31, 0.36)",
+        confirmOverlay: "rgba(20, 38, 31, 0.44)",
+        floatingSurface: "rgba(255, 255, 255, 0.97)",
+        floatingBorder: "rgba(150, 175, 160, 0.5)",
+        bottomCueStart: "rgba(251, 252, 248, 0)",
+        bottomCueEnd: "#FBFCF8",
+        categoryStroke: "#FBFCF8",
+        shadow: "#1E3A32",
+        frosted: "rgba(243, 245, 239, 0.55)",
+        heroFrosted: "rgba(4, 30, 32, 0.3)",
+        blurBackdrop: "rgba(20, 38, 31, 0.2)"
+      },
+      categoryPalette: ["#0B6670", "#765306", "#1C6B2E", "#1B5E96", "#C25A1E", "#6E4A9E", "#B0301F", "#2E8C8C", "#8C7A1E", "#4E5BB8"],
+      art: {
+        leafDeep: "#0A4F55",
+        leaf: "#D9A92E",
+        leafLight: "#E8B84A",
+        leafPale: "#E3EBE0",
+        vein: "#FFF4CF",
+        frond: "#CFE3DD",
+        fern: "#8FB8B0",
+        moss: "#5E8C86",
+        flower: "#E0B43A",
+        flowerAlt: "#A8770F",
+        flowerCenter: "#FFF1B8",
+        stem: "#7A5A2E",
+        pot: "#3E6F6A",
+        potShade: "#2B4F4B",
+        ground: "#D7E2D2",
+        backdropOpacity: 0.85,
+        heroOpacity: 0.92
+      }
+    },
+    dark: {
+      colors: {
+        shell: "#0C1514",
+        background: "#0C1514",
+        surface: "#13201E",
+        surfaceRaised: "#182725",
+        surfaceSoft: "#1A2A28",
+        surfaceSunken: "#0F1A18",
+        control: "#1F302D",
+        controlStrong: "#2D4440",
+        border: "#233532",
+        borderStrong: "#34504B",
+        divider: "#1B2B28",
+
+        text: "#EAF3EE",
+        muted: "#9DB5AB",
+        subtle: "#C8DBD2",
+        placeholder: "#6B827A",
+
+        accent: "#E2B857",
+        accentStrong: "#F2D07E",
+        accentSoft: "#3A311A",
+        onAccent: "#2A1E00",
+        highlight: "#6FD3C6",
+        highlightSoft: "#173A38",
+        onHighlight: "#062421",
+
+        income: "#7EDC98",
+        incomeSoft: "#163A22",
+        expense: "#FF8C7A",
+        expenseSoft: "#45201B",
+        neutral: "#C8DBD2",
+        neutralSoft: "#1F302D",
+        warning: "#FFB067",
+        warningSoft: "#40301A",
+        debtReceivable: "#7CC4F0",
+        debtReceivableSoft: "#15314A",
+        debtPayable: "#C9A2FF",
+        debtPayableSoft: "#33224A",
+        danger: "#FF8C7A",
+        dangerSoft: "#45201B",
+        dangerText: "#FFC2B8",
+        sync: "#6CC3E0",
+        syncSoft: "#123441",
+        onSignal: "#FFFFFF",
+
+        selection: "#3A311A",
+        segmentTrack: "#1A2A28",
+        segmentActive: "#E2B857",
+        onSegmentActive: "#2A1E00",
+
+        heroStart: "#0A2E31",
+        heroEnd: "#13494C",
+        onHero: "#FFF6DF",
+        onHeroMuted: "rgba(255, 246, 223, 0.76)",
+        heroChip: "rgba(255, 246, 223, 0.1)",
+        onHeroPositive: "#A6EDBE",
+        onHeroNegative: "#FFB8AA",
+
+        tabBar: "rgba(19, 32, 30, 0.97)",
+        tabBarBorder: "#263A37",
+        tabActive: "#E2B857",
+        tabActiveBackground: "#3A311A",
+        tabInactive: "#8AA299",
+
+        overlay: "rgba(3, 8, 7, 0.66)",
+        confirmOverlay: "rgba(3, 8, 7, 0.72)",
+        floatingSurface: "rgba(24, 39, 37, 0.97)",
+        floatingBorder: "rgba(80, 120, 112, 0.5)",
+        bottomCueStart: "rgba(19, 32, 30, 0)",
+        bottomCueEnd: "#13201E",
+        categoryStroke: "#13201E",
+        shadow: "#000000",
+        frosted: "rgba(19, 32, 30, 0.55)",
+        heroFrosted: "rgba(2, 20, 22, 0.32)",
+        blurBackdrop: "rgba(3, 8, 7, 0.4)"
+      },
+      categoryPalette: ["#E2B857", "#6FD3C6", "#7EDC98", "#7CC4F0", "#FF9E6E", "#C9A2FF", "#FF8C7A", "#9AA8F5", "#D7C46A", "#6FD0CC"],
+      art: {
+        leafDeep: "#08393C",
+        leaf: "#D9A92E",
+        leafLight: "#F2CF6B",
+        leafPale: "#16302C",
+        vein: "#FFF0C2",
+        frond: "#12322F",
+        fern: "#4F857D",
+        moss: "#3E6B66",
+        flower: "#D9AA36",
+        flowerAlt: "#A8770F",
+        flowerCenter: "#FFE9A0",
+        stem: "#6A4C26",
+        pot: "#2E5653",
+        potShade: "#1E3C3A",
+        ground: "#1C3431",
+        backdropOpacity: 0.9,
+        heroOpacity: 0.85
+      }
+    }
+  }
+};
+
+export default vaultTheme;

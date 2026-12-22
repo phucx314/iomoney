@@ -5,6 +5,17 @@ import { t } from "../../../i18n";
 import type { IconName } from "../../../shared/components";
 import type { ThemeColors } from "../../../theme/types";
 
+/**
+ * The medals' metals, the same in every theme so a badge always looks like bronze, silver or
+ * gold: a deep shade on light surfaces, a bright one on dark (each reads at 4.5:1 or more on
+ * the themes' surfaces and on its own soft tint).
+ */
+const METALS: Record<BadgeTier, { light: string; dark: string }> = {
+  bronze: { light: "#834A20", dark: "#F6C59E" },
+  silver: { light: "#535E6B", dark: "#CBD3DD" },
+  gold: { light: "#725400", dark: "#F2CB55" }
+};
+
 /** How challenges and rewards read and look: names, lines, icons and colours. */
 
 export function kindName(kind: ChallengeKind) {
@@ -50,9 +61,9 @@ export function tierName(tier: BadgeTier) {
   return tier === "gold" ? t("Gold") : tier === "silver" ? t("Silver") : t("Bronze");
 }
 
-/** Tier colours from the theme's own tokens (the theme decides what bronze, silver and gold look like). */
-export function tierColor(tier: BadgeTier, colors: ThemeColors) {
-  return tier === "gold" ? colors.highlight : tier === "silver" ? colors.neutral : colors.warning;
+/** A tier's metal colour, for its medal, icon and ring. */
+export function tierColor(tier: BadgeTier, theme: { dark: boolean }) {
+  return METALS[tier][theme.dark ? "dark" : "light"];
 }
 
 export function badgeName(kind: ChallengeKind, tier: BadgeTier) {

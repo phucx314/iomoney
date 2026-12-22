@@ -119,11 +119,16 @@ const noThemes = [];
     assert.deepEqual(rw.earnedRewards({ no_spend: 3 }, [dummy, free]), ["badge:no_spend:bronze", "badge:no_spend:silver", "theme:test-reward"]);
   });
 
-  await test("no theme shipped today is locked", () => {
+  await test("the reward themes: one per challenge kind, each at the silver badge", () => {
     const fs = require("fs");
     const dir = path.join(__dirname, "..", "src", "theme", "themes");
-    const locked = fs.readdirSync(dir).filter((name) => /unlockedBy/.test(fs.readFileSync(path.join(dir, name), "utf8")));
-    assert.deepEqual(locked, []);
+    const locked = fs
+      .readdirSync(dir)
+      .map((name) => fs.readFileSync(path.join(dir, name), "utf8").match(/unlockedBy: \{ kind: "(\w+)", tier: "(\w+)" \}/))
+      .filter(Boolean)
+      .map((m) => `${m[1]}:${m[2]}`)
+      .sort();
+    assert.deepEqual(locked, ["cap:silver", "cut_down:silver", "no_spend:silver", "streak:silver"]);
   });
 
   // --- In the database ------------------------------------------------------------------------

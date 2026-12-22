@@ -38,7 +38,7 @@ import { canOpenBankApps, installedApps } from "../../../application/appLauncher
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
 import { HelpButton, HelpNote } from "../components/HelpTip";
-import { unlockText } from "../components/challengeText";
+import { tierColor, unlockText } from "../components/challengeText";
 import { isThemeLocked } from "../../../domain/rewards";
 import { DIMMED_OPACITY } from "../../../shared/ui/common";
 import type { DebtDirection, DebtKind, MyAccount } from "../../../domain/types";
@@ -182,6 +182,20 @@ const useStyles = makeStyles((t) => {
     },
     themeCardActive: { borderColor: c.accent, backgroundColor: c.selection },
     swatch: { width: 64, height: 56, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 6 },
+    // A locked reward's lock, on the swatch's corner (the swatch alone is dimmed; its words read in full).
+    swatchLock: {
+      position: "absolute",
+      top: -5,
+      right: -5,
+      width: 22,
+      height: 22,
+      borderRadius: radius.round,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: c.surfaceRaised,
+      borderWidth: 1,
+      borderColor: c.borderStrong
+    },
     swatchDots: { flexDirection: "row", gap: 4 },
     swatchDot: { width: 10, height: 10, borderRadius: radius.round, borderWidth: 1.5 },
     themeName: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
@@ -189,7 +203,7 @@ const useStyles = makeStyles((t) => {
     themeLocked: { opacity: DIMMED_OPACITY },
     // The lock sits on the first line when the text wraps (the text keeps its own marginTop).
     lockedLine: { flexDirection: "row", alignItems: "flex-start", gap: space.xs },
-    lockedIcon: { marginTop: 4 },
+    lockedIcon: { marginTop: 3 },
     check: { width: 26, height: 26, borderRadius: radius.round, alignItems: "center", justifyContent: "center", backgroundColor: c.accent },
     modeRow: { flexDirection: "row", gap: space.sm, marginTop: space.sm },
     modeTile: {
@@ -267,7 +281,8 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const { blurEnabled, setBlurEnabled, animationsEnabled, setAnimationsEnabled } = useThemeController();
   // On but not running here means the phone asks for less motion (Settings is in the foreground).
   const animationsRunning = useAmbienceRunning();
@@ -494,12 +509,20 @@ export function SettingsScreen({
                     setThemesOpen(false);
                   }}
                 >
-                  <ThemeSwatch definition={item} style={[styles.swatch, locked && styles.themeLocked]} />
-                  <View style={[common.flex, locked && styles.themeLocked]}>
+                  <View>
+                    <ThemeSwatch definition={item} style={[styles.swatch, locked && styles.themeLocked]} />
+                    {locked ? (
+                      <View style={styles.swatchLock}>
+                        <Icon name="lock" size={12} color={colors.subtle} />
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={common.flex}>
                     <Text style={styles.themeName}>{t(item.name)}</Text>
                     {locked && item.unlockedBy ? (
                       <View style={styles.lockedLine}>
-                        <Icon name="lock" size={13} color={colors.muted} style={styles.lockedIcon} />
+                        {/* The badge it asks for, in that badge's metal. */}
+                        <Icon name="award" size={14} color={tierColor(item.unlockedBy.tier, theme)} style={styles.lockedIcon} />
                         <Text style={[styles.themeDescription, common.flex]}>{unlockText(item.unlockedBy)}</Text>
                       </View>
                     ) : (

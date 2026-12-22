@@ -2088,5 +2088,13 @@ export const vi: Record<string, string> = {
   "A badge you earned stays yours, even if old transactions change later.": "Huy hiệu đã nhận luôn là của bạn, kể cả khi giao dịch cũ được sửa sau đó.",
   "Challenges and badges": "Thử thách và huy hiệu",
   "How do I unlock this theme?": "Mở khoá chủ đề này thế nào?",
-  "Reward themes unlock when you earn their badge in Spending challenges.": "Chủ đề phần thưởng mở khoá khi bạn nhận huy hiệu tương ứng trong Thử thách chi tiêu."
+  "Reward themes unlock when you earn their badge in Spending challenges.": "Chủ đề phần thưởng mở khoá khi bạn nhận huy hiệu tương ứng trong Thử thách chi tiêu.",
+  "Treasure Vault": "Kho báu",
+  "A patina vault door, glinting gold coins and a turning handle.": "Cửa kho đồng xanh, đồng vàng lấp lánh và tay quay xoay.",
+  "Zen Garden": "Vườn thiền",
+  "Raked sand, mossy stones, a still pond and drifting mist.": "Cát cào, đá phủ rêu, hồ nước lặng và sương trôi.",
+  "Autumn Sky": "Trời thu",
+  "Maple hills, falling leaves and hot-air balloons rising.": "Đồi lá phong, lá rơi và khinh khí cầu bay lên.",
+  "Lantern Path": "Đường đèn lồng",
+  "A dusk path where the lanterns light up one by one.": "Con đường lúc chạng vạng, đèn lồng sáng lên từng chiếc."
 };

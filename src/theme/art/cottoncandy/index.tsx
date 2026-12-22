@@ -91,6 +91,14 @@ function PastelArc({ x, y, r, band, opacity = 1 }: { x: number; y: number; r: nu
   );
 }
 
+/**
+ * A crescent moon of radius r around (x, y), lit on the left: the outer half circle, then back
+ * along a wider, flatter arc (an arc through the same two points needs a radius of at least r).
+ */
+function crescent(x: number, y: number, r: number) {
+  return `M${x},${y - r} A${r},${r} 0 0 0 ${x},${y + r} A${r * 1.3},${r * 1.3} 0 0 1 ${x},${y - r} Z`;
+}
+
 /** A soft sun by day; a crescent moon with a glow at night. */
 function SkyBody({ x, y, r }: { x: number; y: number; r: number }) {
   const { art, dark } = useTheme();
@@ -98,7 +106,7 @@ function SkyBody({ x, y, r }: { x: number; y: number; r: number }) {
     return (
       <G>
         <Circle cx={x} cy={y} r={r * 1.8} fill={art.flowerCenter} opacity={0.1} />
-        <Path d={`M${x + r * 0.2},${y - r} A${r},${r} 0 1 0 ${x + r * 0.2},${y + r} A${r * 0.78},${r * 0.78} 0 1 1 ${x + r * 0.2},${y - r} Z`} fill={art.flowerAlt} />
+        <Path d={crescent(x, y, r)} fill={art.flowerAlt} />
       </G>
     );
   }

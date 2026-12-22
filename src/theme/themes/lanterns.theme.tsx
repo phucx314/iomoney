@@ -1,0 +1,227 @@
+import { lanternsArtwork } from "../art/lanterns";
+import { baseRadius, baseSizing, baseSpace, baseTypography, bricolageFonts, softShadows } from "../base";
+import type { ThemeDefinition } from "../types";
+
+/**
+ * Lantern Path, a reward for a logging streak: a path winding up a dusk hill, lanterns along
+ * it that light up one by one (like days in a row), fireflies and a first star. Indigo is the
+ * action color by day, lantern amber by night. Every text color reads at 4.5:1 or more on its
+ * surfaces (placeholders excepted).
+ */
+const lanternsTheme: ThemeDefinition = {
+  id: "lanterns",
+  name: "Lantern Path",
+  description: "A dusk path where the lanterns light up one by one.",
+  order: 93,
+  fonts: bricolageFonts,
+  typography: baseTypography,
+  space: baseSpace,
+  radius: baseRadius,
+  sizing: baseSizing,
+  shadows: softShadows,
+  icon: { strokeWidth: 1.8, leafAccent: true, flourish: "sparkle" },
+  artwork: lanternsArtwork,
+  mascotOutfit: "lanterns",
+  // A reward: locked in the picker until three Logging streak challenges are completed (the silver badge).
+  unlockedBy: { kind: "streak", tier: "silver" },
+  palettes: {
+    light: {
+      colors: {
+        shell: "#F5F4FA",
+        background: "#F5F4FA",
+        surface: "#FCFBFF",
+        surfaceRaised: "#FFFFFF",
+        surfaceSoft: "#ECEAF6",
+        surfaceSunken: "#E4E1F1",
+        control: "#E7E4F3",
+        controlStrong: "#CFC9E6",
+        border: "#E0DCEF",
+        borderStrong: "#C4BDE0",
+        divider: "#EDEBF6",
+
+        text: "#1E1B3A",
+        muted: "#55517A",
+        subtle: "#3A365E",
+        placeholder: "#8C88AE",
+
+        accent: "#3D3A9E",
+        accentStrong: "#2A2878",
+        accentSoft: "#E2E1F7",
+        onAccent: "#FFFFFF",
+        highlight: "#874500",
+        highlightSoft: "#FBE9D0",
+        onHighlight: "#FFFFFF",
+
+        income: "#1C6845",
+        incomeSoft: "#DCEFE4",
+        expense: "#AA2E28",
+        expenseSoft: "#FBE0DD",
+        neutral: "#3A365E",
+        neutralSoft: "#E7E4F3",
+        warning: "#7E5200",
+        warningSoft: "#F8EBD2",
+        debtReceivable: "#1B5C93",
+        debtReceivableSoft: "#DDEAF6",
+        debtPayable: "#7A3F9E",
+        debtPayableSoft: "#EEE3F6",
+        danger: "#AA2E28",
+        dangerSoft: "#FBE0DD",
+        dangerText: "#932620",
+        sync: "#2B6F8F",
+        syncSoft: "#DCEDF4",
+        onSignal: "#FFFFFF",
+
+        selection: "#E2E1F7",
+        segmentTrack: "#E7E4F3",
+        segmentActive: "#3D3A9E",
+        onSegmentActive: "#FFFFFF",
+
+        heroStart: "#1F2052",
+        heroEnd: "#43357A",
+        onHero: "#FFF7EA",
+        onHeroMuted: "rgba(255, 247, 234, 0.82)",
+        heroChip: "rgba(255, 247, 234, 0.16)",
+        onHeroPositive: "#BDF2D2",
+        onHeroNegative: "#FFCFC6",
+
+        tabBar: "rgba(252, 251, 255, 0.97)",
+        tabBarBorder: "#DCD8EC",
+        tabActive: "#3D3A9E",
+        tabActiveBackground: "#E2E1F7",
+        tabInactive: "#66628C",
+
+        overlay: "rgba(30, 27, 58, 0.36)",
+        confirmOverlay: "rgba(30, 27, 58, 0.44)",
+        floatingSurface: "rgba(255, 255, 255, 0.97)",
+        floatingBorder: "rgba(170, 160, 210, 0.5)",
+        bottomCueStart: "rgba(252, 251, 255, 0)",
+        bottomCueEnd: "#FCFBFF",
+        categoryStroke: "#FCFBFF",
+        shadow: "#2A2460",
+        frosted: "rgba(245, 244, 250, 0.55)",
+        heroFrosted: "rgba(10, 8, 40, 0.3)",
+        blurBackdrop: "rgba(30, 27, 58, 0.2)"
+      },
+      categoryPalette: ["#3D3A9E", "#874500", "#1C6845", "#1B5C93", "#D9531E", "#7A3F9E", "#AA2E28", "#2E8C8C", "#A86F0E", "#C04A8A"],
+      art: {
+        leafDeep: "#2A2860",
+        leaf: "#F2A33A",
+        leafLight: "#E8A23E",
+        leafPale: "#E9E6F4",
+        vein: "#FFF6DC",
+        frond: "#DCD8F0",
+        fern: "#B3ABDD",
+        moss: "#8C84C4",
+        flower: "#E0533A",
+        flowerAlt: "#FFE7A8",
+        flowerCenter: "#FFF3C8",
+        stem: "#3A3550",
+        pot: "#D4CDEE",
+        potShade: "#8E86BE",
+        ground: "#C2BAE2",
+        backdropOpacity: 0.8,
+        heroOpacity: 0.92
+      }
+    },
+    dark: {
+      colors: {
+        shell: "#0E0E1C",
+        background: "#0E0E1C",
+        surface: "#151527",
+        surfaceRaised: "#1A1A2F",
+        surfaceSoft: "#1C1C33",
+        surfaceSunken: "#10101F",
+        control: "#23233D",
+        controlStrong: "#343458",
+        border: "#26264A",
+        borderStrong: "#3A3A64",
+        divider: "#1D1D36",
+
+        text: "#EEEDFB",
+        muted: "#A9A7CF",
+        subtle: "#D0CEEC",
+        placeholder: "#73719A",
+
+        accent: "#FFB54D",
+        accentStrong: "#FFCE85",
+        accentSoft: "#3D2E17",
+        onAccent: "#2E1A00",
+        highlight: "#A9A6FF",
+        highlightSoft: "#26264F",
+        onHighlight: "#14123A",
+
+        income: "#7EDCAA",
+        incomeSoft: "#15372A",
+        expense: "#FF8F86",
+        expenseSoft: "#45211F",
+        neutral: "#D0CEEC",
+        neutralSoft: "#23233D",
+        warning: "#F5C45E",
+        warningSoft: "#3F3014",
+        debtReceivable: "#7CC4F0",
+        debtReceivableSoft: "#15314A",
+        debtPayable: "#D3A8FF",
+        debtPayableSoft: "#34244A",
+        danger: "#FF8F86",
+        dangerSoft: "#45211F",
+        dangerText: "#FFC4BE",
+        sync: "#6CC3E0",
+        syncSoft: "#123441",
+        onSignal: "#FFFFFF",
+
+        selection: "#3D2E17",
+        segmentTrack: "#1C1C33",
+        segmentActive: "#FFB54D",
+        onSegmentActive: "#2E1A00",
+
+        heroStart: "#14143A",
+        heroEnd: "#2E2660",
+        onHero: "#FFF4E2",
+        onHeroMuted: "rgba(255, 244, 226, 0.76)",
+        heroChip: "rgba(255, 244, 226, 0.1)",
+        onHeroPositive: "#A9EDC9",
+        onHeroNegative: "#FFB9B0",
+
+        tabBar: "rgba(21, 21, 39, 0.97)",
+        tabBarBorder: "#2A2A4C",
+        tabActive: "#FFB54D",
+        tabActiveBackground: "#3D2E17",
+        tabInactive: "#8F8DB8",
+
+        overlay: "rgba(4, 4, 12, 0.66)",
+        confirmOverlay: "rgba(4, 4, 12, 0.72)",
+        floatingSurface: "rgba(26, 26, 47, 0.97)",
+        floatingBorder: "rgba(90, 88, 150, 0.5)",
+        bottomCueStart: "rgba(21, 21, 39, 0)",
+        bottomCueEnd: "#151527",
+        categoryStroke: "#151527",
+        shadow: "#000000",
+        frosted: "rgba(21, 21, 39, 0.55)",
+        heroFrosted: "rgba(6, 4, 24, 0.32)",
+        blurBackdrop: "rgba(4, 4, 12, 0.4)"
+      },
+      categoryPalette: ["#FFB54D", "#A9A6FF", "#7EDCAA", "#7CC4F0", "#FF9E6E", "#D3A8FF", "#FF8F86", "#6FD0CC", "#F5C45E", "#F08CC0"],
+      art: {
+        leafDeep: "#10102E",
+        leaf: "#F2A33A",
+        leafLight: "#FFD27A",
+        leafPale: "#1A1A30",
+        vein: "#FFF0C8",
+        frond: "#17173A",
+        fern: "#3A3570",
+        moss: "#2A2758",
+        flower: "#D2452E",
+        flowerAlt: "#FFE09A",
+        flowerCenter: "#FFF1C0",
+        stem: "#2A2640",
+        pot: "#4A4478",
+        potShade: "#35305E",
+        ground: "#3A3566",
+        backdropOpacity: 0.9,
+        heroOpacity: 0.85
+      }
+    }
+  }
+};
+
+export default lanternsTheme;

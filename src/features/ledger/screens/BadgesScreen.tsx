@@ -14,7 +14,7 @@ const useStyles = makeStyles((theme) => {
   return {
     tiles: { flexDirection: "row", gap: space.sm },
     tile: { flex: 1, alignItems: "center", gap: space.xs, paddingVertical: space.md, borderRadius: radius.lg, backgroundColor: c.surfaceSoft },
-    medal: { width: MEDAL, height: MEDAL, borderRadius: radius.round, alignItems: "center", justifyContent: "center" },
+    medal: { width: MEDAL, height: MEDAL, borderRadius: radius.round, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
     locked: { opacity: DIMMED_OPACITY },
     tierName: { color: c.text, fontSize: type.size.label, fontFamily: type.fontFamily.bold },
     need: { color: c.muted, fontSize: type.size.caption, fontFamily: type.fontFamily.medium, textAlign: "center" },
@@ -72,7 +72,7 @@ export function BadgesScreen({
                 <View style={styles.tiles}>
                   {BADGES.filter((badge) => badge.kind === kind).map((badge) => {
                     const earned = have.has(badge.id);
-                    const color = tierColor(badge.tier, colors);
+                    const color = tierColor(badge.tier, theme);
                     return (
                       <View
                         key={badge.id}
@@ -80,7 +80,8 @@ export function BadgesScreen({
                         accessible
                         accessibilityLabel={`${kindName(kind)} · ${tierName(badge.tier)}: ${earned ? t("Badge earned") : t("Not earned yet")}`}
                       >
-                        <View style={[styles.medal, { backgroundColor: earned ? softTint(theme, color) : colors.surfaceSunken }, !earned && styles.locked]}>
+                        {/* An earned medal gets its metal's ring. */}
+                        <View style={[styles.medal, earned ? { backgroundColor: softTint(theme, color, undefined, 1.6), borderColor: color } : { backgroundColor: colors.surfaceSunken }, !earned && styles.locked]}>
                           <Icon name={earned ? kindIcon(kind) : "lock"} size={22} color={earned ? color : colors.subtle} />
                         </View>
                         <Text style={[styles.tierName, !earned && styles.locked]}>{tierName(badge.tier)}</Text>
