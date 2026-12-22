@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.44.0",
+    date: "2026-12-22",
+    items: [
+      { en: "Tab bar items are equal width again: long labels fade at the ends and the selected one scrolls; very narrow items show only the icon.", vi: "Các mục thanh tab lại rộng bằng nhau: chữ dài mờ hai đầu và tab đang chọn chạy chữ; ô quá hẹp chỉ hiện icon." },
+      { en: "New Debts icon: a banknote with a two-way arrow.", vi: "Icon Nợ mới: tờ tiền với mũi tên hai chiều." },
+    ]
+  },
+  {
     version: "2.43.2",
     date: "2026-12-22",
     items: [

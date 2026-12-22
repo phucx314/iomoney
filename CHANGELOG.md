@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.44.0 · 2026-12-22
+
+- Tab bar items are equal width again: long labels fade at the ends and the selected one scrolls; very narrow items show only the icon.
+  - Các mục thanh tab lại rộng bằng nhau: chữ dài mờ hai đầu và tab đang chọn chạy chữ; ô quá hẹp chỉ hiện icon.
+- New Debts icon: a banknote with a two-way arrow.
+  - Icon Nợ mới: tờ tiền với mũi tên hai chiều.
+
 ## 2.43.2 · 2026-12-22
 
 - Switching back to a scrolled Home no longer redraws the whole page. Long-press What's new in Settings to show a frame meter for tab switches (off by default).
