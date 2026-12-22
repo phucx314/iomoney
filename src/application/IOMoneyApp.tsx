@@ -1783,7 +1783,7 @@ export function IOMoneyApp() {
           options: [
             {
               label: theyOwe ? t("A new debt: now I owe them the extra") : t("A new loan: now they owe me the extra"),
-              icon: "people",
+              icon: "debt",
               onPress: () => saveDebtPayment("new_debt")
             },
             {

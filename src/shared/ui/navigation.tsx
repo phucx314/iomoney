@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import Reanimated, { Easing, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
-import { tabHighlight, tabItemWidths } from "../../domain/tabBarLayout";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from "react-native";
+import Reanimated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming
+} from "react-native-reanimated";
+import { TabLabelFit, tabLabelFits, tabLabelTravel, tabSlot } from "../../domain/tabBarLayout";
 import { Tab } from "../../domain/types";
 import { makeStyles, opaqueColor, useTheme } from "../../theme";
 import { markRoom } from "../markRoom";
@@ -25,21 +35,30 @@ const TAB_ITEMS: { tab: Tab; icon: IconName; label: () => string }[] = [
   { tab: "dashboard", icon: "grid", label: () => t("Home") },
   { tab: "transactions", icon: "list", label: () => t("Ledger") },
   // Debts: holds Debts and Contacts (switched inside the tab); labelled by its main use.
-  { tab: "debts", icon: "people", label: () => t("Debts") },
+  { tab: "debts", icon: "debt", label: () => t("Debts") },
   { tab: "smartNotes", icon: "sprout", label: () => t("Notes") }
 ];
 /** The bar's border, and the even room between it and the highlight (sides, top and bottom). */
 const BAR_BORDER = 1;
 const BAR_INSET = 6;
-/** Room each side of the selected label inside its highlight; of the others, so they never touch. */
-const ROOM = { selectedPad: 14, otherPad: 8, min: 40 };
-/** The highlight's slide and the items' move: short, with the standard easing. */
+/**
+ * Room each side of a label inside its item, so a label stays clear of the highlight's round ends
+ * (and of its neighbours); a longer one is cut there with faded ends.
+ */
+const ITEM_PAD = 8;
+/** The highlight's slide: short, with the standard easing. */
 const TAB_MS = 220;
 const TAB_EASING = Easing.bezier(0.4, 0, 0.2, 1);
-/** The highlight's middle piece, stretched (scaleX) to the width between its round ends. */
-const HIGHLIGHT_MIDDLE = 100;
 /** Labels grow with the system font size up to this, so they keep fitting the bar's height. */
 const LABEL_MAX_SCALE = 1.5;
+/** A label too long for its item: how long the fade at each cut end is. */
+const LABEL_FADE = 6;
+/** Below this much of the label between its fades (in em, about three letters), the item shows its icon alone. */
+const LABEL_MIN_EM = 2;
+/** The selected item's cut label scrolls to its end and back: this fast, with these pauses, this many times. */
+const MARQUEE_DP_PER_MS = 0.025;
+const MARQUEE_PAUSE_MS = 1400;
+const MARQUEE_TIMES = 3;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, sizing, typography: type } = t;
@@ -68,36 +87,26 @@ const useStyles = makeStyles((t) => {
       paddingHorizontal: BAR_INSET,
       ...t.shadow.floating
     },
-    // Until the labels are measured: equal widths, each item with its own highlight.
+    // Four items of one width.
     tabButton: {
+      flex: 1,
       height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
-      paddingHorizontal: 4,
+      paddingHorizontal: ITEM_PAD,
       borderRadius: radius.round,
       alignItems: "center",
       justifyContent: "center"
     },
-    tabButtonEqual: { flex: 1 },
-    // Icon over label; slides as one on a switch.
+    // Icon over label.
     tabContent: { maxWidth: "100%", alignItems: "center", gap: 3 },
+    // Until the bar is measured, the selected item has its own highlight.
     tabButtonActive: { backgroundColor: c.tabActiveBackground },
-    // The one highlight that slides: as tall as an item, the same room from the bar on every side.
-    // Three pieces moved by transforms only: two round ends and a middle stretched between them.
-    tabHighlight: { position: "absolute", top: BAR_INSET, left: 0, height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET) },
-    tabHighlightEnd: {
+    // The one highlight that slides: one item wide, the same room from the bar on every side.
+    tabHighlight: {
       position: "absolute",
-      top: 0,
+      top: BAR_INSET,
       left: 0,
-      width: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       borderRadius: radius.round,
-      backgroundColor: c.tabActiveBackground
-    },
-    tabHighlightMiddle: {
-      position: "absolute",
-      top: 0,
-      left: 0,
-      width: HIGHLIGHT_MIDDLE,
-      height: sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET),
       backgroundColor: c.tabActiveBackground
     },
     // A tight line box (no Android font padding) so icon and label sit in the item's middle, with
@@ -111,6 +120,9 @@ const useStyles = makeStyles((t) => {
       fontFamily: f.bold
     },
     tabLabelActive: { color: c.tabActive },
+    // A cut label: in a row as wide as the label and its fades, moved inside a clip that fades its ends.
+    tabLabelRun: { flexDirection: "row", flexShrink: 0, paddingHorizontal: LABEL_FADE },
+    tabLabelWhole: { flexShrink: 0 },
     // Off-screen copies of the labels, read for their natural widths.
     tabMeasure: { position: "absolute", left: 0, top: 0, width: 2000, flexDirection: "row", alignItems: "flex-start", opacity: 0 },
     addButton: {
@@ -166,16 +178,13 @@ const useStyles = makeStyles((t) => {
 });
 
 /**
- * The bottom bar: the four tabs in a rounded bar, and the separate + button. The selected tab is as
- * wide as its label and room each side inside the highlight; the others share the rest (their labels
- * cut first when the font is very large).
+ * The bottom bar: the four tabs in a rounded bar, and the separate + button. The four items are
+ * equally wide; a label too long for its item is cut with faded ends, and the selected one scrolls
+ * to its end and back a few times; when only a few letters would show, the item shows its icon alone.
  *
  * A switch, without layout work per frame: the bar shows the new tab at once (its own state) and
- * starts its animation; the screen changes on the next frame, so its render does not hold the bar
- * back (it used to wait for the new screen's whole render before it moved).
- * The items take their new widths in one go while their icons and labels slide from where they
- * were; the highlight (two round ends and a stretched middle) slides and resizes. Only transforms
- * animate, on the UI thread (Reanimated); reduce motion jumps to the end.
+ * slides its highlight (a transform, on the UI thread); the screen changes on the next frame, so its
+ * render does not hold the bar back. Reduce motion: the highlight jumps and no label scrolls.
  */
 export function TabBar({
   tab,
@@ -191,7 +200,8 @@ export function TabBar({
   addOpen?: boolean;
 }) {
   const styles = useStyles();
-  const { space, sizing } = useTheme();
+  const { space, typography: type } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const labels = TAB_ITEMS.map((item) => item.label());
   const [barWidth, setBarWidth] = useState(0);
@@ -205,46 +215,30 @@ export function TabBar({
     requestAnimationFrame(() => setTab(next));
   };
   const selected = TAB_ITEMS.findIndex((item) => item.tab === shown);
-  const itemHeight = sizing.tabBase - 2 * (BAR_BORDER + BAR_INSET);
   const inner = barWidth - 2 * (BAR_BORDER + BAR_INSET);
-  const measured = selected >= 0 && inner > 0 && labelWidths.every((width) => width !== null);
-  const widths = measured ? tabItemWidths(inner, labelWidths as number[], selected, { ...ROOM, selectedMin: itemHeight }) : null;
-  // Where everything is going: the items' centres, then the highlight's x and width.
-  const target = widths ? layoutOf(widths, selected) : null;
-  const targetKey = target ? target.map((value) => value.toFixed(1)).join(",") : "";
+  const slot = selected >= 0 && inner > 0 ? tabSlot(inner, TAB_ITEMS.length, selected, BAR_INSET) : null;
+  const room = slot ? slot.width - 2 * ITEM_PAD : 0;
+  const fontPx = (type.size.micro + 1) * Math.min(fontScale || 1, LABEL_MAX_SCALE);
+  const measured = slot !== null && labelWidths.every((width) => width !== null);
+  const fits = measured ? tabLabelFits(labelWidths as number[], room, LABEL_FADE, fontPx, LABEL_MIN_EM) : null;
 
-  // The animation runs between two layouts, `from` and `to`, by `progress` 0 -> 1.
-  const from = useSharedValue<number[]>([]);
-  const to = useSharedValue<number[]>([]);
-  const progress = useSharedValue(1);
-  const [ready, setReady] = useState(false);
-  const targetRef = useRef(target);
-  targetRef.current = target;
+  // The highlight's x: slides to the selected item; jumps on the first layout, a new bar width or
+  // reduce motion. A new withTiming starts from where it is, so a tap mid-way turns it smoothly.
+  const x = useSharedValue(0);
+  const placed = useRef(0);
   useEffect(() => {
-    const next = targetRef.current;
-    if (!next) return;
-    if (reduceMotion || from.value.length !== next.length) {
-      // First layout, or reduce motion: straight to the end.
-      from.value = next;
-      to.value = next;
-      progress.value = 1;
-      setReady(true);
-      return;
+    if (!slot) return;
+    if (placed.current !== slot.width || reduceMotion) {
+      cancelAnimation(x);
+      x.value = slot.x;
+    } else {
+      x.value = withTiming(slot.x, { duration: TAB_MS, easing: TAB_EASING });
     }
-    // Interrupted mid-way: start from where everything is now.
-    const at = progress.value;
-    from.value = from.value.map((value, index) => value + ((to.value[index] ?? value) - value) * at);
-    to.value = next;
-    progress.value = 0;
-    progress.value = withTiming(1, { duration: TAB_MS, easing: TAB_EASING });
-    // Only when the layout itself changes (a switch, the bar's width, the labels' widths).
+    placed.current = slot.width;
+    // Only when the target moves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetKey, reduceMotion]);
-
-  const startStyle = useAnimatedStyle(() => highlightPiece("start", from.value, to.value, progress.value, itemHeight));
-  const middleStyle = useAnimatedStyle(() => highlightPiece("middle", from.value, to.value, progress.value, itemHeight));
-  const endStyle = useAnimatedStyle(() => highlightPiece("end", from.value, to.value, progress.value, itemHeight));
-  const live = ready && widths !== null;
+  }, [slot?.x, slot?.width, reduceMotion]);
+  const highlightStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(space.md, bottomInset) }]} pointerEvents="box-none">
@@ -265,26 +259,25 @@ export function TabBar({
             </Text>
           ))}
         </View>
-        {live ? (
-          <View style={styles.tabHighlight} pointerEvents="none">
-            <Reanimated.View style={[styles.tabHighlightEnd, startStyle]} />
-            <Reanimated.View style={[styles.tabHighlightMiddle, middleStyle]} />
-            <Reanimated.View style={[styles.tabHighlightEnd, endStyle]} />
-          </View>
-        ) : null}
-        {TAB_ITEMS.map((item, index) => (
-          <TabButton
-            key={item.tab}
-            index={index}
-            tab={item.tab}
-            current={shown}
-            onPick={pick}
-            icon={item.icon}
-            label={labels[index]}
-            width={live && widths ? widths[index] : null}
-            layout={live ? { from, to, progress } : null}
-          />
-        ))}
+        {slot ? <Reanimated.View style={[styles.tabHighlight, { width: slot.width }, highlightStyle]} pointerEvents="none" /> : null}
+        {TAB_ITEMS.map((item, index) => {
+          const fit = fits ? fits[index] : null;
+          return (
+            <TabButton
+              key={item.tab}
+              tab={item.tab}
+              active={index === selected}
+              ownHighlight={!slot}
+              onPick={pick}
+              icon={item.icon}
+              label={labels[index]}
+              fit={fit}
+              room={room}
+              labelWidth={labelWidths[index] ?? 0}
+              scroll={fit === "scroll" && index === selected && !reduceMotion}
+            />
+          );
+        })}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={addOpen ? t("Close add menu") : t("Open add menu")} style={styles.addButton} onPress={onAdd}>
         <TabAddIcon open={addOpen} />
@@ -293,81 +286,114 @@ export function TabBar({
   );
 }
 
-/**
- * One piece of the highlight at `progress` between two layouts: the round ends move, the middle
- * moves and stretches between them (transforms only, so no layout per frame).
- */
-function highlightPiece(piece: "start" | "middle" | "end", from: number[], to: number[], progress: number, height: number) {
-  "worklet";
-  const count = to.length;
-  if (count < 2 || from.length !== count) return { opacity: 0 };
-  const x = from[count - 2] + (to[count - 2] - from[count - 2]) * progress;
-  const width = Math.max(height, from[count - 1] + (to[count - 1] - from[count - 1]) * progress);
-  if (piece === "start") return { opacity: 1, transform: [{ translateX: x }] };
-  if (piece === "end") return { opacity: 1, transform: [{ translateX: x + width - height }] };
-  const middle = width - height;
-  return {
-    opacity: 1,
-    transform: [{ translateX: x + height / 2 + middle / 2 - HIGHLIGHT_MIDDLE / 2 }, { scaleX: Math.max(0.001, middle / HIGHLIGHT_MIDDLE) }]
-  };
-}
-
-/** The items' centres followed by the highlight's x and width: one array the animation runs on. */
-function layoutOf(widths: number[], selected: number) {
-  const highlight = tabHighlight(widths, selected, BAR_INSET);
-  const centres = widths.map((width, index) => tabHighlight(widths, index, BAR_INSET).x + width / 2);
-  return [...centres, highlight.x, highlight.width];
-}
-
-type TabLayout = { from: SharedValue<number[]>; to: SharedValue<number[]>; progress: SharedValue<number> };
-
 function TabButton({
-  index,
   tab,
-  current,
+  active,
+  ownHighlight,
   onPick,
   icon,
   label,
-  width,
-  layout
+  fit,
+  room,
+  labelWidth,
+  scroll
 }: {
-  index: number;
   tab: Tab;
-  current: Tab;
+  active: boolean;
+  /** Before the bar is measured: the item draws its own highlight. */
+  ownHighlight: boolean;
   onPick: (tab: Tab) => void;
   icon: IconName;
   label: string;
-  /** Its width once the labels are measured (set at once on a switch); null: equal widths. */
-  width: number | null;
-  /** The animation, for its icon and label to slide from where they were; null: its own highlight. */
-  layout: TabLayout | null;
+  /** How its label shows (null until measured: whole, cut with an ellipsis if need be). */
+  fit: TabLabelFit | null;
+  /** The width inside the item, and the label's natural width. */
+  room: number;
+  labelWidth: number;
+  /** Scroll the cut label to its end and back (the selected item, without reduce motion). */
+  scroll: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const active = tab === current;
-  // Where its centre was, less where it is now: the content starts there and slides to 0.
-  const slideStyle = useAnimatedStyle(() => {
-    if (!layout || layout.to.value.length <= index) return {};
-    const start = layout.from.value[index];
-    const end = layout.to.value[index];
-    return { transform: [{ translateX: (start - end) * (1 - layout.progress.value) }] };
-  });
+  const labelStyle = [styles.tabLabel, active && styles.tabLabelActive];
   return (
-    <View style={width === null ? styles.tabButtonEqual : { width }}>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityState={{ selected: active }}
-        accessibilityLabel={label}
-        style={[styles.tabButton, !layout && active && styles.tabButtonActive]}
-        onPress={() => onPick(tab)}
-      >
-        <Reanimated.View style={[styles.tabContent, slideStyle]}>
-          <Icon name={icon} size={21} color={active ? colors.tabActive : colors.tabInactive} strokeWidth={active ? 2.1 : undefined} />
-          <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={label}
+      style={[styles.tabButton, ownHighlight && active && styles.tabButtonActive]}
+      onPress={() => onPick(tab)}
+    >
+      <View style={styles.tabContent}>
+        <Icon name={icon} size={21} color={active ? colors.tabActive : colors.tabInactive} strokeWidth={active ? 2.1 : undefined} />
+        {fit === "icon" ? null : fit === "scroll" ? (
+          <FadeClip width={room}>
+            <LabelRun width={labelWidth} travel={tabLabelTravel(labelWidth, room, LABEL_FADE)} scroll={scroll}>
+              {/* Its whole natural width, never cut with an ellipsis: the clip's fades cut it. */}
+              <Text style={[labelStyle, styles.tabLabelWhole, { width: labelWidth + 1 }]} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
+                {label}
+              </Text>
+            </LabelRun>
+          </FadeClip>
+        ) : (
+          <Text style={labelStyle} numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE}>
             {label}
           </Text>
-        </Reanimated.View>
-      </Pressable>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * A cut label and its fades, moved left by `travel` and back: after the highlight has slid, a pause,
+ * to the end, a pause, back; a few times, then it rests at its start. A transform on the UI thread.
+ */
+function LabelRun({ width, travel, scroll, children }: { width: number; travel: number; scroll: boolean; children: ReactNode }) {
+  const styles = useStyles();
+  const shift = useSharedValue(0);
+  useEffect(() => {
+    cancelAnimation(shift);
+    if (!scroll || travel <= 0) {
+      shift.value = withTiming(0, { duration: TAB_MS, easing: TAB_EASING });
+      return;
+    }
+    const leg = Math.max(600, travel / MARQUEE_DP_PER_MS);
+    const easing = Easing.inOut(Easing.quad);
+    shift.value = withDelay(
+      TAB_MS,
+      withRepeat(
+        withSequence(
+          withDelay(MARQUEE_PAUSE_MS, withTiming(-travel, { duration: leg, easing })),
+          withDelay(MARQUEE_PAUSE_MS, withTiming(0, { duration: leg, easing }))
+        ),
+        MARQUEE_TIMES
+      )
+    );
+    return () => cancelAnimation(shift);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scroll, travel]);
+  const runStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value }] }));
+  return <Reanimated.View style={[styles.tabLabelRun, { width: width + 1 + 2 * LABEL_FADE }, runStyle]}>{children}</Reanimated.View>;
+}
+
+/** Web: a CSS mask (fadingEdgeLength is Android's). */
+const WEB_FADE = {
+  maskImage: `linear-gradient(to right, transparent, #000 ${LABEL_FADE}px, #000 calc(100% - ${LABEL_FADE}px), transparent)`,
+  WebkitMaskImage: `linear-gradient(to right, transparent, #000 ${LABEL_FADE}px, #000 calc(100% - ${LABEL_FADE}px), transparent)`
+} as unknown as ViewStyle;
+
+/**
+ * A clip whose two ends fade out over LABEL_FADE, whatever is behind (the bar's live blur): on
+ * Android a still horizontal ScrollView's fading edges, which are drawn at a fixed strength.
+ */
+function FadeClip({ width, children }: { width: number; children: ReactNode }) {
+  if (Platform.OS === "web") return <View style={[{ width, overflow: "hidden" }, WEB_FADE]}>{children}</View>;
+  return (
+    <View style={{ width }} pointerEvents="none">
+      <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} fadingEdgeLength={LABEL_FADE} style={{ width }}>
+        {children}
+      </ScrollView>
     </View>
   );
 }

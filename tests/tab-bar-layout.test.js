@@ -1,68 +1,48 @@
-// Bottom tab bar widths: the selected label fits inside its highlight, the others share the rest.
+// Bottom tab bar: equal items, and how a label shows when it does not fit its item.
 const { test } = require("node:test");
 const assert = require("assert");
 const path = require("path");
 const { BUILD } = require("./support/paths");
-const { tabItemWidths, tabHighlight } = require(path.join(BUILD, "domain/tabBarLayout.js"));
+const { tabSlot, tabLabelFit, tabLabelFits, tabLabelTravel } = require(path.join(BUILD, "domain/tabBarLayout.js"));
 
-const ROOM = { selectedPad: 14, otherPad: 8, min: 40 };
-const sum = (widths) => widths.reduce((total, width) => total + width, 0);
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
-test("everything fits: the widths fill the row, the selected label has its room each side", () => {
-  // Made-up label widths at 360dp: a long first label, two short ones, a middle one.
-  const labels = [56, 16, 16, 42];
-  for (let selected = 0; selected < labels.length; selected++) {
-    const widths = tabItemWidths(240, labels, selected, ROOM);
-    close(sum(widths), 240);
-    assert.ok(widths[selected] >= labels[selected] + 2 * ROOM.selectedPad);
-    widths.forEach((width, index) => assert.ok(width >= labels[index] + 2 * ROOM.otherPad));
-  }
+test("items share the row equally, each starting after the ones before it", () => {
+  const first = tabSlot(240, 4, 0, 6);
+  const third = tabSlot(240, 4, 2, 6);
+  close(first.width, 60);
+  close(third.width, 60);
+  close(first.x, 6);
+  close(third.x, 6 + 120);
 });
 
-test("the selected item is the widest it needs; the leftover is shared evenly", () => {
-  const widths = tabItemWidths(240, [56, 30, 30, 42], 0, ROOM);
-  const extra = (240 - (84 + 46 + 46 + 58)) / 4;
-  close(widths[0], 84 + extra);
-  close(widths[1], 46 + extra);
-  close(widths[2], 46 + extra);
-  close(widths[3], 58 + extra);
-  // A label shorter than the minimum: its item is the minimum, plus the same share.
-  const short = tabItemWidths(240, [56, 16, 16, 42], 0, ROOM);
-  close(short[1], ROOM.min + (240 - (84 + 40 + 40 + 58)) / 4);
+test("an empty or unmeasured row gives no width", () => {
+  assert.deepEqual(tabSlot(0, 4, 1, 6), { x: 6, width: 0 });
+  assert.deepEqual(tabSlot(240, 0, 0, 6), { x: 6, width: 0 });
 });
 
-test("too little room: the selected label keeps its room, the longest other label gives way first", () => {
-  const labels = [60, 30, 30, 90];
-  const widths = tabItemWidths(240, labels, 0, ROOM);
-  close(sum(widths), 240);
-  assert.equal(widths[0], 60 + 28);
-  assert.equal(widths[1], 30 + 16);
-  assert.equal(widths[2], 30 + 16);
-  close(widths[3], 240 - 88 - 46 - 46);
-  assert.ok(widths[3] < labels[3] + 16);
+test("a label that fits shows whole", () => {
+  assert.equal(tabLabelFit(40, 52, 6, 11, 2), "whole");
+  assert.equal(tabLabelFit(52, 52, 6, 11, 2), "whole");
 });
 
-test("far too little room: the others stop at their minimum and the selected one is cut", () => {
-  const widths = tabItemWidths(200, [150, 60, 60, 60], 0, ROOM);
-  assert.deepEqual(widths.slice(1), [40, 40, 40]);
-  assert.equal(widths[0], 80);
+test("a label too long for its item is cut and scrolls", () => {
+  // Made-up widths: a 60 wide label in 52 of room, 40 left between the fades at an 11 font.
+  assert.equal(tabLabelFit(60, 52, 6, 11, 2), "scroll");
 });
 
-test("no row yet: nothing to lay out", () => {
-  assert.deepEqual(tabItemWidths(0, [10, 10], 0, ROOM), [0, 0]);
-  assert.deepEqual(tabItemWidths(100, [], 0, ROOM), []);
+test("when only a few letters would show, the item shows its icon alone", () => {
+  // At 1.5 times an 11 font (16.5), 2 em is 33: 42 - 12 = 30 between the fades is less.
+  assert.equal(tabLabelFit(80, 42, 6, 16.5, 2), "icon");
+  assert.equal(tabLabelFit(80, 46, 6, 16.5, 2), "scroll");
 });
 
-test("the highlight starts after the items before the selected one", () => {
-  assert.deepEqual(tabHighlight([80, 50, 50, 60], 2, 6), { x: 6 + 80 + 50, width: 50 });
-  assert.deepEqual(tabHighlight([80, 50, 50, 60], 0, 6), { x: 6, width: 80 });
+test("when one item would show its icon alone, every item does", () => {
+  assert.deepEqual(tabLabelFits([80, 20, 60], 42, 6, 16.5, 2), ["icon", "icon", "icon"]);
+  assert.deepEqual(tabLabelFits([60, 20], 52, 6, 11, 2), ["scroll", "whole"]);
 });
 
-test("the selected item is at least as wide as its highlight is tall (its round ends)", () => {
-  const widths = tabItemWidths(240, [10, 30, 30, 30], 0, { ...ROOM, selectedMin: 50 });
-  assert.ok(widths[0] >= 50);
-  close(sum(widths), 240);
-  // Without it, a short label's item may be narrower.
-  assert.ok(tabItemWidths(400, [10, 30, 30, 30], 0, ROOM)[0] - tabItemWidths(400, [10, 30, 30, 30], 0, { ...ROOM, selectedMin: 50 })[0] < 0);
+test("a cut label moves just far enough for its end to show inside the fade", () => {
+  close(tabLabelTravel(60, 52, 6), 20);
+  close(tabLabelTravel(30, 52, 6), 0);
 });

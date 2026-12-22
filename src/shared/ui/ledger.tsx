@@ -305,7 +305,7 @@ function TransactionTags({ tx }: { tx: Transaction }) {
   if (!tx.transferId && !tx.excludeReport && !upcoming && !debtLabel) return null;
   return (
     <View style={styles.tagRow}>
-      {debtLabel ? <Tag icon="people" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
+      {debtLabel ? <Tag icon="debt" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
       {tx.transferId ? <Tag icon="swap" text={t("Transfer")} color={theme.colors.accent} /> : null}
       {upcoming ? <Tag icon="calendar" text={t("Upcoming")} color={theme.colors.warning} /> : null}
       {tx.excludeReport ? <Tag icon="chart-pie" text={t("Not in reports")} color={theme.colors.subtle} /> : null}
