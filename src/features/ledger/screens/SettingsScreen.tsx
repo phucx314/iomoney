@@ -38,7 +38,7 @@ import { canOpenBankApps, installedApps } from "../../../application/appLauncher
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
 import { HelpButton, HelpNote } from "../components/HelpTip";
-import { keepText, relockedText, tierColor, unlockText } from "../components/challengeText";
+import { eventHelpLines, eventKeepText, eventLockedText, eventOpenText, keepText, relockedText, tierColor, unlockText } from "../components/challengeText";
 import { canUseTheme, isThemeLocked, ThemeAccess } from "../../../domain/rewards";
 import { DIMMED_OPACITY } from "../../../shared/ui/common";
 import type { DebtDirection, DebtKind, MyAccount } from "../../../domain/types";
@@ -525,7 +525,20 @@ export function SettingsScreen({
                   </View>
                   <View style={common.flex}>
                     <Text style={styles.themeName}>{t(item.name)}</Text>
-                    {locked && item.unlockedBy ? (
+                    {access.state === "eventLocked" ? (
+                      <View style={styles.lockedLine}>
+                        <Icon name="calendar" size={14} color={colors.subtle} style={styles.lockedIcon} />
+                        <Text style={[styles.themeDescription, common.flex]}>{eventLockedText(access)}</Text>
+                      </View>
+                    ) : access.state === "event" ? (
+                      <>
+                        <View style={styles.lockedLine}>
+                          <Icon name="calendar" size={14} color={colors.accent} style={styles.lockedIcon} />
+                          <Text style={[styles.themeDescription, common.flex, { color: colors.accent }]}>{eventOpenText(access)}</Text>
+                        </View>
+                        <Text style={styles.themeDescription}>{eventKeepText(access)}</Text>
+                      </>
+                    ) : locked && item.unlockedBy ? (
                       <View style={styles.lockedLine}>
                         {/* The badge it asks for, in that badge's metal. */}
                         <Icon name="award" size={14} color={tierColor(item.unlockedBy.tier, theme)} style={styles.lockedIcon} />
@@ -540,7 +553,7 @@ export function SettingsScreen({
                       <Text style={styles.themeDescription}>{t(item.description)}</Text>
                     )}
                   </View>
-                  {locked || atRisk ? (
+                  {locked || atRisk || access.state === "event" ? (
                     <HelpButton open={lockedHelp?.id === item.id} onPress={() => setLockedHelp((open) => (open?.id === item.id ? null : item))} label={t("How do I unlock this theme?")} />
                   ) : null}
                   {active ? (
@@ -765,7 +778,9 @@ export function SettingsScreen({
           ) : null}
         </View>
       </BottomSheetModal>
-      {lockedHelp?.unlockedBy ? (
+      {lockedHelp && themeAccess?.[lockedHelp.id] && (themeAccess[lockedHelp.id].state === "event" || themeAccess[lockedHelp.id].state === "eventLocked") ? (
+        <HelpNote lines={eventHelpLines()} />
+      ) : lockedHelp?.unlockedBy ? (
         <HelpNote
           lines={[
             t("Reward themes unlock when you earn their badge in Spending challenges."),

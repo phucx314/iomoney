@@ -1,4 +1,5 @@
 import { addDaysToKey, Challenge, CHALLENGE_KINDS, ChallengeKind, daysBetweenKeys } from "./challenges";
+import { EventAccess, eventAccess, themeEvent } from "./themeEvents";
 
 /**
  * What challenges earn. Pure; the unlocked ones are kept in the rewards_unlocked table and are
@@ -8,8 +9,9 @@ import { addDaysToKey, Challenge, CHALLENGE_KINDS, ChallengeKind, daysBetweenKey
  *   A badge is for good.
  * - Reward themes: a theme whose definition has `unlockedBy` can be picked once its badge is
  *   earned, and stays so while it is kept up: a challenge of its kind completed in the last
- *   KEEP_DAYS days (themeAccess). Not kept, it locks again until one more is completed. Themes
- *   without `unlockedBy` (the default, Jungle and the event themes) are always open.
+ *   KEEP_DAYS days (themeAccess). Not kept, it locks again until one more is completed.
+ * - Event themes (domain/themeEvents.ts) open around their event for everyone.
+ * - Every other theme (the default and Jungle) is always open.
  */
 
 export type BadgeTier = "bronze" | "silver" | "gold";
@@ -83,11 +85,13 @@ export type ThemeAccess =
   /** Earned and kept up: open until `until` (the first day it is locked again), `daysLeft` from today. */
   | { state: "unlocked"; until: string; daysLeft: number; atRisk: boolean }
   /** Earned, but no challenge of its kind in the last KEEP_DAYS days: one more opens it again. */
-  | { state: "relocked"; since: string };
+  | { state: "relocked"; since: string }
+  /** An event theme: open around its event, or locked until its next window (themeEvents.ts). */
+  | EventAccess;
 
 /** Whether the theme can be picked now. */
 export function canUseTheme(access: ThemeAccess) {
-  return access.state === "open" || access.state === "unlocked";
+  return access.state === "open" || access.state === "unlocked" || access.state === "event";
 }
 
 /** yyyy-mm-dd of an ISO time on the phone's own clock. */
@@ -122,6 +126,8 @@ export function unlockedRewardsOf(rows: { rewardId: string; unlockedAt: string }
  * locked again until one more completion. Badges are never taken back, only the theme's use.
  */
 export function themeAccess(theme: RewardTheme, completions: Completion[], rewards: UnlockedReward[], today: string): ThemeAccess {
+  const event = themeEvent(theme.id);
+  if (event) return eventAccess(event, completions.map((completion) => completion.day), today);
   const unlock = theme.unlockedBy;
   if (!unlock) return { state: "open" };
   const badgeIds = badgesFor(unlock);

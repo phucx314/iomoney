@@ -4,7 +4,7 @@ import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import type { ThemeDefinition } from "../../../theme/types";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { keepKind, unlockText } from "./challengeText";
+import { eventLockedText, keepKind, unlockText } from "./challengeText";
 
 const useStyles = makeStyles((theme) => {
   const { space, radius } = theme;
@@ -34,7 +34,14 @@ export function ThemeFallbackSheet({
   const theme = useTheme();
   const name = lost ? t(lost.name) : "";
   const relocked = access.state === "relocked";
-  const how = lost?.unlockedBy ? (relocked ? t("Complete {{what}} to unlock it again", { what: keepKind(lost.unlockedBy) }) : unlockText(lost.unlockedBy)) : "";
+  const event = access.state === "eventLocked";
+  const how = event
+    ? eventLockedText(access)
+    : lost?.unlockedBy
+      ? relocked
+        ? t("Complete {{what}} to unlock it again", { what: keepKind(lost.unlockedBy) })
+        : unlockText(lost.unlockedBy)
+      : "";
   return (
     <BottomSheetModal
       visible
@@ -52,9 +59,11 @@ export function ThemeFallbackSheet({
           <Icon name="lock" size={30} color={theme.colors.accent} />
         </View>
         <Text style={[common.rowTitle, { textAlign: "center" }]}>
-          {relocked
-            ? t("{{theme}} locked again: no challenge of its kind was completed in the last 30 days.", { theme: name })
-            : t("{{theme}} is now a reward theme, earned in Spending challenges.", { theme: name })}
+          {event
+            ? t("{{theme}} is an event theme: it is open only around its event.", { theme: name })
+            : relocked
+              ? t("{{theme}} locked again: no challenge of its kind was completed in the last 30 days.", { theme: name })
+              : t("{{theme}} is now a reward theme, earned in Spending challenges.", { theme: name })}
         </Text>
         {how ? <Text style={[common.hint, { textAlign: "center" }]}>{how}.</Text> : null}
       </View>

@@ -152,3 +152,30 @@ export function progressColor(kind: ChallengeKind, progress: ChallengeProgress, 
   if (kind === "cap" || kind === "cut_down") return progress.ratio > 1 ? colors.expense : progress.ratio >= 0.8 ? colors.warning : colors.accent;
   return colors.accent;
 }
+
+/** yyyy-mm-dd as DD/MM. */
+const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+
+/** An event theme open now: until when. */
+export function eventOpenText(access: { until: string }) {
+  return t("Event theme · until {{date}}", { date: dayMonth(access.until) });
+}
+
+/** An event theme open now: how challenges keep it longer, with what they added so far. */
+export function eventKeepText(access: { extension: number }) {
+  return t("Complete challenges to keep it longer (+{{count}} of {{max}} days so far)", { count: access.extension, max: 28 });
+}
+
+/** An event theme outside its window: when it opens. */
+export function eventLockedText(access: { opens: string | null; afterEvent: boolean }) {
+  if (!access.opens) return t("This event is over");
+  return access.afterEvent ? t("Back on {{date}} next year", { date: dayMonth(access.opens) }) : t("Opens on {{date}}", { date: dayMonth(access.opens) });
+}
+
+/** The "?" sheet of an event theme. */
+export function eventHelpLines() {
+  return [
+    t("Event themes open for everyone 25 days before their event and stay until it ends."),
+    t("Each challenge you complete while one is open keeps it 7 more days after the event, up to 28.")
+  ];
+}

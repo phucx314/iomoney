@@ -9,6 +9,7 @@ const path = require("path");
 const h = require("./support/harness");
 const db = require(path.join(BUILD, "data/db.js"));
 const rw = require(path.join(BUILD, "domain/rewards.js"));
+const ev = require(path.join(BUILD, "domain/themeEvents.js"));
 const repo = require(path.join(BUILD, "data/challengeRepository.js"));
 const database = require(path.join(BUILD, "data/database.js")).database;
 async function test(name, fn) {
@@ -30,13 +31,65 @@ const done = (kind, day) => ({ kind, day });
 const badge = (kind, tier, day) => ({ id: rw.badgeRewardId(kind, tier), day });
 
 (async () => {
-  await test("always open: the default, Jungle and the event themes; every other theme is a reward", () => {
-    const open = themes.filter((theme) => !theme.unlockedBy).map((theme) => theme.id).sort();
-    assert.deepEqual(open, ["christmas", "classic", "jungle", "tet2027"]);
+  await test("always open: only the default and Jungle; event themes by date, every other theme a reward", () => {
+    // A day outside every event window, with nothing earned.
+    const open = themes.filter((theme) => rw.themeAccess(theme, [], [], "2027-05-10").state === "open").map((theme) => theme.id).sort();
+    assert.deepEqual(open, ["classic", "jungle"]);
     for (const theme of themes) {
-      const access = rw.themeAccess(theme, [], [], "2027-01-10");
-      assert.equal(access.state, theme.unlockedBy ? "locked" : "open", theme.id);
+      const state = rw.themeAccess(theme, [], [], "2027-05-10").state;
+      assert.equal(state, ev.themeEvent(theme.id) ? "eventLocked" : theme.unlockedBy ? "locked" : "open", theme.id);
     }
+  });
+
+  await test("event windows: open 25 days before the event through its end, for everyone", () => {
+    const christmas = ev.themeEvent("christmas");
+    assert.deepEqual(ev.eventWindow(christmas, 2026), { opens: "2026-11-30", event: "2026-12-25", ends: "2026-12-26" });
+    assert.deepEqual(ev.eventWindow(ev.themeEvent("tet2027"), 2027), { opens: "2027-01-12", event: "2027-02-06", ends: "2027-02-12" });
+    assert.deepEqual(ev.eventWindow(ev.themeEvent("nationalday"), 2027), { opens: "2027-08-08", event: "2027-09-02", ends: "2027-09-03" });
+    const at = (day) => ev.eventAccess(christmas, [], day);
+    assert.deepEqual(at("2026-11-29"), { state: "eventLocked", opens: "2026-11-30", afterEvent: false });
+    assert.deepEqual(at("2026-11-30"), { state: "event", until: "2026-12-26", ends: "2026-12-26", extension: 0, daysLeft: 27 });
+    assert.equal(at("2026-12-26").state, "event");
+    assert.deepEqual(at("2026-12-27"), { state: "eventLocked", opens: "2027-11-30", afterEvent: true });
+    // Through the theme rules too, and for the theme in use.
+    assert.equal(rw.themeAccess(byId("christmas"), [], [], "2026-12-01").state, "event");
+    assert.equal(rw.themeToUse("christmas", { christmas: rw.themeAccess(byId("christmas"), [], [], "2026-12-27") }), "classic");
+  });
+
+  await test("each challenge completed while it is open keeps it 7 more days, at most 28", () => {
+    const christmas = ev.themeEvent("christmas");
+    const one = ev.eventAccess(christmas, ["2026-12-10"], "2027-01-01");
+    assert.deepEqual(one, { state: "event", until: "2027-01-02", ends: "2026-12-26", extension: 7, daysLeft: 2 });
+    // Completions before it opened do not count; five inside give the most, 28.
+    assert.equal(ev.eventAccess(christmas, ["2026-11-29", "2026-12-01"], "2026-12-20").extension, 7);
+    const many = ["2026-12-01", "2026-12-05", "2026-12-09", "2026-12-15", "2026-12-20"];
+    assert.equal(ev.eventAccess(christmas, many, "2027-01-23").until, "2027-01-23");
+    assert.equal(ev.eventAccess(christmas, many, "2027-01-23").extension, 28);
+    // After the extension: locked until next year's window (the year rolled over).
+    assert.deepEqual(ev.eventAccess(christmas, many, "2027-01-24"), { state: "eventLocked", opens: "2027-11-30", afterEvent: false });
+  });
+
+  await test("Christmas comes back every year; Tết 2027 never opens again in 2028", () => {
+    const christmas = ev.themeEvent("christmas");
+    assert.equal(ev.eventAccess(christmas, [], "2027-12-01").state, "event");
+    assert.equal(ev.eventAccess(christmas, [], "2030-12-25").state, "event");
+    const tet = ev.themeEvent("tet2027");
+    assert.equal(ev.eventAccess(tet, [], "2027-01-12").state, "event");
+    assert.equal(ev.eventAccess(tet, [], "2027-02-12").state, "event");
+    assert.deepEqual(ev.eventAccess(tet, [], "2027-02-13"), { state: "eventLocked", opens: null, afterEvent: true });
+    for (const day of ["2028-01-20", "2028-01-26", "2028-02-06"]) assert.deepEqual(ev.eventAccess(tet, [], day), { state: "eventLocked", opens: null, afterEvent: true });
+    assert.deepEqual(ev.eventAccess(tet, [], "2026-12-20"), { state: "eventLocked", opens: "2027-01-12", afterEvent: false });
+  });
+
+  await test("an event for a theme that does not exist yet is ignored", () => {
+    // National Day is in the table before its theme is drawn: nothing asks for it, nothing breaks.
+    assert.ok(ev.themeEvent("nationalday"));
+    const map = rw.themeAccessMap(themes, [], [], "2027-08-20");
+    assert.deepEqual(Object.keys(map).sort(), themes.map((theme) => theme.id).sort());
+    if (!themes.some((theme) => theme.id === "nationalday")) assert.equal(map.nationalday, undefined);
+    else assert.equal(map.nationalday.state, "event");
+    assert.equal(ev.themeEvent("no-such-theme"), null);
+    assert.equal(rw.themeAccess({ id: "no-such-theme" }, [], [], "2027-08-20").state, "open");
   });
 
   await test("which badge opens which theme", () => {

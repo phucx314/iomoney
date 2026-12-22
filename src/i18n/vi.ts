@@ -2113,5 +2113,13 @@ export const vi: Record<string, string> = {
   "{{theme}} is now a reward theme, earned in Spending challenges.": "{{theme}} giờ là theme phần thưởng, mở bằng Thử thách chi tiêu.",
   "A reward theme stays open while you complete a challenge of its kind at least every 30 days; if not, it locks again until your next one.": "Theme phần thưởng còn mở khi bạn hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần hoàn thành kế tiếp.",
   "To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one.": "Để giữ theme, hãy hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần kế tiếp.",
-  "Complete {{what}} to unlock it again": "Hoàn thành {{what}} để mở lại"
+  "Complete {{what}} to unlock it again": "Hoàn thành {{what}} để mở lại",
+  "Event theme · until {{date}}": "Theme sự kiện · tới {{date}}",
+  "Complete challenges to keep it longer (+{{count}} of {{max}} days so far)": "Hoàn thành thử thách để giữ lâu hơn (đã thêm {{count}}/{{max}} ngày)",
+  "This event is over": "Sự kiện này đã kết thúc",
+  "Back on {{date}} next year": "Mở lại ngày {{date}} năm sau",
+  "Opens on {{date}}": "Mở từ ngày {{date}}",
+  "Event themes open for everyone 25 days before their event and stay until it ends.": "Theme sự kiện mở cho mọi người từ 25 ngày trước sự kiện tới khi sự kiện kết thúc.",
+  "Each challenge you complete while one is open keeps it 7 more days after the event, up to 28.": "Mỗi thử thách bạn hoàn thành trong thời gian mở giữ theme thêm 7 ngày sau sự kiện, tối đa 28 ngày.",
+  "{{theme}} is an event theme: it is open only around its event.": "{{theme}} là theme sự kiện: chỉ mở quanh dịp sự kiện."
 };
