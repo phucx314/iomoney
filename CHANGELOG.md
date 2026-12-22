@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.43.2 · 2026-12-22
+
+- Switching back to a scrolled Home no longer redraws the whole page. Long-press What's new in Settings to show a frame meter for tab switches (off by default).
+  - Quay lại Trang chủ đã cuộn không còn vẽ lại cả trang. Nhấn giữ Có gì mới trong Cài đặt để bật đồng hồ đo khung hình khi chuyển tab (mặc định tắt).
+
 ## 2.43.1 · 2026-12-22
 
 - Smoother switch to Home: its artwork stays drawn while you are on another tab, and the moving pieces no longer redraw the whole picture when they start or stop.

@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.43.2",
+    date: "2026-12-22",
+    items: [
+      { en: "Switching back to a scrolled Home no longer redraws the whole page. Long-press What's new in Settings to show a frame meter for tab switches (off by default).", vi: "Quay lại Trang chủ đã cuộn không còn vẽ lại cả trang. Nhấn giữ Có gì mới trong Cài đặt để bật đồng hồ đo khung hình khi chuyển tab (mặc định tắt)." },
+    ]
+  },
+  {
     version: "2.43.1",
     date: "2026-12-22",
     items: [
