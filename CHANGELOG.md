@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.45.0 · 2026-12-22
+
+- New theme: Cotton Candy, a pastel pink sky with drifting clouds and falling sugar sprinkles, plus a plum night version.
+  - Theme mới: Kẹo bông, bầu trời hồng pastel với mây trôi và cốm đường rơi, kèm bản đêm màu mận.
+
 ## 2.44.1 · 2026-12-22
 
 - Tab bar: the selected tab is now the widest and shows its full label; the others share the rest and slide aside on a switch.

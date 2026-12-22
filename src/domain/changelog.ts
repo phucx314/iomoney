@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.45.0",
+    date: "2026-12-22",
+    items: [
+      { en: "New theme: Cotton Candy, a pastel pink sky with drifting clouds and falling sugar sprinkles, plus a plum night version.", vi: "Theme mới: Kẹo bông, bầu trời hồng pastel với mây trôi và cốm đường rơi, kèm bản đêm màu mận." },
+    ]
+  },
+  {
     version: "2.44.1",
     date: "2026-12-22",
     items: [
