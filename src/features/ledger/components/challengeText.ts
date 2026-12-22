@@ -80,8 +80,27 @@ export function rewardName(rewardId: string, themes: (RewardTheme & { name: stri
 
 /** What a locked reward theme asks for. */
 export function unlockText(unlock: RewardUnlock) {
+  if (unlock.kind === "any") {
+    const completions = findBadge(`badge:cap:${unlock.tier}`)?.completions ?? 1;
+    return t("Complete {{count}} challenges of one kind to unlock", { count: completions });
+  }
   const completions = findBadge(`badge:${unlock.kind}:${unlock.tier}`)?.completions ?? 1;
   return t("Complete {{count}} {{kind}} challenges to unlock", { count: completions, kind: kindName(unlock.kind) });
+}
+
+/** "a Spending cap challenge" / "any challenge": what keeps a reward theme. */
+export function keepKind(unlock: RewardUnlock) {
+  return unlock.kind === "any" ? t("any challenge") : t("a {{kind}} challenge", { kind: kindName(unlock.kind) });
+}
+
+/** An open reward theme about to lock again: what keeps it. */
+export function keepText(unlock: RewardUnlock, daysLeft: number) {
+  return t("Keep it: complete {{what}} within {{count}} days", { what: keepKind(unlock), count: daysLeft });
+}
+
+/** A reward theme locked again: one more completion opens it. */
+export function relockedText(unlock: RewardUnlock) {
+  return t("Locked again: complete {{what}} to unlock it", { what: keepKind(unlock) });
 }
 
 const categoryName = (category: string) => categoryLabel(category);

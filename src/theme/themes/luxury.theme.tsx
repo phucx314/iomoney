@@ -35,6 +35,8 @@ const luxuryTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.5, leafAccent: true, flourish: "diamond" },
   artwork: luxuryArtwork,
+  // A reward: locked in the picker until any gold badge (five challenges of one kind).
+  unlockedBy: { kind: "any", tier: "gold" },
   mascotOutfit: "luxury",
   palettes: {
     light: {

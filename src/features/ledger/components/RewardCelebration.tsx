@@ -28,17 +28,21 @@ const useStyles = makeStyles((theme) => {
 
 /**
  * The small moment after a challenge is completed: what was completed and what it unlocked
- * (badges, reward themes). Shown once per run that found something new.
+ * (badges, reward themes), or opened again (a reward theme locked again for want of a challenge).
+ * Shown once per run that found something new.
  */
 export function RewardCelebration({
   completed,
   rewards,
+  reopened = [],
   themes,
   onClose,
   onOpenBadges
 }: {
   completed: Challenge[];
   rewards: string[];
+  /** Reward themes this run opened again (ids). */
+  reopened?: string[];
   themes: (RewardTheme & { name: string })[];
   onClose: () => void;
   onOpenBadges: () => void;
@@ -50,7 +54,7 @@ export function RewardCelebration({
   const reduceMotion = useReducedMotion();
   const firstBadge = rewards.map(findBadge).find((badge) => badge !== null) ?? null;
   const medalColor = firstBadge ? tierColor(firstBadge.tier, theme) : colors.income;
-  const title = rewards.length > 0 ? t("Reward unlocked") : t("Challenge completed");
+  const title = rewards.length > 0 ? t("Reward unlocked") : reopened.length > 0 ? t("Unlocked again") : t("Challenge completed");
   const lines = [
     ...completed.map((challenge) => ({ key: challenge.uid, icon: "check-circle" as const, color: colors.income, text: challengeTitle(challenge, formatVnd) })),
     ...rewards.map((rewardId) => {
@@ -61,7 +65,13 @@ export function RewardCelebration({
         color: badge ? tierColor(badge.tier, theme) : colors.accent,
         text: badge ? t("New badge: {{name}}", { name: rewardName(rewardId, themes) }) : t("New theme: {{name}}", { name: rewardName(rewardId, themes) })
       };
-    })
+    }),
+    ...reopened.map((themeId) => ({
+      key: `again:${themeId}`,
+      icon: "palette" as const,
+      color: colors.accent,
+      text: t("Unlocked again: {{name}}", { name: rewardName(`theme:${themeId}`, themes) })
+    }))
   ];
 
   return (
@@ -71,7 +81,7 @@ export function RewardCelebration({
       onClose={onClose}
       footer={
         <>
-          {rewards.length > 0 ? <SecondaryButton icon="award" text={t("See badges")} onPress={onOpenBadges} /> : null}
+          {rewards.length > 0 || reopened.length > 0 ? <SecondaryButton icon="award" text={t("See badges")} onPress={onOpenBadges} /> : null}
           <PrimaryButton icon="check" text={t("Nice")} onPress={onClose} />
         </>
       }
@@ -83,7 +93,13 @@ export function RewardCelebration({
         >
           <Icon name={firstBadge ? "award" : "trophy"} size={44} color={medalColor} />
         </Animated.View>
-        <Text style={styles.lead}>{rewards.length > 0 ? t("Well done: it is yours to keep.") : t("Well done: one more toward the next badge.")}</Text>
+        <Text style={styles.lead}>
+          {rewards.length > 0
+            ? t("Well done: badges are yours for good; a theme stays while you keep up its challenge.")
+            : reopened.length > 0
+              ? t("Welcome back: keep it with a challenge of its kind at least every 30 days.")
+              : t("Well done: one more toward the next badge.")}
+        </Text>
         <View style={styles.lines}>
           {lines.map((line, index) => (
             <Animated.View

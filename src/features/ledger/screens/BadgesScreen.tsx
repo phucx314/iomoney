@@ -1,11 +1,11 @@
 import { Text, View } from "react-native";
 import { CHALLENGE_KINDS, ChallengeKind } from "../../../domain/challenges";
-import { BADGES, isThemeLocked, nextBadge, RewardUnlock } from "../../../domain/rewards";
+import { BADGES, canUseTheme, isThemeLocked, nextBadge, RewardUnlock, ThemeAccess } from "../../../domain/rewards";
 import { t } from "../../../i18n";
 import { Card, Icon, ScreenHeader, ScrollScreen, SectionHeader, useCommonStyles } from "../../../shared/components";
 import { DIMMED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { kindIcon, kindName, tierColor, tierName, unlockText } from "../components/challengeText";
+import { keepText, kindIcon, kindName, relockedText, tierColor, tierName, unlockText } from "../components/challengeText";
 
 const MEDAL = 48;
 
@@ -30,6 +30,7 @@ export function BadgesScreen({
   unlocked,
   completed,
   rewardThemes,
+  access,
   onBack,
   scrollOffset,
   onScrollOffsetChange
@@ -39,6 +40,8 @@ export function BadgesScreen({
   completed: Partial<Record<ChallengeKind, number>>;
   /** Themes that are rewards (they have `unlockedBy`). */
   rewardThemes: { id: string; name: string; unlockedBy?: RewardUnlock }[];
+  /** Each theme's access today (domain/rewards.themeAccess). */
+  access?: Record<string, ThemeAccess>;
   onBack: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
@@ -99,13 +102,24 @@ export function BadgesScreen({
         {rewardThemes.length > 0 ? (
           <Card style={common.rowsCard}>
             {rewardThemes.map((item, index) => {
-              const locked = isThemeLocked(item, have);
+              const state = access?.[item.id] ?? (isThemeLocked(item, have) ? ({ state: "locked" } as const) : ({ state: "open" } as const));
+              const locked = !canUseTheme(state);
+              const atRisk = state.state === "unlocked" && state.atRisk;
+              const line = !item.unlockedBy
+                ? t("Unlocked: pick it in Settings")
+                : state.state === "relocked"
+                  ? relockedText(item.unlockedBy)
+                  : state.state === "locked"
+                    ? unlockText(item.unlockedBy)
+                    : state.state === "unlocked" && state.atRisk
+                      ? keepText(item.unlockedBy, state.daysLeft)
+                      : t("Unlocked: pick it in Settings");
               return (
                 <View key={item.id} style={[common.rowsCardRow, styles.themeRow, index < rewardThemes.length - 1 && common.rowDivider]}>
-                  <Icon name={locked ? "lock" : "palette"} size={20} color={locked ? colors.subtle : colors.accent} />
+                  <Icon name={locked ? "lock" : atRisk ? "clock" : "palette"} size={20} color={locked ? colors.subtle : atRisk ? colors.warning : colors.accent} />
                   <View style={common.flex}>
                     <Text style={common.rowTitle}>{t(item.name)}</Text>
-                    <Text style={common.rowMeta}>{locked && item.unlockedBy ? unlockText(item.unlockedBy) : t("Unlocked: pick it in Settings")}</Text>
+                    <Text style={[common.rowMeta, atRisk && { color: colors.warning }]}>{line}</Text>
                   </View>
                 </View>
               );

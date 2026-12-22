@@ -2096,5 +2096,21 @@ export const vi: Record<string, string> = {
   "Autumn Sky": "Trời thu",
   "Maple hills, falling leaves and hot-air balloons rising.": "Đồi lá phong, lá rơi và khinh khí cầu bay lên.",
   "Lantern Path": "Đường đèn lồng",
-  "A dusk path where the lanterns light up one by one.": "Con đường lúc chạng vạng, đèn lồng sáng lên từng chiếc."
+  "A dusk path where the lanterns light up one by one.": "Con đường lúc chạng vạng, đèn lồng sáng lên từng chiếc.",
+  "Your {{theme}} theme locks in {{count}} days: complete {{what}} to keep it.": "Theme {{theme}} sẽ khoá lại sau {{count}} ngày: hoàn thành {{what}} để giữ.",
+  "Complete {{count}} challenges of one kind to unlock": "Hoàn thành {{count}} thử thách cùng loại để mở khoá",
+  "any challenge": "một thử thách bất kỳ",
+  "a {{kind}} challenge": "một thử thách {{kind}}",
+  "Keep it: complete {{what}} within {{count}} days": "Để giữ: hoàn thành {{what}} trong {{count}} ngày",
+  "Locked again: complete {{what}} to unlock it": "Đã khoá lại: hoàn thành {{what}} để mở lại",
+  "Unlocked again": "Đã mở khoá lại",
+  "Unlocked again: {{name}}": "Mở khoá lại: {{name}}",
+  "Well done: badges are yours for good; a theme stays while you keep up its challenge.": "Làm tốt lắm: huy hiệu là của bạn mãi mãi; theme thì còn khi bạn duy trì thử thách.",
+  "Welcome back: keep it with a challenge of its kind at least every 30 days.": "Chào mừng trở lại: hoàn thành thử thách cùng loại ít nhất 30 ngày một lần để giữ theme.",
+  "Back to the default theme": "Đã về theme mặc định",
+  "See challenges": "Xem thử thách",
+  "{{theme}} locked again: no challenge of its kind was completed in the last 30 days.": "{{theme}} đã khoá lại: 30 ngày qua chưa có thử thách cùng loại nào được hoàn thành.",
+  "{{theme}} is now a reward theme, earned in Spending challenges.": "{{theme}} giờ là theme phần thưởng, mở bằng Thử thách chi tiêu.",
+  "A reward theme stays open while you complete a challenge of its kind at least every 30 days; if not, it locks again until your next one.": "Theme phần thưởng còn mở khi bạn hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần hoàn thành kế tiếp.",
+  "To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one.": "Để giữ theme, hãy hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần kế tiếp."
 };

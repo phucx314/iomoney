@@ -119,7 +119,7 @@ const noThemes = [];
     assert.deepEqual(rw.earnedRewards({ no_spend: 3 }, [dummy, free]), ["badge:no_spend:bronze", "badge:no_spend:silver", "theme:test-reward"]);
   });
 
-  await test("the reward themes: one per challenge kind, each at the silver badge", () => {
+  await test("the reward themes: each kind at bronze and silver, Noir & Gold at any gold badge", () => {
     const fs = require("fs");
     const dir = path.join(__dirname, "..", "src", "theme", "themes");
     const locked = fs
@@ -128,7 +128,7 @@ const noThemes = [];
       .filter(Boolean)
       .map((m) => `${m[1]}:${m[2]}`)
       .sort();
-    assert.deepEqual(locked, ["cap:silver", "cut_down:silver", "no_spend:silver", "streak:silver"]);
+    assert.deepEqual(locked, ["any:gold", "cap:bronze", "cap:silver", "cut_down:bronze", "cut_down:silver", "no_spend:bronze", "no_spend:silver", "streak:bronze", "streak:silver"]);
   });
 
   // --- In the database ------------------------------------------------------------------------

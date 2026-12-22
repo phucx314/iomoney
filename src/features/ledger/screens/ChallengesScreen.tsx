@@ -144,7 +144,8 @@ export function ChallengesScreen({
             t("A challenge starts today and counts only transactions dated inside it."),
             t("Up to three run at once; progress updates as you add or edit transactions."),
             t("Completing one earns badges, and some badges unlock reward themes."),
-            t("A badge you earned stays yours, even if old transactions change later.")
+            t("A badge you earned stays yours, even if old transactions change later."),
+            t("A reward theme stays open while you complete a challenge of its kind at least every 30 days; if not, it locks again until your next one.")
           ]}
         />
       ) : null}

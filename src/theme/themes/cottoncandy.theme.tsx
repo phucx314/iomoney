@@ -21,6 +21,8 @@ const cottonCandyTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true, flourish: "sparkle" },
   artwork: cottonCandyArtwork,
+  // A reward: locked in the picker until a Cut down challenge is completed (the bronze badge).
+  unlockedBy: { kind: "cut_down", tier: "bronze" },
   mascotOutfit: "cottoncandy",
   palettes: {
     light: {

@@ -167,7 +167,10 @@ import { BadgesScreen } from "../features/ledger/screens/BadgesScreen";
 import { ChallengesScreen } from "../features/ledger/screens/ChallengesScreen";
 import { ChallengeBoard, createChallenge, evaluateChallenges, giveUpChallenge, importChallenges, readSpendingBefore } from "../data/challengeRepository";
 import { Challenge, ChallengeDraft, ChallengeProgress } from "../domain/challenges";
-import { BADGES } from "../domain/rewards";
+import { BADGES, ThemeAccess, themeToUse } from "../domain/rewards";
+import { keepKind } from "../features/ledger/components/challengeText";
+import { ThemeFallbackSheet } from "../features/ledger/components/ThemeFallbackSheet";
+
 import { SubscriptionCancelSheet, SubscriptionDetailSheet, SubscriptionDueSheet, SubscriptionEditorSheet } from "../features/ledger/components/SubscriptionSheets";
 import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
@@ -2963,7 +2966,9 @@ export function IOMoneyApp() {
   const [challengeBoard, setChallengeBoard] = useState<ChallengeBoard | null>(null);
   const [challengeCreateOpen, setChallengeCreateOpen] = useState(false);
   // What a run just completed or unlocked: the small celebration, once.
-  const [celebration, setCelebration] = useState<{ completed: Challenge[]; rewards: string[] } | null>(null);
+  const [celebration, setCelebration] = useState<{ completed: Challenge[]; rewards: string[]; reopened: string[] } | null>(null);
+  // The theme in use could not be kept (locked again, or a reward theme now): back to the default, said once.
+  const [themeFallback, setThemeFallback] = useState<{ themeId: string; access: ThemeAccess } | null>(null);
   const rewardThemes = themeController.themes;
   const challengeKey = useRef("");
   const refreshChallenges = useCallback(async () => {
@@ -2974,10 +2979,11 @@ export function IOMoneyApp() {
       challengeKey.current = key;
       setChallengeBoard(board);
     }
-    if (board.justCompleted.length > 0 || board.justUnlocked.length > 0) {
+    if (board.justCompleted.length > 0 || board.justUnlocked.length > 0 || board.justReopened.length > 0) {
       setCelebration((shown) => ({
         completed: [...(shown?.completed ?? []), ...board.justCompleted],
-        rewards: [...(shown?.rewards ?? []), ...board.justUnlocked]
+        rewards: [...(shown?.rewards ?? []), ...board.justUnlocked],
+        reopened: [...(shown?.reopened ?? []), ...board.justReopened]
       }));
     }
   }, [rewardThemes]);
@@ -2985,6 +2991,22 @@ export function IOMoneyApp() {
     if (!ready) return;
     refreshChallenges().catch(() => undefined);
   }, [ready, summary, today, refreshChallenges]);
+  // The theme in use can no longer be picked (not kept up, or locked by this version): the default
+  // instead, and a sheet that says why and how to get it back. Checked on every read of the board.
+  useEffect(() => {
+    const next = themeToUse(themeController.themeId, challengeBoard?.access);
+    const access = challengeBoard?.access[themeController.themeId];
+    if (next === themeController.themeId || !access) return;
+    setThemeFallback({ themeId: themeController.themeId, access });
+    void updateThemeId(next);
+  }, [challengeBoard, themeController.themeId]);
+  // The theme in use locks again within a week: one line on Home.
+  const themeWarning = useMemo(() => {
+    const access = challengeBoard?.access[themeController.themeId];
+    const current = themeController.themes.find((item) => item.id === themeController.themeId);
+    if (!access || access.state !== "unlocked" || !access.atRisk || !current?.unlockedBy) return "";
+    return t("Your {{theme}} theme locks in {{count}} days: complete {{what}} to keep it.", { theme: t(current.name), count: access.daysLeft, what: keepKind(current.unlockedBy) });
+  }, [challengeBoard, themeController.themeId, themeController.themes]);
   const activeChallenges = useMemo(() => (challengeBoard?.challenges ?? []).filter((item) => item.status === "active"), [challengeBoard]);
   const challengesCard = useMemo(
     () =>
@@ -2993,12 +3015,13 @@ export function IOMoneyApp() {
           challenges={activeChallenges}
           progress={challengeBoard.progress}
           masked={totalsHidden}
+          themeWarning={themeWarning}
           onOpen={() => navigate("challenges")}
           onStart={() => setChallengeCreateOpen(true)}
         />
       ) : null,
     // totalsHidden: the eye button hides the card's amounts too.
-    [activeChallenges, challengeBoard, totalsHidden, navigate]
+    [activeChallenges, challengeBoard, totalsHidden, navigate, themeWarning]
   );
   const challengesSummary = useMemo(() => {
     const earned = BADGES.filter((badge) => challengeBoard?.unlocked.includes(badge.id)).length;
@@ -3806,6 +3829,7 @@ export function IOMoneyApp() {
           themeId={themeController.themeId}
           themes={themeController.themes}
           unlockedRewards={challengeBoard?.unlocked ?? NO_REWARDS}
+          themeAccess={challengeBoard?.access}
           onEditProfile={openProfile}
           onThemeModeChange={updateThemeMode}
           onThemeChange={updateThemeId}
@@ -3947,6 +3971,7 @@ export function IOMoneyApp() {
           unlocked={challengeBoard?.unlocked ?? NO_REWARDS}
           completed={challengeBoard?.completed ?? {}}
           rewardThemes={rewardThemes.filter((item) => item.unlockedBy)}
+          access={challengeBoard?.access}
           onBack={goBack}
           scrollOffset={scrollOffsets.current.badges}
           onScrollOffsetChange={(offset) => saveScrollOffset("badges", offset)}
@@ -3963,10 +3988,22 @@ export function IOMoneyApp() {
         onClose={() => setChallengeCreateOpen(false)}
         onStart={(draft) => void startChallenge(draft)}
       />
+      {themeFallback ? (
+        <ThemeFallbackSheet
+          theme={themeController.themes.find((item) => item.id === themeFallback.themeId) ?? null}
+          access={themeFallback.access}
+          onClose={() => setThemeFallback(null)}
+          onOpenChallenges={() => {
+            setThemeFallback(null);
+            navigate("challenges");
+          }}
+        />
+      ) : null}
       {celebration ? (
         <RewardCelebration
           completed={celebration.completed}
           rewards={celebration.rewards}
+          reopened={celebration.reopened}
           themes={rewardThemes}
           onClose={() => setCelebration(null)}
           onOpenBadges={() => {

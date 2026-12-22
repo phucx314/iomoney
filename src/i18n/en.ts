@@ -3,6 +3,8 @@
  * its key lives here: the singular form ("_one") of "{{count}} …" keys, used when count is 1.
  */
 export const en: Record<string, string> = {
+  "Your {{theme}} theme locks in {{count}} days: complete {{what}} to keep it._one": "Your {{theme}} theme locks tomorrow: complete {{what}} today to keep it.",
+  "Keep it: complete {{what}} within {{count}} days_one": "Keep it: complete {{what}} today",
   "{{count}} days before_one": "{{count}} day before",
   "{{count}} days overdue_one": "{{count}} day overdue",
   "Due in {{count}} days · {{date}}_one": "Due tomorrow · {{date}}",

@@ -15,7 +15,19 @@ import {
   SpendingBefore,
   stillOpen
 } from "../domain/challenges";
-import { earnedRewards, newRewards, RewardTheme } from "../domain/rewards";
+import {
+  canUseTheme,
+  completionsOf,
+  earnedRewards,
+  newRewards,
+  reopenedThemes,
+  RewardTheme,
+  ThemeAccess,
+  themeAccessMap,
+  themeRewardId,
+  UnlockedReward,
+  unlockedRewardsOf
+} from "../domain/rewards";
 import { localDateKey } from "../shared/date";
 import { database } from "./database";
 import { SQL_DATE_KEY } from "./queryHelpers";
@@ -187,8 +199,12 @@ export type ChallengeBoard = {
   unlocked: string[];
   /** Challenges this run marked completed. */
   justCompleted: Challenge[];
-  /** Rewards this run unlocked. */
+  /** Rewards this run unlocked (a theme only when it can be picked now). */
   justUnlocked: string[];
+  /** Every theme's access today (domain/rewards.themeAccess): open, locked, unlocked until, locked again. */
+  access: Record<string, ThemeAccess>;
+  /** Reward themes this run's completions opened again ("Unlocked again"). */
+  justReopened: string[];
 };
 
 /**
@@ -238,16 +254,28 @@ export async function evaluateChallenges(themes: RewardTheme[], today = localDat
   for (const challenge of challenges) if (challenge.status === "completed") completed[challenge.kind] = (completed[challenge.kind] ?? 0) + 1;
   const have = new Set(await listUnlockedRewardsInside(db));
   const fresh = newRewards(earnedRewards(completed, themes, have), have);
-  const justUnlocked: string[] = [];
+  const inserted: string[] = [];
   for (const rewardId of fresh) {
-    const inserted = await db.runAsync("INSERT OR IGNORE INTO rewards_unlocked (reward_id, challenge_uid, unlocked_at) VALUES (?, ?, ?)", [
+    const added = await db.runAsync("INSERT OR IGNORE INTO rewards_unlocked (reward_id, challenge_uid, unlocked_at) VALUES (?, ?, ?)", [
       rewardId,
       justCompleted[justCompleted.length - 1]?.uid ?? "",
       now
     ]);
-    if (inserted.changes > 0) justUnlocked.push(rewardId);
+    if (added.changes > 0) inserted.push(rewardId);
   }
-  return { challenges, progress, completed, unlocked: [...have, ...justUnlocked], justCompleted, justUnlocked };
+  // Which themes can be picked: from the completions and the badges' days, nothing stored for it.
+  const rewardDays = await listRewardDaysInside(db);
+  const after = completionsOf(challenges);
+  const access = themeAccessMap(themes, after, rewardDays, today);
+  const justReopened = justCompleted.length > 0 ? reopenedThemes(themes, completionsOf(rows), after, rewardDays, today) : [];
+  // A theme reward whose badge was earned long ago but not kept up is stored, not celebrated.
+  const justUnlocked = inserted.filter((id) => !id.startsWith("theme:") || themes.some((theme) => themeRewardId(theme.id) === id && canUseTheme(access[theme.id] ?? { state: "open" })));
+  return { challenges, progress, completed, unlocked: [...have, ...inserted], justCompleted, justUnlocked, access, justReopened };
+}
+
+async function listRewardDaysInside(db: Db): Promise<UnlockedReward[]> {
+  const rows = await db.getAllAsync<{ reward_id: string; unlocked_at: string }>("SELECT reward_id, unlocked_at FROM rewards_unlocked ORDER BY id");
+  return unlockedRewardsOf(rows.map((row) => ({ rewardId: row.reward_id, unlockedAt: row.unlocked_at })));
 }
 
 async function listUnlockedRewardsInside(db: Db) {

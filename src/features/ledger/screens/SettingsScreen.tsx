@@ -38,8 +38,8 @@ import { canOpenBankApps, installedApps } from "../../../application/appLauncher
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
 import { HelpButton, HelpNote } from "../components/HelpTip";
-import { tierColor, unlockText } from "../components/challengeText";
-import { isThemeLocked } from "../../../domain/rewards";
+import { keepText, relockedText, tierColor, unlockText } from "../components/challengeText";
+import { canUseTheme, isThemeLocked, ThemeAccess } from "../../../domain/rewards";
 import { DIMMED_OPACITY } from "../../../shared/ui/common";
 import type { DebtDirection, DebtKind, MyAccount } from "../../../domain/types";
 import { defaultMyAccount, myAccountAsCode } from "../../../domain/requestQr";
@@ -87,6 +87,8 @@ type SettingsScreenProps = {
   themes: ThemeDefinition[];
   /** Rewards unlocked in Spending challenges: a reward theme stays locked until its badge is in here. */
   unlockedRewards: string[];
+  /** Each theme's access today (domain/rewards.themeAccess); a theme left out is treated by its badge only. */
+  themeAccess?: Record<string, ThemeAccess>;
   onEditProfile: () => void;
   onThemeModeChange: (mode: ThemeModePreference) => void;
   onThemeChange: (id: string) => void;
@@ -237,6 +239,7 @@ export function SettingsScreen({
   themeId,
   themes,
   unlockedRewards,
+  themeAccess,
   onEditProfile,
   onThemeModeChange,
   onThemeChange,
@@ -493,7 +496,10 @@ export function SettingsScreen({
             {themes.map((item) => {
               const active = item.id === themeId;
               // A reward theme not earned yet: greyed, says what unlocks it, and cannot be picked.
-              const locked = !active && isThemeLocked(item, unlockedSet);
+              const access = themeAccess?.[item.id] ?? (isThemeLocked(item, unlockedSet) ? ({ state: "locked" } as const) : ({ state: "open" } as const));
+              const locked = !active && !canUseTheme(access);
+              // Open now, but its challenge was not kept up lately: it locks again soon.
+              const atRisk = access.state === "unlocked" && access.atRisk;
               return (
                 <Pressable
                   key={item.id}
@@ -523,13 +529,18 @@ export function SettingsScreen({
                       <View style={styles.lockedLine}>
                         {/* The badge it asks for, in that badge's metal. */}
                         <Icon name="award" size={14} color={tierColor(item.unlockedBy.tier, theme)} style={styles.lockedIcon} />
-                        <Text style={[styles.themeDescription, common.flex]}>{unlockText(item.unlockedBy)}</Text>
+                        <Text style={[styles.themeDescription, common.flex]}>{access.state === "relocked" ? relockedText(item.unlockedBy) : unlockText(item.unlockedBy)}</Text>
+                      </View>
+                    ) : atRisk && item.unlockedBy && access.state === "unlocked" ? (
+                      <View style={styles.lockedLine}>
+                        <Icon name="clock" size={14} color={colors.warning} style={styles.lockedIcon} />
+                        <Text style={[styles.themeDescription, common.flex, { color: colors.warning }]}>{keepText(item.unlockedBy, access.daysLeft)}</Text>
                       </View>
                     ) : (
                       <Text style={styles.themeDescription}>{t(item.description)}</Text>
                     )}
                   </View>
-                  {locked ? (
+                  {locked || atRisk ? (
                     <HelpButton open={lockedHelp?.id === item.id} onPress={() => setLockedHelp((open) => (open?.id === item.id ? null : item))} label={t("How do I unlock this theme?")} />
                   ) : null}
                   {active ? (
@@ -755,10 +766,23 @@ export function SettingsScreen({
         </View>
       </BottomSheetModal>
       {lockedHelp?.unlockedBy ? (
-        <HelpNote lines={[t("Reward themes unlock when you earn their badge in Spending challenges."), unlockText(lockedHelp.unlockedBy)]} />
+        <HelpNote
+          lines={[
+            t("Reward themes unlock when you earn their badge in Spending challenges."),
+            t("To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one."),
+            themeStateText(lockedHelp.unlockedBy, themeAccess?.[lockedHelp.id])
+          ]}
+        />
       ) : null}
     </View>
   );
+}
+
+/** What a reward theme needs now: its badge, one more challenge (locked again), or keeping it up. */
+function themeStateText(unlock: NonNullable<ThemeDefinition["unlockedBy"]>, access: ThemeAccess | undefined) {
+  if (access?.state === "relocked") return relockedText(unlock);
+  if (access?.state === "unlocked") return keepText(unlock, access.daysLeft);
+  return unlockText(unlock);
 }
 
 /** A banking app's logo in the "Open with app" list (module level, so the rows stay memoized). */

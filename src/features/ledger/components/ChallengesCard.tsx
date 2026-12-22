@@ -15,7 +15,8 @@ const useStyles = makeStyles((theme) => {
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     icon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
     body: { flex: 1, gap: space.xs },
-    metaLine: { flexDirection: "row", gap: space.sm }
+    metaLine: { flexDirection: "row", gap: space.sm },
+    warning: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 }
   };
 });
 
@@ -27,6 +28,7 @@ export const ChallengesCard = memo(function ChallengesCard({
   challenges,
   progress,
   masked = false,
+  themeWarning = "",
   onOpen,
   onStart
 }: {
@@ -34,6 +36,8 @@ export const ChallengesCard = memo(function ChallengesCard({
   challenges: Challenge[];
   progress: Record<number, ChallengeProgress>;
   masked?: boolean;
+  /** The theme in use locks again soon unless a challenge is completed: one gentle line ("" when not). */
+  themeWarning?: string;
   onOpen: () => void;
   onStart: () => void;
 }) {
@@ -47,6 +51,12 @@ export const ChallengesCard = memo(function ChallengesCard({
   return (
     <>
       <SectionHeader title={t("Spending challenges")} actionText={t("Open")} actionIcon="chevron-right" onAction={onOpen} />
+      {themeWarning ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={themeWarning} style={({ pressed }) => [styles.warning, pressed && styles.pressed]} onPress={onOpen}>
+          <Icon name="clock" size={16} color={colors.warning} />
+          <Text style={[common.rowMeta, common.flex, { color: colors.warning }]}>{themeWarning}</Text>
+        </Pressable>
+      ) : null}
       {shown.length === 0 ? (
         <Card style={common.rowsCard}>
           <NavRow icon="trophy" title={t("Take on a spending challenge")} subtitle={t("Set a goal for a week or a month and earn badges.")} onPress={onOpen} last />
