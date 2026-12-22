@@ -70,6 +70,10 @@ const HEADWEAR: Record<MascotOutfit, string> = {
     <path d="M0 0 Q-14 -13 -19 -3 Q-17 7 0 0 Z" fill="#F06292"/><path d="M0 0 Q14 -13 19 -3 Q17 7 0 0 Z" fill="#F06292"/>
     <path d="M-2 -1 Q-11 -8 -14 -3 M2 -1 Q11 -8 14 -3" stroke="#FFB6D2" stroke-width="1.6" stroke-linecap="round" fill="none"/>
     <path d="M-2 2 L-7 12 L-3 11 Z M2 2 L7 12 L3 11 Z" fill="#C2185B"/><circle cx="0" cy="0" r="3.6" fill="#C2185B"/></g>`,
+  nationalday: `<g transform="translate(62 32) rotate(-6)">
+    <path d="M-27 1 Q0 -27 0 -27 Q0 -27 27 1 Q0 7 -27 1 Z" fill="#EBCF94" stroke="#B9944E" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M-17 -8 Q0 -5 17 -8 M-9 -16 Q0 -14 9 -16" stroke="#B9944E" stroke-width="0.8" fill="none" opacity="0.7"/>
+    <path d="M-27 1 Q0 7 27 1" stroke="#9C7A3A" stroke-width="1.2" fill="none"/></g>`,
   vault: `<g transform="translate(80 32) rotate(-35)">
     <circle cx="-10" cy="0" r="5.6" fill="none" stroke="#D9A92E" stroke-width="3"/>
     <path d="M-4.6 0 L14 0" stroke="#D9A92E" stroke-width="3" stroke-linecap="round"/>

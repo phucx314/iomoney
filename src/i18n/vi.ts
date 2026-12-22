@@ -2089,6 +2089,8 @@ export const vi: Record<string, string> = {
   "Challenges and badges": "Thử thách và huy hiệu",
   "How do I unlock this theme?": "Mở khoá chủ đề này thế nào?",
   "Reward themes unlock when you earn their badge in Spending challenges.": "Chủ đề phần thưởng mở khoá khi bạn nhận huy hiệu tương ứng trong Thử thách chi tiêu.",
+  "National Day": "Quốc khánh 2/9",
+  "Red flags and gold stars, lotus ponds, doves and fireworks for the second of September.": "Cờ đỏ sao vàng, đầm sen, chim bồ câu và pháo hoa mừng ngày Quốc khánh 2/9.",
   "Treasure Vault": "Kho báu",
   "A patina vault door, glinting gold coins and a turning handle.": "Cửa kho đồng xanh, đồng vàng lấp lánh và tay quay xoay.",
   "Zen Garden": "Vườn thiền",
