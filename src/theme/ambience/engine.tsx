@@ -288,3 +288,14 @@ export function LightInTurn({
   const style = useAnimatedStyle(() => ({ opacity: min + (1 - min) * glow.value }));
   return <Animated.View style={[box(x, y, size), style]}>{children}</Animated.View>;
 }
+
+/**
+ * Flutters like cloth on a pole: skews up and down by up to `angle` degrees and draws in a
+ * little, eased, around the box's centre. A flag's hoist edge sits on that centre, so it stays
+ * put while the fly end moves. Starts at rest, as drawn.
+ */
+export function Flutter({ x, y, size, angle, duration, children }: { x: number; y: number; size: number; angle: number; duration: number; children: ReactNode }) {
+  const wave = usePingPong(duration);
+  const style = useAnimatedStyle(() => ({ transform: [{ skewY: `${wave.value * angle}deg` }, { scaleX: 1 - 0.07 * wave.value }] }));
+  return <Animated.View style={[box(x, y, size), style]}>{children}</Animated.View>;
+}

@@ -500,6 +500,16 @@ function Headwear({ outfit }: { outfit: MascotOutfit }) {
           <Rect x={9} y={-6} width={4} height={1.6} rx={0.8} fill="#FFD36E" transform="rotate(40 11 -5)" />
         </G>
       );
+    case "nationalday":
+      return (
+        // A non la (conical hat), its red chin strap tucked behind.
+        <G transform="translate(62 32) rotate(-6)">
+          <Path d="M-27 1 Q0 -27 0 -27 Q0 -27 27 1 Q0 7 -27 1 Z" fill="#EBCF94" stroke="#B9944E" strokeWidth={0.9} strokeLinejoin="round" />
+          <Path d="M-17 -8 Q0 -5 17 -8 M-9 -16 Q0 -14 9 -16" stroke="#B9944E" strokeWidth={0.8} fill="none" opacity={0.7} />
+          <Path d="M-27 1 Q0 7 27 1" stroke="#9C7A3A" strokeWidth={1.2} fill="none" />
+          <Path d="M-14 3 Q-16 8 -13 11 M14 3 Q16 8 13 11" stroke="#DA251D" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+        </G>
+      );
     case "vault":
       return (
         // A gold key tucked behind a teal ribbon.

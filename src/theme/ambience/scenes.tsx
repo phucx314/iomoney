@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import Svg, { G } from "react-native-svg";
-import { LightInTurn, Mover, Ripple, RIPPLE_FROM, RIPPLE_TO, rippleOpacity, seeded, Turn, Twinkle } from "./engine";
+import { Flutter, LightInTurn, Mover, Ripple, RIPPLE_FROM, RIPPLE_TO, rippleOpacity, seeded, Turn, Twinkle } from "./engine";
 import { artOverlay } from "./movingArt";
 
 /**
@@ -111,6 +111,19 @@ export const TwinklingPieces = artOverlay(function TwinklingPieces({ pieces, min
         <Twinkle key={index} x={piece.x} y={piece.y} size={piece.size} duration={1900 + ((index * 530) % 1300)} delay={(index * 770) % 2600} min={min}>
           <PieceSvg size={piece.size}>{piece.draw}</PieceSvg>
         </Twinkle>
+      ))}
+    </>
+  );
+}, StillPieces);
+
+/** The pieces flutter in place (a flag: drawn with its hoist edge on the piece's centre). */
+export const FlutteringPieces = artOverlay(function FlutteringPieces({ pieces, angle, duration }: Pieces & { angle: number; duration: number }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <Flutter key={index} x={piece.x} y={piece.y} size={piece.size} angle={angle} duration={duration * (1 + index * 0.13)}>
+          <PieceSvg size={piece.size}>{piece.draw}</PieceSvg>
+        </Flutter>
       ))}
     </>
   );
