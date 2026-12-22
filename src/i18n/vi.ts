@@ -2112,5 +2112,6 @@ export const vi: Record<string, string> = {
   "{{theme}} locked again: no challenge of its kind was completed in the last 30 days.": "{{theme}} đã khoá lại: 30 ngày qua chưa có thử thách cùng loại nào được hoàn thành.",
   "{{theme}} is now a reward theme, earned in Spending challenges.": "{{theme}} giờ là theme phần thưởng, mở bằng Thử thách chi tiêu.",
   "A reward theme stays open while you complete a challenge of its kind at least every 30 days; if not, it locks again until your next one.": "Theme phần thưởng còn mở khi bạn hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần hoàn thành kế tiếp.",
-  "To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one.": "Để giữ theme, hãy hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần kế tiếp."
+  "To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one.": "Để giữ theme, hãy hoàn thành thử thách cùng loại ít nhất 30 ngày một lần; nếu không, theme khoá lại cho tới lần kế tiếp.",
+  "Complete {{what}} to unlock it again": "Hoàn thành {{what}} để mở lại"
 };

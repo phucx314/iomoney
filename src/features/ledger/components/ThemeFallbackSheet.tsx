@@ -4,7 +4,7 @@ import { t } from "../../../i18n";
 import { BottomSheetModal, Icon, PrimaryButton, SecondaryButton, useCommonStyles } from "../../../shared/components";
 import type { ThemeDefinition } from "../../../theme/types";
 import { makeStyles, softTint, useTheme } from "../../../theme";
-import { relockedText, unlockText } from "./challengeText";
+import { keepKind, unlockText } from "./challengeText";
 
 const useStyles = makeStyles((theme) => {
   const { space, radius } = theme;
@@ -34,7 +34,7 @@ export function ThemeFallbackSheet({
   const theme = useTheme();
   const name = lost ? t(lost.name) : "";
   const relocked = access.state === "relocked";
-  const how = lost?.unlockedBy ? (relocked ? relockedText(lost.unlockedBy) : unlockText(lost.unlockedBy)) : "";
+  const how = lost?.unlockedBy ? (relocked ? t("Complete {{what}} to unlock it again", { what: keepKind(lost.unlockedBy) }) : unlockText(lost.unlockedBy)) : "";
   return (
     <BottomSheetModal
       visible
