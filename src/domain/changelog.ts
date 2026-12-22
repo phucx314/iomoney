@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.46.0",
+    date: "2026-12-22",
+    items: [
+      { en: "New: spending challenges. Pick a spending cap, no-spend days, cut-down or daily-logging challenge (up to 3 at once) and follow its progress in Planning and on Home.", vi: "Mới: thử thách chi tiêu. Chọn giới hạn chi, ngày không chi, cắt giảm hoặc ghi chép mỗi ngày (tối đa 3 cùng lúc) và theo dõi tiến độ trong Kế hoạch và trên Trang chủ." },
+      { en: "Finished challenges earn bronze, silver and gold badges, and future reward themes unlock with them.", vi: "Hoàn thành thử thách để nhận huy hiệu đồng, bạc, vàng; các theme phần thưởng sau này sẽ mở khoá bằng chúng." },
+    ]
+  },
+  {
     version: "2.45.0",
     date: "2026-12-22",
     items: [

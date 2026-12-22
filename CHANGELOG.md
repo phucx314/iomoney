@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.46.0 · 2026-12-22
+
+- New: spending challenges. Pick a spending cap, no-spend days, cut-down or daily-logging challenge (up to 3 at once) and follow its progress in Planning and on Home.
+  - Mới: thử thách chi tiêu. Chọn giới hạn chi, ngày không chi, cắt giảm hoặc ghi chép mỗi ngày (tối đa 3 cùng lúc) và theo dõi tiến độ trong Kế hoạch và trên Trang chủ.
+- Finished challenges earn bronze, silver and gold badges, and future reward themes unlock with them.
+  - Hoàn thành thử thách để nhận huy hiệu đồng, bạc, vàng; các theme phần thưởng sau này sẽ mở khoá bằng chúng.
+
 ## 2.45.0 · 2026-12-22
 
 - New theme: Cotton Candy, a pastel pink sky with drifting clouds and falling sugar sprinkles, plus a plum night version.
