@@ -2,6 +2,13 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.47.0 · 2026-12-22
+
+- Four reward themes: Treasure Vault, Zen Garden, Autumn Sky and Lantern Path. Each unlocks with the silver badge of one challenge kind.
+  - Bốn theme phần thưởng: Kho báu, Vườn thiền, Trời thu và Đường đèn lồng. Mỗi theme mở khoá bằng huy hiệu Bạc của một loại thử thách.
+- Badges now show bronze, silver and gold metal colours, and the Cotton Candy night moon now draws.
+  - Huy hiệu giờ có màu đồng, bạc, vàng thật; trăng đêm của Kẹo bông đã hiện.
+
 ## 2.46.0 · 2026-12-22
 
 - New: spending challenges. Pick a spending cap, no-spend days, cut-down or daily-logging challenge (up to 3 at once) and follow its progress in Planning and on Home.

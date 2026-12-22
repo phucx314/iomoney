@@ -9,6 +9,14 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.47.0",
+    date: "2026-12-22",
+    items: [
+      { en: "Four reward themes: Treasure Vault, Zen Garden, Autumn Sky and Lantern Path. Each unlocks with the silver badge of one challenge kind.", vi: "Bốn theme phần thưởng: Kho báu, Vườn thiền, Trời thu và Đường đèn lồng. Mỗi theme mở khoá bằng huy hiệu Bạc của một loại thử thách." },
+      { en: "Badges now show bronze, silver and gold metal colours, and the Cotton Candy night moon now draws.", vi: "Huy hiệu giờ có màu đồng, bạc, vàng thật; trăng đêm của Kẹo bông đã hiện." },
+    ]
+  },
+  {
     version: "2.46.0",
     date: "2026-12-22",
     items: [
