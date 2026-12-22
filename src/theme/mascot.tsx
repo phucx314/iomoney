@@ -487,6 +487,19 @@ function Headwear({ outfit }: { outfit: MascotOutfit }) {
           ))}
         </G>
       );
+    case "cottoncandy":
+      return (
+        // A pink bow with a few sugar sprinkles.
+        <G transform="translate(78 34) rotate(18)">
+          <Path d="M0 0 Q-14 -13 -19 -3 Q-17 7 0 0 Z" fill="#F06292" />
+          <Path d="M0 0 Q14 -13 19 -3 Q17 7 0 0 Z" fill="#F06292" />
+          <Path d="M-2 -1 Q-11 -8 -14 -3 M2 -1 Q11 -8 14 -3" stroke="#FFB6D2" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          <Path d="M-2 2 L-7 12 L-3 11 Z M2 2 L7 12 L3 11 Z" fill="#C2185B" />
+          <Circle cx={0} cy={0} r={3.6} fill="#C2185B" />
+          <Rect x={-12} y={-6} width={4} height={1.6} rx={0.8} fill="#7FD8C2" transform="rotate(-30 -10 -5)" />
+          <Rect x={9} y={-6} width={4} height={1.6} rx={0.8} fill="#FFD36E" transform="rotate(40 11 -5)" />
+        </G>
+      );
     default:
       return (
         <G transform="translate(80 33) rotate(22)">

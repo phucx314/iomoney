@@ -236,7 +236,7 @@ export type IconStyleTokens = {
  * What Coine, the app mascot, wears in a theme. "classic" is the brand look
  * (green crown); the others add a seasonal hat or prop.
  */
-export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet" | "beach" | "luxury" | "cosmos";
+export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet" | "beach" | "luxury" | "cosmos" | "cottoncandy";
 
 /** One file in `src/theme/themes/*.theme.tsx` default-exports this. */
 export type ThemeDefinition = {

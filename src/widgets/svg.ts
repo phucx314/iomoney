@@ -65,7 +65,11 @@ const HEADWEAR: Record<MascotOutfit, string> = {
     <path d="M-10 -0.5 L-17 -17 M10 -0.5 L17 -17" stroke="#6A57E0" stroke-width="1.8" stroke-linecap="round"/>
     <path d="M-22 5.5 Q0 -9 22 5.5" stroke="#6A57E0" stroke-width="3.6" stroke-linecap="round" fill="none"/>
     <circle cx="-17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="-17" cy="-18" r="3.4" fill="#F5C25A"/>
-    <circle cx="17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="17" cy="-18" r="3.4" fill="#F5C25A"/></g>`
+    <circle cx="17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="17" cy="-18" r="3.4" fill="#F5C25A"/></g>`,
+  cottoncandy: `<g transform="translate(78 34) rotate(18)">
+    <path d="M0 0 Q-14 -13 -19 -3 Q-17 7 0 0 Z" fill="#F06292"/><path d="M0 0 Q14 -13 19 -3 Q17 7 0 0 Z" fill="#F06292"/>
+    <path d="M-2 -1 Q-11 -8 -14 -3 M2 -1 Q11 -8 14 -3" stroke="#FFB6D2" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    <path d="M-2 2 L-7 12 L-3 11 Z M2 2 L7 12 L3 11 Z" fill="#C2185B"/><circle cx="0" cy="0" r="3.6" fill="#C2185B"/></g>`
 };
 
 /** Coine's head and shoulders (no limbs), dressed for the theme. */

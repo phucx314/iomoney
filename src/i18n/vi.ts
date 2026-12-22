@@ -1066,6 +1066,8 @@ export const vi: Record<string, string> = {
   "Black and gold, marble veins, art deco and elegant serif type.": "Đen và vàng, vân đá cẩm thạch, art deco và chữ có chân thanh lịch.",
   "Tet 2027": "Tết 2027",
   "Year of the Goat: lucky red, gold, mai and dao blossoms.": "Năm Mùi: đỏ may mắn, vàng, hoa mai và hoa đào.",
+  "Cotton Candy": "Kẹo bông",
+  "Pastel pink skies, cotton-candy clouds, sugar sprinkles and sparkles.": "Trời hồng phấn, mây kẹo bông, hạt đường màu và ánh lấp lánh.",
 
   // ---------- Lists ----------
   "Showing {{shown}} of {{total}}": "Đang hiện {{shown}} / {{total}}",
