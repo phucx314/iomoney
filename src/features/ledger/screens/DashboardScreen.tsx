@@ -86,6 +86,8 @@ type DashboardScreenProps = {
   onOpenBackup: () => void;
   /** The subscriptions card (SubscriptionsCard), drawn above Debts. */
   subscriptionsCard?: ReactNode;
+  /** The spending challenges card (ChallengesCard), drawn after the subscriptions. */
+  challengesCard?: ReactNode;
   /** Where Home opens scrolled to, read when it is built (it keeps its own scroll after that). */
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
@@ -209,6 +211,7 @@ export function DashboardScreen({
   backupUnhealthy,
   onOpenBackup,
   subscriptionsCard,
+  challengesCard,
   scrollOffset,
   onScrollOffsetChange,
   amountsHidden
@@ -545,6 +548,7 @@ export function DashboardScreen({
       ) : null}
 
       {subscriptionsCard}
+      {challengesCard}
 
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>

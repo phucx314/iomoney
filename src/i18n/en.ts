@@ -122,5 +122,14 @@ export const en: Record<string, string> = {
   "Show {{count}} more contacts_one": "Show {{count}} more contact",
   "{{count}} ticked contacts are further down._one": "{{count}} ticked contact is further down.",
   "{{count}} accounts_one": "{{count}} account",
-  "Show {{count}} more phone numbers_one": "Show {{count}} more phone number"
+  "Show {{count}} more phone numbers_one": "Show {{count}} more phone number",
+  "{{count}} days_one": "{{count}} day",
+  "{{count}} completions_one": "{{count}} completion",
+  "{{count}} days without spending_one": "{{count}} day without spending",
+  "{{count}} days without spending on {{category}}_one": "{{count}} day without spending on {{category}}",
+  "{{count}} days logged_one": "{{count}} day logged",
+  "{{count}} days left_one": "{{count}} day left",
+  "Completed {{count}} times · {{more}} more for {{tier}}_one": "Completed {{count}} time · {{more}} more for {{tier}}",
+  "Completed {{count}} times · every badge earned_one": "Completed {{count}} time · every badge earned",
+  "Complete {{count}} {{kind}} challenges to unlock_one": "Complete {{count}} {{kind}} challenge to unlock"
 };

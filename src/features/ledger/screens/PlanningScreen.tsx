@@ -48,6 +48,9 @@ type PlanningScreenProps = {
   /** Subscriptions have a page of their own; this row leads there. */
   subscriptionsSummary: string;
   onOpenSubscriptions: () => void;
+  /** Spending challenges have a page of their own; this row leads there. */
+  challengesSummary: string;
+  onOpenChallenges: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -84,6 +87,8 @@ export function PlanningScreen({
   onGenerateDebtReminders,
   subscriptionsSummary,
   onOpenSubscriptions,
+  challengesSummary,
+  onOpenChallenges,
   scrollOffset,
   onScrollOffsetChange
 }: PlanningScreenProps) {
@@ -110,6 +115,10 @@ export function PlanningScreen({
         <SectionHeader title={t("Subscriptions")} first />
         <Card style={common.rowsCard}>
           <NavRow icon="repeat" title={t("All subscriptions")} subtitle={subscriptionsSummary} onPress={onOpenSubscriptions} last />
+        </Card>
+        <SectionHeader title={t("Spending challenges")} />
+        <Card style={common.rowsCard}>
+          <NavRow icon="trophy" title={t("Challenges and badges")} subtitle={challengesSummary} onPress={onOpenChallenges} last />
         </Card>
         <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} />
         <Card style={common.rowsCard}>

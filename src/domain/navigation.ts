@@ -50,6 +50,10 @@ export function fallbackParent(tab: Tab): Tab | null {
       return "settings";
     case "contact":
       return "debts";
+    case "challenges":
+      return "planning";
+    case "badges":
+      return "challenges";
     default:
       return "dashboard";
   }

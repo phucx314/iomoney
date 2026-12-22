@@ -6,6 +6,7 @@ import { SUBSCRIPTIONS_TABLE_SQL } from "./subscriptionRepository";
 import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { ACCOUNT_LINKS_TABLE_SQL } from "./accountLinkRepository";
+import { CHALLENGES_TABLE_SQL } from "./challengeRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
 import { mergeOldReceivingAccounts } from "./receivingMerge";
 import { backupToFolderIfChosen } from "./autoBackup";
@@ -259,6 +260,8 @@ export async function initDb() {
   await ensureColumn("payment_qr_codes", "source", "TEXT NOT NULL DEFAULT 'scan'");
   // "favourite" / "normal" / "unused" (domain/paymentQrUsage.ts): every existing account is normal.
   await ensureColumn("payment_qr_codes", "usage", "TEXT NOT NULL DEFAULT 'normal'");
+  // 2.45: spending challenges and the rewards they unlocked. New, empty tables: no existing row is touched.
+  await db.execAsync(CHALLENGES_TABLE_SQL);
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");

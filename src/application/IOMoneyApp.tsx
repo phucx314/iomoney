@@ -160,6 +160,14 @@ import {
 } from "../data/subscriptionRepository";
 import { SubscriptionsScreen } from "../features/ledger/screens/SubscriptionsScreen";
 import { SubscriptionsCard } from "../features/ledger/components/SubscriptionsCard";
+import { ChallengesCard } from "../features/ledger/components/ChallengesCard";
+import { ChallengeCreateSheet } from "../features/ledger/components/ChallengeCreateSheet";
+import { RewardCelebration } from "../features/ledger/components/RewardCelebration";
+import { BadgesScreen } from "../features/ledger/screens/BadgesScreen";
+import { ChallengesScreen } from "../features/ledger/screens/ChallengesScreen";
+import { ChallengeBoard, createChallenge, evaluateChallenges, giveUpChallenge, importChallenges, readSpendingBefore } from "../data/challengeRepository";
+import { Challenge, ChallengeDraft, ChallengeProgress } from "../domain/challenges";
+import { BADGES } from "../domain/rewards";
 import { SubscriptionCancelSheet, SubscriptionDetailSheet, SubscriptionDueSheet, SubscriptionEditorSheet } from "../features/ledger/components/SubscriptionSheets";
 import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
@@ -334,6 +342,9 @@ const TOTALS_HIDDEN_SETTING = "totalsHidden";
 const FRAME_METER_SETTING = "frameMeter";
 /** The main tabs with totals at the top, where the header shows the eye button. */
 const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
+/** Before the challenges are first read: nothing, not "no challenge" (the Home card waits). */
+const NO_PROGRESS: Record<number, ChallengeProgress> = {};
+const NO_REWARDS: string[] = [];
 
 
 // Before any network check: NetInfo never pings Google to test reachability (netInfoConfig.ts).
@@ -526,7 +537,9 @@ export function IOMoneyApp() {
     contact: 0,
     myAccounts: 0,
     accounts: 0,
-    subscriptions: 0
+    subscriptions: 0,
+    challenges: 0,
+    badges: 0
   });
   // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
   const contactsScroll = useRef(0);
@@ -2548,6 +2561,8 @@ export function IOMoneyApp() {
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
       await importAccountDetails(parsed.accountDetails);
+      // Spending challenges and the rewards they unlocked (newer copies win; rewards are only added).
+      await importChallenges(parsed.challenges, parsed.rewards);
       // An older file's receiving accounts move onto the accounts, as on update (the summary follows).
       await importOldReceivingAccounts(parsed.myAccounts);
       loadMergeSummary();
@@ -2943,6 +2958,80 @@ export function IOMoneyApp() {
   }, [subscriptions, subscriptionMembers, estimateRates]);
   const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
 
+  // Spending challenges (domain/challenges.ts): worked out again from the ledger after every refresh
+  // (each one reads the summary again) and on a new day. Null until first read.
+  const [challengeBoard, setChallengeBoard] = useState<ChallengeBoard | null>(null);
+  const [challengeCreateOpen, setChallengeCreateOpen] = useState(false);
+  // What a run just completed or unlocked: the small celebration, once.
+  const [celebration, setCelebration] = useState<{ completed: Challenge[]; rewards: string[] } | null>(null);
+  const rewardThemes = themeController.themes;
+  const challengeKey = useRef("");
+  const refreshChallenges = useCallback(async () => {
+    const board = await evaluateChallenges(rewardThemes);
+    // The same as last time: no new state, so Home and the pages do not redraw.
+    const key = JSON.stringify([board.challenges, board.progress, board.unlocked]);
+    if (key !== challengeKey.current) {
+      challengeKey.current = key;
+      setChallengeBoard(board);
+    }
+    if (board.justCompleted.length > 0 || board.justUnlocked.length > 0) {
+      setCelebration((shown) => ({
+        completed: [...(shown?.completed ?? []), ...board.justCompleted],
+        rewards: [...(shown?.rewards ?? []), ...board.justUnlocked]
+      }));
+    }
+  }, [rewardThemes]);
+  useEffect(() => {
+    if (!ready) return;
+    refreshChallenges().catch(() => undefined);
+  }, [ready, summary, today, refreshChallenges]);
+  const activeChallenges = useMemo(() => (challengeBoard?.challenges ?? []).filter((item) => item.status === "active"), [challengeBoard]);
+  const challengesCard = useMemo(
+    () =>
+      challengeBoard ? (
+        <ChallengesCard
+          challenges={activeChallenges}
+          progress={challengeBoard.progress}
+          masked={totalsHidden}
+          onOpen={() => navigate("challenges")}
+          onStart={() => setChallengeCreateOpen(true)}
+        />
+      ) : null,
+    // totalsHidden: the eye button hides the card's amounts too.
+    [activeChallenges, challengeBoard, totalsHidden, navigate]
+  );
+  const challengesSummary = useMemo(() => {
+    const earned = BADGES.filter((badge) => challengeBoard?.unlocked.includes(badge.id)).length;
+    return activeChallenges.length || earned
+      ? t("{{count}} running · {{earned}} of {{total}} badges", { count: activeChallenges.length, earned, total: BADGES.length })
+      : t("Set a spending goal and earn badges");
+  }, [activeChallenges, challengeBoard]);
+  const startChallenge = async (draft: ChallengeDraft) => {
+    setBusy(true);
+    try {
+      await createChallenge(draft);
+      setChallengeCreateOpen(false);
+      await refreshChallenges();
+      notify(t("Challenge started."));
+    } catch {
+      notify(t("Could not start the challenge."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const requestGiveUpChallenge = (challenge: Challenge) =>
+    requestConfirmation({
+      title: t("Stop this challenge?"),
+      message: t("It moves to Not completed; badges you already earned stay."),
+      confirmText: t("Stop"),
+      confirmIcon: "close",
+      destructive: true,
+      onConfirm: async () => {
+        await giveUpChallenge(challenge.id);
+        await refreshChallenges();
+      }
+    });
+
   // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
   useEffect(() => {
     if (!notifyPayAvailable) return;
@@ -2976,6 +3065,7 @@ export function IOMoneyApp() {
       refreshMyAccounts,
       refreshPaymentQr,
       refreshNotifications,
+      refreshChallenges,
       async () => setRequestMatches(await listRequestMatches())
     ]);
     if (errors.length === 0) loadedDay.current = today;
@@ -3474,6 +3564,7 @@ export function IOMoneyApp() {
               backupUnhealthy={backupUnhealthy}
               onOpenBackup={h.openBackupTab}
               subscriptionsCard={subscriptionsCard}
+              challengesCard={challengesCard}
               scrollOffset={scrollOffsets.current.dashboard}
               onScrollOffsetChange={h.saveDashboardScroll}
               amountsHidden={totalsHidden}
@@ -3523,6 +3614,8 @@ export function IOMoneyApp() {
           onGenerateDebtReminders={generateDebtReminderNotifications}
           subscriptionsSummary={subscriptionsSummary}
           onOpenSubscriptions={h.openSubscriptionsFromPlanning}
+          challengesSummary={challengesSummary}
+          onOpenChallenges={() => navigate("challenges")}
           scrollOffset={scrollOffsets.current.planning}
           onScrollOffsetChange={(offset) => saveScrollOffset("planning", offset)}
         />
@@ -3712,6 +3805,7 @@ export function IOMoneyApp() {
           themeMode={themeController.mode}
           themeId={themeController.themeId}
           themes={themeController.themes}
+          unlockedRewards={challengeBoard?.unlocked ?? NO_REWARDS}
           onEditProfile={openProfile}
           onThemeModeChange={updateThemeMode}
           onThemeChange={updateThemeId}
@@ -3831,6 +3925,54 @@ export function IOMoneyApp() {
           onOpenAccounts={h.openAccounts}
           scrollOffset={scrollOffsets.current.subscriptions}
           onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
+        />
+      ) : null}
+
+      {tab === "challenges" ? (
+        <ChallengesScreen
+          challenges={challengeBoard?.challenges ?? []}
+          progress={challengeBoard?.progress ?? NO_PROGRESS}
+          unlocked={challengeBoard?.unlocked ?? NO_REWARDS}
+          onBack={goBack}
+          onNew={() => setChallengeCreateOpen(true)}
+          onGiveUp={requestGiveUpChallenge}
+          onOpenBadges={() => navigate("badges")}
+          scrollOffset={scrollOffsets.current.challenges}
+          onScrollOffsetChange={(offset) => saveScrollOffset("challenges", offset)}
+        />
+      ) : null}
+
+      {tab === "badges" ? (
+        <BadgesScreen
+          unlocked={challengeBoard?.unlocked ?? NO_REWARDS}
+          completed={challengeBoard?.completed ?? {}}
+          rewardThemes={rewardThemes.filter((item) => item.unlockedBy)}
+          onBack={goBack}
+          scrollOffset={scrollOffsets.current.badges}
+          onScrollOffsetChange={(offset) => saveScrollOffset("badges", offset)}
+        />
+      ) : null}
+
+      <ChallengeCreateSheet
+        visible={challengeCreateOpen}
+        categories={pickableCategories}
+        activeCount={activeChallenges.length}
+        today={localDateKey()}
+        readBefore={readSpendingBefore}
+        busy={busy}
+        onClose={() => setChallengeCreateOpen(false)}
+        onStart={(draft) => void startChallenge(draft)}
+      />
+      {celebration ? (
+        <RewardCelebration
+          completed={celebration.completed}
+          rewards={celebration.rewards}
+          themes={rewardThemes}
+          onClose={() => setCelebration(null)}
+          onOpenBadges={() => {
+            setCelebration(null);
+            navigate("badges");
+          }}
         />
       ) : null}
 

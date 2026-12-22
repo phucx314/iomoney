@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { ViewStyle } from "react-native";
+import type { RewardUnlock } from "../domain/rewards";
 
 export type ColorScheme = "light" | "dark";
 export type ThemeModePreference = "system" | "light" | "dark";
@@ -257,6 +258,11 @@ export type ThemeDefinition = {
   artwork: ThemeArtwork;
   /** Mascot outfit for this theme. Defaults to "classic". */
   mascotOutfit?: MascotOutfit;
+  /**
+   * A reward theme: locked in the picker until this badge is earned in Spending challenges
+   * (domain/rewards.ts). Leave it out for a theme everyone can pick.
+   */
+  unlockedBy?: RewardUnlock;
 };
 
 /** The resolved tokens for one theme in one color scheme. */
