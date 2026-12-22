@@ -586,4 +586,7 @@ export type Tab =
   /** Settings > Accounts & cards. */
   | "accounts"
   /** Subscriptions, from the Home card or Planning. */
-  | "subscriptions";
+  | "subscriptions"
+  /** Spending challenges, from the Home card or Planning; and their badges. */
+  | "challenges"
+  | "badges";

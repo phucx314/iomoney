@@ -8,6 +8,7 @@ import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, impor
 import { buildNativeCsv } from "./nativeBackup";
 import { keepMergeSummaryInside, mergeReceivingInside } from "./receivingMerge";
 import { importSubscriptionSharingInside, importSubscriptionsInside } from "./subscriptionRepository";
+import { importChallengesInside } from "./challengeRepository";
 import { importAccountDetailsInside } from "./accountRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
@@ -166,7 +167,10 @@ async function dataStamp(db: Db) {
        (SELECT COUNT(*) FROM subscription_payments) AS spc,
        (SELECT MAX(updated_at) FROM subscription_members) AS sm,
        (SELECT COUNT(*) FROM subscription_members) AS smc,
-       (SELECT COUNT(*) FROM subscription_share_debts) AS ssc`
+       (SELECT COUNT(*) FROM subscription_share_debts) AS ssc,
+       (SELECT MAX(updated_at) FROM challenges) AS ch,
+       (SELECT COUNT(*) FROM challenges) AS chc,
+       (SELECT COUNT(*) FROM rewards_unlocked) AS rc`
   );
   return JSON.stringify(row ?? {});
 }
@@ -456,6 +460,8 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     // Subscriptions and their settled renewals; those not in the file (older backups) stay.
     await importSubscriptionsInside(db, parsed.subscriptions, parsed.subscriptionPayments, true);
     await importSubscriptionSharingInside(db, parsed.subscriptionMembers, parsed.subscriptionShares, true);
+    // Challenges in the file replace their copies here; unlocked rewards are only added, never removed.
+    await importChallengesInside(db, parsed.challenges, parsed.rewards, true);
     // Accounts' kinds and cards (older backups have none: the accounts stay as they are).
     await importAccountDetailsInside(db, parsed.accountDetails);
     // A file from before 2.36 keeps my receiving accounts in a list of their own: moved onto the accounts
