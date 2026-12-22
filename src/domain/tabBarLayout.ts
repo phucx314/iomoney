@@ -1,15 +1,29 @@
 /**
- * The bottom tab bar: items of one width, and how each label shows in its item. Pure, so it can be
- * tested.
+ * The bottom tab bar: item widths (the selected one wider, the others of one smaller width), and
+ * how each label shows in its item. Pure, so it can be tested.
  */
 
 /** How a label shows: whole; cut with faded edges (and scrolled when selected); or not at all. */
 export type TabLabelFit = "whole" | "scroll" | "icon";
 
-/** Where item `index` of `count` equal items in a row this wide (inside `inset`) starts, and its width. */
-export function tabSlot(inner: number, count: number, index: number, inset: number) {
-  const width = count > 0 && inner > 0 ? inner / count : 0;
-  return { x: inset + width * Math.max(0, index), width };
+export type TabSlot = { x: number; width: number };
+
+/**
+ * Where each of `count` items in a row this wide (inside `inset`) starts, and how wide it is: the
+ * selected one `ratio` times as wide as each of the others, which are all one width. The widths
+ * depend only on which item is selected, never on the labels. With none selected, all are equal.
+ */
+export function tabSlots(inner: number, count: number, selected: number, inset: number, ratio: number): TabSlot[] {
+  if (!(count > 0)) return [];
+  const wide = selected >= 0 && selected < count;
+  const narrow = inner > 0 ? inner / (count - 1 + (wide ? ratio : 1)) : 0;
+  let x = inset;
+  return Array.from({ length: count }, (_, index) => {
+    const width = wide && index === selected ? narrow * ratio : narrow;
+    const slot = { x, width };
+    x += width;
+    return slot;
+  });
 }
 
 /**
@@ -23,12 +37,14 @@ export function tabLabelFit(label: number, room: number, fade: number, fontPx: n
 }
 
 /**
- * Every label's fit in items with this much room. When one would show its icon alone, they all do,
- * so the bar never mixes icons alone with labelled items.
+ * Every label's fit, each in its own item's room. Whether the bar shows icons alone does not
+ * depend on which item is selected: when any label would show its icon alone in `narrow` (the room
+ * of an item that is not selected), every item shows its icon alone, so the bar never mixes icons
+ * alone with labelled items, and never changes between the two on a switch.
  */
-export function tabLabelFits(labels: number[], room: number, fade: number, fontPx: number, minEm: number): TabLabelFit[] {
-  const fits = labels.map((label) => tabLabelFit(label, room, fade, fontPx, minEm));
-  return fits.includes("icon") ? fits.map(() => "icon") : fits;
+export function tabLabelFits(labels: number[], rooms: number[], narrow: number, fade: number, fontPx: number, minEm: number): TabLabelFit[] {
+  if (labels.some((label) => tabLabelFit(label, narrow, fade, fontPx, minEm) === "icon")) return labels.map(() => "icon");
+  return labels.map((label, index) => (tabLabelFit(label, rooms[index] ?? narrow, fade, fontPx, minEm) === "whole" ? "whole" : "scroll"));
 }
 
 /** How far a cut label moves to show its end: the label and its fades, less the room. */
