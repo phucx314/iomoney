@@ -267,6 +267,7 @@ import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
+import { FrameMeter } from "../shared/ui/frameMeter";
 import { PullRefreshProvider } from "../shared/ui/pullRefresh";
 import { dayRolledOver, settleAll } from "../domain/refreshAll";
 import { AmbienceShown, makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
@@ -286,7 +287,17 @@ import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthC
 // language change then redraws them (and everything memoized inside them) as before.
 const MemoAppHeader = memo(AppHeader);
 const MemoTabBar = memo(TabBar);
-const MemoDashboardScreen = memo(DashboardScreen);
+// Home's saved scroll offset changes on any scroll, and Home (kept mounted, with its own scroll)
+// only reads it when built: compared, a scrolled Home re-rendered in full each time it showed
+// again, every Svg in it included (on Android a full software redraw, in the tab bar's slide).
+const MemoDashboardScreen = memo(DashboardScreen, (prev, next) => {
+  const keys = Object.keys(next) as (keyof typeof next)[];
+  if (keys.length !== Object.keys(prev).length) return false;
+  for (const key of keys) {
+    if (key !== "scrollOffset" && prev[key] !== next[key]) return false;
+  }
+  return true;
+});
 const MemoTransactionsScreen = memo(TransactionsScreen);
 const MemoDebtsScreen = memo(DebtsScreen);
 
@@ -319,6 +330,8 @@ const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
  * switch for all three); shown by default.
  */
 const TOTALS_HIDDEN_SETTING = "totalsHidden";
+/** The tab-switch frame meter, a diagnostic: off unless turned on (long press "What's new"). */
+const FRAME_METER_SETTING = "frameMeter";
 /** The main tabs with totals at the top, where the header shows the eye button. */
 const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
 
@@ -349,6 +362,7 @@ export function IOMoneyApp() {
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
   const [totalsHidden, setTotalsHidden] = useState(false);
+  const [frameMeterShown, setFrameMeterShown] = useState(false);
   // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
@@ -623,12 +637,13 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING), getSetting(FRAME_METER_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden, savedFrameMeter]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
         setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
         setTotalsHidden(savedTotalsHidden === "1");
+        setFrameMeterShown(savedFrameMeter === "1");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
@@ -3755,6 +3770,11 @@ export function IOMoneyApp() {
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
+          onToggleFrameMeter={() => {
+            const shown = !frameMeterShown;
+            setFrameMeterShown(shown);
+            setSetting(FRAME_METER_SETTING, shown ? "1" : "0").catch(() => undefined);
+          }}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -3891,6 +3911,7 @@ export function IOMoneyApp() {
 
       <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={switchMainTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
+      {frameMeterShown ? <FrameMeter tab={tab} /> : null}
       <MemoTransactionDetailsModal
         transaction={selectedTransaction}
         onClose={h.closeTransactionDetails}

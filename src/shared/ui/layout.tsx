@@ -302,6 +302,7 @@ export function NavRow({
   title,
   subtitle,
   onPress,
+  onLongPress,
   tint,
   last,
   trailing,
@@ -311,6 +312,7 @@ export function NavRow({
   title: string;
   subtitle?: string;
   onPress?: () => void;
+  onLongPress?: () => void;
   tint?: string;
   last?: boolean;
   trailing?: ReactNode;
@@ -326,6 +328,7 @@ export function NavRow({
     <Pressable
       style={({ pressed }) => [common.rowsCardRow, styles.navRow, !last && common.rowDivider, pressed && onPress && { opacity: 0.7 }]}
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}

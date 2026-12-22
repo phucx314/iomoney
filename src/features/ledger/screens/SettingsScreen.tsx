@@ -131,6 +131,8 @@ type SettingsScreenProps = {
   /** The installed version, shown under "What's new". */
   appVersion: string;
   onOpenWhatsNew: () => void;
+  /** Long press on "What's new": shows or hides the frame meter (a diagnostic, see FrameMeter). */
+  onToggleFrameMeter: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -248,6 +250,7 @@ export function SettingsScreen({
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
+  onToggleFrameMeter,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
@@ -573,7 +576,7 @@ export function SettingsScreen({
 
       <SectionHeader title={t("About")} />
       <Card style={common.rowsCard}>
-        <NavRow icon="sparkles" title={t("What's new")} subtitle={t("Version {{version}}", { version: appVersion })} onPress={onOpenWhatsNew} last />
+        <NavRow icon="sparkles" title={t("What's new")} subtitle={t("Version {{version}}", { version: appVersion })} onPress={onOpenWhatsNew} onLongPress={onToggleFrameMeter} last />
       </Card>
       </ScrollScreen>
 

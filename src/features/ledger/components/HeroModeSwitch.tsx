@@ -78,8 +78,15 @@ export function HeroModeSwitch({
   iconsOnlyRef.current = iconsOnly;
   const pageShown = usePageShown();
 
+  // Where the segments are headed. Showing Home again asks for the words, which a hidden switch
+  // already has out: no timing then. A run from 1 to 1 still set the segments' width on every
+  // frame for LABEL_MS, and on Android each width set is a layout pass on the UI thread, right in
+  // the tab bar's slide.
+  const target = useRef(iconsOnly ? 0 : 1);
   const move = useCallback(
     (to: number) => {
+      if (target.current === to) return;
+      target.current = to;
       shown.value = reduceMotion ? to : withTiming(to, { duration: LABEL_MS, easing: Easing.out(Easing.cubic) });
     },
     [reduceMotion, shown]
@@ -95,6 +102,7 @@ export function HeroModeSwitch({
       return;
     }
     if (!pageShown) {
+      target.current = 1;
       shown.value = 1;
       return;
     }

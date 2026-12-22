@@ -86,6 +86,7 @@ type DashboardScreenProps = {
   onOpenBackup: () => void;
   /** The subscriptions card (SubscriptionsCard), drawn above Debts. */
   subscriptionsCard?: ReactNode;
+  /** Where Home opens scrolled to, read when it is built (it keeps its own scroll after that). */
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
   /**
@@ -217,8 +218,11 @@ export function DashboardScreen({
   const theme = useTheme();
   const { colors, artwork: art } = theme;
   const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
+  // The saved offset is read once, when Home is built: it stays mounted between visits and keeps
+  // its own scroll (the prop is left out of the memo's comparison in IOMoneyApp).
+  const [restoredOffset] = useState(scrollOffset);
   // Opened near the top: the charts and Recent wait one frame. Scrolled down: all at once, so the saved offset lands.
-  const belowFoldReady = useAfterFirstFrame(scrollOffset < 200);
+  const belowFoldReady = useAfterFirstFrame(restoredOffset < 200);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [incomeBreakdownOpen, setIncomeBreakdownOpen] = useState(false);
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
@@ -316,7 +320,7 @@ export function DashboardScreen({
   };
   const onHeroContentLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    setHeroSize({ width, height });
+    setHeroSize((current) => (current.width === width && current.height === height ? current : { width, height }));
     const from = contentHeight.current;
     contentHeight.current = height;
     if (!resizing.current) return;
@@ -329,6 +333,8 @@ export function DashboardScreen({
       if (finished) heroHeight.value = -1;
     });
   };
+  // Only a new size or theme draws the art again (see the art's box below).
+  const heroArt = useMemo(() => <art.HeroArt width={heroSize.width} height={heroSize.height} />, [art, heroSize]);
   const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS).delay(SWITCH_DURATION_MS / 5) : undefined;
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
@@ -367,13 +373,15 @@ export function DashboardScreen({
   };
 
   return (
-    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} pullToRefresh>
+    <ScrollScreen scrollOffset={restoredOffset} onScrollOffsetChange={onScrollOffsetChange} pullToRefresh>
       {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
       <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {heroSize.width > 0 ? (
           <View style={styles.heroArt} pointerEvents="none">
-            <art.HeroArt width={heroSize.width} height={heroSize.height} />
+            {/* Memoized: any render of an Svg element makes Android's react-native-svg draw the
+                whole art again in software, on the UI thread. */}
+            {heroArt}
           </View>
         ) : null}
         <View style={styles.heroGradient} onLayout={onHeroContentLayout}>
