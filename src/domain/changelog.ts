@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.44.1",
+    date: "2026-12-22",
+    items: [
+      { en: "Tab bar: the selected tab is now the widest and shows its full label; the others share the rest and slide aside on a switch.", vi: "Thanh tab: tab đang chọn giờ rộng nhất và hiện đủ chữ; các tab còn lại chia phần còn lại và trượt sang khi chuyển." },
+    ]
+  },
+  {
     version: "2.44.0",
     date: "2026-12-22",
     items: [

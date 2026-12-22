@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.44.1 · 2026-12-22
+
+- Tab bar: the selected tab is now the widest and shows its full label; the others share the rest and slide aside on a switch.
+  - Thanh tab: tab đang chọn giờ rộng nhất và hiện đủ chữ; các tab còn lại chia phần còn lại và trượt sang khi chuyển.
+
 ## 2.44.0 · 2026-12-22
 
 - Tab bar items are equal width again: long labels fade at the ends and the selected one scrolls; very narrow items show only the icon.
