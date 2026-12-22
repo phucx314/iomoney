@@ -9,6 +9,16 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.48.0",
+    date: "2026-12-22",
+    items: [
+      { en: "New theme: National Day (2/9), with red flags and gold stars, lotus ponds, doves and fireworks.", vi: "Theme mới: Quốc khánh 2/9, có cờ đỏ sao vàng, đầm sen, bồ câu và pháo hoa." },
+      { en: "Themes now unlock through challenges. Classic and Jungle are always open; Beach, Desert, Cotton Candy and Cosmos need a bronze badge, Black & Gold any gold badge.", vi: "Theme giờ mở bằng thử thách. Mặc định và Rừng nhiệt đới luôn mở; Biển, Sa mạc, Kẹo bông và Vũ trụ cần huy hiệu Đồng, Đen & Vàng cần một huy hiệu Vàng." },
+      { en: "Keep it: an unlocked theme locks again after 30 days without finishing a challenge of its kind (warned 7 days ahead); one new finish opens it again. Badges are kept forever.", vi: "Duy trì: theme đã mở sẽ khoá lại sau 30 ngày không hoàn thành thử thách cùng loại (báo trước 7 ngày); hoàn thành 1 lần là mở lại. Huy hiệu giữ mãi." },
+      { en: "Event themes (Christmas, Tet, National Day) open 25 days before the event; each challenge finished meanwhile keeps the theme 7 more days, up to 28.", vi: "Theme sự kiện (Giáng sinh, Tết, Quốc khánh) mở từ 25 ngày trước sự kiện; mỗi thử thách hoàn thành trong lúc đó giữ theme thêm 7 ngày, tối đa 28." },
+    ]
+  },
+  {
     version: "2.47.0",
     date: "2026-12-22",
     items: [
