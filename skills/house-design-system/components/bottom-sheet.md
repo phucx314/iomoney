@@ -30,6 +30,9 @@ A panel that slides up from the bottom for short tasks: pick, filter, edit a few
 | with footer |  |
 | ask | Before something costly that is not destructive (a large download, one on mobile data): the title is the question ("Download on mobile data?"), one line on what and how big, an optional "Don't ask again" checkbox, footer Cancel + the action's verb. The remembered choice is also a switch in Settings, so it can be turned back. |
 | help | A Help button's answer: no footer, 1–2 short lines (see Help button). |
+| notice | Something changed without the user doing it (an option they used has locked, a setting fell back to its default): shown once. Body centered, gap 12, 12 below: a 64 round mark (`accent` soft tint, glyph 30 in `accent`), the statement in row-title type ("Sunrise locked again: no reading goal was completed in the last 30 days."), then one hint line saying how to get it back, ending with a period, without repeating the statement ("Complete a reading goal to unlock it again."). Footer: Secondary "Got it" + Primary to the place that fixes it ("See goals"). |
+| celebration | Something was earned: title by what matters most ("Reward unlocked", else "Unlocked again", else "Goal completed"). Body centered, gap 12: a large Medal (88, zooms in over 420ms with a slight overshoot), a lead line 14 medium `subtle`, then one line per thing earned (stretch, gap 8; each padding 12, radius `lg`, `surfaceSoft`, a 32 round tinted icon with glyph 18, then the text in row-title type), fading in 260ms from below, 210ms + 90ms each after the medal. No confetti, no mascot; nothing moves with reduced motion. Footer: Secondary "See medals" (only when something new was earned) + Primary "Nice". |
+| manage list | The user's saved things (groups, templates): rows padding 12 vertical, gap 8, 1px dividers; name 14 bold, a 12/16 `muted` line 2 below (up to 2 lines); trailing icon buttons edit (`accent`) and delete (`dangerText`). Rename happens in the row: a field, then compact Cancel + Save at the right (gap 8), Save disabled while empty. Delete asks first in a destructive Dialog. Empty: a hint "No saved groups." |
 
 ## Sizes
 
@@ -74,6 +77,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 ## Do and don't
 
 - **Do:** Keep the footer visible above the keyboard.
+- **Do:** Close a sheet (and a Dialog or Page modal) left open on a page that another tab now covers: coming back shows the page, not a stale sheet.
 - **Do:** Open a small helper on top of a sheet when it returns to it: a help sheet, the Keypad, or the sheet behind a picker's "Add …" (the new item is picked once saved). Back closes only the top one.
 - **Don't:** Open a sheet from a sheet for anything else; replace its content instead.
 - **Don't:** Offer "Don't ask again" for something large or destructive.

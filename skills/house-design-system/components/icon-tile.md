@@ -29,13 +29,16 @@ A rounded square (or circle) tinted with a solid soft mix of a color, holding a 
 | round | Avatars, menu icons, tile icons. |
 | small (28) | Inside select values. |
 | brand | A known brand's glyph (56% of the tile) on a soft tint of the brand color. The glyph keeps the brand color, moved toward `text` only as far as it takes to reach 3:1 on the tint, in light and dark. |
-| letters | No brand known: 1–3 letters (38% of the tile, extra-bold) in a label-palette color hashed from the name, on its tint. Never a hand-drawn logo. |
+| letters | No brand known: 1–3 letters (38% of the tile, extra-bold) in a label-palette color hashed from the name, on its tint. Never a hand-drawn logo. Brand and letters tiles use radius `md` 12. |
+| stack | Several items in a summary line: up to 3 tiles of 22, each tucked 7 under the one before, the first on top, each on a 2px `surface` ring. No "+N": the count is written in the text beside the stack ("5 clubs"). Only items that count (active ones). |
 | logo plate | A provider's own logo on a white plate, the same in every theme: about 1.9 : 1, radius 26% of its height, 1px `border`; letters in the brand's color when no logo is bundled. In rows it takes a box as wide as the plate (see List row). |
 
 ## Sizes
 
 | Size | Spec |
 |---|---|
+| 22 | Stack in a summary line |
+| 26 / 32 | Child rows, to-do rows |
 | 28 | Select leading |
 | 40 / 42 | Rows |
 | 34 / 36 / 38 | Round icons in tiles, menus, callouts |
@@ -93,6 +96,7 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
   <span class="ds-icon-tile ds-icon-tile--28" style="--ds-tile-color:var(--ds-label-9)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-home"/></svg></span>
   <span class="ds-icon-tile ds-icon-tile--letters" style="--ds-tile-color:var(--ds-label-5)" aria-hidden="true">NS</span>
 </div>
+<div class="ds-icon-stack-line" style="margin-top:16px"><span class="ds-icon-stack" aria-hidden="true"><span class="ds-icon-tile ds-icon-tile--22" style="--ds-tile-color:var(--ds-label-1)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><span class="ds-icon-tile ds-icon-tile--22" style="--ds-tile-color:var(--ds-label-6)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span><span class="ds-icon-tile ds-icon-tile--22" style="--ds-tile-color:var(--ds-label-3)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span></span><span>5 clubs</span></div>
 ```
 
 ## React Native

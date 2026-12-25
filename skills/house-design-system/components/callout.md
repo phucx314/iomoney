@@ -24,7 +24,7 @@ A tinted card with a round icon, a title and a sentence: tips, warnings and insi
 | Variant | Description |
 |---|---|
 | info / positive / negative / warning / danger / tertiary / accent | Tone sets icon, background and border. |
-| needs an answer | A tappable warning callout for something waiting on the user (a request or a change to confirm): a trailing chevron 18 in `muted`, centered; the tap opens the sheet that settles it. Several waiting items make one callout with a count ("3 requests to review") that opens the list, never one callout each. |
+| needs an answer | A tappable warning callout for something waiting on the user (a request or a change to confirm): a trailing chevron 18 in `muted`, centered; the tap opens the sheet that settles it. Several waiting items make one callout with a count ("3 requests to review") that opens the list, never one callout each. Inside a summary card the same rule takes the card's due line instead of a callout: one waiting item opens that item's sheet, several say "3 items to check" and open the list. |
 
 ## Sizes
 

@@ -30,6 +30,7 @@ Small round buttons in a wrapping group or on one scrolling line: choice chips p
 | suggestion | Soft accent; tapping fills the related field. |
 | choice, scrolling | A page's filter row (status: All, Active, Paused, Archived…): one line edge to edge; the chosen chip scrolls into view, only as far as needed and keeping the side room, also when it changes from elsewhere. |
 | suggestion, scrolling | Presets that would wrap onto three lines or more (links, templates): one line edge to edge. |
+| removable | The chosen people or items of a field, as tokens: min height 40, round, padding 0 10 0 12, `accentSoft`, name 14 bold `accent` (one line), then `close` 14 `muted` 4 after it (hit slop 4); wrap, gap 8. Tapping the token removes it, named "Remove Mai Khanh". When one cannot be removed, the field's hint says why, in `dangerText`. |
 
 ## Sizes
 
@@ -96,6 +97,10 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 <div class="ds-chip-group">
   <button class="ds-chip ds-chip--suggestion"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sparkles"/></svg><span class="ds-chip__label">Water the plants</span></button>
   <button class="ds-chip ds-chip--suggestion"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sparkles"/></svg><span class="ds-chip__label">Call Lan</span></button>
+</div>
+<div class="ds-chip-group">
+  <button class="ds-chip ds-chip--token" aria-label="Remove Mai Khanh"><span class="ds-chip__label">Mai Khanh</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-close"/></svg></button>
+  <button class="ds-chip ds-chip--token" aria-label="Remove Duc Anh"><span class="ds-chip__label">Duc Anh</span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-close"/></svg></button>
 </div>
 <div class="ds-chip-scroller" role="group" aria-label="Status">
   <button class="ds-chip is-selected" aria-pressed="true"><span class="ds-chip__label">All</span></button>

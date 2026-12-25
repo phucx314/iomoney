@@ -19,7 +19,7 @@ A label, a 48px soft input box and an optional hint or error. Single or multi-li
 - Box: min height 48, radius `lg`, 1px `border`, `surfaceSoft`
 - Text: 15 medium, padding 0 x `space.inset` (14); placeholder `placeholder`
 - Hint: 12/17 `muted`, 4 below; error replaces it in `dangerText`
-- Label action (optional): a Help button or another 22 label-line button at the end of the label line, gap 8; the line stays as tall as the label (16) and the label gives way first
+- Label action (optional): a Help button or another 22 label-line button at the end of the label line, gap 8; the line stays as tall as the label (16) and the label gives way first. Or a text link there for managing what the field picks from: edit icon 14 + "Manage" 13 bold `accent`, gap 4, min 24, padding 0 8, hit slop 12; the line becomes 24 tall
 - Formatting while typing (optional): the box rewrites what is typed into a fixed shape and keeps the caret after the same character
 
 ## Variants
@@ -64,7 +64,8 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `multiline` | `boolean` | false |  |
 | `keyboard` | `'default' \| 'numeric' \| 'decimal' \| 'email' \| 'phone' \| 'url'` | 'default' | Links and emails: no auto-capital, no autocorrect |
 | `secure` | `boolean` | false | Password entry |
-| `labelAction` | `ReactNode` | — | A 22 button at the end of the label line (Help button, copy) |
+| `labelAction` | `ReactNode` | — | A 22 button at the end of the label line (Help button, copy), or a Manage text link |
+| `inputRef` | `Ref` | — | Lets the form focus this field to show its error (the screen scrolls to it) |
 | `format` | `(before, after) => { text, caret }` | — | Rewrites the text while typing (MM/YY) |
 | `grouped` | `boolean` | false | Groups thousands while typing, as Number field |
 

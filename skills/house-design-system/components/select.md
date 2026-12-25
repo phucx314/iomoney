@@ -21,7 +21,7 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 - Dropdown header: 58, title 17 extra-bold, close icon button, hairline divider
 - Option: min height 50, padding 0 x 16, label 15 medium; selected = `selection` background, `accent` bold label, check 20
 - Recent group (long lists): label "Recent" (caption 11 bold UPPERCASE `muted`, 12 above, 4 below, indented 16 like the options), up to 5 options used last, then the label "All" and the full list
-- Search (optional): a Search field under the dropdown header, padding 0 16 8, empty each time the dropdown opens; it matches labels ignoring case and accent marks ("sao paulo" finds "São Paulo"); pinned options stay whatever is typed; the Recent group hides while searching
+- Search (optional): a Search field under the dropdown header, padding 0 16 8, empty and not focused each time the dropdown opens (no keyboard until the user taps it). It matches the label and the option's own value, ignoring case, accent marks and extra spaces ("sao paulo" finds "São Paulo"); every typed word must match, in any order; words of 3 letters or more match anywhere, shorter ones only at the start of a word. Pinned options stay whatever is typed. While searching the list is one flat list (no Recent group). No match: "Nothing matches “xyz”." in 14 medium `muted`, padding 16, at the top of the list when only pinned options are left, or as the empty text. The dropdown stays above the keyboard
 - Leading item: one box width for every option (a logo plate, an icon tile, the add icon), so the labels line up
 - Add new (optional): the last option, "Add …" with an `add` icon tile in the same box, pinned; it opens the item's own sheet over the form and picks the new item once saved
 
@@ -32,7 +32,8 @@ A field-shaped button showing the current choice; tapping it opens a centered dr
 | plain | Value only. |
 | with leading | Icon tile or avatar in front of the value. |
 | with recent | 7 or more options and some history: a Recent group above All. Latest used first, only options the list offers, at most 5; they stay in All too. |
-| searchable | Long lists of known names (providers, icons): a search box, plus pinned options such as "Other" (type a name yourself). |
+| searchable | Any list the user fills themselves (their own groups, labels) and long lists of known names (providers, icons): a search box, plus pinned options such as "Other" (type a name yourself). No length threshold: the same picker always searches. |
+| search and create | A picker of the user's own things in a sheet: the search box first (8 below it, "Search labels"); "Add …" and Recent hide while searching; with no match, a hint "Nothing matches “xyz”." (8 above and below) then a "Create a new label" action that opens the create form with the typed name filled in. |
 | with add new | Pickers of the user's own things: "Add …" at the end, so nobody leaves a form to create one. |
 | many | Several choices (MultiSelectButton): the button shows a short summary of the chosen ones ("Home, Work") or "None"; options get a check box; with nothing to choose, a hint says what to create first. |
 
@@ -147,6 +148,6 @@ House defaults added here; the reference implementation has no such value:
 
 - Loading state; placeholder style for an empty choice.
 - Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it).
-- The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
+- "Search and create" names: the app's category sheet says "Search categories" / "Create a new category".
 
 Reference: IOMoney src/shared/ui/inputs.tsx (SelectButton: searchable, pinned, plainSearch; MultiSelectButton), src/domain/recentCategories.ts + src/features/**/EditorModal.tsx (Recent group), src/features/**/accountLook.tsx (ADD_ACCOUNT, AccountMark, requestAddAccount).

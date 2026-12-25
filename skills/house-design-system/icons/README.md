@@ -1,6 +1,6 @@
 # Icons
 
-139 line icons in one family. Files:
+141 line icons in one family. Files:
 
 | File | What |
 |---|---|

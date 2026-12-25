@@ -19,7 +19,7 @@
   "people & family",
   "domain: finance"
  ],
- "count": 139,
+ "count": 141,
  "icons": [
   {
    "name": "add",
@@ -781,6 +781,17 @@
    ]
   },
   {
+   "name": "calendar-today",
+   "group": "everyday",
+   "tags": [
+    "calendar",
+    "today",
+    "date",
+    "now",
+    "current"
+   ]
+  },
+  {
    "name": "eye",
    "group": "everyday",
    "tags": [
@@ -1174,6 +1185,18 @@
     "money",
     "purse"
    ]
+  },
+  {
+   "name": "settle",
+   "group": "domain: finance",
+   "tags": [
+    "settle",
+    "two-way",
+    "exchange",
+    "balance",
+    "owe"
+   ],
+   "source": "debt"
   },
   {
    "name": "receipt",

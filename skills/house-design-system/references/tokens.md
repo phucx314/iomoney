@@ -44,8 +44,26 @@ labels). Noir-gold: tight -0.1, wide 1.2.
 
 Line heights where text sits in a fixed row: row title 14/19 (`round(14 * 1.35)`), row meta
 12/16, body 14/20, hint 12/17, empty text 13/18, section title 18/24, screen header title
-20/26, button label 14/18, pill button 12/16. On Android, turn off extra font padding so glyphs
-center; on the web this is the default.
+20/26, button label 14/18, pill button 12/16, tab label 11/14. On Android, turn off extra font
+padding so glyphs center; on the web this is the default.
+
+**Room for marks.** A fixed line box with the font padding off crops stacked diacritics
+(Vietnamese "Ể", the dot under "ỵ"). Give such text padding inside it and take it back with
+negative margins, so the layout stays where it was:
+
+- marks need 0.23 em above and 0.13 em below a natural line of 1.2 em;
+- `lead = max(0, lineHeight - 1.2 * fontSize) / 2` (0 without a line height);
+- `paddingTop = ceil(max(0, 0.23 * fontSize - lead) * fontScale)`,
+  `paddingBottom = ceil(max(0, 0.13 * fontSize - lead) * fontScale)`;
+- `marginTop = ownMarginTop - paddingTop`, `marginBottom = ownMarginBottom - paddingBottom`.
+
+| Text | Padding top / bottom |
+|---|---|
+| 14 without a line height | 4 / 2 |
+| 14/19, 13/18, 12/16 | 3 / 1, 2 / 1, 2 / 1 |
+
+`fontScale` is the system text size, capped where the text caps it. Number-only text needs
+none. Reference: `src/domain/textMarks.ts`, `src/shared/markRoom.ts`.
 
 ## Spacing scale
 
@@ -99,9 +117,15 @@ default keeps the base scale.)
 | calendarCell | 44 | Month calendar day (about 39 wide at 360); holds a number and a short amount |
 
 Other fixed sizes: compact button 38, pill button 32, chip 36, suggestion chip 34, segment 38,
-status pill 24, checkbox 24, selection mark 22, avatar 46, item icon tile 40 (42 in rows and
-forms), tile icon 34, signal icon 38, dialog icon 48, sheet handle 44 x 5, progress bar 8,
-badge 18, empty-state art 120.
+status pill 24, checkbox 24, selection mark 22 (a selected row's check takes its mark's size),
+avatar 46 (42 in rows), item icon tile 40 (42 in rows and forms, 32 in to-do rows, 26 in child
+rows, 22 in a stack), tile icon 34, signal icon 38, dialog icon 48, sheet handle 44 x 5,
+progress bar 8 (6 in a parent row, 4 in a child row), badge 18, medal 48 (88 large),
+selection bar 52, tab 50, empty-state art 120.
+
+Threaded list: line 1.5 `borderStrong`, elbow radius 8, 12 from the spine to the child content,
+fold tap area from 14 left of the line. Tab bar: selected tab 1.5x each other tab, 220ms slide,
+labels cut with 6 faded ends.
 
 ## Opacity, fills and motion
 
@@ -110,12 +134,15 @@ Named constants in the reference app's `src/shared/ui/common.ts`; CSS `--ds-opac
 
 | Token | Value | What |
 |---|---|---|
-| opacity.pressed | 0.82 | Any pressed control: buttons, rows, chips, segments, calendar days |
-| opacity.dimmed | 0.6 | The unchosen options beside a chosen one (the feature card's filter chips). Pressed, it multiplies: 0.6 x 0.82, dimmer, never lit |
+| opacity.pressed | 0.82 | Pressed controls: buttons, chips, segments, calendar days (the reference app still uses 0.75 on pill buttons and 0.7 on icon buttons and nav rows; tabs have no pressed look) |
+| opacity.dimmed | 0.6 | The unchosen options beside a chosen one (the feature card's filter chips); a medal not earned yet; a locked option's preview (never its text). Pressed, it multiplies: 0.6 x 0.82, dimmer, never lit |
 | fill.selected | 0.2 | The text color (`onHero`) over a chosen segment or chip on a colored surface: the feature card's view switch and filter chips |
 | fill.quiet | 0.07 | The text color over a cell without data, so a grid still reads as cells (Month calendar days) |
 | motion.switchMs | 250 | A view switch inside a card: the card's height eases from the old to the new content's (ease-out cubic) and the new content fades in, a fifth of the duration late. Skipped on the first render and with reduced motion |
-| motion.foldMs | 280 | A control that folds its labels away to icons (the feature card's view switch, 3 s after it appears or is used): label width, gap and opacity, ease-out cubic. Instant with reduced motion |
+| motion.foldMs | 280 | A control that folds its words away to icons (the feature card's view switch, 3 s after it appears or is used): each segment's width runs down to a 28 circle while the word fades out and the icon fades in, ease-out cubic. Instant with reduced motion |
+
+Other durations, not tokens: tab highlight slide 220ms (ease 0.4, 0, 0.2, 1); header block hide
+200ms; back-to-top 220ms; This month button zoom 160ms; celebration medal 420ms, its lines 260ms.
 
 Disabled stays 0.45 (buttons). On a colored tint, pick the text color by contrast, not by eye:
 of the light and the dark text, the one with the higher WCAG contrast ratio on that color

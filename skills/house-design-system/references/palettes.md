@@ -14,9 +14,15 @@ that show how far a palette can go. They are not defaults and not choices for a 
 | Desert | `desert` | 1.8 | base | Warm sand and terracotta; a cool night in dark mode. |
 | Christmas | `christmas` | 1.8 | base | Pine green, cranberry and gold (seasonal). |
 | Lunar New Year | `lunar-new-year` | 1.8 | base | Lucky red and gold; gold is the action color so it never competes with red negatives (seasonal). |
+| National Day | `national-day` | 1.8 | base | Flag red and gold stars by day, gold fireworks at night (seasonal). |
 | Beach | `beach` | 1.9 | base | Sand, turquoise and coral (seasonal). |
 | Noir & Gold | `noir-gold` | 1.5 | card 12, sheet 18, lg 10; serif display | Black, gold and ivory with crisp corners and a serif display face. |
 | Cosmos | `cosmos` | 1.8 | base | Violet and magenta on a pale sky; deep space in dark mode. |
+| Cotton Candy | `cotton-candy` | 1.8 | base | Pastel pink with a raspberry action color; a plum night. |
+| Treasure Vault | `vault` | 1.7 | base | Patina green and brass; teal by day, gold by night. |
+| Zen Garden | `zen` | 1.7 | base | Sand, moss and ink indigo; quiet and low contrast in the art. |
+| Autumn Sky | `autumn` | 1.8 | base | Burnt orange and plum on warm cream; crimson negatives stay apart from the oranges. |
+| Lantern Path | `lanterns` | 1.8 | base | Dusk indigo by day, lantern amber by night. |
 
 ## Slate (`slate`)
 
@@ -373,6 +379,77 @@ that show how far a palette can go. They are not defaults and not choices for a 
 | labelPalette | `#C8102E` `#A8650A` `#2E7D46` `#7A3E9A` `#2B6F8F` `#D9531E` `#8A6A1F` `#B83C78` `#3E5EA8` `#6E8B3D` | `#FF7676` `#F2C14E` `#7DD39A` `#D2A6F0` `#6CC3E0` `#FF9E6E` `#E0BE6A` `#F08BC8` `#8FB8F0` `#B4D86A` |
 | decor backdrop / hero opacity | 0.85 / 0.9 | 0.95 / 0.7 |
 
+## National Day (`national-day`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#FBF5EA` | `#170D0B` |
+| surface | `#FFFCF6` | `#21130F` |
+| surfaceRaised | `#FFFFFF` | `#281813` |
+| surfaceSoft | `#F6EBDA` | `#2B1A14` |
+| surfaceSunken | `#F1E2CC` | `#1A0F0C` |
+| control | `#F3E6D2` | `#33201A` |
+| controlStrong | `#E4CDAE` | `#4A2E24` |
+| border | `#EEDFC8` | `#3A251D` |
+| borderStrong | `#DCC39E` | `#553729` |
+| divider | `#F5EBDC` | `#2C1B15` |
+| text | `#2E1A12` | `#FBEEE4` |
+| muted | `#6B4B39` | `#C9A795` |
+| subtle | `#4E3024` | `#E8CFBF` |
+| placeholder | `#A08470` | `#8C6F60` |
+| accent | `#B71C1C` | `#F2C24E` |
+| accentStrong | `#8E1414` | `#F7D682` |
+| accentSoft | `#FADBD6` | `#3E2F12` |
+| onAccent | `#FFFFFF` | `#2A1B03` |
+| highlight | `#745200` | `#FF8A80` |
+| highlightSoft | `#F6E8C4` | `#45201C` |
+| onHighlight | `#FFFFFF` | `#3A0806` |
+| positive | `#17663A` | `#7DD39A` |
+| positiveSoft | `#DCF0E2` | `#163824` |
+| negative | `#961C6A` | `#FF8CC6` |
+| negativeSoft | `#F7DCEB` | `#45192F` |
+| neutral | `#4E3024` | `#E8CFBF` |
+| neutralSoft | `#F3E6D2` | `#33201A` |
+| warning | `#844800` | `#FFB067` |
+| warningSoft | `#F8E8CF` | `#40301A` |
+| tertiary | `#5B3E9C` | `#B9A6FF` |
+| tertiarySoft | `#E8E2F6` | `#2E2550` |
+| danger | `#B71C1C` | `#FF8A80` |
+| dangerSoft | `#FADBD6` | `#45201C` |
+| dangerText | `#9A1818` | `#FFC2B8` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#FADBD6` | `#3E2F12` |
+| segmentTrack | `#F3E6D2` | `#2B1A14` |
+| segmentActive | `#B71C1C` | `#F2C24E` |
+| onSegmentActive | `#FFFFFF` | `#2A1B03` |
+| heroStart | `#7E1010` | `#4A0A0A` |
+| heroEnd | `#A81A1A` | `#7E1414` |
+| onHero | `#FFF6E0` | `#FFF4E0` |
+| onHeroMuted | `rgba(255, 246, 224, 0.82)` | `rgba(255, 244, 224, 0.76)` |
+| heroChip | `rgba(255, 246, 224, 0.16)` | `rgba(255, 244, 224, 0.1)` |
+| onHeroPositive | `#CFF5D2` | `#A8EDBE` |
+| onHeroNegative | `#FFDDF0` | `#FFC8E4` |
+| tabBar | `rgba(255, 252, 246, 0.97)` | `rgba(33, 19, 15, 0.97)` |
+| tabBarBorder | `#EBD8BE` | `#3E281F` |
+| tabActive | `#B71C1C` | `#F2C24E` |
+| tabActiveBackground | `#FADBD6` | `#3E2F12` |
+| tabInactive | `#82614C` | `#A88A7A` |
+| overlay | `rgba(46, 26, 18, 0.36)` | `rgba(8, 3, 2, 0.66)` |
+| confirmOverlay | `rgba(46, 26, 18, 0.44)` | `rgba(8, 3, 2, 0.72)` |
+| floatingSurface | `rgba(255, 255, 255, 0.97)` | `rgba(40, 24, 19, 0.97)` |
+| floatingBorder | `rgba(210, 175, 140, 0.5)` | `rgba(120, 85, 70, 0.5)` |
+| fadeStart | `rgba(255, 252, 246, 0)` | `rgba(33, 19, 15, 0)` |
+| fadeEnd | `#FFFCF6` | `#21130F` |
+| badgeRing | `#FFFCF6` | `#21130F` |
+| shadow | `#5A1A10` | `#000000` |
+| frosted | `rgba(251, 245, 234, 0.55)` | `rgba(33, 19, 15, 0.55)` |
+| heroFrosted | `rgba(50, 4, 4, 0.3)` | `rgba(30, 2, 2, 0.32)` |
+| blurBackdrop | `rgba(46, 26, 18, 0.2)` | `rgba(8, 3, 2, 0.4)` |
+| labelPalette | `#B71C1C` `#745200` `#17663A` `#1B5C93` `#D9531E` `#5B3E9C` `#961C6A` `#2E8C8C` `#A86F0E` `#C04A6A` | `#F2C24E` `#FF8A80` `#7DD39A` `#7CC4F0` `#FF9E6E` `#B9A6FF` `#FF8CC6` `#6FD0CC` `#E8B070` `#9AA8F5` |
+| decor backdrop / hero opacity | 0.8 / 0.95 | 0.9 / 0.9 |
+
 ## Beach (`beach`)
 
 | Role | Light | Dark |
@@ -585,5 +662,360 @@ that show how far a palette can go. They are not defaults and not choices for a 
 | blurBackdrop | `rgba(20, 16, 50, 0.2)` | `rgba(2, 2, 12, 0.42)` |
 | labelPalette | `#5A45D6` `#D6458F` `#148AA0` `#B8760F` `#1F8A6A` `#2E73C2` `#8B3FC4` `#E0663A` `#3F5BD6` `#B0428A` | `#9D8CFF` `#FF7AC6` `#6FE0F0` `#F5C25A` `#78E0B0` `#7DB7FF` `#C88BFF` `#FF9F70` `#8FA2FF` `#F08BD0` |
 | decor backdrop / hero opacity | 0.9 / 0.95 | 1 / 0.95 |
+
+## Cotton Candy (`cotton-candy`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#FFF3F8` | `#1B0F18` |
+| surface | `#FFFAFC` | `#251521` |
+| surfaceRaised | `#FFFFFF` | `#2C1927` |
+| surfaceSoft | `#FCE8F1` | `#301C2B` |
+| surfaceSunken | `#F9DEEA` | `#1E111B` |
+| control | `#F8E0EB` | `#38212F` |
+| controlStrong | `#EDC3D6` | `#4E2F43` |
+| border | `#F4D6E3` | `#3D2535` |
+| borderStrong | `#E6B4CB` | `#58364C` |
+| divider | `#FAE6EF` | `#311D2B` |
+| text | `#3A1430` | `#FCEAF3` |
+| muted | `#85506F` | `#C49CB3` |
+| subtle | `#5E2C4E` | `#E6C8D8` |
+| placeholder | `#A87897` | `#8A6479` |
+| accent | `#C2185B` | `#FF8EC0` |
+| accentStrong | `#8E1046` | `#FFB3D6` |
+| accentSoft | `#FCDDEA` | `#45203A` |
+| onAccent | `#FFFFFF` | `#3A0A24` |
+| highlight | `#7B3FB0` | `#C9A2FF` |
+| highlightSoft | `#EEE2F8` | `#33224A` |
+| onHighlight | `#FFFFFF` | `#22103A` |
+| positive | `#126B4F` | `#7EDDB6` |
+| positiveSoft | `#DDF3EA` | `#163528` |
+| negative | `#B42C22` | `#FF8A7A` |
+| negativeSoft | `#FCE0DC` | `#43201C` |
+| neutral | `#5E2C4E` | `#E6C8D8` |
+| neutralSoft | `#F8E0EB` | `#38212F` |
+| warning | `#8A5100` | `#F5C45E` |
+| warningSoft | `#FBEBCF` | `#3F3014` |
+| tertiary | `#7B3FB0` | `#C9A2FF` |
+| tertiarySoft | `#EEE2F8` | `#33224A` |
+| danger | `#B42C22` | `#FF8A7A` |
+| dangerSoft | `#FCE0DC` | `#43201C` |
+| dangerText | `#962419` | `#FFC2B8` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#FCDDEA` | `#45203A` |
+| segmentTrack | `#F8E0EB` | `#301C2B` |
+| segmentActive | `#C2185B` | `#FF8EC0` |
+| onSegmentActive | `#FFFFFF` | `#3A0A24` |
+| heroStart | `#6E1550` | `#4A1238` |
+| heroEnd | `#A02A62` | `#86245C` |
+| onHero | `#FFF3F9` | `#FFF0F7` |
+| onHeroMuted | `rgba(255, 243, 249, 0.82)` | `rgba(255, 240, 247, 0.76)` |
+| heroChip | `rgba(255, 243, 249, 0.16)` | `rgba(255, 240, 247, 0.1)` |
+| onHeroPositive | `#BDF5D8` | `#A9F0CE` |
+| onHeroNegative | `#FFD0C4` | `#FFB8AA` |
+| tabBar | `rgba(255, 250, 252, 0.97)` | `rgba(37, 21, 33, 0.97)` |
+| tabBarBorder | `#F1D1DF` | `#462A3C` |
+| tabActive | `#C2185B` | `#FF8EC0` |
+| tabActiveBackground | `#FCDDEA` | `#45203A` |
+| tabInactive | `#94627F` | `#A98197` |
+| overlay | `rgba(58, 20, 48, 0.36)` | `rgba(12, 4, 10, 0.66)` |
+| confirmOverlay | `rgba(58, 20, 48, 0.44)` | `rgba(12, 4, 10, 0.72)` |
+| floatingSurface | `rgba(255, 250, 252, 0.97)` | `rgba(44, 25, 39, 0.97)` |
+| floatingBorder | `rgba(214, 160, 188, 0.5)` | `rgba(130, 80, 110, 0.5)` |
+| fadeStart | `rgba(255, 250, 252, 0)` | `rgba(37, 21, 33, 0)` |
+| fadeEnd | `#FFFAFC` | `#251521` |
+| badgeRing | `#FFFAFC` | `#251521` |
+| shadow | `#6A1F4D` | `#000000` |
+| frosted | `rgba(255, 246, 250, 0.55)` | `rgba(37, 21, 33, 0.55)` |
+| heroFrosted | `rgba(60, 8, 40, 0.3)` | `rgba(34, 4, 24, 0.32)` |
+| blurBackdrop | `rgba(58, 20, 48, 0.2)` | `rgba(12, 4, 10, 0.4)` |
+| labelPalette | `#C2185B` `#7B3FB0` `#126B4F` `#1A6391` `#D9531E` `#A86F0E` `#E0457B` `#4E5BB8` `#2E8C8C` `#8A5A9E` | `#FF8EC0` `#C9A2FF` `#7EDDB6` `#7CC4F0` `#FF9E6E` `#F5C45E` `#F06C9B` `#9AA8F5` `#6FD0CC` `#D7A6E8` |
+| decor backdrop / hero opacity | 0.8 / 0.9 | 0.9 / 0.75 |
+
+## Treasure Vault (`vault`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#F3F5EF` | `#0C1514` |
+| surface | `#FBFCF8` | `#13201E` |
+| surfaceRaised | `#FFFFFF` | `#182725` |
+| surfaceSoft | `#E9EFE6` | `#1A2A28` |
+| surfaceSunken | `#E1E9DD` | `#0F1A18` |
+| control | `#E4EBE0` | `#1F302D` |
+| controlStrong | `#C9D6C3` | `#2D4440` |
+| border | `#DCE4D6` | `#233532` |
+| borderStrong | `#B9C9B2` | `#34504B` |
+| divider | `#E8EEE4` | `#1B2B28` |
+| text | `#14261F` | `#EAF3EE` |
+| muted | `#4E6358` | `#9DB5AB` |
+| subtle | `#2E4439` | `#C8DBD2` |
+| placeholder | `#7F9187` | `#6B827A` |
+| accent | `#0B6670` | `#E2B857` |
+| accentStrong | `#074C54` | `#F2D07E` |
+| accentSoft | `#D5ECEE` | `#3A311A` |
+| onAccent | `#FFFFFF` | `#2A1E00` |
+| highlight | `#765306` | `#6FD3C6` |
+| highlightSoft | `#F4E9CC` | `#173A38` |
+| onHighlight | `#FFFFFF` | `#062421` |
+| positive | `#1C6B2E` | `#7EDC98` |
+| positiveSoft | `#DCF0DF` | `#163A22` |
+| negative | `#B0301F` | `#FF8C7A` |
+| negativeSoft | `#FBE1DC` | `#45201B` |
+| neutral | `#2E4439` | `#C8DBD2` |
+| neutralSoft | `#E4EBE0` | `#1F302D` |
+| warning | `#8A4F00` | `#FFB067` |
+| warningSoft | `#F8EBD2` | `#40301A` |
+| tertiary | `#6E4A9E` | `#C9A2FF` |
+| tertiarySoft | `#ECE3F6` | `#33224A` |
+| danger | `#B0301F` | `#FF8C7A` |
+| dangerSoft | `#FBE1DC` | `#45201B` |
+| dangerText | `#93271A` | `#FFC2B8` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#D5ECEE` | `#3A311A` |
+| segmentTrack | `#E4EBE0` | `#1A2A28` |
+| segmentActive | `#0B6670` | `#E2B857` |
+| onSegmentActive | `#FFFFFF` | `#2A1E00` |
+| heroStart | `#0B3A3F` | `#0A2E31` |
+| heroEnd | `#145A5E` | `#13494C` |
+| onHero | `#FFF8E6` | `#FFF6DF` |
+| onHeroMuted | `rgba(255, 248, 230, 0.82)` | `rgba(255, 246, 223, 0.76)` |
+| heroChip | `rgba(255, 248, 230, 0.16)` | `rgba(255, 246, 223, 0.1)` |
+| onHeroPositive | `#B9F2C9` | `#A6EDBE` |
+| onHeroNegative | `#FFCCBF` | `#FFB8AA` |
+| tabBar | `rgba(251, 252, 248, 0.97)` | `rgba(19, 32, 30, 0.97)` |
+| tabBarBorder | `#D8E1D2` | `#263A37` |
+| tabActive | `#0B6670` | `#E2B857` |
+| tabActiveBackground | `#D5ECEE` | `#3A311A` |
+| tabInactive | `#5F7268` | `#8AA299` |
+| overlay | `rgba(20, 38, 31, 0.36)` | `rgba(3, 8, 7, 0.66)` |
+| confirmOverlay | `rgba(20, 38, 31, 0.44)` | `rgba(3, 8, 7, 0.72)` |
+| floatingSurface | `rgba(255, 255, 255, 0.97)` | `rgba(24, 39, 37, 0.97)` |
+| floatingBorder | `rgba(150, 175, 160, 0.5)` | `rgba(80, 120, 112, 0.5)` |
+| fadeStart | `rgba(251, 252, 248, 0)` | `rgba(19, 32, 30, 0)` |
+| fadeEnd | `#FBFCF8` | `#13201E` |
+| badgeRing | `#FBFCF8` | `#13201E` |
+| shadow | `#1E3A32` | `#000000` |
+| frosted | `rgba(243, 245, 239, 0.55)` | `rgba(19, 32, 30, 0.55)` |
+| heroFrosted | `rgba(4, 30, 32, 0.3)` | `rgba(2, 20, 22, 0.32)` |
+| blurBackdrop | `rgba(20, 38, 31, 0.2)` | `rgba(3, 8, 7, 0.4)` |
+| labelPalette | `#0B6670` `#765306` `#1C6B2E` `#1B5E96` `#C25A1E` `#6E4A9E` `#B0301F` `#2E8C8C` `#8C7A1E` `#4E5BB8` | `#E2B857` `#6FD3C6` `#7EDC98` `#7CC4F0` `#FF9E6E` `#C9A2FF` `#FF8C7A` `#9AA8F5` `#D7C46A` `#6FD0CC` |
+| decor backdrop / hero opacity | 0.85 / 0.92 | 0.9 / 0.85 |
+
+## Zen Garden (`zen`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#F4F2EA` | `#101410` |
+| surface | `#FBFAF5` | `#171C17` |
+| surfaceRaised | `#FFFFFF` | `#1C221C` |
+| surfaceSoft | `#ECE9DE` | `#1E241D` |
+| surfaceSunken | `#E5E1D3` | `#121612` |
+| control | `#E8E5D9` | `#252C24` |
+| controlStrong | `#D2CDBA` | `#36402F` |
+| border | `#E0DCCD` | `#283026` |
+| borderStrong | `#C6C0AA` | `#3A4536` |
+| divider | `#EDEAE0` | `#1F261E` |
+| text | `#24271F` | `#EEF1E8` |
+| muted | `#585C4F` | `#A6AE9C` |
+| subtle | `#3C4034` | `#CED6C4` |
+| placeholder | `#8C8E80` | `#727A69` |
+| accent | `#3E4C7C` | `#AEB9F0` |
+| accentStrong | `#2C3860` | `#CAD2F8` |
+| accentSoft | `#E2E5F1` | `#262C47` |
+| onAccent | `#FFFFFF` | `#141A36` |
+| highlight | `#4A672B` | `#A8D08A` |
+| highlightSoft | `#E4EDD8` | `#24331C` |
+| onHighlight | `#FFFFFF` | `#142410` |
+| positive | `#1C6843` | `#7ED9A6` |
+| positiveSoft | `#DCEFE3` | `#163626` |
+| negative | `#A3361D` | `#FF957C` |
+| negativeSoft | `#F8E1DA` | `#44221B` |
+| neutral | `#3C4034` | `#CED6C4` |
+| neutralSoft | `#E8E5D9` | `#252C24` |
+| warning | `#805008` | `#F2C065` |
+| warningSoft | `#F5EAD3` | `#3D3016` |
+| tertiary | `#6E4A8E` | `#CFA8F5` |
+| tertiarySoft | `#ECE4F3` | `#322449` |
+| danger | `#A3361D` | `#FF957C` |
+| dangerSoft | `#F8E1DA` | `#44221B` |
+| dangerText | `#8C2D18` | `#FFC6B6` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#E2E5F1` | `#262C47` |
+| segmentTrack | `#E8E5D9` | `#1E241D` |
+| segmentActive | `#3E4C7C` | `#AEB9F0` |
+| onSegmentActive | `#FFFFFF` | `#141A36` |
+| heroStart | `#26382B` | `#18261B` |
+| heroEnd | `#3F5A44` | `#2C4231` |
+| onHero | `#F7F5EC` | `#F3F1E6` |
+| onHeroMuted | `rgba(247, 245, 236, 0.82)` | `rgba(243, 241, 230, 0.76)` |
+| heroChip | `rgba(247, 245, 236, 0.16)` | `rgba(243, 241, 230, 0.1)` |
+| onHeroPositive | `#BFF0CF` | `#A9EDC4` |
+| onHeroNegative | `#FFD1C4` | `#FFBBA8` |
+| tabBar | `rgba(251, 250, 245, 0.97)` | `rgba(23, 28, 23, 0.97)` |
+| tabBarBorder | `#DCD8C8` | `#2A3328` |
+| tabActive | `#3E4C7C` | `#AEB9F0` |
+| tabActiveBackground | `#E2E5F1` | `#262C47` |
+| tabInactive | `#666A5C` | `#8E9785` |
+| overlay | `rgba(36, 39, 31, 0.36)` | `rgba(4, 7, 4, 0.66)` |
+| confirmOverlay | `rgba(36, 39, 31, 0.44)` | `rgba(4, 7, 4, 0.72)` |
+| floatingSurface | `rgba(255, 255, 255, 0.97)` | `rgba(28, 34, 28, 0.97)` |
+| floatingBorder | `rgba(170, 165, 140, 0.5)` | `rgba(90, 110, 85, 0.5)` |
+| fadeStart | `rgba(251, 250, 245, 0)` | `rgba(23, 28, 23, 0)` |
+| fadeEnd | `#FBFAF5` | `#171C17` |
+| badgeRing | `#FBFAF5` | `#171C17` |
+| shadow | `#2E3328` | `#000000` |
+| frosted | `rgba(244, 242, 234, 0.55)` | `rgba(23, 28, 23, 0.55)` |
+| heroFrosted | `rgba(14, 26, 16, 0.3)` | `rgba(6, 14, 8, 0.32)` |
+| blurBackdrop | `rgba(36, 39, 31, 0.2)` | `rgba(4, 7, 4, 0.4)` |
+| labelPalette | `#3E4C7C` `#4A672B` `#1C6843` `#1F5F8A` `#B5562A` `#805008` `#A3361D` `#6E4A8E` `#2E8C8C` `#7A6E5A` | `#AEB9F0` `#A8D08A` `#7ED9A6` `#7CC0EC` `#FF9E6E` `#F2C065` `#FF957C` `#CFA8F5` `#6FD0CC` `#C9BFA6` |
+| decor backdrop / hero opacity | 0.8 / 0.9 | 0.9 / 0.8 |
+
+## Autumn Sky (`autumn`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#FBF4EA` | `#17110C` |
+| surface | `#FFFBF5` | `#201812` |
+| surfaceRaised | `#FFFFFF` | `#261D16` |
+| surfaceSoft | `#F7EADA` | `#2A2017` |
+| surfaceSunken | `#F2E1CC` | `#1A130E` |
+| control | `#F4E5D2` | `#31261C` |
+| controlStrong | `#E6CDAE` | `#46372A` |
+| border | `#EFDFC9` | `#362A20` |
+| borderStrong | `#DCC09C` | `#4E3D2E` |
+| divider | `#F6EADC` | `#2A2018` |
+| text | `#33200F` | `#FBEFE3` |
+| muted | `#6E4F35` | `#C4A78C` |
+| subtle | `#523621` | `#E5CFB9` |
+| placeholder | `#A08468` | `#8A735E` |
+| accent | `#9C3A14` | `#FF9F5A` |
+| accentStrong | `#7E2E10` | `#FFBE8A` |
+| accentSoft | `#FADCCB` | `#45281A` |
+| onAccent | `#FFFFFF` | `#3A1606` |
+| highlight | `#6A3A80` | `#D6A6F0` |
+| highlightSoft | `#EEE2F3` | `#35243F` |
+| onHighlight | `#FFFFFF` | `#241030` |
+| positive | `#1C6535` | `#84DCA0` |
+| positiveSoft | `#DDF0E1` | `#173A22` |
+| negative | `#A11C4A` | `#FF8FAE` |
+| negativeSoft | `#F8DDE5` | `#45202D` |
+| neutral | `#523621` | `#E5CFB9` |
+| neutralSoft | `#F4E5D2` | `#31261C` |
+| warning | `#765200` | `#F2C25A` |
+| warningSoft | `#F6ECCB` | `#3E3016` |
+| tertiary | `#6A3A80` | `#D6A6F0` |
+| tertiarySoft | `#EEE2F3` | `#35243F` |
+| danger | `#A11C4A` | `#FF8FAE` |
+| dangerSoft | `#F8DDE5` | `#45202D` |
+| dangerText | `#8A1A40` | `#FFC2D3` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#FADCCB` | `#45281A` |
+| segmentTrack | `#F4E5D2` | `#2A2017` |
+| segmentActive | `#9C3A14` | `#FF9F5A` |
+| onSegmentActive | `#FFFFFF` | `#3A1606` |
+| heroStart | `#6B2A12` | `#48200F` |
+| heroEnd | `#96401A` | `#7E3A18` |
+| onHero | `#FFF6EC` | `#FFF3E6` |
+| onHeroMuted | `rgba(255, 246, 236, 0.82)` | `rgba(255, 243, 230, 0.76)` |
+| heroChip | `rgba(255, 246, 236, 0.16)` | `rgba(255, 243, 230, 0.1)` |
+| onHeroPositive | `#C2F2CE` | `#AEEDC2` |
+| onHeroNegative | `#FFD2DD` | `#FFC0D0` |
+| tabBar | `rgba(255, 251, 245, 0.97)` | `rgba(32, 24, 18, 0.97)` |
+| tabBarBorder | `#EED9C0` | `#3E3024` |
+| tabActive | `#9C3A14` | `#FF9F5A` |
+| tabActiveBackground | `#FADCCB` | `#45281A` |
+| tabInactive | `#83634A` | `#A68A70` |
+| overlay | `rgba(51, 32, 15, 0.36)` | `rgba(10, 6, 3, 0.66)` |
+| confirmOverlay | `rgba(51, 32, 15, 0.44)` | `rgba(10, 6, 3, 0.72)` |
+| floatingSurface | `rgba(255, 255, 255, 0.97)` | `rgba(38, 29, 22, 0.97)` |
+| floatingBorder | `rgba(210, 175, 140, 0.5)` | `rgba(120, 90, 65, 0.5)` |
+| fadeStart | `rgba(255, 251, 245, 0)` | `rgba(32, 24, 18, 0)` |
+| fadeEnd | `#FFFBF5` | `#201812` |
+| badgeRing | `#FFFBF5` | `#201812` |
+| shadow | `#5A2E14` | `#000000` |
+| frosted | `rgba(251, 244, 234, 0.55)` | `rgba(32, 24, 18, 0.55)` |
+| heroFrosted | `rgba(50, 16, 4, 0.3)` | `rgba(30, 10, 2, 0.32)` |
+| blurBackdrop | `rgba(51, 32, 15, 0.2)` | `rgba(10, 6, 3, 0.4)` |
+| labelPalette | `#9C3A14` `#6A3A80` `#1C6535` `#1B5C8A` `#C88A1E` `#765200` `#A11C4A` `#2E8C8C` `#8A5A3A` `#4E5BB8` | `#FF9F5A` `#D6A6F0` `#84DCA0` `#7CC4F0` `#F2C25A` `#E8B070` `#FF8FAE` `#6FD0CC` `#C9A27A` `#9AA8F5` |
+| decor backdrop / hero opacity | 0.8 / 0.92 | 0.9 / 0.8 |
+
+## Lantern Path (`lanterns`)
+
+| Role | Light | Dark |
+|---|---|---|
+| background | `#F5F4FA` | `#0E0E1C` |
+| surface | `#FCFBFF` | `#151527` |
+| surfaceRaised | `#FFFFFF` | `#1A1A2F` |
+| surfaceSoft | `#ECEAF6` | `#1C1C33` |
+| surfaceSunken | `#E4E1F1` | `#10101F` |
+| control | `#E7E4F3` | `#23233D` |
+| controlStrong | `#CFC9E6` | `#343458` |
+| border | `#E0DCEF` | `#26264A` |
+| borderStrong | `#C4BDE0` | `#3A3A64` |
+| divider | `#EDEBF6` | `#1D1D36` |
+| text | `#1E1B3A` | `#EEEDFB` |
+| muted | `#55517A` | `#A9A7CF` |
+| subtle | `#3A365E` | `#D0CEEC` |
+| placeholder | `#8C88AE` | `#73719A` |
+| accent | `#3D3A9E` | `#FFB54D` |
+| accentStrong | `#2A2878` | `#FFCE85` |
+| accentSoft | `#E2E1F7` | `#3D2E17` |
+| onAccent | `#FFFFFF` | `#2E1A00` |
+| highlight | `#874500` | `#A9A6FF` |
+| highlightSoft | `#FBE9D0` | `#26264F` |
+| onHighlight | `#FFFFFF` | `#14123A` |
+| positive | `#1C6845` | `#7EDCAA` |
+| positiveSoft | `#DCEFE4` | `#15372A` |
+| negative | `#AA2E28` | `#FF8F86` |
+| negativeSoft | `#FBE0DD` | `#45211F` |
+| neutral | `#3A365E` | `#D0CEEC` |
+| neutralSoft | `#E7E4F3` | `#23233D` |
+| warning | `#7E5200` | `#F5C45E` |
+| warningSoft | `#F8EBD2` | `#3F3014` |
+| tertiary | `#7A3F9E` | `#D3A8FF` |
+| tertiarySoft | `#EEE3F6` | `#34244A` |
+| danger | `#AA2E28` | `#FF8F86` |
+| dangerSoft | `#FBE0DD` | `#45211F` |
+| dangerText | `#932620` | `#FFC4BE` |
+| info | `#2B6F8F` | `#6CC3E0` |
+| infoSoft | `#DCEDF4` | `#123441` |
+| onSignal | `#FFFFFF` | `#FFFFFF` |
+| selection | `#E2E1F7` | `#3D2E17` |
+| segmentTrack | `#E7E4F3` | `#1C1C33` |
+| segmentActive | `#3D3A9E` | `#FFB54D` |
+| onSegmentActive | `#FFFFFF` | `#2E1A00` |
+| heroStart | `#1F2052` | `#14143A` |
+| heroEnd | `#43357A` | `#2E2660` |
+| onHero | `#FFF7EA` | `#FFF4E2` |
+| onHeroMuted | `rgba(255, 247, 234, 0.82)` | `rgba(255, 244, 226, 0.76)` |
+| heroChip | `rgba(255, 247, 234, 0.16)` | `rgba(255, 244, 226, 0.1)` |
+| onHeroPositive | `#BDF2D2` | `#A9EDC9` |
+| onHeroNegative | `#FFCFC6` | `#FFB9B0` |
+| tabBar | `rgba(252, 251, 255, 0.97)` | `rgba(21, 21, 39, 0.97)` |
+| tabBarBorder | `#DCD8EC` | `#2A2A4C` |
+| tabActive | `#3D3A9E` | `#FFB54D` |
+| tabActiveBackground | `#E2E1F7` | `#3D2E17` |
+| tabInactive | `#66628C` | `#8F8DB8` |
+| overlay | `rgba(30, 27, 58, 0.36)` | `rgba(4, 4, 12, 0.66)` |
+| confirmOverlay | `rgba(30, 27, 58, 0.44)` | `rgba(4, 4, 12, 0.72)` |
+| floatingSurface | `rgba(255, 255, 255, 0.97)` | `rgba(26, 26, 47, 0.97)` |
+| floatingBorder | `rgba(170, 160, 210, 0.5)` | `rgba(90, 88, 150, 0.5)` |
+| fadeStart | `rgba(252, 251, 255, 0)` | `rgba(21, 21, 39, 0)` |
+| fadeEnd | `#FCFBFF` | `#151527` |
+| badgeRing | `#FCFBFF` | `#151527` |
+| shadow | `#2A2460` | `#000000` |
+| frosted | `rgba(245, 244, 250, 0.55)` | `rgba(21, 21, 39, 0.55)` |
+| heroFrosted | `rgba(10, 8, 40, 0.3)` | `rgba(6, 4, 24, 0.32)` |
+| blurBackdrop | `rgba(30, 27, 58, 0.2)` | `rgba(4, 4, 12, 0.4)` |
+| labelPalette | `#3D3A9E` `#874500` `#1C6845` `#1B5C93` `#D9531E` `#7A3F9E` `#AA2E28` `#2E8C8C` `#A86F0E` `#C04A8A` | `#FFB54D` `#A9A6FF` `#7EDCAA` `#7CC4F0` `#FF9E6E` `#D3A8FF` `#FF8F86` `#6FD0CC` `#F5C45E` `#F08CC0` |
+| decor backdrop / hero opacity | 0.8 / 0.92 | 0.9 / 0.85 |
 
 Reference: IOMoney `src/theme/themes/*.theme.tsx` (the app's own role names differ; see ROLE_MAP in the script).

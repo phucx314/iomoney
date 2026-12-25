@@ -37,9 +37,15 @@ const PALETTES = {
   desert: { id: "desert", name: "Desert", description: "Warm sand and terracotta; a cool night in dark mode." },
   christmas: { id: "christmas", name: "Christmas", description: "Pine green, cranberry and gold (seasonal)." },
   tet2027: { id: "lunar-new-year", name: "Lunar New Year", description: "Lucky red and gold; gold is the action color so it never competes with red negatives (seasonal)." },
+  nationalday: { id: "national-day", name: "National Day", description: "Flag red and gold stars by day, gold fireworks at night (seasonal)." },
   beach: { id: "beach", name: "Beach", description: "Sand, turquoise and coral (seasonal)." },
   luxury: { id: "noir-gold", name: "Noir & Gold", description: "Black, gold and ivory with crisp corners and a serif display face.", keepShape: true },
-  cosmos: { id: "cosmos", name: "Cosmos", description: "Violet and magenta on a pale sky; deep space in dark mode." }
+  cosmos: { id: "cosmos", name: "Cosmos", description: "Violet and magenta on a pale sky; deep space in dark mode." },
+  cottoncandy: { id: "cotton-candy", name: "Cotton Candy", description: "Pastel pink with a raspberry action color; a plum night." },
+  vault: { id: "vault", name: "Treasure Vault", description: "Patina green and brass; teal by day, gold by night." },
+  zen: { id: "zen", name: "Zen Garden", description: "Sand, moss and ink indigo; quiet and low contrast in the art." },
+  autumn: { id: "autumn", name: "Autumn Sky", description: "Burnt orange and plum on warm cream; crimson negatives stay apart from the oranges." },
+  lanterns: { id: "lanterns", name: "Lantern Path", description: "Dusk indigo by day, lantern amber by night." }
 };
 const DEFAULT_PALETTE = "slate";
 

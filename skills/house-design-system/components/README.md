@@ -1,6 +1,6 @@
 # Components
 
-47 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
+50 components. Every page has the same parts: when to use, anatomy, variants and sizes, states, API, tokens, accessibility, do/don't, web and React Native code.
 
 Web: include `tokens.css`, `components.css` and the icon sprite. A browsable version with live demos is `docs/index.html`.
 
@@ -19,6 +19,7 @@ Things the user taps to act.
 | [App launcher row](app-launcher.md) | Buttons that hand the user over to another app on the device: the two opened last, by short name, then a compact "Other…" that opens a pick sheet. |
 | [Copy button](copy-button.md) | A small round button right after a value people paste elsewhere (a code, an ID); it shows a check for 2.5 s after copying. |
 | [Help button](help-button.md) | A small "?" beside a field label or a section title. It opens a small bottom sheet: the title is the question, the body answers it in one short sentence. |
+| [Selection bar](selection-bar.md) | In selection mode, a round tinted bar takes the search box's place: close, how many are selected, and the actions that apply to them, with Delete last. |
 
 ## Inputs
 
@@ -47,8 +48,10 @@ Surfaces and pieces that show content.
 | [Card](card.md) | The basic surface: solid `surface`, radius 20, hairline border, faint tinted shadow. Groups related content. |
 | [Feature card](feature-card.md) | The one gradient surface: the headline figure of a main screen with a filter chip, two sub-figures and a footnote; or, in calendar mode, a month of its own with three filter chips over a month calendar. |
 | [Month calendar](month-calendar.md) | A month as a Monday-first grid: each day shows its number and a compact signed amount, tinted green when it gained and red when it lost, stronger by its rank among the month's days of that sign. |
+| [Medal](medal.md) | An earned achievement: a round medal in a fixed bronze, silver or gold, holding the glyph of what was achieved, with its tier and how it was earned under it. |
 | [Tile](tile.md) | Small figure blocks: Tiles (two per row, on `surface`) and Stat tiles (three per row, on `surfaceSoft`). |
 | [List row](list-row.md) | The row of every list: leading icon tile, a title that may wrap, a meta line, and a trailing figure, status or chevron. |
+| [Threaded list](threaded-list.md) | A parent row that opens in place onto its child rows, joined by a thin tree line: a spine down from the parent's mark and a rounded elbow into each child. |
 | [Icon tile](icon-tile.md) | A rounded square (or circle) tinted with a solid soft mix of a color, holding a glyph in that color, with an optional state badge. |
 | [Avatar](avatar.md) | A round image, initial or icon that stands for a person or account. |
 | [Badge](badge.md) | Small markers on another element: a count badge (unread) and a state badge on an icon tile. |
@@ -113,21 +116,24 @@ Each page lists these under "Not from the reference app". In short:
 - **Copy button:** Focus outline, error toast and the "Copied" announcement.
 - **Help button:** Focus ring and focus return on the web.
 - **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
-- **Select:** Loading state; placeholder style for an empty choice. Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it). The Recent group's label sits at the options' 16 indent (the app's category sheet indents it 12, `space.md`, with 8 above where the dropdown uses 12).
+- **Select:** Loading state; placeholder style for an empty choice. Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it). "Search and create" names: the app's category sheet says "Search categories" / "Create a new category".
 - **Date field:** Time and datetime modes (the app only picks dates).
 - **Search field:** Loading spinner in place of the icon.
 - **Checkbox:** Error look; keyboard focus ring.
 - **Switch:** The web switch size (44 x 26 track, 20 thumb) and thumb shadow; the app uses the platform switch.
 - **Chip:** Multi-select mode (the app's choice chips pick one). Pressed look on wrapping choice chips (the app's ChipGroup has none; its scrolling line and suggestions use 0.82).
 - **Keypad:** Exact key layout above (the app's order may differ).
-- **Card:** Selected look and the soft variant name (the app uses soft panels inside forms without naming them).
+- **Card:** The soft and tinted variant names (the app uses them without naming them).
 - **Feature card:** Focus and loading looks.
 - **Month calendar:** The card variant. Focus outline, loading and error behaviour.
+- **Medal:** The web variables `--ds-metal-bronze/silver/gold` (the app keeps the metals in one table in code).
 - **Tile:** Loading and selected looks.
 - **List row:** Equal 16 padding on all sides with no min-height (the reference app uses 12 top/bottom, 16 sides and a 76 min height, so its rows get 17 or 12 on top and bottom against 16 at the sides).
+- **Threaded list:** Web: the line is drawn with borders on each item, not measured SVG paths.
 - **Avatar:** The 96 profile size.
 - **Progress bar:** Indeterminate variant.
 - **Figure:** Loading placeholder.
+- **Tab bar:** Web: the highlight is the selected tab's own background and the widths ease (flex-grow over 220ms) instead of one sliding capsule; the label scroll uses `--ds-tab-travel`, set from script (label width + 12 - room).
 - **Empty state:** Compact icon variant; the sample art (the app draws theme art).
 - **Toast:** Danger variant and Retry action (the app only has the Undo toast).
 - **Spinner:** The CSS spinner's look (the app uses the platform indicator).

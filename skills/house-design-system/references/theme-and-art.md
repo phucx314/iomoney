@@ -7,16 +7,22 @@ A palette is **data**, never a different layout:
 1. The same 64 color roles, for light **and** dark (`palettes.md`, `tokens.md`).
 2. A 10-color `labelPalette` per scheme.
 3. Two decoration opacities (backdrop, feature card).
-4. Optionally: icon stroke width, a tighter radius scale, a display face and its letter spacing
+4. Optionally: icon stroke width, a small flourish drawn on item icons only (leaf, shell,
+   diamond or sparkle), a tighter radius scale, a display face and its letter spacing
    (noir-gold shows the furthest a palette should go).
+
+A product may also decide *when* a palette can be picked: always, once earned (a medal), or
+only around a date. That is access, not data: the colors stay the same. See "Locked and
+time-limited palettes" below.
 
 Spacing, sizing, component anatomy and copy rules are shared by every palette. Switching
 palette must never move anything on screen.
 
 Default: **Slate** (neutral slate and teal), hand-tuned. **Every new app makes its own palette
 from its brand color** with `scripts/make-palette.js` (below). The reference app's own palettes
-(Jungle, Desert, Beach, Cosmos, Noir & Gold, Christmas, Lunar New Year) are only examples of how
-far a palette can go; never pick one for a new app.
+(Jungle, Desert, Beach, Cosmos, Noir & Gold, Christmas, Lunar New Year, National Day, Cotton
+Candy, Treasure Vault, Zen Garden, Autumn Sky, Lantern Path) are only examples of how far a
+palette can go; never pick one for a new app.
 
 ## Making a palette from one brand color
 
@@ -35,7 +41,8 @@ brand color there to preview the whole system and copy the CSS.
 What the script does, so you can follow or adjust it by hand: it keeps the brand color as the
 accent when text on it reads (≥ 4.5:1), otherwise darkens it; a red brand moves the action color
 to gold and becomes the highlight; label colors skip hues too close to the accent. The ranges
-below are measured from the reference app's eight palettes; stay inside them.
+below are measured from the reference app's first eight palettes (the six added since were
+not re-measured, though all six pass the checks); stay inside them.
 "Mix X% of A over B" means the solid color A laid over B at X% (CSS `color-mix(in srgb, A X%, B)`).
 
 ### Light scheme
@@ -119,6 +126,8 @@ Decoration is optional. When a product uses it:
   palette), so light and dark come for free.
 - Keep it to corners and edges; text and figures never sit on busy art. Surfaces over it are
   solid (cards, rows, sheets) or frosted.
+- Holiday and national art shows symbols and places (flags, lanterns, flowers, water), never
+  people's faces or slogans.
 
 ## Motion
 
@@ -128,10 +137,37 @@ Decoration is optional. When a product uses it:
   the first render; with reduced motion, changes happen at once.
 
 - Decorative motion is off by default; the user turns it on.
-- Only small loose pieces of the decoration move (falling flakes, drifting dots, twinkling
-  stars); the main drawing never moves, and the still frame is exactly the drawing.
-- Stop when the system asks for reduced motion (`prefers-reduced-motion`) and when the app or
-  tab is in the background. Animate transform and opacity only.
+- Only the feature card's art moves; the backdrop, header and empty-state art stay still.
+- Only small loose pieces of the decoration move; the main drawing never moves, and the still
+  frame is exactly the drawing (each piece drawn where its motion rests). Pieces travel in the
+  gaps between lines of text, never across a figure. The kinds the reference app uses:
+
+| Kind | What moves | Timing in the reference app |
+|---|---|---|
+| Fall | Flakes, leaves, sprinkles from top to bottom, with a sideways wobble and a slow spin | 12-16 s a trip; wobble 2.6-4.2 s |
+| Glide | Clouds, birds, mist across the card | 17-60 s a trip |
+| Rise | A balloon or bubble from bottom to top | 30 s |
+| Twinkle | Stars, sparkles, glints fade down and back | 1.9-3.2 s each, staggered |
+| Turn | A wheel or handle rocks back and forth (±48°) | 2.8 s, alternate pieces the other way |
+| Ripple | Rings that grow from 0.3 to full size and fade (ponds, fireworks) | 2.9-6.4 s, rings at staggered phases |
+| Light in turn | Lamps go out together, then come back on one by one | step 420-520 ms, all lit 2.4-3.2 s |
+| Flutter | A flag waves from its pole (skew ±7°, a slight squeeze) | 1.4 s |
+
+- Every trip's duration is varied a little per piece (seeded, so it is the same each time).
+- Stop when the system asks for reduced motion (`prefers-reduced-motion`), when the app is in
+  the background, and when its page is not shown: start about 350ms after the page shows (after
+  the tab switch), stop 300ms after it hides. Animate transform and opacity only.
+
+## Locked and time-limited palettes
+
+- A palette earned with a medal stays in the picker, locked until it is earned: its swatch dims,
+  a lock badge sits on the corner, the hint says how to earn it (Tile, "locked").
+- It can be kept by staying active: open for 30 days from the last completion, a `warning`
+  hint from 7 days before it locks. When it locks while in use, the app falls back to the
+  default palette and says so once (Bottom sheet, "notice").
+- A seasonal palette opens 25 days before its date and closes after it; each completion while
+  it is open keeps it 7 days longer, up to 28. Before it opens, its hint says when.
+- The default palette and at least one more are always open.
 
 ## Frosted glass
 

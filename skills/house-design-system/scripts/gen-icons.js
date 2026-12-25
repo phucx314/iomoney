@@ -11,7 +11,7 @@ const path = require("path");
 const [repo, out] = process.argv.slice(2);
 const src = fs.readFileSync(path.join(repo, "src/shared/icons/glyphs.ts"), "utf8");
 
-const RENAME = { "owed-to-me": "hand-receive", "owed-by-me": "hand-give" };
+const RENAME = { "owed-to-me": "hand-receive", "owed-by-me": "hand-give", debt: "settle" };
 
 /** Group for icons in the app's first, mixed section and for app-specific ones elsewhere. */
 const GROUP = {
@@ -21,7 +21,7 @@ const GROUP = {
   communication: "call message mail note person people organization image folder document qr phone",
   data: "trending-up trending-down pulse chart-bar chart-pie analytics speedometer trophy award percent",
   appearance: "sun moon contrast palette settings sprout sparkles leaf flash water wifi",
-  "domain: finance": "wallet receipt owed-to-me owed-by-me cash card banknote piggy-bank landmark hand-coins pricetag"
+  "domain: finance": "wallet receipt owed-to-me owed-by-me cash card banknote piggy-bank landmark hand-coins pricetag debt"
 };
 /** Section comments in glyphs.ts -> group, for icons not listed above. */
 const SECTION = {
@@ -57,7 +57,8 @@ const TAGS = {
   flash: "electricity power energy", water: "drop utility", wifi: "internet network", wallet: "money purse",
   receipt: "bill invoice", "owed-to-me": "receive incoming lend", "owed-by-me": "give outgoing borrow",
   cash: "money banknote", card: "credit payment", "piggy-bank": "savings", landmark: "bank institution",
-  "hand-coins": "pay give money", pricetag: "price label tag", restaurant: "food meal dining", cafe: "coffee drink",
+  "hand-coins": "pay give money", pricetag: "price label tag", debt: "two-way exchange balance owe",
+  "calendar-today": "date now current", restaurant: "food meal dining", cafe: "coffee drink",
   cart: "shopping basket buy", medical: "health hospital", school: "education graduation", gift: "present",
   "game-controller": "games play", airplane: "flight travel", briefcase: "work job", "bubble-tea": "drink",
   fuel: "gas petrol", parking: "car park", motorbike: "scooter", taxi: "cab ride", sofa: "furniture living",

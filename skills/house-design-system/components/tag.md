@@ -25,7 +25,8 @@ Read-only labels: a status pill (colored text on its soft tint) and a quieter ro
 |---|---|
 | pill: positive / negative / warning / info / tertiary / neutral |  |
 | tag |  |
-| due line | A date in a row's meta that gets closer: later than 7 days, plain meta; within 7 days, a `clock` 14 and the meta text in `warning`; today or tomorrow, the same as a small `warningSoft` tag (round, padding 2 × 8, 4 above) with bold text. Dates keep their year when it is not this year ("16/11/2027"); "today" and "tomorrow" are words. |
+| due line | A date that gets closer, with its icon always shown (`clock` 14, or `repeat` when the item waits for the user's answer; gap 4; text 12 medium, up to 2 lines): later than 7 days, `muted`; within 7 days, icon and text in `warning`; within a day, or waiting for an answer, icon and text together become a small `warningSoft` tag (round, padding 2 × 8, bold text, aligned to the start). Under a card's summary it sits below a 1px `divider` with 12 above and below. Dates keep their year when it is not this year ("16/11/2027"); "today" and "tomorrow" are words. |
+| state line | A to-do row's meta that says how late it is, in words and color, no tag and no icon: past due "3 days overdue" in `dangerText` bold; "Due today" in `warning` bold; "Due in 2 days · 17/11" in `muted`; elsewhere "Due on 17/11". Sort past due first (most days late on top), then today, then soon by date. |
 
 ## Sizes
 
@@ -33,7 +34,7 @@ Read-only labels: a status pill (colored text on its soft tint) and a quieter ro
 |---|---|
 | pill | 24 |
 | tag | ~17 |
-| due line | one meta line; the today/tomorrow tag ~20 |
+| due line | one or two meta lines; the tag ~20 |
 
 ## States
 
@@ -82,7 +83,8 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
 <div class="ds-card ds-card--list">
   <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-4)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Book club</div><div class="ds-due ds-due--now"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Due tomorrow</span></div></div></div>
   <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-7)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Music lessons</div><div class="ds-due ds-due--soon"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Due in 5 days</span></div></div></div>
-  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-repeat"/></svg><span>Due 16/11/2027</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-sprout"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Garden plot</div><div class="ds-due"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-clock"/></svg><span>Due 16/11/2027</span></div></div></div>
+  <div class="ds-row"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-label-9)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-people"/></svg></span><div class="ds-row__body"><div class="ds-row__title">Choir</div><div class="ds-due ds-due--now"><svg class="ds-icon ds-icon--14" aria-hidden="true"><use href="#ds-icon-repeat"/></svg><span>Choir renewed: did you sign up?</span></div></div></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px">
   <span class="ds-pill ds-pill--positive"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Done</span>

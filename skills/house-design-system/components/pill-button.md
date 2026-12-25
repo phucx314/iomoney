@@ -55,6 +55,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `icon` | `IconName` | — |  |
 | `color` | `string` | colors.accent | Tint for text and icon |
 | `onPress` | `() => void` | — |  |
+| `accessibilityLabel` | `string` | label | When the visible word is too short alone ("Remind" read as "Remind Mai Khanh") |
 
 ## Tokens
 

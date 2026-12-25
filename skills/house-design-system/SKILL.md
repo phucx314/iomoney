@@ -20,8 +20,8 @@ from the product you are building; take the tokens, components, spacing and rule
 | `scripts/make-palette.js <#hex> --name app` | **Starting any new app**: makes the full light/dark palette from the app's brand color, checks contrast, writes CSS + JSON |
 | `tokens.css` + `components.css` | Building for the web: include both (+ your palette CSS); every component has `.ds-*` classes. `data-palette` / `data-scheme` on `<html>` |
 | `tokens.json` | Any other stack (React Native, Flutter, SwiftUI, Tailwind config) |
-| `components/README.md` → `components/<name>.md` | Building any component: 47 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
-| `icons/` (`sprite.svg`, `svg/*.svg`, `icons.json`, `README.md`) | You need an icon (139, searchable by tag) or must draw a new one in the same style |
+| `components/README.md` → `components/<name>.md` | Building any component: 50 pages (anatomy, variants, states, API, tokens, accessibility, web + RN code), grouped Actions / Inputs / Display / Navigation / Feedback / Overlays / Layout |
+| `icons/` (`sprite.svg`, `svg/*.svg`, `icons.json`, `README.md`) | You need an icon (141, searchable by tag) or must draw a new one in the same style |
 | `docs/index.html` | Browsing everything with live demos; pick any brand color and dark mode to preview, copy the palette CSS (open the file directly) |
 | `references/tokens.md` | You need a value: type scale, spacing, radii, sizes, shadows, icons, color roles |
 | `references/palettes.md` | Exact colors of the default (Slate) and of the reference app's example palettes |
@@ -126,7 +126,7 @@ from the product you are building; take the tokens, components, spacing and rule
 | Space | xxs 2, xs 4, label 6, sm 8, md 12, inset 14, lg 16, xl 20, xxl 24, xxxl 32; page bottom 112 |
 | Radius | 3, 6, 10, 12, lg 16, card 20, xl 24, sheet 28, round 999 |
 | Sizes | control 48, icon button 42, search 46, list row = content + 32 (74 with a 42 icon tile), tab bar 64, headers 64 / 60, sheet header 58, calendar day 44 |
-| Opacity and motion | pressed 0.82, dimmed (unchosen beside a chosen) 0.6; on a colored surface the text color at 20% marks the chosen, 7% a quiet cell; a view switch 250ms, a label fold 280ms |
+| Opacity and motion | pressed 0.82, dimmed (unchosen beside a chosen, not earned, locked) 0.6; on a colored surface the text color at 20% marks the chosen, 7% a quiet cell; a view switch 250ms, a label fold 280ms |
 | Shadows | card 0 4 16 @7%, raised 0 8 24 @10%, floating 0 14 36 @16% of the palette's shadow color (x1.6 in dark) |
 | Slate light | bg `#F8FAFC`, surface `#FFFFFF`, text `#0F172A`, accent `#0F766E` |
 | Slate dark | bg `#0B1120`, surface `#111827`, text `#F8FAFC`, accent `#2DD4BF` |
@@ -164,6 +164,9 @@ from the product you are building; take the tokens, components, spacing and rule
 - [ ] Shared pieces look the same everywhere (same card, row, field and button specs).
 - [ ] Every pressed control dims to 0.82; helpers beside labels are 22 and keep the label line
       16 high; Back closes the top sheet first.
+- [ ] Tight text boxes keep room for diacritics (`tokens.md`, "Room for marks").
+- [ ] Hidden values hide totals only; selection shows in one spot per row; a long list's
+      header block hides on scroll and comes back near the top.
 
 ## Source
 

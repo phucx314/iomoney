@@ -24,6 +24,7 @@ A fully round 46px search bar on `surface` with a soft shadow, at the top of a l
 | Variant | Description |
 |---|---|
 | default |  |
+| in a picker | Under a dropdown's header (padding 0 16 8), first in a picker sheet (8 below it), or over a filter checklist (padding 8). Placeholder names what is searched ("Search labels"). Never focused on open. |
 
 ## Sizes
 
@@ -37,7 +38,7 @@ A fully round 46px search bar on `surface` with a soft shadow, at the top of a l
 |---|---|
 | default | Muted icon. |
 | pressed | Not applicable. |
-| focus | Accent border, ring and tint; icon turns accent. |
+| focus | Accent border, ring and tint; icon turns accent. A list screen keeps its header block shown while the field is focused. |
 | disabled | Opacity 0.45. |
 | loading | Swap the search icon for a 16 spinner while results load. |
 | error | Not applicable. |
@@ -53,6 +54,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `onChange` | `(text) => void` | — |  |
 | `placeholder` | `string` | 'Search' |  |
 | `onClear` | `() => void` | — |  |
+| `onFocusChange` | `(focused) => void` | — | Lets the screen keep its header block shown |
 
 ## Tokens
 

@@ -25,6 +25,7 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 - Divider: 1px `divider` between rows
 - Leading box for logos: when some rows lead with a wide logo plate (about 1.9 : 1) and others with a round icon, every row gets a box as wide as the plate, so the titles line up
 - Needs attention (optional): the title takes the state's text color (`warning` soon, `dangerText` past or blocked) and one more meta line under the first says why (12/16 in the same color); the leading icon fades (`opacity.dimmed`) for an item that is closed
+- Action line (optional): under the text, 8 above, starting where the text starts (leading width + 12): one tonal Pill button for the action that fits this item, then, pushed to the end, 32 round `surfaceSoft` icon buttons (`add` 17, `more` 18, in `accent`; hit slop 6 makes them 44). One line that never wraps; `more` opens a sheet with every action. Hidden in selection mode
 
 ## Variants
 
@@ -34,12 +35,16 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 | nav row | Same 16 padding, icon tile radius `md` with icon 20, subtitle 2 above, chevron. When the tap does something other than the title says (a summary row that opens the only item waiting), name the row after the tap ("Review the Book club invite"). |
 | detail row | Min 46, label 14 medium `muted` left, value 14 bold right, hairline divider. Leave out rows with no value instead of showing "-". |
 | needs attention | Title in the state color plus a reason line, as above. |
+| with action line | A short line of actions under the text, as above. |
+| to-do row | A compact row for items waiting on the user (due soon, not logged yet): tile 32 centered on the row, title 1 line, meta up to 2 lines whose color says the state (past due `dangerText` bold, today `warning` bold, soon `muted`), joined with a typed " · ". The title stays `text`. Trailing: the one action as a Pill button ("Mark done"); the row tap opens the item or its list. An item that needs a second step gets the step's Pill button under the meta (8 above) and a 42 round `close` icon button in `muted` at the end to dismiss it (named "Don't log Dentist"). |
+| child row | Under an opened parent: see Threaded list. |
 
 ## Sizes
 
 | Size | Spec |
 |---|---|
 | item / nav | content + 32 (74 with a 42 tile) |
+| to-do | tile 32, content + 32 |
 | detail | 46 min |
 
 ## States
@@ -47,12 +52,12 @@ The row of every list: leading icon tile, a title that may wrap, a meta line, an
 | State | Look and behaviour |
 |---|---|
 | default | `surface`. |
-| pressed | `surfaceSoft` background. |
+| pressed | `surfaceSoft` background (not while selected). |
 | focus | Web: accent ring inside the card. |
 | disabled | Opacity 0.45. |
 | loading | Not applicable (load the list, not rows). |
 | error | Not applicable (use a tag or status pill). |
-| selected | `selection` background; selection mark leads the row in selection mode. |
+| selected | `selection` background, and the leading mark itself turns into a Selected mark of the same size (an `accent` circle with a check at 45% of its size, stroke 2.6, `onAccent`), so selection shows in one spot on every row, nested rows too. In selection mode a tap toggles the row; a long press starts selection. |
 
 ## API
 
@@ -65,16 +70,17 @@ Neutral props for any implementation (React Native names shown; map them to your
 | `attention` | `{ tone: 'warning' \| 'danger', reason: string }` | — | Title color and a reason line |
 | `accessibilityLabel` | `string` | title + meta | Nav rows whose tap differs from the title |
 | `subtitle` | `string` | — | Free text under the title; may wrap |
-| `leading` | `ReactNode` | — | IconTile, Avatar or SelectionMark |
+| `leading` | `ReactNode` | — | IconTile, Avatar, or SelectedMark of the same size while selected |
 | `trailing` | `ReactNode` | — | Figure, Pill or chevron |
 | `tags` | `{ icon, label, color }[]` | — |  |
 | `selected` | `boolean` | false |  |
 | `last` | `boolean` | false | No divider |
-| `onPress / onLongPress` | `() => void` | — |  |
+| `onPress / onLongPress` | `() => void` | — | Nav rows take a long press too |
+| `actions` | `ReactNode` | — | Action line under the text |
 
 ## Tokens
 
-`surface`, `surfaceSoft`, `selection`, `divider`, `text`, `muted`, `placeholder`, `size.row`, `space.md`, `space.lg`
+`surface`, `surfaceSoft`, `selection`, `accent`, `onAccent`, `divider`, `text`, `muted`, `placeholder`, `size.row`, `space.md`, `space.lg`
 
 ## Accessibility
 
@@ -87,6 +93,7 @@ Neutral props for any implementation (React Native names shown; map them to your
 - **Do:** Keep the same 16 on top, bottom and both sides, whatever the content height.
 - **Do:** Top-align the leading icon with the title; center only the chevron (or switch) at the end.
 - **Do:** Keep a meta line to one line: shorten a list in it ("shared with Lan, Minh +2") and let the end ellipsize.
+- **Do:** Give a short action a longer accessible name ("Remind Mai Khanh").
 - **Don't:** Put two trailing figures in one row.
 - **Don't:** Add a min-height that makes the top and bottom larger than the sides.
 - **Don't:** Center the leading icon vertically: with a two-line subtitle it drifts away from the title.
@@ -124,6 +131,21 @@ Include `tokens.css`, `components.css` and the icon sprite (`icons/sprite.svg`, 
     <span class="ds-row__body"><span class="ds-row__title">Notifications</span><span class="ds-row__subtitle">Reminders, shared-list updates and a weekly summary every Sunday evening</span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
   <div class="ds-row ds-row--nav ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile" style="--ds-tile-color:var(--ds-tertiary)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-palette"/></svg></span>
     <span class="ds-row__body"><span class="ds-row__title">Appearance</span><span class="ds-row__subtitle">Brand color, dark mode</span></span><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-chevron-right"/></svg></div>
+</div>
+<div class="ds-card ds-card--list">
+  <div class="ds-row"><span class="ds-avatar ds-avatar--42">MK</span>
+    <span class="ds-row__body"><span class="ds-row__title">Mai Khanh</span><span class="ds-row__meta"><span>2 open tasks</span></span>
+      <span class="ds-row__actions"><button class="ds-pill-btn"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-bell"/></svg>Remind</button><span class="ds-row__actions-end"><button class="ds-icon-btn ds-icon-btn--32" aria-label="Add a task for Mai Khanh"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-add"/></svg></button><button class="ds-icon-btn ds-icon-btn--32" aria-label="More for Mai Khanh"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-more"/></svg></button></span></span></span></div>
+</div>
+<div class="ds-card ds-card--list">
+  <div class="ds-row ds-row--todo ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile ds-icon-tile--32" style="--ds-tile-color:var(--ds-label-2)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-document"/></svg></span>
+    <span class="ds-row__body"><span class="ds-row__title">Renew passport</span><span class="ds-row__lines is-late">3 days overdue · 12/11</span></span><button class="ds-pill-btn"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Mark done</button></div>
+  <div class="ds-row ds-row--todo ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile ds-icon-tile--32" style="--ds-tile-color:var(--ds-label-6)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-music"/></svg></span>
+    <span class="ds-row__body"><span class="ds-row__title">Piano lesson</span><span class="ds-row__lines is-today">Due today</span></span><button class="ds-pill-btn"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Mark done</button></div>
+  <div class="ds-row ds-row--todo ds-row--action" role="button" tabindex="0"><span class="ds-icon-tile ds-icon-tile--32" style="--ds-tile-color:var(--ds-label-4)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-book"/></svg></span>
+    <span class="ds-row__body"><span class="ds-row__title">Return library books</span><span class="ds-row__lines">Due in 2 days · 17/11</span></span><button class="ds-pill-btn"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-check"/></svg>Mark done</button></div>
+  <div class="ds-row ds-row--todo"><span class="ds-icon-tile ds-icon-tile--32" style="--ds-tile-color:var(--ds-label-8)"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-people"/></svg></span>
+    <span class="ds-row__body"><span class="ds-row__title">Team lunch</span><span class="ds-row__lines is-accent">Done 14/11 · not logged</span><span class="ds-row__actions"><button class="ds-pill-btn"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-edit"/></svg>Log it</button></span></span><button class="ds-icon-btn ds-icon-btn--plain-muted" aria-label="Don't log Team lunch"><svg class="ds-icon" aria-hidden="true"><use href="#ds-icon-close"/></svg></button></div>
 </div>
 ```
 

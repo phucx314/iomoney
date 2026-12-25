@@ -17,7 +17,9 @@ there without horizontal scroll or clipped figures. Wider phones get the same co
   one, a single card too (a summary card with an Open action): nothing hangs under the block
   above without a title.
 - A block with nothing to show invites instead of showing zeros: a short title ("No trips
-  yet"), one hint line and one action ("Add a trip").
+  yet"), one hint line and one action ("Add a trip"). A block that only lists what needs doing
+  now (items due, items to confirm) leaves instead, section header and all, when there is
+  nothing to do.
 - Two-up tiles: half width each, gap 12 (8 inside the feature card). Three-up stat tiles:
   `flexBasis 30%`, gap 8, wrapping when they do not fit.
 - Web and tablets: keep app-like screens as one centered column (about 480-560 wide) instead of
@@ -60,6 +62,18 @@ Every form follows the same rhythm.
 - A failed save is said once, first in the body (alert icon + `dangerText`); an error about one
   field goes under that field.
 - Sticky footer: Cancel (secondary) + the primary action, equal width, gap 12.
+- **Essentials first.** The first card holds only what must be filled in. A two-way choice
+  that changes the meaning of the rest (which direction, which kind) goes on top as an untitled
+  Segmented control. The usual choices most people leave alone fold into one options line
+  ("Paper copy · Today · Due 30/11", chevron `accent`) that opens them in place; it starts open
+  when it holds a value the user set.
+- A field that cannot apply right now is replaced by one line saying why (`info` 14 + hint),
+  never shown disabled.
+- A calculated part gets one live summary box as its single check (`surfaceSoft`;
+  `dangerSoft` + `dangerText` when it blocks the save).
+- Long forms keep Save enabled and check on press: only the first field that blocks it gets
+  one sentence under it and the focus (scrolled into view); the message goes when the field
+  changes. Short forms with their one check in view may disable Save until valid instead.
 
 ```
 Card ┌───────────────────────────────┐
@@ -93,6 +107,53 @@ Card ┌ ...
   about unsaved changes where there are any), then the page.
 - A picker's "Add …" opens the new item's sheet over the form and returns to the form with the
   new item picked, so nobody leaves a form to create what they want to pick.
+- A sheet, dialog or page modal left open on a page that another tab now covers closes itself.
+- The tab bar switches first and the new screen follows on the next frame; tabs that were
+  opened stay mounted (and keep their scroll), their decoration paused while hidden.
+
+## Long lists
+
+- **Header block that hides.** Search, view tabs and filters sit in one block over the list.
+  Scrolling down 56 from where the scroll last turned slides it up and fades it (200ms);
+  scrolling up 56 brings it back; near the top it always shows. It stays while search is
+  focused, filters are open, selection mode is on, or any overlay is open. Only that block
+  moves: the page header and the tab bar stay.
+- **Back to top**: a frosted "Top" pill centered above the tab bar, past 520 of scroll, gone
+  at the end of the list.
+- **Pull to refresh** on main tabs: the system control in `accent`, one refresh at a time, no
+  minimum time, a toast when it fails.
+- **Threaded lists.** Items that belong to a parent open under it in place, joined by a 1.5
+  `borderStrong` line: a spine from the parent's mark, a rounded elbow (radius 8) into each
+  child, ending in the last child's curve. Child rows are one type step smaller, with no
+  dividers; at most two levels under the parent. Tapping the line folds the branch, but the
+  chevron stays. See `components/threaded-list.md`.
+- **Selection mode.** A long press starts it; then a tap toggles a row. The selected row's own
+  leading mark becomes a check of the same size (one spot on every row, nested rows too) on a
+  `selection` fill; a fully selected group fills its whole card. A Selection bar takes the
+  search box's place: close, "3 selected", the actions, Delete last. Deleting asks first,
+  naming what goes and where ("Everything goes to Trash, where you can restore it.").
+
+## Progress, achievements and locks
+
+- **Goals with a deadline** are rows with a progress bar: count on the left ("4 of 7 days
+  done"), time left on the right ("3 days left", "Ends today"). Toward a limit the bar turns
+  `warning` from 80% and `negative` past it; toward a goal it stays `accent`. A few at a time
+  (the reference app allows 3 running).
+- **Medals** come in fixed bronze, silver and gold (the same in every palette, light and dark
+  pairs in `components/medal.md`), earned at 1, 3 and 5 completions. Show every tier, earned or
+  not, so the next step is visible; never take one back.
+- **Locked options** (an option earned with a medal, or open only around a date) stay in the
+  list: the preview dims, a small lock badge sits on its corner, and the hint says how to open
+  it. Tapping explains instead of choosing. The option in use is never shown locked.
+- **Kept by staying active**: an earned option can stay open for a window (30 days from the
+  last completion in the reference app) and warns in `warning` from 7 days before it locks,
+  where it is picked and in one line on the home screen. When it locks while in use, fall back
+  to the default and say so once in a Notice sheet: the statement, then how to get it back.
+- **Time-limited options** (seasonal looks) open some days before their date (25 in the
+  reference app) and close after it; activity can keep them a little longer, with a cap.
+  Before it opens, the hint says when ("Opens on 01/12").
+- **Celebrate** once, in a sheet: a large medal, one line per thing earned, two buttons; no
+  confetti.
 
 ## Key figures
 
@@ -111,6 +172,13 @@ ratings.
   `onHeroNegative` on the feature card); zero or no direction stays `text` / `neutral`. Never
   color without the sign, never parentheses for negatives.
 - Plain figures without a direction (a count, a total, a time) are `text`, not green.
+- A rate gets its unit right after it on the same baseline: figure 18, "/week" 12 medium
+  `muted`, 2 apart.
+- **Hidden values** (an eye button in the App header): totals and planned figures become
+  "••••••" with no sign or sign color, and every line keeps its height. Figures of single
+  records stay (list rows, a calendar day). Charts keep their bars and percentages and hide
+  their figures. Buttons that would explain or reveal a hidden total (a "?" beside it, its long
+  press) leave while hidden, and their open sheets close.
 - Name the unit once in the label ("Time spent / hours") and drop it from the figures, or keep
   it short after the number ("45 min").
 - Group digits and write decimals the way the user's language does (`1,250.5` in English,
@@ -139,7 +207,10 @@ ratings.
 - Design every label for the **longest supported language**. Test at 360 with that language
   and with enlarged system text. Vietnamese, German, Finnish or French are good stress tests:
   often 20-40% longer than English, and Vietnamese stacks diacritics (ễ, ặ, ở).
-- Line heights must leave room for diacritics above and below; do not crop text boxes tightly.
+- Line heights must leave room for diacritics above and below. Where a text box is tight
+  (fixed line height, Android font padding off), give it the mark room in `tokens.md`
+  ("Room for marks"): a little padding above and below inside the text, taken back with
+  negative margins so the layout does not move. Number-only text needs none.
 - Two side-by-side buttons with long labels wrap to 2 lines; the icon drops out so the label
   stays centered.
 - Do not uppercase body copy. UPPERCASE only for short 11px caption labels; uppercase text must
@@ -154,4 +225,7 @@ ratings.
 
 Reference: IOMoney `src/shared/ui/layout.tsx`, `src/shared/ui/sheets.tsx`,
 `src/shared/ui/fitText.tsx`, its add-entry form `EditorModal.tsx` (the form rhythm), an editor
-sheet in `AccountsScreen.tsx` (scan row, fold row) and `src/domain/navigation.ts` (the history).
+sheet in `AccountsScreen.tsx` (scan row, fold row), `DebtEditorModal.tsx` (essentials first,
+options line), `src/domain/navigation.ts` (the history), `src/shared/scrollReveal.ts` and
+`src/shared/ui/collapsingHeader.tsx` (the header block), `src/shared/ui/tree.tsx` (threads),
+`src/domain/rewards.ts` and `src/domain/themeEvents.ts` (medals, locks, time-limited options).
