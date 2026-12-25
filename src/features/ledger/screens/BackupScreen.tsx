@@ -36,6 +36,8 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { ContactsBackupCard } from "../components/ContactsBackupCard";
 import { formatNumber } from "../../../shared/format";
@@ -246,7 +248,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
 
         <SectionHeader title={t("Backups")} subtitle={t("Newest first")} />
         <ListCard>
-          {backups.length === 0 ? <Text style={[common.muted, styles.empty]}>{t("No backups yet.")}</Text> : null}
+          {backups.length === 0 ? <Text style={common.rowsCardNote}>{t("No backups yet.")}</Text> : null}
           {backups.map((backup, index) => (
             <View key={backup.id} style={[common.rowsCardRow, styles.row, index < backups.length - 1 && common.rowDivider]}>
               <Text style={common.rowTitle} numberOfLines={1}>
@@ -275,7 +277,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
               {preview.info.invalidRows > 0 ? ` · ${t("{{count}} unreadable rows", { count: preview.info.invalidRows })}` : ""}
             </Text>
             {!preview.info.version ? <Text style={[common.hint, { color: colors.expense }]}>{t("This is not an IOMoney backup file.")}</Text> : null}
-            <Text style={[common.hint, styles.actions]}>{t("Your current data will be replaced by this backup. What you have now is backed up first.")}</Text>
+            <Text style={[common.hint, styles.actionsHint]}>{t("Your current data will be replaced by this backup. What you have now is backed up first.")}</Text>
             <View style={[common.buttonRow, styles.actions]}>
               <View style={common.flex}>
                 <SecondaryButton icon="chevron-left" text={t("Back")} onPress={() => setPreview(null)} disabled={busy} />
@@ -302,6 +304,7 @@ export function BackupScreen({ onBack, onChanged, notify, requestConfirmation, s
 function kindLabel(kind: string) {
   if (kind === "auto") return t("Daily");
   if (kind === "pre_restore") return t("Before restore");
+  if (kind === "pre_migration") return t("Before update");
   return t("Manual");
 }
 
@@ -319,9 +322,11 @@ const useStyles = makeStyles((t) => ({
   status: { color: t.colors.text, fontSize: t.typography.size.body, fontFamily: t.typography.fontFamily.semiBold },
   statusBlock: { gap: t.space.xs },
   actions: { marginTop: t.space.md },
+  // The same under a common.hint, keeping its room for Vietnamese marks.
+  actionsHint: { ...markMargins(t.typography.size.label, HINT_LINE, { top: t.space.md }) },
   actionStack: { gap: t.space.sm },
   // Buttons flex in rows by default; in this column they size to their content.
   stackButton: { flex: 0, flexBasis: "auto" },
-  empty: { padding: t.space.lg },
+  // Its padding is room enough for the marks: no negative margins from common.muted.
   row: { paddingHorizontal: t.space.lg }
 }));

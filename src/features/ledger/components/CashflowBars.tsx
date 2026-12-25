@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import { CashflowTrendPoint } from "../../../domain/types";
-import { compactVnd } from "../../../shared/format";
+import { compactVnd, maskAmount } from "../../../shared/format";
 import { makeStyles, useTheme } from "../../../theme";
 import { t } from "../../../i18n";
 
@@ -26,7 +26,8 @@ const useStyles = makeStyles((t) => {
   };
 });
 
-export function CashflowBars({ points, showNet }: { points: CashflowTrendPoint[]; showNet?: boolean }) {
+/** `masked`: the net under each month shows as the mask, without its sign color (the bars are only shares). */
+export function CashflowBars({ points, showNet, masked = false }: { points: CashflowTrendPoint[]; showNet?: boolean; masked?: boolean }) {
   const styles = useStyles();
   const maxFlow = Math.max(1, ...points.flatMap((point) => [point.cashIn, point.cashOut]));
   return (
@@ -42,19 +43,19 @@ export function CashflowBars({ points, showNet }: { points: CashflowTrendPoint[]
             </View>
           </View>
           <Text style={styles.month}>{shortMonthLabel(point.month)}</Text>
-          {showNet ? <NetText value={point.net} /> : null}
+          {showNet ? <NetText value={point.net} masked={masked} /> : null}
         </View>
       ))}
     </View>
   );
 }
 
-function NetText({ value }: { value: number }) {
+function NetText({ value, masked }: { value: number; masked: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Text style={[styles.net, { color: value >= 0 ? colors.income : colors.expense }]} numberOfLines={1}>
-      {compactVnd(value)}
+    <Text style={[styles.net, { color: masked ? colors.muted : value >= 0 ? colors.income : colors.expense }]} numberOfLines={1}>
+      {maskAmount(compactVnd(value), masked)}
     </Text>
   );
 }

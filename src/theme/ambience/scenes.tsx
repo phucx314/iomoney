@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import Svg, { G } from "react-native-svg";
-import { Mover, seeded, Twinkle } from "./engine";
+import { Flutter, LightInTurn, Mover, Ripple, RIPPLE_FROM, RIPPLE_TO, rippleOpacity, seeded, Turn, Twinkle } from "./engine";
 import { artOverlay } from "./movingArt";
 
 /**
@@ -61,7 +61,7 @@ type Travel = Pieces & {
   seed: number;
 };
 
-function Travelling({ direction, pieces, travel, duration, wobble = 0, spin = 0, seed }: Travel & { direction: "down" | "right" }) {
+function Travelling({ direction, pieces, travel, duration, wobble = 0, spin = 0, seed }: Travel & { direction: "down" | "up" | "right" }) {
   const random = seeded(seed);
   return (
     <>
@@ -93,6 +93,11 @@ export const FallingPieces = artOverlay(function FallingPieces(props: Travel) {
   return <Travelling direction="down" {...props} />;
 }, StillPieces);
 
+/** The pieces rise from where they are drawn, sway a little and come back in at the bottom. */
+export const RisingPieces = artOverlay(function RisingPieces(props: Travel) {
+  return <Travelling direction="up" {...props} />;
+}, StillPieces);
+
 /** The pieces glide right from where they are drawn and come back in on the left. */
 export const GlidingPieces = artOverlay(function GlidingPieces(props: Travel) {
   return <Travelling direction="right" {...props} />;
@@ -110,3 +115,85 @@ export const TwinklingPieces = artOverlay(function TwinklingPieces({ pieces, min
     </>
   );
 }, StillPieces);
+
+/** The pieces flutter in place (a flag: drawn with its hoist edge on the piece's centre). */
+export const FlutteringPieces = artOverlay(function FlutteringPieces({ pieces, angle, duration }: Pieces & { angle: number; duration: number }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <Flutter key={index} x={piece.x} y={piece.y} size={piece.size} angle={angle} duration={duration * (1 + index * 0.13)}>
+          <PieceSvg size={piece.size}>{piece.draw}</PieceSvg>
+        </Flutter>
+      ))}
+    </>
+  );
+}, StillPieces);
+
+/** The pieces turn back and forth around their centres by up to `angle` degrees (a dial, a hanging sign). */
+export const TurningPieces = artOverlay(function TurningPieces({ pieces, angle, duration }: Pieces & { angle: number; duration: number }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <Turn key={index} x={piece.x} y={piece.y} size={piece.size} angle={index % 2 === 0 ? angle : -angle} duration={duration * (1 + index * 0.17)}>
+          <PieceSvg size={piece.size}>{piece.draw}</PieceSvg>
+        </Turn>
+      ))}
+    </>
+  );
+}, StillPieces);
+
+/**
+ * The pieces light up one after another, in the order listed, and go out together (lanterns
+ * along a path, lamps around a dial). Still, they are all lit.
+ */
+export const LightingInTurn = artOverlay(function LightingInTurn({ pieces, step, lit, dark, min }: Pieces & { step: number; lit?: number; dark?: number; min?: number }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <LightInTurn key={index} x={piece.x} y={piece.y} size={piece.size} index={index} count={pieces.length} step={step} lit={lit} dark={dark} min={min}>
+          <PieceSvg size={piece.size}>{piece.draw}</PieceSvg>
+        </LightInTurn>
+      ))}
+    </>
+  );
+}, StillPieces);
+
+type Ripples = {
+  /** Centre the rings widen from. */
+  x: number;
+  y: number;
+  /** Side of a square that holds the widest ring. */
+  size: number;
+  /** The ring at its widest, around (0, 0). */
+  draw: ReactNode;
+  /** Where each ring is along its trip in the still art, 0..1 (one ring each). */
+  phases: number[];
+  /** Time for one ring to widen and fade. */
+  duration: number;
+};
+
+/** Each ring as the still art draws it: the widest ring scaled and faded to its phase. */
+function StillRipples({ x, y, draw, phases }: Ripples) {
+  return (
+    <>
+      {phases.map((phase, index) => (
+        <G key={index} transform={`translate(${x} ${y}) scale(${RIPPLE_FROM + (RIPPLE_TO - RIPPLE_FROM) * phase})`} opacity={rippleOpacity(phase)}>
+          {draw}
+        </G>
+      ))}
+    </>
+  );
+}
+
+/** Rings that widen from one spot and fade, one after another (ripples on still water). */
+export const RipplingPieces = artOverlay(function RipplingPieces({ x, y, size, draw, phases, duration }: Ripples) {
+  return (
+    <>
+      {phases.map((phase, index) => (
+        <Ripple key={index} x={x} y={y} size={size} duration={duration} phase={phase}>
+          <PieceSvg size={size}>{draw}</PieceSvg>
+        </Ripple>
+      ))}
+    </>
+  );
+}, StillRipples);

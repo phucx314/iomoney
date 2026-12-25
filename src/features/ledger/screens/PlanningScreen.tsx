@@ -48,6 +48,9 @@ type PlanningScreenProps = {
   /** Subscriptions have a page of their own; this row leads there. */
   subscriptionsSummary: string;
   onOpenSubscriptions: () => void;
+  /** Spending challenges have a page of their own; this row leads there. */
+  challengesSummary: string;
+  onOpenChallenges: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -62,7 +65,6 @@ const useStyles = makeStyles((t) => {
     smallButton: { width: 34, height: 34 },
     // Planned rows are not money yet: dimmed so they never read as real entries.
     plannedAmount: { opacity: 0.6 },
-    emptyText: { paddingVertical: space.md }
   };
 });
 
@@ -85,6 +87,8 @@ export function PlanningScreen({
   onGenerateDebtReminders,
   subscriptionsSummary,
   onOpenSubscriptions,
+  challengesSummary,
+  onOpenChallenges,
   scrollOffset,
   onScrollOffsetChange
 }: PlanningScreenProps) {
@@ -111,6 +115,10 @@ export function PlanningScreen({
         <SectionHeader title={t("Subscriptions")} first />
         <Card style={common.rowsCard}>
           <NavRow icon="repeat" title={t("All subscriptions")} subtitle={subscriptionsSummary} onPress={onOpenSubscriptions} last />
+        </Card>
+        <SectionHeader title={t("Spending challenges")} />
+        <Card style={common.rowsCard}>
+          <NavRow icon="trophy" title={t("Challenges and badges")} subtitle={challengesSummary} onPress={onOpenChallenges} last />
         </Card>
         <SectionHeader title={t("Budgets")} actionText={t("Add")} onAction={() => setBudgetOpen(true)} />
         <Card style={common.rowsCard}>
@@ -141,7 +149,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Recurring rules")} />
         <Card style={common.rowsCard}>
-          {recurringRules.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Create a repeated transaction to save a rule here.")}</Text> : null}
+          {recurringRules.length === 0 ? <Text style={common.rowsCardNote}>{t("Create a repeated transaction to save a rule here.")}</Text> : null}
           {recurringRules.map((rule, index) => (
             <PlanningRow key={rule.id} last={index === recurringRules.length - 1}>
               <RowIcon icon="refresh" color={rule.active ? colors.sync : colors.muted} />
@@ -169,7 +177,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Planned")} subtitle={t("What your recurring rules will add. Each row is saved on its day.")} />
         <Card style={common.rowsCard}>
-          {upcomingRecurring.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("Nothing planned in the next 45 days.")}</Text> : null}
+          {upcomingRecurring.length === 0 ? <Text style={common.rowsCardNote}>{t("Nothing planned in the next 45 days.")}</Text> : null}
           {upcomingRecurring.map((row, index) => (
             <PlanningRow key={`${row.ruleId}-${row.date}`} last={index === upcomingRecurring.length - 1}>
               <RowIcon icon="calendar" color={colors.muted} />
@@ -186,7 +194,7 @@ export function PlanningScreen({
 
         <SectionHeader title={t("Debt reminders")} actionText={t("Notify")} actionIcon="bell" onAction={onGenerateDebtReminders} />
         <Card style={common.rowsCard}>
-          {reminders.length === 0 ? <Text style={[common.muted, styles.emptyText]}>{t("No overdue or upcoming debts in the next 7 days.")}</Text> : null}
+          {reminders.length === 0 ? <Text style={common.rowsCardNote}>{t("No overdue or upcoming debts in the next 7 days.")}</Text> : null}
           {reminders.map((reminder, index) => {
             const overdue = reminder.daysUntilDue < 0;
             return (
@@ -212,7 +220,7 @@ export function PlanningScreen({
         footer={<PrimaryButton icon="save" text={t("Save budget")} onPress={saveBudget} disabled={busy || !budgetCategory || !budgetMonth} />}
       >
         <SelectButton title={t("Month")} options={selectableMonths} value={budgetMonth} onChange={setBudgetMonth} label={monthLabel} />
-        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} leading={categoryLeading} />
+        <SelectButton title={t("Category")} options={selectableCategories} value={budgetCategory} onChange={setBudgetCategory} label={categoryLabel} leading={categoryLeading} searchable />
         <Field
           label={t("Limit amount")}
           value={budgetAmount}

@@ -16,6 +16,8 @@ const desertTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true },
   artwork: desertArtwork,
+  // A reward: locked in the picker until a No-spend days challenge is completed (the bronze badge).
+  unlockedBy: { kind: "no_spend", tier: "bronze" },
   mascotOutfit: "desert",
   palettes: {
     light: {

@@ -487,6 +487,80 @@ function Headwear({ outfit }: { outfit: MascotOutfit }) {
           ))}
         </G>
       );
+    case "cottoncandy":
+      return (
+        // A pink bow with a few sugar sprinkles.
+        <G transform="translate(78 34) rotate(18)">
+          <Path d="M0 0 Q-14 -13 -19 -3 Q-17 7 0 0 Z" fill="#F06292" />
+          <Path d="M0 0 Q14 -13 19 -3 Q17 7 0 0 Z" fill="#F06292" />
+          <Path d="M-2 -1 Q-11 -8 -14 -3 M2 -1 Q11 -8 14 -3" stroke="#FFB6D2" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          <Path d="M-2 2 L-7 12 L-3 11 Z M2 2 L7 12 L3 11 Z" fill="#C2185B" />
+          <Circle cx={0} cy={0} r={3.6} fill="#C2185B" />
+          <Rect x={-12} y={-6} width={4} height={1.6} rx={0.8} fill="#7FD8C2" transform="rotate(-30 -10 -5)" />
+          <Rect x={9} y={-6} width={4} height={1.6} rx={0.8} fill="#FFD36E" transform="rotate(40 11 -5)" />
+        </G>
+      );
+    case "nationalday":
+      return (
+        // A non la (conical hat), its red chin strap tucked behind.
+        <G transform="translate(62 32) rotate(-6)">
+          <Path d="M-27 1 Q0 -27 0 -27 Q0 -27 27 1 Q0 7 -27 1 Z" fill="#EBCF94" stroke="#B9944E" strokeWidth={0.9} strokeLinejoin="round" />
+          <Path d="M-17 -8 Q0 -5 17 -8 M-9 -16 Q0 -14 9 -16" stroke="#B9944E" strokeWidth={0.8} fill="none" opacity={0.7} />
+          <Path d="M-27 1 Q0 7 27 1" stroke="#9C7A3A" strokeWidth={1.2} fill="none" />
+          <Path d="M-14 3 Q-16 8 -13 11 M14 3 Q16 8 13 11" stroke="#DA251D" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+        </G>
+      );
+    case "vault":
+      return (
+        // A gold key tucked behind a teal ribbon.
+        <G transform="translate(80 32) rotate(-35)">
+          <Circle cx={-10} cy={0} r={5.6} fill="none" stroke="#D9A92E" strokeWidth={3} />
+          <Path d="M-4.6 0 L14 0" stroke="#D9A92E" strokeWidth={3} strokeLinecap="round" />
+          <Path d="M8 0 L8 5 M12.5 0 L12.5 3.6" stroke="#D9A92E" strokeWidth={2.6} strokeLinecap="round" />
+          <Path d="M-2 -5 L2 5 L5 -4 Z" fill="#0B6670" />
+          <Path d="M-12.4 -3.4 A3.6 3.6 0 0 1 -8 -4.4" stroke="#F6D978" strokeWidth={1.2} strokeLinecap="round" fill="none" />
+        </G>
+      );
+    case "zen":
+      return (
+        // A bamboo sprig with three leaves.
+        <G transform="translate(80 32) rotate(18)">
+          <Path d="M0 6 L0 -16" stroke="#7FA36E" strokeWidth={3.4} strokeLinecap="round" />
+          <Path d="M-1.8 -4 L1.8 -4 M-1.8 -12 L1.8 -12" stroke="#4E7444" strokeWidth={1.2} strokeLinecap="round" />
+          <Path d="M0 -12 Q10 -18 18 -14 Q9 -10 0 -12 Z" fill="#6E9A5B" />
+          <Path d="M0 -4 Q-9 -12 -17 -9 Q-9 -4 0 -4 Z" fill="#86AE72" />
+          <Path d="M0 -12 Q4 -22 11 -24 Q6 -16 0 -12 Z" fill="#4E7444" />
+        </G>
+      );
+    case "autumn":
+      return (
+        // A maple leaf and an acorn.
+        <G transform="translate(80 33) rotate(20)">
+          <Path
+            d="M0 4 L0 1 L-7 2 L-6 -2 L-11 -5 L-7 -6 L-8 -11 L-3.5 -8.5 L0 -14 L3.5 -8.5 L8 -11 L7 -6 L11 -5 L6 -2 L7 2 L0 1 Z"
+            fill="#E0662A"
+            strokeLinejoin="round"
+          />
+          <Path d="M0 2 L0 -11 M0 -2 L-6 -6 M0 -2 L6 -6" stroke="#FFF3E0" strokeWidth={0.7} opacity={0.6} />
+          <Ellipse cx={-12} cy={6} rx={3.4} ry={4.2} fill="#B8743A" />
+          <Path d="M-16 3.6 Q-12 0 -8 3.6 Z" fill="#6B4226" />
+          <Path d="M-12 1.4 L-11 -0.6" stroke="#6B4226" strokeWidth={1.2} strokeLinecap="round" />
+        </G>
+      );
+    case "lanterns":
+      return (
+        // A small paper lantern, lit, hanging from a stick.
+        <G transform="translate(76 26) rotate(12)">
+          <Path d="M-8 -6 L10 -6" stroke="#3A3550" strokeWidth={2} strokeLinecap="round" />
+          <Path d="M6 -6 L6 -2" stroke="#3A3550" strokeWidth={1} />
+          <Circle cx={6} cy={6} r={10} fill="#FFF3C8" opacity={0.35} />
+          <Rect x={3.6} y={-2.4} width={4.8} height={1.8} rx={0.7} fill="#3A3550" />
+          <Ellipse cx={6} cy={5} rx={5.4} ry={6.2} fill="#F2A33A" />
+          <Ellipse cx={5.4} cy={4.4} rx={2.8} ry={3.4} fill="#FFE7A8" />
+          <Rect x={3.6} y={10.6} width={4.8} height={1.8} rx={0.7} fill="#3A3550" />
+          <Path d="M6 12.4 L6 15.6" stroke="#E0533A" strokeWidth={1.1} strokeLinecap="round" />
+        </G>
+      );
     default:
       return (
         <G transform="translate(80 33) rotate(22)">

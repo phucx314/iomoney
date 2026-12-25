@@ -1,8 +1,10 @@
 import { useCallback } from "react";
 import { Image, Pressable, StyleProp, Text, View, ViewStyle } from "react-native";
 import { categoryIcon, categoryLabel, transactionFlowTone, type TransactionFlowTone } from "../../domain/category";
+import { debtRowLabel, ledgerRowHeading } from "../../domain/ledgerRowTitle";
 import { Transaction } from "../../domain/types";
 import { makeStyles, paletteColor, softTint, ThemeTokens, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { csvDateToKeyLocal, localDateKey } from "../date";
 import { compactVnd, formatSignedVnd, formatVndMaybe, maskAmount } from "../format";
 import { FitText } from "./fitText";
@@ -47,7 +49,6 @@ const useStyles = makeStyles((t) => {
       alignItems: "center",
       justifyContent: "center"
     },
-    stackBadge: { right: 10 },
     // Same metrics as the Debts rows (DebtsScreen debtRow): space.lg on all four sides and no
     // minimum height, so one-line and two-line rows keep the same padding around their content.
     // Top-aligned like every row with a leading icon: the icon's top meets the title's, and the
@@ -62,13 +63,14 @@ const useStyles = makeStyles((t) => {
     txRowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
     txRowSelected: { backgroundColor: c.selection },
     // Fixed line boxes without Android's font padding keep the note and the meta line close.
-    txTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
+    txTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: f.bold },
     txMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 3 },
     txMetaText: {
       color: c.muted,
       fontSize: type.size.label,
       lineHeight: Math.round(type.size.label * 1.35),
       includeFontPadding: false,
+      ...markRoom(type.size.label, Math.round(type.size.label * 1.35)),
       fontFamily: f.medium,
       flexShrink: 1
     },
@@ -92,7 +94,7 @@ const useStyles = makeStyles((t) => {
       borderColor: c.border
     },
     tagIcon: { flexShrink: 0 },
-    tagText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, fontFamily: f.bold },
+    tagText: { flexShrink: 1, color: c.subtle, fontSize: type.size.label - 1, includeFontPadding: false, ...markRoom(type.size.label - 1), fontFamily: f.bold },
     metric: {
       flexGrow: 1,
       flexBasis: "45%",
@@ -120,14 +122,12 @@ export function CategoryIcon({
   icon,
   flow,
   flowTone,
-  cashFlowStacked,
   size = 40
 }: {
   category: string;
   icon?: IconName;
   flow?: "income" | "expense";
   flowTone?: TransactionFlowTone;
-  cashFlowStacked?: boolean;
   size?: number;
 }) {
   const styles = useStyles();
@@ -141,11 +141,6 @@ export function CategoryIcon({
       {flow ? (
         <View style={[styles.badge, { backgroundColor: badgeColor }]}>
           <Icon name={flowBadgeIcon(flow, flowTone)} size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
-        </View>
-      ) : null}
-      {cashFlowStacked ? (
-        <View style={[styles.badge, styles.stackBadge, { backgroundColor: flow === "expense" ? theme.colors.expense : theme.colors.income }]}>
-          <Icon name="minus" size={11} strokeWidth={2.6} color={theme.colors.onSignal} />
         </View>
       ) : null}
     </View>
@@ -253,8 +248,7 @@ export function TransactionListItem({
   const amountStyle = useAmountStyle();
   const positive = tx.amount > 0;
   const amountTone = transactionFlowTone(tx);
-  // A pay-later payment is a real expense / income that also settles a debt: show both badges.
-  const showDebtCashFlowStack = Boolean(tx.debtPaymentId) && tx.debtKind === "deferred";
+  const heading = ledgerRowHeading(tx);
   return (
     <Pressable
       style={({ pressed }) => [
@@ -274,16 +268,20 @@ export function TransactionListItem({
           <SelectionMark selected={Boolean(selected)} />
         </View>
       ) : null}
-      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} cashFlowStacked={showDebtCashFlowStack} size={42} />
+      <CategoryIcon category={tx.category} flow={positive ? "income" : "expense"} flowTone={amountTone} size={42} />
       <View style={common.flex}>
         <Text style={styles.txTitle} numberOfLines={2}>
-          {tx.note}
+          {heading.title}
         </Text>
         <View style={styles.txMeta}>
-          <Text style={styles.txMetaText} numberOfLines={1}>
-            {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : categoryLabel(tx.category)}
-          </Text>
-          <View style={styles.txDot} />
+          {heading.isCategory ? null : (
+            <>
+              <Text style={styles.txMetaText} numberOfLines={1}>
+                {tx.transferId ? `${tx.amount < 0 ? t("From") : t("To")} ${tx.account}` : categoryLabel(tx.category)}
+              </Text>
+              <View style={styles.txDot} />
+            </>
+          )}
           <Text style={styles.txMetaText} numberOfLines={1}>
             {tx.date}
           </Text>
@@ -303,11 +301,11 @@ function TransactionTags({ tx }: { tx: Transaction }) {
   const styles = useStyles();
   const theme = useTheme();
   const upcoming = csvDateToKeyLocal(tx.date) > localDateKey();
-  const debtLabel = tx.debtPaymentId ? `${t("Debt payment")} · ${tx.debtCounterpartyName ?? t("debt")}` : tx.debtId ? `${t("Debt")} · ${tx.debtCounterpartyName ?? t("debt")}` : null;
+  const debtLabel = debtRowLabel(tx);
   if (!tx.transferId && !tx.excludeReport && !upcoming && !debtLabel) return null;
   return (
     <View style={styles.tagRow}>
-      {debtLabel ? <Tag icon="people" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
+      {debtLabel ? <Tag icon="debt" text={debtLabel} color={tx.debtDirection === "they_owe_me" ? theme.colors.debtReceivable : theme.colors.debtPayable} /> : null}
       {tx.transferId ? <Tag icon="swap" text={t("Transfer")} color={theme.colors.accent} /> : null}
       {upcoming ? <Tag icon="calendar" text={t("Upcoming")} color={theme.colors.warning} /> : null}
       {tx.excludeReport ? <Tag icon="chart-pie" text={t("Not in reports")} color={theme.colors.subtle} /> : null}

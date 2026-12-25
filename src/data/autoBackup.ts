@@ -6,8 +6,9 @@ import { iomoneyCsvVersion, parseIOMoneyCsv } from "./csv";
 import { database, markDatabaseActivity } from "./database";
 import { importNativeCounterpartiesInside, importNativeDebtPaymentsInside, importNativeDebtsInside } from "./debtRepository";
 import { buildNativeCsv } from "./nativeBackup";
-import { importMyAccountsInside } from "./myAccountsRepository";
+import { keepMergeSummaryInside, mergeReceivingInside } from "./receivingMerge";
 import { importSubscriptionSharingInside, importSubscriptionsInside } from "./subscriptionRepository";
+import { importChallengesInside } from "./challengeRepository";
 import { importAccountDetailsInside } from "./accountRepository";
 import { importPaymentQrInside } from "./paymentQrRepository";
 import { createNotification } from "./notificationRepository";
@@ -40,7 +41,8 @@ export const AUTO_BACKUP_SETTINGS = {
   lastStatus: "autoBackupLastStatus"
 } as const;
 
-export type BackupKind = "manual" | "auto" | "pre_restore";
+/** pre_migration: before a one-time change to the data on update (2.36: receiving accounts moved into Accounts & cards). */
+export type BackupKind = "manual" | "auto" | "pre_restore" | "pre_migration";
 
 export type BackupRunStatus = {
   at: string;
@@ -157,13 +159,18 @@ async function dataStamp(db: Db) {
        (SELECT COUNT(*) FROM payment_qr_codes) AS qc,
        (SELECT MAX(updated_at) FROM my_payment_accounts) AS a,
        (SELECT COUNT(*) FROM my_payment_accounts) AS ac,
+       (SELECT MAX(updated_at) FROM accounts) AS ad,
+       (SELECT COUNT(*) FROM accounts) AS adc,
        (SELECT MAX(updated_at) FROM subscriptions) AS s,
        (SELECT COUNT(*) FROM subscriptions) AS sc,
        (SELECT MAX(updated_at) FROM subscription_payments) AS sp,
        (SELECT COUNT(*) FROM subscription_payments) AS spc,
        (SELECT MAX(updated_at) FROM subscription_members) AS sm,
        (SELECT COUNT(*) FROM subscription_members) AS smc,
-       (SELECT COUNT(*) FROM subscription_share_debts) AS ssc`
+       (SELECT COUNT(*) FROM subscription_share_debts) AS ssc,
+       (SELECT MAX(updated_at) FROM challenges) AS ch,
+       (SELECT COUNT(*) FROM challenges) AS chc,
+       (SELECT COUNT(*) FROM rewards_unlocked) AS rc`
   );
   return JSON.stringify(row ?? {});
 }
@@ -174,6 +181,13 @@ export async function runAutoBackupIfDue(): Promise<BackupRunStatus | null> {
   if ((await getSettingInside(db, AUTO_BACKUP_SETTINGS.enabled)) !== "1") return null;
   if ((await getSettingInside(db, AUTO_BACKUP_SETTINGS.lastSuccessDate)) === localDateKey()) return null;
   return runBackup("auto");
+}
+
+/** A backup into the chosen folder before a one-time change; nothing (and no warning) when no folder is chosen. */
+export async function backupToFolderIfChosen(note: string) {
+  const db = await database();
+  if (!(await getSettingInside(db, AUTO_BACKUP_SETTINGS.dirUri))) return null;
+  return runBackup("pre_migration", note);
 }
 
 /**
@@ -202,7 +216,7 @@ export async function runBackup(kind: BackupKind, note = ""): Promise<BackupRunS
     const result = await writeBackupFile(db, dirUri, kind, note, now);
     if (!result.ok) return await recordFailure(db, kind, result.message, now);
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastStamp, stamp);
-    if (kind !== "pre_restore") await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastSuccessDate, localDateKey(now));
+    if (kind === "manual" || kind === "auto") await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastSuccessDate, localDateKey(now));
     const status: BackupRunStatus = { at: now.toISOString(), status: "ok", message: result.filename, recordCount: result.recordCount };
     await setSettingInside(db, AUTO_BACKUP_SETTINGS.lastStatus, JSON.stringify(status));
     await pruneOldBackups(db, dirUri);
@@ -443,13 +457,17 @@ export async function restoreFromBackupText(text: string, options: { acceptInval
     await importNativeCounterpartiesInside(db, parsed.counterparties);
     // Keyed by the person's uid. Codes that are not in the file (older backups) stay.
     await importPaymentQrInside(db, parsed.paymentQr, true);
-    // My own receiving accounts; those not in the file (older backups) stay too.
-    await importMyAccountsInside(db, parsed.myAccounts, true);
     // Subscriptions and their settled renewals; those not in the file (older backups) stay.
     await importSubscriptionsInside(db, parsed.subscriptions, parsed.subscriptionPayments, true);
     await importSubscriptionSharingInside(db, parsed.subscriptionMembers, parsed.subscriptionShares, true);
+    // Challenges in the file replace their copies here; unlocked rewards are only added, never removed.
+    await importChallengesInside(db, parsed.challenges, parsed.rewards, true);
     // Accounts' kinds and cards (older backups have none: the accounts stay as they are).
     await importAccountDetailsInside(db, parsed.accountDetails);
+    // A file from before 2.36 keeps my receiving accounts in a list of their own: moved onto the accounts
+    // as on update (receivingMerge.ts), and shown in the same summary.
+    const now = new Date().toISOString();
+    await keepMergeSummaryInside(db, await mergeReceivingInside(db, parsed.myAccounts, now), now);
     await importNativeDebtsInside(db, parsed.debts);
     const result = await importNativeTransactionsInside(db, parsed.rows);
     await importNativeDebtPaymentsInside(db, parsed.debtPayments);

@@ -1,12 +1,15 @@
-import { ComponentType, ReactNode, useMemo, useRef, useState } from "react";
+import { ComponentType, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeStyles, mixColor, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 import { FIELD_KEYBOARD_GAP, useKeepFocusedFieldVisible, useKeyboardVisible } from "../keyboard";
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from "./buttons";
 import { ModalDepthProvider, useModalBackdrop } from "./frosted";
+import { useModalPresence } from "./modalPresence";
+import { usePageShown } from "./keepAlive";
 import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
@@ -40,7 +43,7 @@ const useStyles = makeStyles((t) => {
       justifyContent: "space-between",
       gap: space.sm
     },
-    title: { flex: 1, color: c.text, fontSize: type.size.heading, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    title: { flex: 1, color: c.text, fontSize: type.size.heading, includeFontPadding: false, ...markRoom(type.size.heading), fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     headerActions: { flexDirection: "row", alignItems: "center", gap: space.xs },
     body: { paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.xl, gap: space.lg },
     footer: {
@@ -102,8 +105,22 @@ type BottomSheetModalProps = {
   onClose: () => void;
 };
 
+/**
+ * A sheet left open on a page that another tab now covers (KeptScreen) closes, as it did when the
+ * page was rebuilt on every visit: a Modal is a window of its own and would stay on top.
+ */
+function useClosedWhenPageHidden(visible: boolean, close: () => void) {
+  const shown = usePageShown();
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (visible && !shown) closeRef.current();
+  }, [visible, shown]);
+}
+
 export function BottomSheetModal({ visible, title, children, footer, headerAction, onClose }: BottomSheetModalProps) {
   const backdrop = useModalBackdrop(visible);
+  useClosedWhenPageHidden(visible, onClose);
   // The body (with its keyboard tracking) only exists while the Modal shows it: the many
   // sheets that sit hidden across the app then cost nothing on mount or keyboard changes.
   return (
@@ -206,6 +223,7 @@ export function ConfirmDialog({
   const { colors } = useTheme();
   const tone = destructive ? colors.danger : colors.accent;
   const backdrop = useModalBackdrop(visible, colors.confirmOverlay);
+  useClosedWhenPageHidden(visible, onCancel);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable style={[styles.confirmOverlay, { backgroundColor: backdrop === "transparent" ? colors.blurBackdrop : backdrop }]} onPress={onCancel}>
@@ -254,6 +272,8 @@ export function PageModal({
   // events line up; this then makes sure the whole field ends up above the footer.
   const footerRef = useRef<View>(null);
   const { scrollRef, trackScroll } = useKeepFocusedFieldVisible(FIELD_KEYBOARD_GAP, footerRef);
+  useModalPresence(visible);
+  useClosedWhenPageHidden(visible, onClose);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={["top", "left", "right"]} style={styles.pageShell}>

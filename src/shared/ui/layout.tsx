@@ -15,11 +15,13 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIELD_KEYBOARD_GAP } from "../keyboard";
 import { EmptyArtVariant, makeStyles, softTint, useTheme } from "../../theme";
+import { markRoom } from "../markRoom";
 import { Icon, IconName } from "../icons/Icon";
 import { PillButton } from "./buttons";
 import { HINT_LINE, PRESSED_OPACITY, useCommonStyles } from "./common";
 import { FitText } from "./fitText";
 import { FrostedFill } from "./frosted";
+import { PullRefreshControl } from "./pullRefresh";
 import { t } from "../../i18n";
 
 const useStyles = makeStyles((t) => {
@@ -36,8 +38,8 @@ const useStyles = makeStyles((t) => {
     sectionHeaderFirst: { marginTop: space.sm },
     // No font padding + a fixed line height: Android then centers the glyphs in the box,
     // so the title lines up with the action pill next to it.
-    sectionTitle: { color: c.text, fontSize: type.size.title + 1, lineHeight: 24, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
-    sectionSubtitle: { color: c.muted, fontSize: type.size.label, includeFontPadding: false, fontFamily: f.medium },
+    sectionTitle: { color: c.text, fontSize: type.size.title + 1, lineHeight: 24, includeFontPadding: false, ...markRoom(type.size.title + 1, 24), fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    sectionSubtitle: { color: c.muted, fontSize: type.size.label, includeFontPadding: false, ...markRoom(type.size.label), fontFamily: f.medium },
     screenHeader: {
       height: sizing.secondaryHeader,
       paddingHorizontal: space.lg,
@@ -48,7 +50,7 @@ const useStyles = makeStyles((t) => {
     },
     screenHeaderArt: { ...StyleSheet.absoluteFillObject },
     screenHeaderTitleBox: { flex: 1 },
-    screenHeaderTitle: { color: c.text, fontSize: type.size.heading, lineHeight: 26, includeFontPadding: false, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
+    screenHeaderTitle: { color: c.text, fontSize: type.size.heading, lineHeight: 26, includeFontPadding: false, ...markRoom(type.size.heading, 26), fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     screenHeaderSubtitle: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: 1 },
     backButton: {
       width: sizing.iconButton,
@@ -104,10 +106,10 @@ const useStyles = makeStyles((t) => {
     },
     statValue: { color: c.text, fontSize: type.size.heading, fontFamily: f.numeric, fontVariant: ["lining-nums" as const], letterSpacing: type.letterSpacing.tight },
     // Fixed line box: a label FitText shrinks keeps the same height, so the values line up across tiles.
-    statLabel: { color: c.muted, fontSize: type.size.caption, lineHeight: Math.round(type.size.caption * 1.35), includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    statLabel: { color: c.muted, fontSize: type.size.caption, lineHeight: Math.round(type.size.caption * 1.35), includeFontPadding: false, ...markRoom(type.size.caption, Math.round(type.size.caption * 1.35)), fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
     statRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     checkboxRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },
-    checkboxLabel: { color: c.text, fontSize: type.size.body, includeFontPadding: false, fontFamily: f.bold },
+    checkboxLabel: { color: c.text, fontSize: type.size.body, includeFontPadding: false, ...markRoom(type.size.body), fontFamily: f.bold },
     checkbox: {
       width: 24,
       height: 24,
@@ -300,6 +302,7 @@ export function NavRow({
   title,
   subtitle,
   onPress,
+  onLongPress,
   tint,
   last,
   trailing,
@@ -309,6 +312,7 @@ export function NavRow({
   title: string;
   subtitle?: string;
   onPress?: () => void;
+  onLongPress?: () => void;
   tint?: string;
   last?: boolean;
   trailing?: ReactNode;
@@ -324,6 +328,7 @@ export function NavRow({
     <Pressable
       style={({ pressed }) => [common.rowsCardRow, styles.navRow, !last && common.rowDivider, pressed && onPress && { opacity: 0.7 }]}
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}
@@ -409,6 +414,19 @@ export function SelectionMark({ selected }: { selected: boolean }) {
   );
 }
 
+/**
+ * A selected row's leading mark (photo, icon), turned into a check of the same size and place:
+ * selection then shows in one spot on every row and on nested rows (smaller marks, quieter).
+ */
+export function SelectedMark({ size }: { size: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
+      <Icon name="check" size={Math.round(size * 0.45)} strokeWidth={2.6} color={colors.onAccent} />
+    </View>
+  );
+}
+
 /** Tinted insight card with an icon, used for spending signals and tips. */
 export function SignalCard({
   icon,
@@ -476,13 +494,16 @@ export function ScrollScreen({
   onScrollOffsetChange,
   children,
   contentStyle,
-  keyboardShouldPersistTaps
+  keyboardShouldPersistTaps,
+  pullToRefresh
 }: {
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   keyboardShouldPersistTaps?: "always" | "handled" | "never";
+  /** Pull down at the top to refresh (see PullRefreshControl): for the main tabs. */
+  pullToRefresh?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const common = useCommonStyles();
@@ -498,6 +519,7 @@ export function ScrollScreen({
       scrollEventThrottle={100}
       keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? "handled"}
       bottomOffset={FIELD_KEYBOARD_GAP}
+      refreshControl={pullToRefresh ? <PullRefreshControl /> : undefined}
     >
       {children}
     </KeyboardAwareScrollView>

@@ -25,6 +25,8 @@ import {
   withLearnedRates
 } from "../domain/subscriptions";
 import { effectiveRates } from "../domain/exchangeRates";
+import { cleanRemindDays, cleanRemindTime, isBill } from "../domain/bills";
+import type { SubscriptionKind } from "../domain/subscriptions";
 import { formatVnd } from "../shared/format";
 import { t } from "../i18n";
 import { database } from "./database";
@@ -32,6 +34,7 @@ import { insertDebtInside } from "./debtRepository";
 import { getSetting, setSetting } from "./settingsRepository";
 import { getFetchedRates } from "./exchangeRateRepository";
 import { normalizeManageUrl } from "../domain/manageLinks";
+import { subscriptionDraftProblem } from "../domain/subscriptionDraft";
 import { captureTransactionCreateUndoInside } from "./maintenanceRepository";
 import { createNotification } from "./notificationRepository";
 
@@ -121,6 +124,11 @@ type DbSubscription = {
   merchant_keywords: string;
   manage_url: string | null;
   icon_slug: string | null;
+  kind?: string | null;
+  remind_days?: number | null;
+  remind_time?: string | null;
+  record_on_paid?: number | null;
+  paid_unconfirmed?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -164,6 +172,11 @@ function fromDb(row: DbSubscription): Subscription {
     merchantKeywords: parseKeywords(row.merchant_keywords ?? ""),
     manageUrl: row.manage_url ?? "",
     iconSlug: row.icon_slug ?? "",
+    kind: row.kind === "bill" ? "bill" : "subscription",
+    remindDays: cleanRemindDays(row.remind_days),
+    remindTime: cleanRemindTime(row.remind_time),
+    recordOnPaid: row.record_on_paid === 1,
+    paidUnconfirmed: isDate(row.paid_unconfirmed ?? "") ? (row.paid_unconfirmed as string) : "",
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -254,6 +267,13 @@ export type SubscriptionDraft = {
   manageUrl?: string;
   /** Its icon: a brand slug, "monogram", or ""/left out to match by name or link. */
   iconSlug?: string;
+  /** "bill": a bill reminded before its due date (left out: a subscription). */
+  kind?: SubscriptionKind;
+  /** Where renewals count from when not the next renewal itself (a bill due on the 31st: billAnchor). */
+  anchorDate?: string;
+  remindDays?: number;
+  remindTime?: string;
+  recordOnPaid?: boolean;
 };
 
 /** An icon choice as kept: a slug (lower-case letters and digits), "monogram", or "". */
@@ -261,14 +281,18 @@ function cleanIconSlug(value: string | undefined) {
   return value && /^[a-z0-9]{1,40}$/.test(value) ? value : "";
 }
 
+/** Where renewals count from: the draft's anchor when it is a real date on or before the next renewal (and leads to it), else the next renewal. */
+function anchorOf(draft: SubscriptionDraft) {
+  const anchor = draft.anchorDate;
+  if (!anchor || !isDate(anchor) || compareDates(anchor, draft.nextRenewal) > 0) return draft.nextRenewal;
+  return renewalAfter(anchor, draft, addDays(draft.nextRenewal, -1)) === draft.nextRenewal ? anchor : draft.nextRenewal;
+}
+
 /** The draft checked: a name, a price, a cycle, real dates. Throws with a message for the form. */
 function checked(draft: SubscriptionDraft): SubscriptionDraft {
+  const problem = subscriptionDraftProblem(draft);
+  if (problem) throw new Error(problem.message);
   const name = draft.name.trim();
-  if (!name) throw new Error(t("Enter a name."));
-  if (!(draft.amount > 0)) throw new Error(t("Enter a price."));
-  if (!(draft.cycleCount >= 1)) throw new Error(t("Enter how often it renews."));
-  if (!isDate(draft.nextRenewal)) throw new Error(t("Choose the next renewal date."));
-  if (draft.trial && !isDate(draft.trialEnd)) throw new Error(t("Choose when the trial ends."));
   const currency = draft.currency || "VND";
   const link = normalizeManageUrl(draft.manageUrl ?? "");
   if (!link.ok) throw new Error(t("Enter a web link, e.g. https://netflix.com/account."));
@@ -281,7 +305,11 @@ function checked(draft: SubscriptionDraft): SubscriptionDraft {
     note: draft.note.trim(),
     merchantKeywords: parseKeywords((draft.merchantKeywords ?? []).join(",")),
     manageUrl: link.url,
-    iconSlug: cleanIconSlug(draft.iconSlug)
+    iconSlug: cleanIconSlug(draft.iconSlug),
+    kind: draft.kind === "bill" ? "bill" : "subscription",
+    remindDays: cleanRemindDays(draft.remindDays),
+    remindTime: cleanRemindTime(draft.remindTime),
+    recordOnPaid: draft.recordOnPaid === true
   };
 }
 
@@ -291,15 +319,16 @@ export async function createSubscription(input: SubscriptionDraft) {
   const now = new Date().toISOString();
   const result = await db.runAsync(
     `INSERT INTO subscriptions
-       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, manage_url, icon_slug, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, NULL)`,
+       (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, currency, merchant_keywords, manage_url, icon_slug,
+        kind, remind_days, remind_time, record_on_paid, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     [
       makeUid("sub"),
       draft.name,
       draft.amount,
       draft.cycleCount,
       draft.cycleUnit,
-      draft.nextRenewal,
+      anchorOf(draft),
       draft.nextRenewal,
       draft.account,
       draft.category,
@@ -311,6 +340,10 @@ export async function createSubscription(input: SubscriptionDraft) {
       (draft.merchantKeywords ?? []).join(", "),
       draft.manageUrl ?? "",
       draft.iconSlug ?? "",
+      draft.kind ?? "subscription",
+      draft.remindDays ?? 3,
+      draft.remindTime ?? "09:00",
+      draft.recordOnPaid ? 1 : 0,
       now,
       now
     ]
@@ -327,17 +360,22 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
   const db = await database();
   const saved = await getInside(db, id);
   if (!saved) throw new Error("subscription not found");
-  const rescheduled = saved.nextRenewal !== draft.nextRenewal || saved.cycleCount !== draft.cycleCount || saved.cycleUnit !== draft.cycleUnit;
+  const rescheduled =
+    saved.nextRenewal !== draft.nextRenewal ||
+    saved.cycleCount !== draft.cycleCount ||
+    saved.cycleUnit !== draft.cycleUnit ||
+    (draft.anchorDate !== undefined && anchorOf(draft) !== saved.anchorDate);
   const status: SubscriptionStatus = saved.status === "trial" || saved.status === "active" ? (draft.trial ? "trial" : "active") : saved.status;
   await db.runAsync(
     `UPDATE subscriptions SET name = ?, amount = ?, cycle_count = ?, cycle_unit = ?, anchor_date = ?, next_renewal = ?, account = ?, category = ?, note = ?,
-       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, manage_url = ?, icon_slug = ?, fee_percent = 0, updated_at = ? WHERE id = ?`,
+       start_date = ?, status = ?, trial_end = ?, currency = ?, merchant_keywords = ?, manage_url = ?, icon_slug = ?, fee_percent = 0,
+       kind = ?, remind_days = ?, remind_time = ?, record_on_paid = ?, updated_at = ? WHERE id = ?`,
     [
       draft.name,
       draft.amount,
       draft.cycleCount,
       draft.cycleUnit,
-      rescheduled ? draft.nextRenewal : saved.anchorDate,
+      rescheduled ? anchorOf(draft) : saved.anchorDate,
       draft.nextRenewal,
       draft.account,
       draft.category,
@@ -349,6 +387,10 @@ export async function updateSubscription(id: number, input: SubscriptionDraft) {
       (draft.merchantKeywords ?? []).join(", "),
       draft.manageUrl ?? "",
       draft.iconSlug ?? "",
+      draft.kind ?? "subscription",
+      draft.remindDays ?? 3,
+      draft.remindTime ?? "09:00",
+      draft.recordOnPaid ? 1 : 0,
       new Date().toISOString(),
       id
     ]
@@ -500,6 +542,86 @@ export async function skipRenewal(id: number) {
   return before;
 }
 
+/**
+ * A bill paid. From the app with an amount the user typed, the expense is recorded (a recorded
+ * renewal). From its reminder ("Mark paid"), the due date is closed and the expense recorded with
+ * the usual amount only when the bill records on paid (off by default); otherwise nothing goes in the
+ * ledger and Home asks for the amount (paidUnconfirmed). Only the due date given is settled: a
+ * reminder answered after the bill was already paid changes nothing. Returns what happened.
+ */
+export async function markBillPaid(
+  id: number,
+  dueDate: string,
+  payment: { amount?: number; account?: string; fromReminder?: boolean } = {},
+  today = dateOf(new Date())
+): Promise<{ kind: "recorded"; record: RenewalRecord } | { kind: "marked"; before: SubscriptionState } | { kind: "already" }> {
+  const db = await database();
+  const saved = await getInside(db, id);
+  const live = await db.getFirstAsync<{ id: number }>("SELECT id FROM subscriptions WHERE id = ? AND deleted_at IS NULL", [id]);
+  if (!saved || !live || saved.status !== "active" || saved.nextRenewal !== dueDate) return { kind: "already" };
+  const amount = payment.amount ?? (payment.fromReminder && saved.recordOnPaid ? saved.amount : 0);
+  if (amount > 0 && saved.currency === "VND") return { kind: "recorded", record: await recordRenewal(id, { amount, account: payment.account || saved.account }, today) };
+  const before = await skipRenewal(id);
+  // Closed from the reminder with nothing recorded: the amount is asked on Home.
+  if (payment.fromReminder) await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = ? WHERE id = ?", [dueDate, id]);
+  return { kind: "marked", before };
+}
+
+/** "Mark paid" pressed on bill notices while the app was closed: each closes the due date it was about. */
+export async function applyBillPaidActions(actions: { billId: number; dueDate: string }[], today = dateOf(new Date())) {
+  let settled = 0;
+  for (const action of actions) {
+    const result = await markBillPaid(action.billId, action.dueDate, { fromReminder: true }, today).catch(() => ({ kind: "already" as const }));
+    if (result.kind !== "already") settled += 1;
+  }
+  return settled;
+}
+
+/**
+ * The amount of a bill closed from its reminder, confirmed on Home: the expense goes in the ledger,
+ * dated on that due date and linked to it (the next due date stays as it is). Returns the ledger
+ * row's id, for Undo.
+ */
+export async function confirmBillPayment(id: number, payment: { amount: number; account: string }) {
+  const amount = Math.round(Math.abs(payment.amount));
+  if (!(amount > 0)) throw new Error(t("Enter an amount above 0."));
+  const db = await database();
+  const now = new Date().toISOString();
+  let transactionId = 0;
+  await db.withTransactionAsync(async () => {
+    const saved = await getInside(db, id);
+    const dueDate = saved?.paidUnconfirmed ?? "";
+    if (!saved || !isDate(dueDate)) throw new Error("bill not found");
+    const paid = await db.getFirstAsync<{ id: number }>("SELECT id FROM subscription_payments WHERE subscription_uid = ? AND due_date = ? AND deleted_at IS NULL", [saved.uid, dueDate]);
+    const txUid = makeUid("sub-tx");
+    if (!paid) {
+      const tx = await db.runAsync(
+        `INSERT INTO transactions
+           (uid, external_id, note, amount, category, report_group, debt_id, account, currency, date, event, exclude_report, important, created_at, updated_at, deleted_at)
+         VALUES (?, NULL, ?, ?, ?, 'expense', NULL, ?, 'VND', ?, '', 0, 0, ?, ?, NULL)`,
+        [txUid, saved.name, -amount, saved.category, payment.account || saved.account, dueDate, now, now]
+      );
+      transactionId = Number(tx.lastInsertRowId);
+      await captureTransactionCreateUndoInside(db, [transactionId], t("Added transaction"));
+      const paymentUid = makeUid("subpay");
+      await db.runAsync(
+        `INSERT INTO subscription_payments (uid, subscription_uid, due_date, transaction_uid, amount, linked, currency, original_amount, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, 'manual', 'VND', NULL, ?, ?, NULL)`,
+        [paymentUid, saved.uid, dueDate, txUid, amount, now, now]
+      );
+      await shareDebtsInside(db, saved, { uid: paymentUid, amount, dueDate, date: dueDate }, now);
+    }
+    await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = '', updated_at = ? WHERE id = ?", [now, id]);
+  });
+  return transactionId;
+}
+
+/** "Don't record": the bill closed from its reminder stays paid, with no amount asked any more. */
+export async function dismissBillConfirm(id: number) {
+  const db = await database();
+  await db.runAsync("UPDATE subscriptions SET paid_unconfirmed = '', updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+}
+
 /** The user had cancelled it before this renewal: ended, usable until the day before. Returns the state before. */
 export async function endAtRenewal(id: number) {
   const db = await database();
@@ -593,10 +715,16 @@ export async function notifySubscriptions(today = dateOf(new Date())): Promise<S
   const notices: SubscriptionNotice[] = [];
   for (const { item, row } of rows) {
     if (isDue(item, today) && row.notified_due !== item.nextRenewal) {
-      const message = t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: item.name, date: item.nextRenewal, amount: noticePrice(item) });
+      // A bill is reminded on the phone by its own alarms (application/billReminders.ts): the bell only.
+      const bill = isBill(item);
+      const message = bill
+        ? item.amount > 0
+          ? t("{{name}} was due on {{date}} ({{amount}}). Mark it paid once you pay.", { name: item.name, date: item.nextRenewal, amount: noticePrice(item) })
+          : t("{{name}} was due on {{date}}. Mark it paid once you pay.", { name: item.name, date: item.nextRenewal })
+        : t("{{name}} renewed on {{date}} for {{amount}}. Was it charged?", { name: item.name, date: item.nextRenewal, amount: noticePrice(item) });
       await createNotification({ type: "warning", message, targetType: "subscription", targetId: item.id });
       await db.runAsync("UPDATE subscriptions SET notified_due = ? WHERE id = ?", [item.nextRenewal, item.id]);
-      notices.push({ subscriptionId: item.id, kind: "due", message });
+      if (!bill) notices.push({ subscriptionId: item.id, kind: "due", message });
     }
     if (trialEndingSoon(item, today) && row.notified_trial !== item.trialEnd) {
       const message = t("The {{name}} trial ends on {{date}}. Cancel it before then if you do not want to pay {{amount}}.", { name: item.name, date: item.trialEnd, amount: noticePrice(item) });
@@ -859,9 +987,11 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
     if (!item.uid || !item.name || !isDate(item.nextRenewal)) continue;
     await db.runAsync(
       `INSERT INTO subscriptions
-         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, icon_slug, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url, icon_slug = excluded.icon_slug,
+         (uid, name, amount, cycle_count, cycle_unit, anchor_date, next_renewal, account, category, note, start_date, status, trial_end, end_date, auto_debts, currency, merchant_keywords, manage_url, icon_slug,
+          kind, remind_days, remind_time, record_on_paid, paid_unconfirmed, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET auto_debts = excluded.auto_debts, kind = excluded.kind, remind_days = excluded.remind_days, remind_time = excluded.remind_time,
+         record_on_paid = excluded.record_on_paid, paid_unconfirmed = excluded.paid_unconfirmed, currency = excluded.currency, merchant_keywords = excluded.merchant_keywords, manage_url = excluded.manage_url, icon_slug = excluded.icon_slug,
          name = excluded.name, amount = excluded.amount, cycle_count = excluded.cycle_count, cycle_unit = excluded.cycle_unit,
          anchor_date = excluded.anchor_date, next_renewal = excluded.next_renewal, account = excluded.account, category = excluded.category,
          note = excluded.note, start_date = excluded.start_date, status = excluded.status, trial_end = excluded.trial_end,
@@ -891,6 +1021,12 @@ export async function importSubscriptionsInside(db: Db, records: SubscriptionRec
           return link.ok ? link.url : "";
         })(),
         cleanIconSlug(typeof item.iconSlug === "string" ? item.iconSlug : ""),
+        // Older backups have no bills: a subscription, reminded with the defaults.
+        item.kind === "bill" ? "bill" : "subscription",
+        cleanRemindDays(item.remindDays),
+        cleanRemindTime(item.remindTime),
+        item.recordOnPaid === true ? 1 : 0,
+        isDate(item.paidUnconfirmed ?? "") ? (item.paidUnconfirmed as string) : "",
         item.createdAt,
         item.updatedAt,
         item.deletedAt

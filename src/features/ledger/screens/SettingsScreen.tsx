@@ -27,6 +27,7 @@ import {
 } from "../../../shared/components";
 import { UserAvatar } from "../../../shared/ui/avatar";
 import { makeStyles, softTint, ThemeDefinition, ThemeModePreference, useAmbienceRunning, useTheme, useThemeController, withAlpha } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { Language, LANGUAGES, t, tk, useI18n } from "../../../i18n";
 import { categoryLabel, isBuiltInCategory, sortCategoriesByLabel } from "../../../domain/category";
 import { EntryDefaults, FALLBACK_CATEGORY, LAST_USED_CATEGORY, TRANSACTION_ACCOUNT_FALLBACK } from "../../../domain/entryDefaults";
@@ -36,6 +37,10 @@ import { useNoticesAllowed } from "../../../application/noticePermission";
 import { canOpenBankApps, installedApps } from "../../../application/appLauncher";
 import { BANK_APP_ROW_LIMIT, chooseBankApps, findBankApp } from "../../../domain/bankApps";
 import { BankMark } from "../components/BankMark";
+import { HelpButton, HelpNote } from "../components/HelpTip";
+import { eventHelpLines, eventKeepText, eventLockedText, eventOpenText, keepText, relockedText, tierColor, unlockText } from "../components/challengeText";
+import { canUseTheme, isThemeLocked, ThemeAccess } from "../../../domain/rewards";
+import { DIMMED_OPACITY } from "../../../shared/ui/common";
 import type { DebtDirection, DebtKind, MyAccount } from "../../../domain/types";
 import { defaultMyAccount, myAccountAsCode } from "../../../domain/requestQr";
 import { paymentQrTitle } from "../components/paymentQrInfo";
@@ -80,6 +85,10 @@ type SettingsScreenProps = {
   themeMode: ThemeModePreference;
   themeId: string;
   themes: ThemeDefinition[];
+  /** Rewards unlocked in Spending challenges: a reward theme stays locked until its badge is in here. */
+  unlockedRewards: string[];
+  /** Each theme's access today (domain/rewards.themeAccess); a theme left out is treated by its badge only. */
+  themeAccess?: Record<string, ThemeAccess>;
   onEditProfile: () => void;
   onThemeModeChange: (mode: ThemeModePreference) => void;
   onThemeChange: (id: string) => void;
@@ -130,6 +139,8 @@ type SettingsScreenProps = {
   /** The installed version, shown under "What's new". */
   appVersion: string;
   onOpenWhatsNew: () => void;
+  /** Long press on "What's new": shows or hides the frame meter (a diagnostic, see FrameMeter). */
+  onToggleFrameMeter: () => void;
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
 };
@@ -139,7 +150,7 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     profileRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-    profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, fontFamily: f.extraBold },
+    profileName: { color: c.text, fontSize: type.size.title + 1, includeFontPadding: false, ...markRoom(type.size.title + 1), fontFamily: f.extraBold },
     themeList: { gap: space.sm, paddingBottom: space.md },
     appearanceRow: { flexDirection: "row", alignItems: "center", gap: space.md },
     // A labelled group (entry defaults, effects): the group's heading sits close to its fields, and the
@@ -158,8 +169,8 @@ const useStyles = makeStyles((t) => {
     toolTile: { flexGrow: 1, flexBasis: "40%", gap: space.md },
     // Same chip as NavRow's icon.
     toolIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-    rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
-    rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, fontFamily: f.extraBold },
+    rowLabel: { color: c.muted, fontSize: type.size.caption, includeFontPadding: false, ...markRoom(type.size.caption), fontFamily: f.bold, textTransform: "uppercase", letterSpacing: type.letterSpacing.wide },
+    rowValue: { color: c.text, fontSize: type.size.bodyLarge, lineHeight: Math.round(type.size.bodyLarge * 1.35), includeFontPadding: false, ...markRoom(type.size.bodyLarge, Math.round(type.size.bodyLarge * 1.35)), fontFamily: f.extraBold },
     smallSwatch: { width: 44, height: 40, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 5 },
     themeCard: {
       flexDirection: "row",
@@ -173,10 +184,28 @@ const useStyles = makeStyles((t) => {
     },
     themeCardActive: { borderColor: c.accent, backgroundColor: c.selection },
     swatch: { width: 64, height: 56, borderRadius: radius.md, overflow: "hidden", justifyContent: "flex-end", padding: 6 },
+    // A locked reward's lock, on the swatch's corner (the swatch alone is dimmed; its words read in full).
+    swatchLock: {
+      position: "absolute",
+      top: -5,
+      right: -5,
+      width: 22,
+      height: 22,
+      borderRadius: radius.round,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: c.surfaceRaised,
+      borderWidth: 1,
+      borderColor: c.borderStrong
+    },
     swatchDots: { flexDirection: "row", gap: 4 },
     swatchDot: { width: 10, height: 10, borderRadius: radius.round, borderWidth: 1.5 },
     themeName: { color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.extraBold },
     themeDescription: { color: c.muted, fontSize: type.size.label, fontFamily: f.medium, marginTop: 2 },
+    themeLocked: { opacity: DIMMED_OPACITY },
+    // The lock sits on the first line when the text wraps (the text keeps its own marginTop).
+    lockedLine: { flexDirection: "row", alignItems: "flex-start", gap: space.xs },
+    lockedIcon: { marginTop: 3 },
     check: { width: 26, height: 26, borderRadius: radius.round, alignItems: "center", justifyContent: "center", backgroundColor: c.accent },
     modeRow: { flexDirection: "row", gap: space.sm, marginTop: space.sm },
     modeTile: {
@@ -209,6 +238,8 @@ export function SettingsScreen({
   themeMode,
   themeId,
   themes,
+  unlockedRewards,
+  themeAccess,
   onEditProfile,
   onThemeModeChange,
   onThemeChange,
@@ -247,17 +278,22 @@ export function SettingsScreen({
   onAllowNotices,
   appVersion,
   onOpenWhatsNew,
+  onToggleFrameMeter,
   scrollOffset,
   onScrollOffsetChange
 }: SettingsScreenProps) {
   const styles = useStyles();
   const common = useCommonStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const { blurEnabled, setBlurEnabled, animationsEnabled, setAnimationsEnabled } = useThemeController();
   // On but not running here means the phone asks for less motion (Settings is in the foreground).
   const animationsRunning = useAmbienceRunning();
   const { language } = useI18n();
   const [themesOpen, setThemesOpen] = useState(false);
+  // The locked theme whose "?" is open (what unlocks it).
+  const [lockedHelp, setLockedHelp] = useState<ThemeDefinition | null>(null);
+  const unlockedSet = useMemo(() => new Set(unlockedRewards), [unlockedRewards]);
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [ratesBusy, setRatesBusy] = useState(false);
   const [ratesResult, setRatesResult] = useState<"updated" | "recent" | "failed" | "cancelled" | null>(null);
@@ -459,22 +495,67 @@ export function SettingsScreen({
           <View style={[styles.themeList, common.rowDivider]}>
             {themes.map((item) => {
               const active = item.id === themeId;
+              // A reward theme not earned yet: greyed, says what unlocks it, and cannot be picked.
+              const access = themeAccess?.[item.id] ?? (isThemeLocked(item, unlockedSet) ? ({ state: "locked" } as const) : ({ state: "open" } as const));
+              const locked = !active && !canUseTheme(access);
+              // Open now, but its challenge was not kept up lately: it locks again soon.
+              const atRisk = access.state === "unlocked" && access.atRisk;
               return (
                 <Pressable
                   key={item.id}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
+                  accessibilityState={{ selected: active, disabled: locked }}
                   style={[styles.themeCard, active && styles.themeCardActive]}
                   onPress={() => {
+                    if (locked) {
+                      setLockedHelp(item);
+                      return;
+                    }
                     onThemeChange(item.id);
                     setThemesOpen(false);
                   }}
                 >
-                  <ThemeSwatch definition={item} style={styles.swatch} />
+                  <View>
+                    <ThemeSwatch definition={item} style={[styles.swatch, locked && styles.themeLocked]} />
+                    {locked ? (
+                      <View style={styles.swatchLock}>
+                        <Icon name="lock" size={12} color={colors.subtle} />
+                      </View>
+                    ) : null}
+                  </View>
                   <View style={common.flex}>
                     <Text style={styles.themeName}>{t(item.name)}</Text>
-                    <Text style={styles.themeDescription}>{t(item.description)}</Text>
+                    {access.state === "eventLocked" ? (
+                      <View style={styles.lockedLine}>
+                        <Icon name="calendar" size={14} color={colors.subtle} style={styles.lockedIcon} />
+                        <Text style={[styles.themeDescription, common.flex]}>{eventLockedText(access)}</Text>
+                      </View>
+                    ) : access.state === "event" ? (
+                      <>
+                        <View style={styles.lockedLine}>
+                          <Icon name="calendar" size={14} color={colors.accent} style={styles.lockedIcon} />
+                          <Text style={[styles.themeDescription, common.flex, { color: colors.accent }]}>{eventOpenText(access)}</Text>
+                        </View>
+                        <Text style={styles.themeDescription}>{eventKeepText(access)}</Text>
+                      </>
+                    ) : locked && item.unlockedBy ? (
+                      <View style={styles.lockedLine}>
+                        {/* The badge it asks for, in that badge's metal. */}
+                        <Icon name="award" size={14} color={tierColor(item.unlockedBy.tier, theme)} style={styles.lockedIcon} />
+                        <Text style={[styles.themeDescription, common.flex]}>{access.state === "relocked" ? relockedText(item.unlockedBy) : unlockText(item.unlockedBy)}</Text>
+                      </View>
+                    ) : atRisk && item.unlockedBy && access.state === "unlocked" ? (
+                      <View style={styles.lockedLine}>
+                        <Icon name="clock" size={14} color={colors.warning} style={styles.lockedIcon} />
+                        <Text style={[styles.themeDescription, common.flex, { color: colors.warning }]}>{keepText(item.unlockedBy, access.daysLeft)}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.themeDescription}>{t(item.description)}</Text>
+                    )}
                   </View>
+                  {locked || atRisk || access.state === "event" ? (
+                    <HelpButton open={lockedHelp?.id === item.id} onPress={() => setLockedHelp((open) => (open?.id === item.id ? null : item))} label={t("How do I unlock this theme?")} />
+                  ) : null}
                   {active ? (
                     <View style={styles.check}>
                       <Icon name="check" size={16} strokeWidth={2.6} color={colors.onAccent} />
@@ -572,7 +653,7 @@ export function SettingsScreen({
 
       <SectionHeader title={t("About")} />
       <Card style={common.rowsCard}>
-        <NavRow icon="sparkles" title={t("What's new")} subtitle={t("Version {{version}}", { version: appVersion })} onPress={onOpenWhatsNew} last />
+        <NavRow icon="sparkles" title={t("What's new")} subtitle={t("Version {{version}}", { version: appVersion })} onPress={onOpenWhatsNew} onLongPress={onToggleFrameMeter} last />
       </Card>
       </ScrollScreen>
 
@@ -587,6 +668,8 @@ export function SettingsScreen({
               onChange={(transactionCategory) => changeDefaults({ transactionCategory })}
               label={categoryChoiceLabel}
               leading={categoryChoiceLeading}
+              searchable
+              pinned={[LAST_USED_CATEGORY]}
             />
             <SelectButton
               title={t("Account")}
@@ -607,11 +690,19 @@ export function SettingsScreen({
               label={directionLabel}
             />
             <SegmentedControl
-              title={t("Did money change hands now?")}
+              title={t("Does money go through your account now?")}
               options={DEBT_KINDS}
               value={entryDefaults.debtKind}
               onChange={(debtKind) => changeDefaults({ debtKind })}
-              label={(kind) => (kind === "deferred" ? (theyOwe ? t("No, record income when paid") : t("No, record expense when paid")) : t("Yes, money moved"))}
+              label={(kind) =>
+                kind === "cash"
+                  ? theyOwe
+                    ? t("Yes, I give them money")
+                    : t("Yes, they give me money")
+                  : theyOwe
+                    ? t("No, record income when they pay")
+                    : t("No, record expense when I pay")
+              }
             />
             <SelectButton
               title={t("Account")}
@@ -687,8 +778,26 @@ export function SettingsScreen({
           ) : null}
         </View>
       </BottomSheetModal>
+      {lockedHelp && themeAccess?.[lockedHelp.id] && (themeAccess[lockedHelp.id].state === "event" || themeAccess[lockedHelp.id].state === "eventLocked") ? (
+        <HelpNote lines={eventHelpLines()} />
+      ) : lockedHelp?.unlockedBy ? (
+        <HelpNote
+          lines={[
+            t("Reward themes unlock when you earn their badge in Spending challenges."),
+            t("To keep one, complete a challenge of its kind at least every 30 days; if not, it locks again until the next one."),
+            themeStateText(lockedHelp.unlockedBy, themeAccess?.[lockedHelp.id])
+          ]}
+        />
+      ) : null}
     </View>
   );
+}
+
+/** What a reward theme needs now: its badge, one more challenge (locked again), or keeping it up. */
+function themeStateText(unlock: NonNullable<ThemeDefinition["unlockedBy"]>, access: ThemeAccess | undefined) {
+  if (access?.state === "relocked") return relockedText(unlock);
+  if (access?.state === "unlocked") return keepText(unlock, access.daysLeft);
+  return unlockText(unlock);
 }
 
 /** A banking app's logo in the "Open with app" list (module level, so the rows stay memoized). */

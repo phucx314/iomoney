@@ -5,6 +5,7 @@ import { groupAccountNumber } from "../../../domain/vietqr";
 import { t } from "../../../i18n";
 import { ChipGroup, SecondaryButton, ShowMoreList, useCommonStyles } from "../../../shared/components";
 import { makeStyles } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { BankMark } from "./BankMark";
 import { useSelectionStyles } from "./BulkActionsToolbar";
 
@@ -102,7 +103,7 @@ const useStyles = makeStyles((t) => {
     row: { justifyContent: "flex-start", paddingVertical: space.sm },
     rowText: { flex: 1 },
     number: { color: c.text, fontSize: type.size.body, fontFamily: type.fontFamily.extraBold, letterSpacing: 0.5, includeFontPadding: false },
-    context: { color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.regular, includeFontPadding: false, marginTop: 2 },
+    context: { color: c.muted, fontSize: type.size.label, fontFamily: type.fontFamily.regular, includeFontPadding: false, ...markRoom(type.size.label, undefined, { top: 2 }) },
     pressed: { opacity: 0.75 }
   };
 });

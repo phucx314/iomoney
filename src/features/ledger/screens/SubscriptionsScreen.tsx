@@ -29,9 +29,12 @@ import {
   useCommonStyles
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
-import { PRESSED_OPACITY } from "../../../shared/ui/common";
+import { HINT_LINE, PRESSED_OPACITY } from "../../../shared/ui/common";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
 import { HelpButton, HelpNote } from "../components/HelpTip";
+import { isBill } from "../../../domain/bills";
+import { billLineText } from "../components/BillsDueCard";
 import { SubscriptionIcon } from "../components/brandIconLook";
 import type { CardWarning } from "../../../domain/accounts";
 import { cardWarningPlans, cardWarningTitle } from "../components/accountText";
@@ -118,7 +121,7 @@ export function SubscriptionsScreen({
                   ? t("{{amount}} a year for you · all plans {{total}} a month", { amount: formatVnd(mine.yearly), total: formatVnd(costs.monthly) })
                   : t("{{amount}} a year · {{count}} in use", { amount: formatVnd(costs.yearly), count: costs.count })}
               </Text>
-              <Text style={[common.hint, styles.cardHint]}>
+              <Text style={[common.hint, styles.cardHintText]}>
                 {[
                   t("Plans in use and trials; a yearly plan counts as 1/12 a month."),
                   costs.unpriced ? t("{{count}} plans in another currency have no rate yet and are left out.", { count: costs.unpriced }) : ""
@@ -164,7 +167,7 @@ export function SubscriptionsScreen({
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), renewalText(renewalInfo(item, today), today)].join(", ")}
+                  accessibilityLabel={[item.name, priceText(item), statusLabel(item.status), isBill(item) ? billLineText(item, today) : renewalText(renewalInfo(item, today), today)].join(", ")}
                   style={({ pressed }) => [common.rowsCardRow, styles.row, index < shown.length - 1 && common.rowDivider, pressed && styles.pressed]}
                   onPress={() => onOpen(item)}
                 >
@@ -199,8 +202,10 @@ function RenewalLine({ item, today }: { item: Subscription; today: string }) {
   const common = useCommonStyles();
   const { colors } = useTheme();
   const info = renewalInfo(item, today);
-  const urgency = renewalUrgency(info);
-  const text = renewalText(info, today);
+  // A bill: due today or overdue stands out until it is paid; its words are about paying, not renewing.
+  const bill = isBill(item) && item.status === "active";
+  const urgency = bill && isDue(item, today) ? "now" : renewalUrgency(info);
+  const text = bill ? billLineText(item, today) : renewalText(info, today);
   if (urgency) {
     return (
       <View style={[styles.renewalLine, urgency === "now" && [styles.renewalNow, { backgroundColor: colors.warningSoft }]]}>
@@ -226,10 +231,12 @@ const useStyles = makeStyles((t) => {
   const { space, radius, colors: c, typography: type } = t;
   return {
     cardHint: { marginTop: space.xs },
+    // The same under a common.hint, keeping its room for Vietnamese marks.
+    cardHintText: { ...markMargins(type.size.label, HINT_LINE, { top: space.xs }) },
     // The card's label with a "?" at its end.
     labelLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
     renewalLine: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
-    renewalText: { flexShrink: 1, marginTop: 0 },
+    renewalText: { flexShrink: 1, ...markMargins(type.size.label, Math.round(type.size.label * 1.35), { top: 0 }) },
     // Today or tomorrow: a small tag around the line.
     renewalNow: { alignSelf: "flex-start", marginTop: space.xs, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.round },
     renewalNowText: { fontFamily: type.fontFamily.bold },

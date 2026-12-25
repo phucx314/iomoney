@@ -10,15 +10,26 @@ import { plainText } from "./subscriptions";
 /** One brand: a 24x24 SVG path in its brand colour. */
 export type BrandIcon = { slug: string; title: string; hex: string; path: string; aliases: string[]; domains: string[] };
 export type IconPack = { version: number; generatedAt: string; icons: BrandIcon[] };
-export type PackManifest = { version: number; bytes: number; sha256: string };
+/** `commit`, when there: the commit of the icon-pack branch that holds exactly this pack.json. */
+export type PackManifest = { version: number; bytes: number; sha256: string; commit?: string };
 
 /** A plan whose icon is set to letters: no brand, even when its name matches one. */
 export const ICON_MONOGRAM = "monogram";
 
-/** Where the pack is published (a branch of the public app repository, through jsDelivr). */
-export const ICON_PACK_BASE = "https://cdn.jsdelivr.net/gh/phucx314/iomoney@icon-pack";
-export const ICON_PACK_MANIFEST_URL = `${ICON_PACK_BASE}/manifest.json`;
+/** Where the pack is published: the icon-pack branch of the public app repository. */
+export const ICON_PACK_REPO = "https://cdn.jsdelivr.net/gh/phucx314/iomoney";
+export const ICON_PACK_BASE = `${ICON_PACK_REPO}@icon-pack`;
+/**
+ * The manifest straight from GitHub (cached 5 minutes), not through jsDelivr, whose copy of a
+ * branch file can stay old for hours (s-maxage 12 hours, purges throttled). It names the commit
+ * whose pack to download from jsDelivr, so the pack stays on the CDN.
+ */
+export const ICON_PACK_MANIFEST_URL = "https://raw.githubusercontent.com/phucx314/iomoney/icon-pack/manifest.json";
+/** The pack on the branch: for manifests without a commit (and for app versions that do not read one). */
 export const ICON_PACK_URL = `${ICON_PACK_BASE}/pack.json`;
+
+/** A git commit hash as git writes it; nothing else can get into the pack's URL. */
+const COMMIT = /^[0-9a-f]{7,40}$/;
 
 /** Automatic checks at most this often. */
 export const ICON_PACK_CHECK_MS = 24 * 60 * 60 * 1000;
@@ -61,10 +72,23 @@ export function parseManifest(text: string): PackManifest | null {
     const value = JSON.parse(text) as Record<string, unknown>;
     if (typeof value.version !== "number" || typeof value.bytes !== "number" || value.bytes <= 0) return null;
     if (typeof value.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(value.sha256)) return null;
-    return { version: value.version, bytes: value.bytes, sha256: value.sha256 };
+    const manifest: PackManifest = { version: value.version, bytes: value.bytes, sha256: value.sha256 };
+    if (value.commit === undefined) return manifest;
+    // A commit that is there but wrong means the publish went wrong: not read at all.
+    if (typeof value.commit !== "string" || !COMMIT.test(value.commit)) return null;
+    return { ...manifest, commit: value.commit };
   } catch {
     return null;
   }
+}
+
+/**
+ * Where to download the pack the manifest describes. With a commit, that commit's pack.json: a fixed
+ * URL, so the CDN cannot pair this manifest with another commit's pack, as a branch URL can while its
+ * caches catch up. Without one, the branch's pack.json as before.
+ */
+export function packUrl(manifest: PackManifest) {
+  return manifest.commit ? `${ICON_PACK_REPO}@${manifest.commit}/pack.json` : ICON_PACK_URL;
 }
 
 /** A downloaded pack is the one the manifest describes: the same size and the same SHA-256. */

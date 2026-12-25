@@ -1,4 +1,6 @@
+import type { DebtSplitDraft } from "./debtSplit";
 import type { AccountKind, AccountStatus } from "./accounts";
+import type { ReceivingInfo } from "./receiving";
 export type Transaction = {
   id: number;
   uid: string;
@@ -14,6 +16,8 @@ export type Transaction = {
   debtPaymentUid?: string | null;
   /** Who the linked debt is with, for the "Debt payment · X" label. */
   debtCounterpartyName?: string | null;
+  /** What the linked debt was for (its note), the title of a payment row without a note of its own. */
+  debtNote?: string | null;
   debtDirection?: DebtDirection | null;
   debtKind?: DebtKind | null;
   /** Shared by both legs of a transfer between accounts. */
@@ -199,6 +203,8 @@ export type Debt = {
   note: string;
   /** "Not sure of the amount": principal is an estimate, or 0 when not known yet. */
   amountUncertain?: boolean;
+  /** Debts made together by splitting one amount share this id; "" for a debt on its own. */
+  groupId?: string;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -331,6 +337,8 @@ export type DebtDraft = {
   note: string;
   /** "Not sure of the amount": allows 0 (not known yet) or an estimate. */
   amountUncertain?: boolean;
+  /** Two or more people: the amount is split, one debt each (domain/debtSplit.ts). New debts only. */
+  split?: DebtSplitDraft | null;
 };
 
 export type DebtPaymentDraft = {
@@ -391,6 +399,10 @@ export type AccountBalance = {
   last4: string;
   expiry: string;
   status: AccountStatus;
+  /** Whether people pay into it (bank accounts and e-wallets only), with its QR and holder name (domain/receiving.ts). */
+  receiving: ReceivingInfo;
+  /** Added when the old receiving accounts moved here and it might be the same as another account: the user checks it. */
+  needsReview: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -574,4 +586,7 @@ export type Tab =
   /** Settings > Accounts & cards. */
   | "accounts"
   /** Subscriptions, from the Home card or Planning. */
-  | "subscriptions";
+  | "subscriptions"
+  /** Spending challenges, from the Home card or Planning; and their badges. */
+  | "challenges"
+  | "badges";

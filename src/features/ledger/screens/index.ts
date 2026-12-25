@@ -1,4 +1,6 @@
+export { BadgesScreen } from "./BadgesScreen";
 export { CategoriesScreen } from "./CategoriesScreen";
+export { ChallengesScreen } from "./ChallengesScreen";
 export { CashflowTrendScreen } from "./CashflowTrendScreen";
 export { CleanupScreen } from "./CleanupScreen";
 export { DashboardScreen } from "./DashboardScreen";

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { listNoteSuggestions, loadCategoryIndex } from "../../../data/db";
 import { CategorySuggester, suggestedCategory } from "../../../application/categorySuggester";
-import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon, categoryLabel, sortCategoriesByLabel } from "../../../domain/category";
+import { AppIcon, CATEGORY_ICON_GROUPS, categoryIcon, categoryLabel, categoryMatches, sortCategoriesByLabel } from "../../../domain/category";
 import { INCOME_REPORT_GROUPS, REPORT_GROUP_LABEL, normalizeReportGroup } from "../../../domain/reportGroup";
 import { CategoryMetadata, RecurrenceDraft, RecurrenceFrequency, ReportGroup, TransactionInput } from "../../../domain/types";
 import {
@@ -18,6 +18,7 @@ import {
   PageModal,
   PrimaryButton,
   SecondaryButton,
+  SearchBox,
   SegmentedControl,
   SelectButton,
   SuggestionChips,
@@ -69,6 +70,8 @@ export function EditorModal({
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  // Searching the category sheet (never focused on open: a recent one is usually one tap).
+  const [categoryQuery, setCategoryQuery] = useState("");
   const [newCategoryIcon, setNewCategoryIcon] = useState<AppIcon>("pricetag");
   const [noteSuggestions, setNoteSuggestions] = useState<string[]>([]);
   const [amountText, setAmountText] = useState("");
@@ -173,8 +176,8 @@ export function EditorModal({
   const updateReportGroup = (reportGroup: ReportGroup) => {
     onChange({ ...draft, reportGroup: normalizeReportGroup(draft.amount, draft.category, reportGroup) });
   };
-  const startAddCategory = () => {
-    setNewCategoryName("");
+  const startAddCategory = (name = "") => {
+    setNewCategoryName(name);
     setNewCategoryIcon(categoryIcon(draft.category || "Other"));
     setAddingCategory(true);
   };
@@ -193,7 +196,10 @@ export function EditorModal({
   const closeCategorySheet = () => {
     setCategorySheetOpen(false);
     setAddingCategory(false);
+    setCategoryQuery("");
   };
+  const searching = categoryQuery.trim();
+  const foundCategories = sortCategoriesByLabel(categories).filter((category) => categoryMatches(searching, category));
   const createCategory = async () => {
     const name = newCategoryName.trim();
     if (!name) return;
@@ -326,7 +332,10 @@ export function EditorModal({
       </Card>
 
       <BottomSheetModal visible={categorySheetOpen} title={t("Category")} onClose={closeCategorySheet}>
-        <ActionOption icon="add-circle" text={t("Add category")} onPress={startAddCategory} />
+        <View style={styles.categorySearch}>
+          <SearchBox value={categoryQuery} onChangeText={setCategoryQuery} placeholder={t("Search categories")} />
+        </View>
+        {searching ? null : <ActionOption icon="add-circle" text={t("Add category")} onPress={() => startAddCategory()} />}
         {addingCategory ? (
           <View style={styles.createPanel}>
             <Field label={t("Category name")} value={newCategoryName} onChangeText={setNewCategoryName} />
@@ -357,14 +366,21 @@ export function EditorModal({
             <PrimaryButton icon="check" text={t("Add category")} onPress={createCategory} disabled={!newCategoryName.trim()} />
           </View>
         ) : null}
-        {recentCategories.length > 0 ? (
+        {/* Searching: one flat list of what matches, no "Recent". */}
+        {!searching && recentCategories.length > 0 ? (
           <>
             <Text style={[common.label, styles.categoryGroup]}>{t("Recent")}</Text>
             {recentCategories.map(categoryOption)}
             <Text style={[common.label, styles.categoryGroup]}>{t("All")}</Text>
           </>
         ) : null}
-        {sortCategoriesByLabel(categories).map(categoryOption)}
+        {foundCategories.map(categoryOption)}
+        {searching && foundCategories.length === 0 && !addingCategory ? (
+          <>
+            <Text style={[common.hint, styles.categoryEmpty]}>{t("Nothing matches \"{{text}}\".", { text: searching })}</Text>
+            <ActionOption icon="add-circle" text={t("Create a new category")} onPress={() => startAddCategory(searching)} />
+          </>
+        ) : null}
       </BottomSheetModal>
     </PageModal>
   );
@@ -435,6 +451,8 @@ const useStyles = makeStyles((t) => {
       textTransform: "uppercase",
       letterSpacing: type.letterSpacing.wide
     },
+    categorySearch: { paddingBottom: space.sm },
+    categoryEmpty: { paddingVertical: space.sm },
     // "Recent" / "All" in the category sheet, lined up with the rows' text.
     // "Recent" / "All": in line with the options below (16), 12 above.
     categoryGroup: { paddingHorizontal: space.lg, marginTop: space.md },

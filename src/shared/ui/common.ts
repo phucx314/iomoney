@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { makeStyles, ThemeTokens } from "../../theme";
+import { markRoom } from "../markRoom";
 
 /** The house opacity of a pressed control (buttons, rows, chips). */
 export const PRESSED_OPACITY = 0.82;
@@ -32,6 +33,8 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     // Beside a title in a row, the amount stays whole and the title wraps instead.
     flexShrink: 0
   });
+  const muted = { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false };
+  const mutedRoom = markRoom(type.size.body);
   return {
     flex: { flex: 1 },
     pressed: { opacity: PRESSED_OPACITY },
@@ -60,6 +63,12 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     // space.lg above and below, so every row is padded evenly on all four sides, edge rows included.
     rowsCard: { paddingVertical: 0, gap: 0 },
     rowsCardRow: { paddingVertical: space.lg },
+    /**
+     * A muted line in place of the rows ("No debts with this person yet."): a row's space.lg above
+     * and below, on top of muted's room for marks. Not [muted, rowsCardRow]: muted's paddingTop
+     * would win over the row's paddingVertical and leave the line against the card's edges.
+     */
+    rowsCardNote: { ...muted, ...mutedRoom, paddingTop: mutedRoom.paddingTop + space.lg, paddingBottom: mutedRoom.paddingBottom + space.lg },
     /** Other content after the last row. */
     rowsCardFooter: { paddingBottom: space.lg, gap: space.md },
     rowDivider: { borderBottomWidth: 1, borderBottomColor: c.divider },
@@ -68,10 +77,10 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
     title: { color: c.text, fontSize: type.size.heading, fontFamily: f.extraBold, letterSpacing: type.letterSpacing.tight },
     // Android's font padding is about 3dp above our fonts and 1dp below, so rows looked top-heavy:
     // fixed line boxes without it, as in the Ledger rows (ledger.tsx).
-    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, fontFamily: f.bold },
-    rowMeta: { color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, fontFamily: f.medium, marginTop: 2 },
-    body: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20, includeFontPadding: false },
-    muted: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
+    rowTitle: { color: c.text, fontSize: type.size.body, lineHeight: Math.round(type.size.body * 1.35), includeFontPadding: false, ...markRoom(type.size.body, Math.round(type.size.body * 1.35)), fontFamily: f.bold },
+    rowMeta: { color: c.muted, fontSize: type.size.label, lineHeight: Math.round(type.size.label * 1.35), includeFontPadding: false, ...markRoom(type.size.label, Math.round(type.size.label * 1.35), { top: 2 }), fontFamily: f.medium },
+    body: { color: c.subtle, fontSize: type.size.body, fontFamily: f.regular, lineHeight: 20, includeFontPadding: false, ...markRoom(type.size.body, 20) },
+    muted: { ...muted, ...mutedRoom },
     label: {
       color: c.muted,
       fontSize: type.size.caption,
@@ -96,15 +105,16 @@ export const useCommonStyles = makeStyles((t: ThemeTokens) => {
       borderBottomColor: c.divider
     },
     detailRowLast: { borderBottomWidth: 0 },
-    detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false },
-    detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold, includeFontPadding: false },
-    hint: { marginTop: space.xs, color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: HINT_LINE, includeFontPadding: false },
+    detailLabel: { color: c.muted, fontSize: type.size.body, fontFamily: f.medium, includeFontPadding: false, ...markRoom(type.size.body) },
+    detailValue: { flexShrink: 1, textAlign: "right", color: c.text, fontSize: type.size.body, fontFamily: f.bold, includeFontPadding: false, ...markRoom(type.size.body) },
+    hint: { color: c.muted, fontSize: type.size.label, fontFamily: f.regular, lineHeight: HINT_LINE, includeFontPadding: false, ...markRoom(type.size.label, HINT_LINE, { top: space.xs }) },
     field: { gap: space.xs + 2 },
     fieldLabel: {
       color: c.subtle,
       fontSize: type.size.label,
       fontFamily: f.bold,
       includeFontPadding: false,
+      ...markRoom(type.size.label),
       letterSpacing: type.letterSpacing.normal
     },
     rangeGrid: { flexDirection: "row", gap: space.md },

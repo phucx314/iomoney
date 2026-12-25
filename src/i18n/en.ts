@@ -3,10 +3,22 @@
  * its key lives here: the singular form ("_one") of "{{count}} …" keys, used when count is 1.
  */
 export const en: Record<string, string> = {
+  "Your {{theme}} theme locks in {{count}} days: complete {{what}} to keep it._one": "Your {{theme}} theme locks tomorrow: complete {{what}} today to keep it.",
+  "Keep it: complete {{what}} within {{count}} days_one": "Keep it: complete {{what}} today",
+  "{{count}} days before_one": "{{count}} day before",
+  "{{count}} days overdue_one": "{{count}} day overdue",
+  "Due in {{count}} days · {{date}}_one": "Due tomorrow · {{date}}",
+  "Due in {{count}} days ({{date}}): {{amount}}._one": "Due tomorrow ({{date}}): {{amount}}.",
+  "Due in {{count}} days ({{date}})._one": "Due tomorrow ({{date}}).",
+  "{{count}} days overdue (due {{date}}): {{amount}}._one": "{{count}} day overdue (due {{date}}): {{amount}}.",
+  "{{count}} days overdue (due {{date}})._one": "{{count}} day overdue (due {{date}}).",
   "{{count}} plans in another currency have no rate yet and are left out._one": "{{count}} plan in another currency has no rate yet and is left out.",
   "{{count}} subscriptions · {{amount}}/month_one": "{{count}} subscription · {{amount}}/month",
   "{{count}} subscriptions_one": "{{count}} subscription",
+  "Delete {{count}} debts_one": "Delete {{count}} debt",
+  "Delete {{count}} debts?_one": "Delete {{count}} debt?",
   "{{count}} plans_one": "{{count}} plan",
+  "{{count}} accounts to check_one": "{{count}} account to check",
   "{{count}} records use this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers._one":
     "1 record uses this account, so it cannot be deleted. Closed accounts stay on old records and are hidden from pickers.",
   "{{name}} has expired: {{count}} plans need another card_one": "{{name}} has expired: 1 plan needs another card",
@@ -29,7 +41,6 @@ export const en: Record<string, string> = {
   "Deleted {{count}} selected records._one": "Deleted {{count}} selected record.",
   "Exported {{count}} records to {{file}}._one": "Exported {{count}} record to {{file}}.",
   "Exported {{count}} native records to {{file}}._one": "Exported {{count}} native record to {{file}}.",
-  "{{count}} days overdue_one": "{{count}} day overdue",
   "Show {{count}} more numbers_one": "Show {{count}} more number",
   "due in {{count}} days_one": "due in {{count}} day",
   "Due in {{count}} days_one": "Due in {{count}} day",
@@ -42,8 +53,8 @@ export const en: Record<string, string> = {
     "Kept both copies of {{count}} repeated row you had edited. Choose which to keep in Review old data.",
   "{{count}} debt rows in the ledger now show under Debt cashflow, not income or expense._one":
     "{{count}} debt row in the ledger now shows under Debt cashflow, not income or expense.",
-  'Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as cash: confirm each one in Review old data._one':
-    'Debts now have two kinds: "cash" (money changed hands) and "pay later" (each payment is a real expense or income). {{count}} old debt was kept as cash: confirm it in Review old data.',
+  'Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debts were kept as money that went through your account: confirm each one in Review old data._one':
+    'Debts now have two kinds: money that went through your account, and "pay later" (each payment is a real expense or income). {{count}} old debt was kept as money that went through your account: confirm it in Review old data.',
   '{{count}} old debt payments had no ledger row. They are kept and marked "legacy"._one': '{{count}} old debt payment had no ledger row. It is kept and marked "legacy".',
   "Added {{count}} recurring transactions_one": "Added {{count}} recurring transaction",
   "{{count}} backups are stored inside the app, where uninstalling deletes them. Move them to the new folder?_one":
@@ -113,5 +124,14 @@ export const en: Record<string, string> = {
   "Show {{count}} more contacts_one": "Show {{count}} more contact",
   "{{count}} ticked contacts are further down._one": "{{count}} ticked contact is further down.",
   "{{count}} accounts_one": "{{count}} account",
-  "Show {{count}} more phone numbers_one": "Show {{count}} more phone number"
+  "Show {{count}} more phone numbers_one": "Show {{count}} more phone number",
+  "{{count}} days_one": "{{count}} day",
+  "{{count}} completions_one": "{{count}} completion",
+  "{{count}} days without spending_one": "{{count}} day without spending",
+  "{{count}} days without spending on {{category}}_one": "{{count}} day without spending on {{category}}",
+  "{{count}} days logged_one": "{{count}} day logged",
+  "{{count}} days left_one": "{{count}} day left",
+  "Completed {{count}} times · {{more}} more for {{tier}}_one": "Completed {{count}} time · {{more}} more for {{tier}}",
+  "Completed {{count}} times · every badge earned_one": "Completed {{count}} time · every badge earned",
+  "Complete {{count}} {{kind}} challenges to unlock_one": "Complete {{count}} {{kind}} challenge to unlock"
 };

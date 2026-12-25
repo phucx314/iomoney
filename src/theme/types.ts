@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { ViewStyle } from "react-native";
+import type { RewardUnlock } from "../domain/rewards";
 
 export type ColorScheme = "light" | "dark";
 export type ThemeModePreference = "system" | "light" | "dark";
@@ -236,7 +237,7 @@ export type IconStyleTokens = {
  * What Coine, the app mascot, wears in a theme. "classic" is the brand look
  * (green crown); the others add a seasonal hat or prop.
  */
-export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet" | "beach" | "luxury" | "cosmos";
+export type MascotOutfit = "classic" | "jungle" | "desert" | "christmas" | "tet" | "beach" | "luxury" | "cosmos" | "cottoncandy" | "vault" | "zen" | "autumn" | "lanterns" | "nationalday";
 
 /** One file in `src/theme/themes/*.theme.tsx` default-exports this. */
 export type ThemeDefinition = {
@@ -257,6 +258,11 @@ export type ThemeDefinition = {
   artwork: ThemeArtwork;
   /** Mascot outfit for this theme. Defaults to "classic". */
   mascotOutfit?: MascotOutfit;
+  /**
+   * A reward theme: locked in the picker until this badge is earned in Spending challenges
+   * (domain/rewards.ts). Leave it out for a theme everyone can pick.
+   */
+  unlockedBy?: RewardUnlock;
 };
 
 /** The resolved tokens for one theme in one color scheme. */

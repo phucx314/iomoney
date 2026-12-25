@@ -2,6 +2,7 @@ import { BlurView } from "expo-blur";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { opaqueColor, useBlurEnabled, useTheme } from "../../theme";
+import { useModalPresence } from "./modalPresence";
 
 /**
  * Frosted glass instead of plain transparency.
@@ -144,6 +145,7 @@ export function useModalBackdrop(visible: boolean, dim?: string) {
   const { colors } = useTheme();
   const blurred = depth === 0 && blur;
   useBackdropBlur(visible && blurred);
+  useModalPresence(visible);
   return blurred ? "transparent" : dim ?? colors.overlay;
 }
 

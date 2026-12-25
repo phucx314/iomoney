@@ -17,6 +17,7 @@ export type DbTransaction = {
   debt_payment_id?: number | null;
   debt_payment_uid?: string | null;
   debt_counterparty_name?: string | null;
+  debt_note?: string | null;
   debt_direction?: DebtDirection | null;
   debt_kind?: DebtKind | null;
   transfer_id?: string | null;
@@ -56,14 +57,21 @@ export function periodLabel(period: PeriodFilter) {
   return `${period.startDate} - ${period.endDate}`;
 }
 
+const DEBT_OF_ROW_MATCHES = `EXISTS (
+  SELECT 1 FROM debts d JOIN counterparties c ON c.id = d.counterparty_id
+  WHERE d.id = COALESCE(transactions.debt_id, (SELECT p.debt_id FROM debt_payments p WHERE p.id = transactions.debt_payment_id))
+    AND (c.name LIKE ? OR d.note LIKE ?))`;
+
+/** Where-clauses of a Ledger filter, for a query on `FROM transactions` (no alias). */
 export function applyTransactionFilter(filter: TransactionFilter, where: string[], params: Array<string | number>) {
   if (filter.query.trim()) {
     const query = `%${filter.query.trim()}%`;
     // Built-in categories are stored in English but shown translated: match the label too.
     const builtIn = builtInCategoriesMatching(filter.query);
     const builtInClause = builtIn.length > 0 ? ` OR category IN (${builtIn.map(() => "?").join(", ")})` : "";
-    where.push(`(note LIKE ? OR category LIKE ? OR event LIKE ?${builtInClause})`);
-    params.push(query, query, query, ...builtIn);
+    // A debt row also answers to the person's name and to what the debt was for (its title).
+    where.push(`(note LIKE ? OR category LIKE ? OR event LIKE ?${builtInClause} OR ${DEBT_OF_ROW_MATCHES})`);
+    params.push(query, query, query, ...builtIn, query, query);
   }
 
   const periodWhere = periodCondition(filter.period);
@@ -102,6 +110,7 @@ export function fromDb(row: DbTransaction): Transaction {
     debtPaymentId: row.debt_payment_id ?? null,
     debtPaymentUid: row.debt_payment_uid ?? null,
     debtCounterpartyName: row.debt_counterparty_name ?? null,
+    debtNote: row.debt_note ?? null,
     debtDirection: row.debt_direction ?? null,
     debtKind: row.debt_kind ?? null,
     transferId: row.transfer_id ?? null,

@@ -6,6 +6,15 @@ export {
   allDebtsForExport,
   clearDebtData,
   createDebt,
+  createDebtGroup,
+  deleteSplitGroup,
+  listSplitGroups,
+  loadSplitEdit,
+  renameSplitGroup,
+  savedGroupProblemText,
+  splitEditBlockText,
+  splitProblemText,
+  updateDebtGroup,
   deleteDebt,
   deleteDebtPayments,
   importNativeCounterparties,
@@ -138,14 +147,5 @@ export {
   undoReplaceTypedPaymentQr,
   updatePaymentQrCode
 } from "./paymentQrRepository";
-export {
-  addMyAccount,
-  allMyAccountsForExport,
-  deleteMyAccount,
-  importMyAccountsInside,
-  listMyAccounts,
-  MyAccountExistsError,
-  restoreMyAccount,
-  setDefaultMyAccount,
-  updateMyAccount
-} from "./myAccountsRepository";
+export { allMyAccountsForExport, listMyAccounts } from "./myAccountsRepository";
+export { importOldReceivingAccounts, takeMergeSummary } from "./receivingMerge";

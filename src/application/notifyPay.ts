@@ -20,7 +20,9 @@ type NotifyPayModule = {
   postReminder(id: number, title: string, body: string): boolean;
   takeMatches(): { code: string; text: string; at: number }[];
   postNotice(title: string, body: string): boolean;
-  addListener(event: "onMatch", listener: () => void): { remove(): void };
+  setBillAlarms(items: string, labels: string): void;
+  takeBillActions(): string;
+  addListener(event: "onMatch" | "onBillAction", listener: () => void): { remove(): void };
 };
 
 /** Settings key: "1" when the user turned the feature on. */
@@ -74,6 +76,27 @@ export function takeNotifyPayMatches() {
 
 export function postNotifyPayNotice(title: string, body: string) {
   return call((module) => module.postNotice(title, body), false);
+}
+
+/** Hands the bill reminders to come to the phone's alarms (BillAlarms.kt); false where there are none (web, iOS). */
+export function setBillAlarms(items: unknown[], labels: { paid: string; later: string; channel: string }) {
+  return call((module) => {
+    module.setBillAlarms(JSON.stringify(items), JSON.stringify(labels));
+    return true;
+  }, false);
+}
+
+/** Bill due dates marked paid from a notice since the last call. */
+export function takeBillActions(): { billId: number; dueDate: string; at: number }[] {
+  return call((module) => {
+    const value = JSON.parse(module.takeBillActions()) as unknown;
+    return Array.isArray(value) ? value.filter((item) => Number.isInteger(item?.billId) && typeof item?.dueDate === "string") : [];
+  }, []);
+}
+
+/** "Paid" pressed on a bill notice while the app runs. */
+export function onBillAction(listener: () => void) {
+  return call((module) => module.addListener("onBillAction", listener), { remove() {} });
 }
 
 export function onNotifyPayMatch(listener: () => void) {

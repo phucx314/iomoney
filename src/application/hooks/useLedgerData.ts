@@ -206,6 +206,11 @@ export function useLedgerData(notify: (message: string) => void) {
     // `refresh` (the daily recurring check) still run when the filter changes.
   }, [categoryPeriod, dashboardPeriod, filter, readLedger, showLedger]);
 
+  /** The next full refresh replaces every row, even unchanged ones (rows that depend on the day). */
+  const redrawRowsNext = useCallback(() => {
+    redrawRows.current = true;
+  }, []);
+
   /** Reads the next page of the current filter's rows (the list calls it near the end). */
   const loadMoreTransactions = useCallback(async () => {
     ledgerLimit.current += LEDGER_PAGE_SIZE;
@@ -276,7 +281,8 @@ export function useLedgerData(notify: (message: string) => void) {
     monthOptions,
     categoryOptions,
     loadMoreTransactions,
-    refresh
+    refresh,
+    redrawRowsNext
   };
 }
 

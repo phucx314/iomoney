@@ -16,6 +16,8 @@ const cosmosTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.8, leafAccent: true, flourish: "sparkle" },
   artwork: cosmosArtwork,
+  // A reward: locked in the picker until a Logging streak is completed (the bronze badge).
+  unlockedBy: { kind: "streak", tier: "bronze" },
   mascotOutfit: "cosmos",
   palettes: {
     light: {

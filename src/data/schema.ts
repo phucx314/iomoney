@@ -6,7 +6,11 @@ import { SUBSCRIPTIONS_TABLE_SQL } from "./subscriptionRepository";
 import { MY_ACCOUNTS_TABLE_SQL } from "./myAccountsRepository";
 import { PAYMENT_QR_TABLE_SQL } from "./paymentQrRepository";
 import { ACCOUNT_LINKS_TABLE_SQL } from "./accountLinkRepository";
+import { CHALLENGES_TABLE_SQL } from "./challengeRepository";
 import { DEBT_PAYMENTS_TABLE_SQL, DEBTS_TABLE_SQL, runPendingMigrations } from "./migrations";
+import { mergeOldReceivingAccounts } from "./receivingMerge";
+import { backupToFolderIfChosen } from "./autoBackup";
+import { t } from "../i18n";
 
 export async function initDb() {
   const db = await database();
@@ -218,6 +222,14 @@ export async function initDb() {
   await ensureColumn("subscriptions", "manage_url", "TEXT NOT NULL DEFAULT ''");
   // Its icon: a brand slug, "monogram", or "" (matched by name or link).
   await ensureColumn("subscriptions", "icon_slug", "TEXT NOT NULL DEFAULT ''");
+  // 2.40: bills (electricity, rent...) are subscriptions of kind "bill", with when to remind
+  // (domain/bills.ts). Every existing row stays a subscription.
+  await ensureColumn("subscriptions", "kind", "TEXT NOT NULL DEFAULT 'subscription'");
+  await ensureColumn("subscriptions", "remind_days", "INTEGER NOT NULL DEFAULT 3");
+  await ensureColumn("subscriptions", "remind_time", "TEXT NOT NULL DEFAULT '09:00'");
+  await ensureColumn("subscriptions", "record_on_paid", "INTEGER NOT NULL DEFAULT 0");
+  // A due date closed from its reminder without an amount: Home asks for the amount ("" when none).
+  await ensureColumn("subscriptions", "paid_unconfirmed", "TEXT NOT NULL DEFAULT ''");
   // 2.31: what an account is (domain/accounts.ts). "" kind reads as cash for "Cash", other otherwise,
   // so no existing row is rewritten. Never a full card number: last4 is 4 digits or empty.
   await ensureColumn("accounts", "kind", "TEXT NOT NULL DEFAULT ''");
@@ -232,6 +244,14 @@ export async function initDb() {
   await ensureColumn("accounts", "account_number", "TEXT NOT NULL DEFAULT ''");
   // 2.35: e-wallets linked to bank accounts and cards, by account id. A new, empty table.
   await db.execAsync(ACCOUNT_LINKS_TABLE_SQL);
+  // 2.36: receiving money into a bank account or e-wallet (domain/receiving.ts), which replaces the
+  // separate my_payment_accounts list (kept, no longer written). Every existing row starts off.
+  await ensureColumn("accounts", "receiving", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("accounts", "receive_payload", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "receive_source", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "holder_name", "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn("accounts", "receive_default", "INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn("accounts", "needs_review", "INTEGER NOT NULL DEFAULT 0");
   await ensureColumn("payment_qr_codes", "payload", "TEXT NOT NULL DEFAULT ''");
   await ensureColumn("payment_qr_codes", "bank_id", "TEXT");
   await ensureColumn("payment_qr_codes", "account_number", "TEXT NOT NULL DEFAULT ''");
@@ -240,9 +260,13 @@ export async function initDb() {
   await ensureColumn("payment_qr_codes", "source", "TEXT NOT NULL DEFAULT 'scan'");
   // "favourite" / "normal" / "unused" (domain/paymentQrUsage.ts): every existing account is normal.
   await ensureColumn("payment_qr_codes", "usage", "TEXT NOT NULL DEFAULT 'normal'");
+  // 2.45: spending challenges and the rewards they unlocked. New, empty tables: no existing row is touched.
+  await db.execAsync(CHALLENGES_TABLE_SQL);
   await runPendingMigrations(db);
   // After migrations: the debt rework rebuilds the debts table.
   await ensureColumn("debts", "amount_uncertain", "INTEGER NOT NULL DEFAULT 0");
+  // Debts made by splitting one amount between several people share a group id ("" on its own).
+  await ensureColumn("debts", "group_id", "TEXT NOT NULL DEFAULT ''");
   // Default categories for new users, and the missing ones for existing users (once).
   await seedDefaultCategoriesInside(db);
   await db.execAsync("CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_uid ON transactions(uid)");
@@ -253,6 +277,8 @@ export async function initDb() {
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_transfer ON transactions(transfer_id) WHERE transfer_id IS NOT NULL");
   await db.execAsync("CREATE INDEX IF NOT EXISTS idx_transactions_recurring ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL");
   await runPendingMigrations(db);
+  // 2.36, once: the old receiving accounts move into Accounts & cards (backed up first).
+  await mergeOldReceivingAccounts(db, () => backupToFolderIfChosen(t("Before moving receiving accounts")));
 }
 
 async function ensureColumn(table: string, column: string, definition: string) {

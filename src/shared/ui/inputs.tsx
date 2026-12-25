@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { memo, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, ReactNode, RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, View, ViewStyle } from "react-native";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../theme";
 import { csvDateToPickerDate, pickerDateToCsvDate } from "../date";
@@ -10,6 +10,8 @@ import { AmountCalculatorButton } from "./calculator";
 import { PRESSED_OPACITY, useCommonStyles } from "./common";
 import { useModalBackdrop } from "./frosted";
 import { t } from "../../i18n";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { searchMatches } from "../search";
 
 /** The amount box is this much taller than a plain field. */
 const AMOUNT_ROW_HEIGHT_EXTRA = 8;
@@ -79,6 +81,7 @@ const useStyles = makeStyles((t) => {
       gap: space.sm
     },
     selectText: { flex: 1, color: c.text, fontSize: type.size.bodyLarge, fontFamily: f.semiBold },
+    dropdownKeyboard: { flex: 1 },
     dropdownOverlay: { flex: 1, justifyContent: "center", padding: space.xl, backgroundColor: c.overlay },
     dropdownSheet: {
       maxHeight: "72%",
@@ -253,16 +256,27 @@ export function FocusFrame({ tone, radius, style, children }: { tone: string | n
  * Thousands grouped while typing in an amount box (typeMoneyInput), with the caret kept after the
  * same digit: once the new text is drawn, the caret is put back where the edit left it.
  */
-function useMoneyTyping(value: string, onChangeText: (value: string) => void, { enabled = true, decimals = false }: { enabled?: boolean; decimals?: boolean }) {
-  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined);
+function useMoneyTyping(
+  value: string,
+  onChangeText: (value: string) => void,
+  { enabled = true, decimals = false, inputRef }: { enabled?: boolean; decimals?: boolean; inputRef?: RefObject<TextInput | null> }
+) {
+  return useFormattedTyping(value, onChangeText, enabled ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined, inputRef);
 }
 
 /**
  * A box that formats itself while typing: `format` turns the box's text before and after an edit
  * into the text to show and where the caret goes. Without `format`, text passes through.
+ * `inputRef`: the caller's ref to the box (to focus it), used instead of an own one.
  */
-function useFormattedTyping(value: string, onChangeText: (value: string) => void, format?: (before: string, after: string) => MoneyEdit) {
-  const ref = useRef<TextInput>(null);
+function useFormattedTyping(
+  value: string,
+  onChangeText: (value: string) => void,
+  format?: (before: string, after: string) => MoneyEdit,
+  inputRef?: RefObject<TextInput | null>
+) {
+  const ownRef = useRef<TextInput>(null);
+  const ref = inputRef ?? ownRef;
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
     const at = caret.current;
@@ -310,12 +324,15 @@ export function Field({
   labelAction,
   money,
   decimals,
-  format
+  format,
+  inputRef
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** The text box, for the form to focus it (on a field that stops a save, say). */
+  inputRef?: RefObject<TextInput | null>;
   keyboardType?: "default" | "numeric" | "decimal-pad" | "phone-pad" | "email-address" | "url";
   /** An amount: thousands are grouped while typing (see typeMoneyInput). */
   money?: boolean;
@@ -336,7 +353,7 @@ export function Field({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
-  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined));
+  const typing = useFormattedTyping(value, onChangeText, format ?? (money ? (before, after) => typeMoneyInput(before, after, { decimals }) : undefined), inputRef);
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />
@@ -363,10 +380,21 @@ export function Field({
   );
 }
 
-export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+/** `onFocusChange`: told when the box gains or loses focus (a collapsing list header stays shown meanwhile). */
+export function SearchBox({
+  value,
+  onChangeText,
+  placeholder,
+  onFocusChange
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  onFocusChange?: (focused: boolean) => void;
+}) {
   const styles = useStyles();
   const { colors, radius } = useTheme();
-  const focus = useFieldFocus();
+  const focus = useFieldFocus({ onFocus: () => onFocusChange?.(true), onBlur: () => onFocusChange?.(false) });
   return (
     <FocusFrame tone={focus.tone} radius={radius.round}>
       <View style={[styles.search, focus.box(colors.surface)]}>
@@ -543,10 +571,6 @@ const plainLabel = (option: string) => option;
 /** Something drawn in front of an option's label (e.g. a category's icon), at the given size. */
 export type SelectLeading<T extends string> = (value: T, size: number) => ReactNode;
 
-/** Lower case without Vietnamese marks, for searching option labels ("vietcom" finds "Vietcombank"). */
-function plainSearch(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
-}
 
 export function SelectButton<T extends string>({
   title,
@@ -571,7 +595,11 @@ export function SelectButton<T extends string>({
    * too). Nothing extra when empty.
    */
   recent?: T[];
-  /** A search box over the options' labels (long lists: banks, icons). */
+  /**
+   * A search box over the options (long lists: banks, icons, categories): each typed word in the
+   * label or the option itself, without marks ("an ngoai" finds "Ăn ngoài"). Never focused on open:
+   * a tap on a recent one needs no keyboard. While searching, one flat list (no "Recent").
+   */
   searchable?: boolean;
   /** Options that stay in the list whatever is searched ("Other", "Add account"). */
   pinned?: T[];
@@ -581,8 +609,10 @@ export function SelectButton<T extends string>({
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const wanted = plainSearch(query);
-  const shown = searchable && wanted ? options.filter((item) => pinned?.includes(item) || plainSearch(label(item)).includes(wanted)) : options;
+  const wanted = searchable ? query.trim() : "";
+  const shown = wanted ? options.filter((item) => pinned?.includes(item) || searchMatches(wanted, label(item), item)) : options;
+  // Searching found nothing (pinned ones like "Other" may still be listed under the line).
+  const noMatch = Boolean(wanted) && shown.every((item) => pinned?.includes(item));
   const backdrop = useModalBackdrop(open);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -611,37 +641,42 @@ export function SelectButton<T extends string>({
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
-          <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
-            <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownTitle}>{title}</Text>
-              <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
-            </View>
-            {searchable ? (
-              <View style={styles.dropdownSearch}>
-                <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+        {/* Typing in the search box: the list stays above the keyboard and scrolls there. */}
+        <KeyboardAvoidingView style={styles.dropdownKeyboard} behavior="padding">
+          <Pressable style={[styles.dropdownOverlay, { backgroundColor: backdrop }]} onPress={() => setOpen(false)}>
+            <Pressable style={styles.dropdownSheet} onPress={(event) => event.stopPropagation()}>
+              <View style={styles.dropdownHeader}>
+                <Text style={styles.dropdownTitle}>{title}</Text>
+                <IconButton icon="close" onPress={() => setOpen(false)} label={t("Close dropdown")} />
               </View>
-            ) : null}
-            <FlatList
-              data={shown}
-              keyboardShouldPersistTaps="handled"
-              keyExtractor={(item) => item}
-              renderItem={renderItem}
-              ListHeaderComponent={
-                recent && recent.length > 0 && !wanted ? (
-                  <>
-                    <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
-                    {recent.map((item) => (
-                      <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
-                    ))}
-                    <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
-                  </>
-                ) : null
-              }
-              ListEmptyComponent={<Text style={styles.emptyOptions}>{t("No options.")}</Text>}
-            />
+              {searchable ? (
+                <View style={styles.dropdownSearch}>
+                  <SearchBox value={query} onChangeText={setQuery} placeholder={t("Search")} />
+                </View>
+              ) : null}
+              <FlatList
+                data={shown}
+                keyboardShouldPersistTaps="handled"
+                keyExtractor={(item) => item}
+                renderItem={renderItem}
+                ListHeaderComponent={
+                  noMatch && shown.length > 0 ? (
+                    <Text style={styles.emptyOptions}>{t("Nothing matches \"{{text}}\".", { text: wanted })}</Text>
+                  ) : recent && recent.length > 0 && !wanted ? (
+                    <>
+                      <Text style={[common.label, styles.optionGroup]}>{t("Recent")}</Text>
+                      {recent.map((item) => (
+                        <SelectOption key={item} item={item} active={item === value} label={label} leading={leading} onPick={pick} />
+                      ))}
+                      <Text style={[common.label, styles.optionGroup]}>{t("All")}</Text>
+                    </>
+                  ) : null
+                }
+                ListEmptyComponent={<Text style={styles.emptyOptions}>{wanted ? t("Nothing matches \"{{text}}\".", { text: wanted }) : t("No options.")}</Text>}
+              />
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -825,12 +860,15 @@ export function AmountField({
   error,
   autoFocus,
   labelAction,
-  decimals
+  decimals,
+  inputRef
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   onBlur?: () => void;
+  /** The amount box, for the form to focus it (when the amount stops a save, say). */
+  inputRef?: RefObject<TextInput | null>;
   /** Amounts that often have decimals (a USD price, a rate): see typeMoneyInput. */
   decimals?: boolean;
   calculatorValue: number;
@@ -848,7 +886,7 @@ export function AmountField({
   const common = useCommonStyles();
   const { colors, radius } = useTheme();
   const focus = useFieldFocus({ error: Boolean(error), onBlur });
-  const typing = useMoneyTyping(value, onChangeText, { decimals });
+  const typing = useMoneyTyping(value, onChangeText, { decimals, inputRef });
   return (
     <View style={common.field}>
       <FieldLabel label={label} style={focus.label} action={labelAction} />

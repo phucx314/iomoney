@@ -12,6 +12,9 @@ import {
   clearDebtData,
   clearTransactions,
   createDebt,
+  createDebtGroup,
+  loadSplitEdit,
+  updateDebtGroup,
   createTransfer,
   deleteTransfer,
   getExcludedReportSummary,
@@ -115,9 +118,10 @@ import { BackupScreen } from "../features/ledger/screens/BackupScreen";
 import { QuickSettleSheet, QuickSettleTarget } from "../features/ledger/screens/QuickSettleSheet";
 import { QuickPaySheet, QuickPayTarget } from "../features/ledger/components/QuickPaySheet";
 import { RequestQrSheet, RequestQrTarget } from "../features/ledger/components/RequestQrSheet";
-import { MyAccountsScreen } from "../features/ledger/screens/MyAccountsScreen";
 import { AccountSheet, AccountsScreen } from "../features/ledger/screens/AccountsScreen";
-import { addMyAccount, deleteMyAccount, listMyAccounts, MyAccountExistsError, restoreMyAccount, setDefaultMyAccount, updateMyAccount, importMyAccounts } from "../data/myAccountsRepository";
+import { listMyAccounts } from "../data/myAccountsRepository";
+import { importOldReceivingAccounts, takeMergeSummary } from "../data/receivingMerge";
+import type { ReceivingMergeSummary } from "../domain/receiving";
 import { debtRequestAmount, repaymentParts, requestNote } from "../domain/requestQr";
 import { RequestPaidPrompt, RequestPaidSheet } from "../features/ledger/components/RequestPaidSheet";
 import { dropRequestCode, listPayCodesInUse, listRequestMatches, listWaitingRequestCodes, RequestMatch, saveRequestCode, takeRequestMatch } from "../data/requestCodeRepository";
@@ -146,6 +150,8 @@ import {
   restoreSubscriptionState,
   resumeSubscription,
   runSubscriptionUpkeep,
+  confirmBillPayment,
+  dismissBillConfirm,
   skipRenewal,
   SubscriptionDraft,
   SubscriptionState,
@@ -154,6 +160,17 @@ import {
 } from "../data/subscriptionRepository";
 import { SubscriptionsScreen } from "../features/ledger/screens/SubscriptionsScreen";
 import { SubscriptionsCard } from "../features/ledger/components/SubscriptionsCard";
+import { ChallengesCard } from "../features/ledger/components/ChallengesCard";
+import { ChallengeCreateSheet } from "../features/ledger/components/ChallengeCreateSheet";
+import { RewardCelebration } from "../features/ledger/components/RewardCelebration";
+import { BadgesScreen } from "../features/ledger/screens/BadgesScreen";
+import { ChallengesScreen } from "../features/ledger/screens/ChallengesScreen";
+import { ChallengeBoard, createChallenge, evaluateChallenges, giveUpChallenge, importChallenges, readSpendingBefore } from "../data/challengeRepository";
+import { Challenge, ChallengeDraft, ChallengeProgress } from "../domain/challenges";
+import { BADGES, ThemeAccess, themeToUse } from "../domain/rewards";
+import { keepKind } from "../features/ledger/components/challengeText";
+import { ThemeFallbackSheet } from "../features/ledger/components/ThemeFallbackSheet";
+
 import { SubscriptionCancelSheet, SubscriptionDetailSheet, SubscriptionDueSheet, SubscriptionEditorSheet } from "../features/ledger/components/SubscriptionSheets";
 import { debtToPay, quickPayRecording, quickPayWantsPayCode, settlePayAmount } from "../domain/quickPay";
 import { BankApp } from "../domain/bankApps";
@@ -167,7 +184,8 @@ import {
   postNotifyPayNotice,
   setNotifyPayCodes,
   setNotifyPayKeywords,
-  takeNotifyPayMatches
+  takeNotifyPayMatches,
+  onBillAction
 } from "./notifyPay";
 import { UndoToast, UndoToastState } from "../shared/ui/undoToast";
 import { makeShowUndo } from "./undoNotice";
@@ -220,6 +238,9 @@ import { contactsAccess, deletePhoto, listAllContacts, pickContact, pruneContact
 import { convertOldPaymentQrImages, readOldPaymentQrImage, tidyOldPaymentQrImages } from "./paymentQr";
 import { getAutoBackupState, runAutoBackupIfDue } from "../data/autoBackup";
 import { syncBackgroundBackup, syncBackgroundWork } from "./backgroundBackup";
+import { settleBillActions, syncBillReminders } from "./billReminders";
+import { isBill } from "../domain/bills";
+import { BillsDueCard } from "../features/ledger/components/BillsDueCard";
 import { askToShowNotices } from "./noticePermission";
 import { setSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
 import { RATES_BYTES, refreshExchangeRates, refreshExchangeRatesNow } from "./exchangeRateSync";
@@ -234,7 +255,7 @@ import { BUNDLED_BRAND_ICONS } from "../features/ledger/components/brandIconsBun
 import { DownloadConfirmSheet } from "../features/ledger/components/DownloadConfirmSheet";
 import { finishAddAccount, setAccountDirectory, useAddAccountOpen } from "../features/ledger/components/accountLook";
 import { cardWarningPlans, cardWarningTitle } from "../features/ledger/components/accountText";
-import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
+import { accountUsage, AccountChange, deleteUnusedAccount, importAccountDetails, notifyCardWarnings, ReceivingDraft, saveAccountDetails, setAccountStatus, undoAccountChange } from "../data/accountRepository";
 import { autoRatesOn, getFetchedRates, setAutoRates } from "../data/exchangeRateRepository";
 import { effectiveRates, fetchedAtText, FetchedRates } from "../domain/exchangeRates";
 import { AccountDetails, cardWarnings } from "../domain/accounts";
@@ -257,7 +278,10 @@ import { discardAvatarFile, ProfileForm } from "../shared/ui/avatar";
 import { ADD_URI, refreshWidgets } from "../widgets";
 import { BackdropBlurLayer } from "../shared/ui/frosted";
 import { KeptScreen } from "../shared/ui/keepAlive";
-import { makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
+import { FrameMeter } from "../shared/ui/frameMeter";
+import { PullRefreshProvider } from "../shared/ui/pullRefresh";
+import { dayRolledOver, settleAll } from "../domain/refreshAll";
+import { AmbienceShown, makeStyles, ThemeModePreference, useTheme, useThemeController } from "../theme";
 import { ConfirmDialogState } from "./confirmDialog";
 import { useLedgerData } from "./hooks/useLedgerData";
 import { useNotifications } from "./hooks/useNotifications";
@@ -265,6 +289,7 @@ import { useTransactionEditor } from "./hooks/useTransactionEditor";
 import { DEFAULT_SMART_PARSER_SETTINGS, parseSmartNote } from "./smartParser";
 import { Language, setLanguage, t, useI18n } from "../i18n";
 import { useStableHandlers } from "../shared/stableHandlers";
+import { splitDraftForEdit } from "../domain/debtSplit";
 import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthCalendar";
 
 // Memoized here so a change in the app shell (a sheet opening, a keystroke in an editor) only
@@ -273,7 +298,17 @@ import { CalendarFlow, calendarToday, DashboardHeroMode } from "../domain/monthC
 // language change then redraws them (and everything memoized inside them) as before.
 const MemoAppHeader = memo(AppHeader);
 const MemoTabBar = memo(TabBar);
-const MemoDashboardScreen = memo(DashboardScreen);
+// Home's saved scroll offset changes on any scroll, and Home (kept mounted, with its own scroll)
+// only reads it when built: compared, a scrolled Home re-rendered in full each time it showed
+// again, every Svg in it included (on Android a full software redraw, in the tab bar's slide).
+const MemoDashboardScreen = memo(DashboardScreen, (prev, next) => {
+  const keys = Object.keys(next) as (keyof typeof next)[];
+  if (keys.length !== Object.keys(prev).length) return false;
+  for (const key of keys) {
+    if (key !== "scrollOffset" && prev[key] !== next[key]) return false;
+  }
+  return true;
+});
 const MemoTransactionsScreen = memo(TransactionsScreen);
 const MemoDebtsScreen = memo(DebtsScreen);
 
@@ -306,8 +341,13 @@ const DASHBOARD_HERO_MODE_SETTING = "dashboardHeroMode";
  * switch for all three); shown by default.
  */
 const TOTALS_HIDDEN_SETTING = "totalsHidden";
+/** The tab-switch frame meter, a diagnostic: off unless turned on (long press "What's new"). */
+const FRAME_METER_SETTING = "frameMeter";
 /** The main tabs with totals at the top, where the header shows the eye button. */
 const TABS_WITH_TOTALS: Tab[] = ["dashboard", "transactions", "debts"];
+/** Before the challenges are first read: nothing, not "no challenge" (the Home card waits). */
+const NO_PROGRESS: Record<number, ChallengeProgress> = {};
+const NO_REWARDS: string[] = [];
 
 
 // Before any network check: NetInfo never pings Google to test reachability (netInfoConfig.ts).
@@ -336,6 +376,7 @@ export function IOMoneyApp() {
   // Settings > Show debt cashflow. On unless the user turned it off.
   const [showDebtCashflow, setShowDebtCashflow] = useState(true);
   const [totalsHidden, setTotalsHidden] = useState(false);
+  const [frameMeterShown, setFrameMeterShown] = useState(false);
   // What the Dashboard's hero card shows (its button next to the period). Totals unless chosen.
   const [dashboardHeroMode, setDashboardHeroMode] = useState<DashboardHeroMode>("numbers");
   // The hero calendar's own month: this month at start, kept while the app runs. Not the Dashboard's period.
@@ -416,6 +457,8 @@ export function IOMoneyApp() {
   const [editingSubscriptionId, setEditingSubscriptionId] = useState<number | null | undefined>(undefined);
   const [detailSubscriptionId, setDetailSubscriptionId] = useState<number | null>(null);
   const [dueSubscriptionId, setDueSubscriptionId] = useState<number | null>(null);
+  // A bill closed from its reminder whose amount Home asks for.
+  const [confirmBillId, setConfirmBillId] = useState<number | null>(null);
   /** The amount a bank notification showed for the renewal asked about (null: none). */
   const [dueCharged, setDueCharged] = useState<number | null>(null);
   const [cancelSubscriptionId, setCancelSubscriptionId] = useState<number | null>(null);
@@ -429,6 +472,10 @@ export function IOMoneyApp() {
   const [whatsNew, setWhatsNew] = useState<{ entries: ChangelogEntry[]; afterUpdate: boolean } | null>(null);
   // The one-time "Data updated" report goes first; set once its check is done.
   const [migrationChecked, setMigrationChecked] = useState(false);
+  /** What moving the receiving accounts into Accounts & cards did, shown once when the screen is clear. */
+  const [mergeSummary, setMergeSummary] = useState<ReceivingMergeSummary | null>(null);
+  /** Accounts & cards opens on the accounts to check (from that summary). */
+  const [accountsReviewFirst, setAccountsReviewFirst] = useState(false);
   const choiceResolver = useRef<((key: string | null) => void) | null>(null);
   const {
     notifications,
@@ -471,7 +518,8 @@ export function IOMoneyApp() {
     monthOptions,
     categoryOptions,
     loadMoreTransactions,
-    refresh
+    refresh,
+    redrawRowsNext
   } = useLedgerData(notify);
   const scrollOffsets = useRef<Record<Tab, number>>({
     dashboard: 0,
@@ -492,7 +540,9 @@ export function IOMoneyApp() {
     contact: 0,
     myAccounts: 0,
     accounts: 0,
-    subscriptions: 0
+    subscriptions: 0,
+    challenges: 0,
+    badges: 0
   });
   // The People tab's Contacts view keeps its own place (the "debts" entry above is its Debts view).
   const contactsScroll = useRef(0);
@@ -519,6 +569,26 @@ export function IOMoneyApp() {
     const timer = setTimeout(() => startTransition(() => setLedgerKept(true)), LEDGER_PREWARM_DELAY_MS);
     return () => clearTimeout(timer);
   }, [ledgerKept, ready, tab]);
+
+  // Home stays mounted too once opened (it is usually the first tab): rebuilding its cards,
+  // charts and art on every switch to it was the switch's stutter. Its art's animations stop
+  // while it is hidden (AmbienceShown).
+  const [homeKept, setHomeKept] = useState(false);
+  useEffect(() => {
+    if (tab === "dashboard") setHomeKept(true);
+  }, [tab]);
+
+  // Debts and Notes stay mounted too once opened: built fresh on every visit, they were most of a
+  // switch's work (Debts: its rows a frame after its first eight, thousands of views with many
+  // debts), right while the tab bar slides. Like Ledger, they keep their search, filters and
+  // scroll while another tab shows. They are built again on a new day (dates such as "3 days
+  // overdue" are worked out when a row draws) and, as before, when the language changes.
+  const [debtsKept, setDebtsKept] = useState(false);
+  const [notesKept, setNotesKept] = useState(false);
+  useEffect(() => {
+    if (tab === "debts") setDebtsKept(true);
+    if (tab === "smartNotes") setNotesKept(true);
+  }, [tab]);
 
   const saveScrollOffset = useCallback((targetTab: Tab, offset: number) => {
     scrollOffsets.current[targetTab] = offset;
@@ -583,12 +653,13 @@ export function IOMoneyApp() {
     refreshNotifications().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load notifications")));
     refreshSmartNotes().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load smart notes")));
     loadPreferences().catch((error) => notify(error instanceof Error ? error.message : t("Cannot load theme")));
-    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING)])
-      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden]) => {
+    Promise.all([getSetting("displayName"), getSetting("smartParserSettings"), getSetting(SHOW_DEBT_CASHFLOW_SETTING), getSetting(ENTRY_DEFAULTS_SETTING), getSetting(DASHBOARD_HERO_MODE_SETTING), getSetting(TOTALS_HIDDEN_SETTING), getSetting(FRAME_METER_SETTING)])
+      .then(([savedDisplayName, savedSmartParserSettings, savedShowDebtCashflow, savedEntryDefaults, savedHeroMode, savedTotalsHidden, savedFrameMeter]) => {
         setDisplayName(savedDisplayName ?? "");
         setShowDebtCashflow(savedShowDebtCashflow !== "0");
         setDashboardHeroMode(savedHeroMode === "calendar" ? "calendar" : "numbers");
         setTotalsHidden(savedTotalsHidden === "1");
+        setFrameMeterShown(savedFrameMeter === "1");
         setEntryDefaults(parseEntryDefaults(savedEntryDefaults));
         setSmartParserSettings(parseSmartParserSettings(savedSmartParserSettings));
       })
@@ -608,14 +679,19 @@ export function IOMoneyApp() {
     }
   }, [loadPreferences, notify, ready, refreshNotifications, refreshSmartNotes]);
 
+  /** Adds the rows of recurring rules that came due, once per local day. Returns how many it added. */
+  const runRecurringIfDue = useCallback(async () => {
+    const today = localDateKey();
+    if ((await getSetting("recurring_last_run")) === today) return 0;
+    const created = await runDueRecurringRules();
+    await setSetting("recurring_last_run", today);
+    return created;
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
-    const today = localDateKey();
-    getSetting("recurring_last_run")
-      .then(async (lastRun) => {
-        if (lastRun === today) return;
-        const created = await runDueRecurringRules();
-        await setSetting("recurring_last_run", today);
+    runRecurringIfDue()
+      .then(async (created) => {
         if (created > 0) {
           await refresh();
           notify(t("Generated {{count}} recurring transactions.", { count: created }));
@@ -627,7 +703,7 @@ export function IOMoneyApp() {
         subscriptionsStarted.current = true;
         void h.subscriptionUpkeep().catch(() => undefined);
       });
-  }, [notify, ready, refresh]);
+  }, [notify, ready, refresh, runRecurringIfDue]);
 
   const refreshReviewCount = useCallback(async () => {
     try {
@@ -744,6 +820,46 @@ export function IOMoneyApp() {
     }, 800);
     return () => clearTimeout(timer);
   }, [pendingWhatsNew, startupBusy]);
+
+  // Once, after the receiving accounts moved into Accounts & cards (on update, or from an older backup):
+  // what was merged, added and is to be checked, with a way to the accounts to check.
+  const loadMergeSummary = useCallback(() => {
+    takeMergeSummary()
+      .then((summary) => {
+        if (summary) setMergeSummary(summary);
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (ready) loadMergeSummary();
+  }, [ready, loadMergeSummary]);
+  useEffect(() => {
+    if (!mergeSummary || startupBusy || pendingWhatsNew) return;
+    const timer = setTimeout(() => {
+      const summary = mergeSummary;
+      setMergeSummary(null);
+      requestConfirmation({
+        title: t("Receiving accounts are now in Accounts & cards"),
+        // Old accounts that could not be moved are named, never dropped quietly (they stay in the backup).
+        message:
+          summary.skipped > 0
+            ? t("Merged {{merged}}, added {{added}} new, {{review}} to check, {{skipped}} could not be moved (still in the backup).", { ...summary })
+            : t("Merged {{merged}}, added {{added}} new, {{review}} to check.", { merged: summary.merged, added: summary.added, review: summary.review }),
+        confirmText: summary.review > 0 ? t("Check now") : t("Show"),
+        cancelText: t("Done"),
+        onConfirm: () => {
+          if (summary.review > 0) {
+            setAccountsReviewFirst(true);
+            navigate("accounts");
+          } else {
+            setPendingRequest(null);
+            navigate("myAccounts");
+          }
+        }
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [mergeSummary, startupBusy, pendingWhatsNew, requestConfirmation, navigate]);
 
   const closeWhatsNew = useCallback(() => {
     setWhatsNew(null);
@@ -1337,7 +1453,7 @@ export function IOMoneyApp() {
   };
 
   const saveDebtDraftAndAddAnother = async () => {
-    if (!debtDraft || editingDebt) return;
+    if (!debtDraft || editingDebt || debtDraft.split) return;
     setBusy(true);
     try {
       await createDebt(debtDraft);
@@ -1396,12 +1512,18 @@ export function IOMoneyApp() {
     if (!debtDraft) return;
     setBusy(true);
     try {
+      // "Edit group": every debt of the split at once.
+      const groupEdited = !editingDebt && debtDraft.split?.edit ? (await updateDebtGroup(debtDraft)).debtIds.length : 0;
+      const splitCount = !editingDebt && !groupEdited && debtDraft.split ? (await createDebtGroup(debtDraft)).debtIds.length : 0;
       if (editingDebt) await updateDebt(editingDebt.id, debtDraft);
-      else await createDebt(debtDraft);
+      else if (!splitCount && !groupEdited) await createDebt(debtDraft);
       setDebtDraft(null);
       setEditingDebt(null);
       await refresh();
-      notify(editingDebt ? t("Debt updated.") : t("Debt added."), editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined);
+      notify(
+        editingDebt ? t("Debt updated.") : groupEdited ? t("Split updated.") : splitCount ? t("Split between {{count}} people.", { count: splitCount }) : t("Debt added."),
+        editingDebt ? { targetType: "debt", targetId: editingDebt.id } : undefined
+      );
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Debt save failed"));
     } finally {
@@ -1427,10 +1549,46 @@ export function IOMoneyApp() {
     });
   };
 
+  /** "Edit group" on a split: its people, parts, total and details in the editor, saved together. */
+  const openDebtGroupEdit = async (groupDebts: DebtSummary[]) => {
+    const first = groupDebts[0];
+    if (!first?.groupId) return;
+    try {
+      const loaded = await loadSplitEdit(first.groupId);
+      if (!loaded) return notify(t("Debt not found."));
+      const { split, total } = splitDraftForEdit(loaded.edit, first.direction, loaded.myCategory);
+      setEditingDebt(null);
+      setDebtFormFocusAmount(false);
+      setDebtFormKey((key) => key + 1);
+      setDebtDraft({
+        counterpartyId: null,
+        newCounterpartyName: "",
+        newCounterpartyType: "person",
+        direction: first.direction,
+        kind: first.kind,
+        amount: total,
+        category: first.category ?? "",
+        account: first.account ?? accountBalances[0]?.name ?? "Cash",
+        date: first.date,
+        dueDate: first.dueDate,
+        note: first.note,
+        split
+      });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Debt not found."));
+    }
+  };
+
   const requestDeleteDebts = (targetDebts: DebtSummary[]) => {
     if (targetDebts.length === 0) return;
     const ids = targetDebts.map((debt) => debt.id);
-    const label = targetDebts.length === 1 ? targetDebts[0].counterpartyName : t("{{count}} debts", { count: targetDebts.length });
+    // Says what goes: how many debts (whose, for one) and that their payments go with them.
+    const title =
+      targetDebts.length === 1
+        ? t("Delete the debt with {{name}}?", { name: targetDebts[0].counterpartyName })
+        : t("Delete {{count}} debts?", { count: targetDebts.length });
+    const paymentCount = targetDebts.reduce((sum, debt) => sum + debt.paymentCount, 0);
+    const paymentsGo = paymentCount > 0 ? t("Their payments ({{count}}) are deleted too.", { count: paymentCount }) : "";
     const run = async (deleteLedgerRows: boolean) => {
       setChoiceSheet(null);
       setBusy(true);
@@ -1448,9 +1606,9 @@ export function IOMoneyApp() {
     const hasLedgerRows = targetDebts.some((debt) => debt.kind === "cash" || debt.paymentCount > 0);
     if (!hasLedgerRows) {
       requestConfirmation({
-        title: t("Delete debt"),
-        message: t("Delete {{label}}? It goes to Trash.", { label }),
-        confirmText: t("Delete"),
+        title,
+        message: [paymentsGo, t("Everything goes to Trash, where you can restore it.")].filter(Boolean).join(" "),
+        confirmText: t("Delete {{count}} debts", { count: targetDebts.length }),
         confirmIcon: "trash",
         destructive: true,
         onConfirm: () => run(false)
@@ -1458,8 +1616,8 @@ export function IOMoneyApp() {
       return;
     }
     setChoiceSheet({
-      title: t("Delete {{label}}?", { label }),
-      message: t("Its payments are already in your ledger. Keep those rows (your balances stay as they are), or delete them too?"),
+      title,
+      message: [paymentsGo, t("The money is already in your ledger. Keep those rows (your balances stay as they are), or delete them too?")].filter(Boolean).join(" "),
       options: [
         { label: t("Delete debt, keep ledger rows"), icon: "trash", onPress: () => run(false) },
         { label: t("Delete debt and its ledger rows"), icon: "trash-forever", destructive: true, onPress: () => run(true) }
@@ -1641,7 +1799,7 @@ export function IOMoneyApp() {
           options: [
             {
               label: theyOwe ? t("A new debt: now I owe them the extra") : t("A new loan: now they owe me the extra"),
-              icon: "people",
+              icon: "debt",
               onPress: () => saveDebtPayment("new_debt")
             },
             {
@@ -1802,6 +1960,9 @@ export function IOMoneyApp() {
   };
   const subscriptionUpkeepNow = async () => {
     try {
+      // "Paid" pressed on bill notices first: those due dates are settled before anything else looks.
+      const billsPaid = await settleBillActions().catch(() => 0);
+      if (billsPaid > 0) await refresh();
       const result = await runSubscriptionUpkeep();
       await notifySubscriptions();
       // Cards that expire or were closed while plans are still charged to them: once each, in the bell.
@@ -1818,6 +1979,8 @@ export function IOMoneyApp() {
       await refreshSubscriptions();
       // The listener's merchant words follow the renewals.
       await syncPayCodes().catch(() => undefined);
+      // Bills' next reminders, to the phone's alarms.
+      await syncBillReminders().catch(() => undefined);
     }
   };
 
@@ -1830,6 +1993,12 @@ export function IOMoneyApp() {
       else await createSubscription(draft);
       setEditingSubscriptionId(undefined);
       await subscriptionUpkeep();
+      if (draft.kind === "bill") {
+        // A bill reminds on the phone: the permission is asked here (never when the app opens), and
+        // the background task keeps its reminders up to date.
+        void askToShowNotices().catch(() => undefined);
+        void syncBackgroundWork();
+      }
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : t("Could not save.");
@@ -1875,6 +2044,25 @@ export function IOMoneyApp() {
           await refreshSubscriptions();
         }
       }, { targetType: "subscription", targetId: item.id });
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t("Payment save failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** The amount of a bill closed from its reminder: recorded on its due date, or not recorded at all. */
+  const answerBillConfirm = async (amount: number | null, account: string, billId = confirmBillId) => {
+    const item = findSubscription(billId);
+    setConfirmBillId(null);
+    if (!item) return;
+    setBusy(true);
+    try {
+      if (amount === null) await dismissBillConfirm(item.id);
+      else await confirmBillPayment(item.id, { amount, account });
+      await refresh();
+      await refreshSubscriptions();
+      if (amount !== null) notify(t("Recorded {{amount}} for {{name}}.", { amount: formatVnd(amount), name: item.name }));
     } catch (error) {
       notify(error instanceof Error ? error.message : t("Payment save failed"));
     } finally {
@@ -2371,12 +2559,16 @@ export function IOMoneyApp() {
       }
       await importNativeCounterparties(parsed.counterparties);
       await importPaymentQr(parsed.paymentQr);
-      await importMyAccounts(parsed.myAccounts);
       await importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments, parsed.subscriptionMembers, parsed.subscriptionShares);
       await importNativeDebts(parsed.debts);
       const result = await importNativeTransactions(parsed.rows);
       await importNativeDebtPayments(parsed.debtPayments);
       await importAccountDetails(parsed.accountDetails);
+      // Spending challenges and the rewards they unlocked (newer copies win; rewards are only added).
+      await importChallenges(parsed.challenges, parsed.rewards);
+      // An older file's receiving accounts move onto the accounts, as on update (the summary follows).
+      await importOldReceivingAccounts(parsed.myAccounts);
+      loadMergeSummary();
       for (const category of parsed.categoryMetadata) {
         await upsertCategoryMetadata(category.name, normalizeAppIcon(category.icon), category.defaultReportGroup);
       }
@@ -2663,6 +2855,10 @@ export function IOMoneyApp() {
     listRequestMatches().then(setRequestMatches).catch(() => undefined);
     subscriptionRemindersOn().then(setSubscriptionRemindersState).catch(() => undefined);
   }, [ready, counterparties, refreshPaymentQr, refreshMyAccounts]);
+  // My receiving accounts are accounts: re-read whenever they change (a delete, a status, an undo, a restore).
+  useEffect(() => {
+    if (ready) refreshMyAccounts().catch(() => undefined);
+  }, [ready, accountBalances, refreshMyAccounts]);
   // Downloads: the settings, the kept icon pack at once, then a check of the pack once a day (policy permitting).
   useEffect(() => {
     if (!ready) return;
@@ -2718,22 +2914,41 @@ export function IOMoneyApp() {
     const state = AppState.addEventListener("change", (next) => {
       if (next === "active") void h.subscriptionUpkeep().catch(() => undefined);
     });
-    return () => state.remove();
+    // "Paid" on a bill notice while the app is open (the notification shade does not leave the app).
+    const billPaid = onBillAction(() => {
+      if (subscriptionsStarted.current) void h.subscriptionUpkeep().catch(() => undefined);
+    });
+    return () => {
+      state.remove();
+      billPaid.remove();
+    };
   }, []);
   const today = dateOf(new Date());
   const subscriptionsCard = useMemo(
     // Only state setters inside (stable), so the memoized Home screen redraws only when this changes.
     () => (
-      <SubscriptionsCard
-        subscriptions={subscriptions}
-        members={subscriptionMembers}
-        rates={estimateRates}
-        today={today}
-        masked={totalsHidden}
-        onOpen={() => openSubscriptions()}
-        onAdd={() => setEditingSubscriptionId(null)}
-        onSettle={(item) => setDueSubscriptionId(item.id)}
-      />
+      <>
+        {/* Bills near or past their due date first; the subscriptions card is about the others. */}
+        <BillsDueCard
+          subscriptions={subscriptions}
+          today={today}
+          masked={totalsHidden}
+          onOpen={() => openSubscriptions()}
+          onPaid={(item) => setDueSubscriptionId(item.id)}
+          onConfirm={(item) => setConfirmBillId(item.id)}
+          onDismiss={(item) => void h.answerBillConfirm(null, "", item.id)}
+        />
+        <SubscriptionsCard
+          subscriptions={subscriptions.filter((item) => !isBill(item))}
+          members={subscriptionMembers}
+          rates={estimateRates}
+          today={today}
+          masked={totalsHidden}
+          onOpen={() => openSubscriptions()}
+          onAdd={() => setEditingSubscriptionId(null)}
+          onSettle={(item) => setDueSubscriptionId(item.id)}
+        />
+      </>
     ),
     // totalsHidden: the eye button hides the card's monthly total too.
     [subscriptions, subscriptionMembers, estimateRates, today, totalsHidden]
@@ -2745,6 +2960,100 @@ export function IOMoneyApp() {
       : t("Track what you pay again and again");
   }, [subscriptions, subscriptionMembers, estimateRates]);
   const findSubscription = (id: number | null | undefined) => (id ? subscriptions.find((item) => item.id === id) ?? null : null);
+
+  // Spending challenges (domain/challenges.ts): worked out again from the ledger after every refresh
+  // (each one reads the summary again) and on a new day. Null until first read.
+  const [challengeBoard, setChallengeBoard] = useState<ChallengeBoard | null>(null);
+  const [challengeCreateOpen, setChallengeCreateOpen] = useState(false);
+  // What a run just completed or unlocked: the small celebration, once.
+  const [celebration, setCelebration] = useState<{ completed: Challenge[]; rewards: string[]; reopened: string[] } | null>(null);
+  // The theme in use could not be kept (locked again, or a reward theme now): back to the default, said once.
+  const [themeFallback, setThemeFallback] = useState<{ themeId: string; access: ThemeAccess } | null>(null);
+  const rewardThemes = themeController.themes;
+  const challengeKey = useRef("");
+  const refreshChallenges = useCallback(async () => {
+    const board = await evaluateChallenges(rewardThemes);
+    // The same as last time: no new state, so Home and the pages do not redraw.
+    const key = JSON.stringify([board.challenges, board.progress, board.unlocked]);
+    if (key !== challengeKey.current) {
+      challengeKey.current = key;
+      setChallengeBoard(board);
+    }
+    if (board.justCompleted.length > 0 || board.justUnlocked.length > 0 || board.justReopened.length > 0) {
+      setCelebration((shown) => ({
+        completed: [...(shown?.completed ?? []), ...board.justCompleted],
+        rewards: [...(shown?.rewards ?? []), ...board.justUnlocked],
+        reopened: [...(shown?.reopened ?? []), ...board.justReopened]
+      }));
+    }
+  }, [rewardThemes]);
+  useEffect(() => {
+    if (!ready) return;
+    refreshChallenges().catch(() => undefined);
+  }, [ready, summary, today, refreshChallenges]);
+  // The theme in use can no longer be picked (not kept up, or locked by this version): the default
+  // instead, and a sheet that says why and how to get it back. Checked on every read of the board.
+  useEffect(() => {
+    const next = themeToUse(themeController.themeId, challengeBoard?.access);
+    const access = challengeBoard?.access[themeController.themeId];
+    if (next === themeController.themeId || !access) return;
+    setThemeFallback({ themeId: themeController.themeId, access });
+    void updateThemeId(next);
+  }, [challengeBoard, themeController.themeId]);
+  // The theme in use locks again within a week: one line on Home.
+  const themeWarning = useMemo(() => {
+    const access = challengeBoard?.access[themeController.themeId];
+    const current = themeController.themes.find((item) => item.id === themeController.themeId);
+    if (!access || access.state !== "unlocked" || !access.atRisk || !current?.unlockedBy) return "";
+    return t("Your {{theme}} theme locks in {{count}} days: complete {{what}} to keep it.", { theme: t(current.name), count: access.daysLeft, what: keepKind(current.unlockedBy) });
+  }, [challengeBoard, themeController.themeId, themeController.themes]);
+  const activeChallenges = useMemo(() => (challengeBoard?.challenges ?? []).filter((item) => item.status === "active"), [challengeBoard]);
+  const challengesCard = useMemo(
+    () =>
+      challengeBoard ? (
+        <ChallengesCard
+          challenges={activeChallenges}
+          progress={challengeBoard.progress}
+          masked={totalsHidden}
+          themeWarning={themeWarning}
+          onOpen={() => navigate("challenges")}
+          onStart={() => setChallengeCreateOpen(true)}
+        />
+      ) : null,
+    // totalsHidden: the eye button hides the card's amounts too.
+    [activeChallenges, challengeBoard, totalsHidden, navigate, themeWarning]
+  );
+  const challengesSummary = useMemo(() => {
+    const earned = BADGES.filter((badge) => challengeBoard?.unlocked.includes(badge.id)).length;
+    return activeChallenges.length || earned
+      ? t("{{count}} running · {{earned}} of {{total}} badges", { count: activeChallenges.length, earned, total: BADGES.length })
+      : t("Set a spending goal and earn badges");
+  }, [activeChallenges, challengeBoard]);
+  const startChallenge = async (draft: ChallengeDraft) => {
+    setBusy(true);
+    try {
+      await createChallenge(draft);
+      setChallengeCreateOpen(false);
+      await refreshChallenges();
+      notify(t("Challenge started."));
+    } catch {
+      notify(t("Could not start the challenge."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const requestGiveUpChallenge = (challenge: Challenge) =>
+    requestConfirmation({
+      title: t("Stop this challenge?"),
+      message: t("It moves to Not completed; badges you already earned stay."),
+      confirmText: t("Stop"),
+      confirmIcon: "close",
+      destructive: true,
+      onConfirm: async () => {
+        await giveUpChallenge(challenge.id);
+        await refreshChallenges();
+      }
+    });
 
   // Experimental: bank notifications that held a waiting pay code (modules/notify-pay).
   useEffect(() => {
@@ -2758,6 +3067,33 @@ export function IOMoneyApp() {
       state.remove();
     };
   }, []);
+
+  // Pull to refresh on the main tabs: everything the app reads from the database at start, again.
+  // Local only (no download). Rows that did not change keep their objects, so only what changed redraws.
+  const loadedDay = useRef(localDateKey());
+  const refreshAll = async () => {
+    const today = localDateKey();
+    if (dayRolledOver(loadedDay.current, today)) {
+      // A new day: what the date drives first (writes, one at a time), and every row redrawn ("Upcoming").
+      const created = await runRecurringIfDue().catch(() => 0);
+      if (created > 0) notify(t("Generated {{count}} recurring transactions.", { count: created }));
+      await h.subscriptionUpkeep().catch(() => undefined);
+      redrawRowsNext();
+    }
+    const errors = await settleAll([
+      refresh,
+      refreshSmartNotes,
+      refreshSubscriptions,
+      refreshReviewCount,
+      refreshMyAccounts,
+      refreshPaymentQr,
+      refreshNotifications,
+      refreshChallenges,
+      async () => setRequestMatches(await listRequestMatches())
+    ]);
+    if (errors.length === 0) loadedDay.current = today;
+    else notify(errors[0] instanceof Error ? errors[0].message : t("Refresh failed"));
+  };
 
   const h = useStableHandlers({
     openProfile,
@@ -2801,7 +3137,9 @@ export function IOMoneyApp() {
     markSelectedImportant: () => setSelectedTransactionsImportant(true),
     unmarkSelectedImportant: () => setSelectedTransactionsImportant(false),
     deleteSelectedTransactions,
+    answerBillConfirm,
     openDebtEdit,
+    openDebtGroupEdit,
     quickSettleDebts: (targetDebts: DebtSummary[], personName: string) => setQuickSettle({ debts: targetDebts, personName }),
     openQuickPay,
     openQuickPayForContact: (code: PaymentQrCode) => {
@@ -2891,7 +3229,7 @@ export function IOMoneyApp() {
     skipDueRenewal: () => {
       const item = findSubscription(dueSubscriptionId);
       setDueSubscriptionId(null);
-      if (item) void changeSubscription(() => skipRenewal(item.id), t("Skipped this {{name}} renewal", { name: item.name }));
+      if (item) void changeSubscription(() => skipRenewal(item.id), isBill(item) ? t("{{name}} marked paid", { name: item.name }) : t("Skipped this {{name}} renewal", { name: item.name }));
     },
     endDueSubscription: () => {
       const item = findSubscription(dueSubscriptionId);
@@ -2903,15 +3241,25 @@ export function IOMoneyApp() {
       setPendingRequest(null);
       navigate("myAccounts");
     },
+    openAccounts: () => {
+      setAccountsReviewFirst(false);
+      navigate("accounts");
+    },
     leaveMyAccounts,
-    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: PaymentQrDraft, links?: number[]): Promise<string | null> => {
+    saveAccountDetails: async (id: number | null, details: AccountDetails, openingBalance?: number, receiving?: ReceivingDraft, links?: number[]): Promise<string | null> => {
       try {
-        // With a scanned QR the user wants to be paid into: added to My receiving accounts too, unless already there.
-        const outcome = await saveAccountDetails(id, details, openingBalance, receiving, links);
+        await saveAccountDetails(id, details, openingBalance, receiving, links);
         await refresh();
         await refreshSubscriptions();
-        if (outcome === "added") await refreshMyAccounts();
-        notify(outcome === "added" ? t("Account saved. Also added to My receiving accounts.") : t("Account saved."));
+        const mine = await refreshMyAccounts();
+        notify(t("Account saved."));
+        // The request that was waiting for an account to be paid into opens now, where it was asked from.
+        if (pendingRequest && mine.length > 0) {
+          const waiting = pendingRequest;
+          setPendingRequest(null);
+          goBack();
+          setRequestQr(waiting);
+        }
         return null;
       } catch (error) {
         return error instanceof Error ? error.message : t("Cannot save account");
@@ -2951,47 +3299,6 @@ export function IOMoneyApp() {
         });
       });
     },
-    saveMyAccount: async (draft: PaymentQrDraft, account: MyAccount | null): Promise<SaveQrResult> => {
-      try {
-        if (account) await updateMyAccount(account.id, draft);
-        else await addMyAccount(draft);
-        const accounts = await refreshMyAccounts();
-        // The request that was waiting for an account opens now, where it was asked from.
-        if (!account && pendingRequest && accounts.length > 0) {
-          const waiting = pendingRequest;
-          setPendingRequest(null);
-          goBack();
-          setRequestQr(waiting);
-        }
-        return "ok";
-      } catch (error) {
-        return error instanceof MyAccountExistsError ? "exists" : "error";
-      }
-    },
-    setDefaultMyAccount: async (account: MyAccount) => {
-      await setDefaultMyAccount(account.id);
-      await refreshMyAccounts();
-    },
-    deleteMyAccount: (account: MyAccount) =>
-      requestConfirmation({
-        title: t("Delete this account?"),
-        message: t("It is removed from your receiving accounts. You can undo it."),
-        confirmText: t("Delete"),
-        confirmIcon: "trash",
-        destructive: true,
-        onConfirm: async () => {
-          await deleteMyAccount(account.id);
-          await refreshMyAccounts();
-          showUndo({
-            id: Date.now(),
-            message: t("Deleted account"),
-            onUndo: async () => {
-              await restoreMyAccount(account.id);
-              await refreshMyAccounts();
-            }
-          });
-        }
-      }),
     savePayCodeFor,
     changeBankApps: (ids: string[]) => void updateEntryDefaults({ ...entryDefaults, bankApps: ids }),
     syncPayCodes,
@@ -3225,6 +3532,7 @@ export function IOMoneyApp() {
   }
 
   return (
+    <PullRefreshProvider refresh={refreshAll}>
     <SafeAreaView edges={["top", "left", "right"]} style={styles.shell}>
       <StatusBar style={theme.dark ? "light" : "dark"} backgroundColor="transparent" translucent />
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -3244,43 +3552,49 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "dashboard" ? (
-        <MemoDashboardScreen
-          key={`dashboard-${language}`}
-          period={dashboardPeriod}
-          setPeriod={setDashboardPeriod}
-          monthOptions={monthOptions}
-          summary={summary}
-          debts={debts}
-          fullCategorySummary={fullCategorySummary}
-          cashflowTrend={cashflowTrend}
-          recent={recent}
-          onOpenTransaction={h.openLedgerEntry}
-          onOpenTransactions={h.openTransactionsTab}
-          onOpenIncome={h.openIncome}
-          onOpenExpense={h.openExpense}
-          onOpenNet={h.openNet}
-          onOpenDay={h.openDay}
-          heroMode={dashboardHeroMode}
-          onHeroModeChange={h.changeDashboardHeroMode}
-          calendarMonth={dashboardCalendarMonth}
-          onCalendarMonthChange={setDashboardCalendarMonth}
-          calendarFlow={dashboardCalendarFlow}
-          onCalendarFlowChange={setDashboardCalendarFlow}
-          onOpenMonth={h.openMonth}
-          onOpenDebts={h.openDebtsWithDirection}
-          onOpenCashflow={h.openCashflowTab}
-          onOpenCategories={h.openDashboardCategories}
-          reviewCount={reviewCount}
-          onOpenReview={h.openReviewTab}
-          showDebtCashflow={showDebtCashflow}
-          backupUnhealthy={backupUnhealthy}
-          onOpenBackup={h.openBackupTab}
-          subscriptionsCard={subscriptionsCard}
-          scrollOffset={scrollOffsets.current.dashboard}
-          onScrollOffsetChange={h.saveDashboardScroll}
-          amountsHidden={totalsHidden}
-        />
+      {homeKept || tab === "dashboard" ? (
+        <AmbienceShown value={tab === "dashboard"}>
+          <KeptScreen active={tab === "dashboard"} stayAttached>
+            <MemoDashboardScreen
+              key={`dashboard-${language}`}
+              period={dashboardPeriod}
+              setPeriod={setDashboardPeriod}
+              monthOptions={monthOptions}
+              summary={summary}
+              debts={debts}
+              fullCategorySummary={fullCategorySummary}
+              cashflowTrend={cashflowTrend}
+              recent={recent}
+              onOpenTransaction={h.openLedgerEntry}
+              onOpenTransactions={h.openTransactionsTab}
+              onOpenIncome={h.openIncome}
+              onOpenExpense={h.openExpense}
+              onOpenNet={h.openNet}
+              onOpenDay={h.openDay}
+              heroMode={dashboardHeroMode}
+              onHeroModeChange={h.changeDashboardHeroMode}
+              calendarMonth={dashboardCalendarMonth}
+              onCalendarMonthChange={setDashboardCalendarMonth}
+              calendarFlow={dashboardCalendarFlow}
+              onCalendarFlowChange={setDashboardCalendarFlow}
+              onOpenMonth={h.openMonth}
+              onOpenDebts={h.openDebtsWithDirection}
+              onOpenCashflow={h.openCashflowTab}
+              onOpenCategories={h.openDashboardCategories}
+              reviewCount={reviewCount}
+              onOpenReview={h.openReviewTab}
+              showDebtCashflow={showDebtCashflow}
+              backupUnhealthy={backupUnhealthy}
+              onOpenBackup={h.openBackupTab}
+              subscriptionsCard={subscriptionsCard}
+              challengesCard={challengesCard}
+              scrollOffset={scrollOffsets.current.dashboard}
+              onScrollOffsetChange={h.saveDashboardScroll}
+              amountsHidden={totalsHidden}
+              today={today}
+            />
+          </KeptScreen>
+        </AmbienceShown>
       ) : null}
 
       {tab === "categories" ? (
@@ -3316,13 +3630,15 @@ export function IOMoneyApp() {
           onBack={goBack}
           onSaveBudget={savePlanningBudget}
           onDeleteBudget={requestDeleteBudget}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           onToggleRecurring={toggleRecurringRule}
           onDeleteRecurring={requestDeleteRecurringRule}
           onGenerateDebtReminders={generateDebtReminderNotifications}
           subscriptionsSummary={subscriptionsSummary}
           onOpenSubscriptions={h.openSubscriptionsFromPlanning}
+          challengesSummary={challengesSummary}
+          onOpenChallenges={() => navigate("challenges")}
           scrollOffset={scrollOffsets.current.planning}
           onScrollOffsetChange={(offset) => saveScrollOffset("planning", offset)}
         />
@@ -3342,8 +3658,10 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "smartNotes" ? (
+      {notesKept || tab === "smartNotes" ? (
+        <KeptScreen active={tab === "smartNotes"}>
         <SmartNotesScreen
+          key={`notes-${language}-${today}`}
           notes={smartNotes}
           text={smartNoteText}
           settings={smartParserSettings}
@@ -3366,6 +3684,7 @@ export function IOMoneyApp() {
           scrollOffset={scrollOffsets.current.smartNotes}
           onScrollOffsetChange={(offset) => saveScrollOffset("smartNotes", offset)}
         />
+        </KeptScreen>
       ) : null}
 
       {ledgerKept || tab === "transactions" ? (
@@ -3436,8 +3755,9 @@ export function IOMoneyApp() {
         />
       ) : null}
 
-      {tab === "debts" ? (
-        <PeopleTab view={peopleView} onViewChange={setPeopleView}>
+      {debtsKept || tab === "debts" ? (
+        <KeptScreen active={tab === "debts"}>
+        <PeopleTab key={`people-${language}-${today}`} view={peopleView} onViewChange={setPeopleView}>
         {peopleView === "contacts" ? (
           <ContactsScreen
             onOpenPerson={h.openPerson}
@@ -3482,6 +3802,7 @@ export function IOMoneyApp() {
           onBankAppsChange={h.changeBankApps}
           onAddLegacyToLedger={h.addLegacyPaymentToLedger}
           onDeleteDebts={h.requestDeleteDebts}
+          onEditGroup={h.openDebtGroupEdit}
           onOpenPayment={h.openDebtPayment}
           onOpenPaymentEdit={h.openDebtPaymentEdit}
           onPaymentChange={setDebtPaymentDraft}
@@ -3494,6 +3815,7 @@ export function IOMoneyApp() {
         />
         )}
         </PeopleTab>
+        </KeptScreen>
       ) : null}
 
       {tab === "settings" ? (
@@ -3506,6 +3828,8 @@ export function IOMoneyApp() {
           themeMode={themeController.mode}
           themeId={themeController.themeId}
           themes={themeController.themes}
+          unlockedRewards={challengeBoard?.unlocked ?? NO_REWARDS}
+          themeAccess={challengeBoard?.access}
           onEditProfile={openProfile}
           onThemeModeChange={updateThemeMode}
           onThemeChange={updateThemeId}
@@ -3534,7 +3858,7 @@ export function IOMoneyApp() {
           onOpenBackup={() => navigate("backup")}
           myAccounts={myAccounts}
           onOpenMyAccounts={h.openMyAccounts}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           accountsSummary={t("{{count}} accounts", { count: accountBalances.length })}
           subscriptionReminders={subscriptionReminders}
           remindersBlocked={remindersBlocked}
@@ -3564,6 +3888,11 @@ export function IOMoneyApp() {
           onAllowNotices={h.allowNotices}
           appVersion={APP_VERSION}
           onOpenWhatsNew={() => setWhatsNew({ entries: changelogUpTo(APP_VERSION), afterUpdate: false })}
+          onToggleFrameMeter={() => {
+            const shown = !frameMeterShown;
+            setFrameMeterShown(shown);
+            setSetting(FRAME_METER_SETTING, shown ? "1" : "0").catch(() => undefined);
+          }}
           scrollOffset={scrollOffsets.current.settings}
           onScrollOffsetChange={(offset) => saveScrollOffset("settings", offset)}
         />
@@ -3596,6 +3925,8 @@ export function IOMoneyApp() {
             await refresh();
             await refreshBackupHealth();
             await refreshReviewCount();
+            // A restored file from before 2.36 moves its receiving accounts: say what it did.
+            loadMergeSummary();
           }}
           notify={notify}
           requestConfirmation={requestConfirmation}
@@ -3615,9 +3946,70 @@ export function IOMoneyApp() {
           onOpen={h.openSubscription}
           onSettle={h.settleSubscription}
           cardWarnings={accountWarnings}
-          onOpenAccounts={() => navigate("accounts")}
+          onOpenAccounts={h.openAccounts}
           scrollOffset={scrollOffsets.current.subscriptions}
           onScrollOffsetChange={(offset) => saveScrollOffset("subscriptions", offset)}
+        />
+      ) : null}
+
+      {tab === "challenges" ? (
+        <ChallengesScreen
+          challenges={challengeBoard?.challenges ?? []}
+          progress={challengeBoard?.progress ?? NO_PROGRESS}
+          unlocked={challengeBoard?.unlocked ?? NO_REWARDS}
+          onBack={goBack}
+          onNew={() => setChallengeCreateOpen(true)}
+          onGiveUp={requestGiveUpChallenge}
+          onOpenBadges={() => navigate("badges")}
+          scrollOffset={scrollOffsets.current.challenges}
+          onScrollOffsetChange={(offset) => saveScrollOffset("challenges", offset)}
+        />
+      ) : null}
+
+      {tab === "badges" ? (
+        <BadgesScreen
+          unlocked={challengeBoard?.unlocked ?? NO_REWARDS}
+          completed={challengeBoard?.completed ?? {}}
+          rewardThemes={rewardThemes.filter((item) => item.unlockedBy)}
+          access={challengeBoard?.access}
+          onBack={goBack}
+          scrollOffset={scrollOffsets.current.badges}
+          onScrollOffsetChange={(offset) => saveScrollOffset("badges", offset)}
+        />
+      ) : null}
+
+      <ChallengeCreateSheet
+        visible={challengeCreateOpen}
+        categories={pickableCategories}
+        activeCount={activeChallenges.length}
+        today={localDateKey()}
+        readBefore={readSpendingBefore}
+        busy={busy}
+        onClose={() => setChallengeCreateOpen(false)}
+        onStart={(draft) => void startChallenge(draft)}
+      />
+      {themeFallback ? (
+        <ThemeFallbackSheet
+          theme={themeController.themes.find((item) => item.id === themeFallback.themeId) ?? null}
+          access={themeFallback.access}
+          onClose={() => setThemeFallback(null)}
+          onOpenChallenges={() => {
+            setThemeFallback(null);
+            navigate("challenges");
+          }}
+        />
+      ) : null}
+      {celebration ? (
+        <RewardCelebration
+          completed={celebration.completed}
+          rewards={celebration.rewards}
+          reopened={celebration.reopened}
+          themes={rewardThemes}
+          onClose={() => setCelebration(null)}
+          onOpenBadges={() => {
+            setCelebration(null);
+            navigate("badges");
+          }}
         />
       ) : null}
 
@@ -3626,6 +4018,8 @@ export function IOMoneyApp() {
           accounts={accountBalances}
           subscriptions={subscriptions}
           today={today}
+          reviewFirst={accountsReviewFirst}
+          holderSuggestion={displayName}
           onBack={goBack}
           onSave={h.saveAccountDetails}
           onDelete={h.deleteAccountAsked}
@@ -3634,15 +4028,18 @@ export function IOMoneyApp() {
         />
       ) : null}
 
+      {/* Settings > My receiving accounts: the same accounts, on those people pay into. */}
       {tab === "myAccounts" ? (
-        <MyAccountsScreen
-          accounts={myAccounts}
-          displayName={displayName}
+        <AccountsScreen
+          mode="receiving"
+          accounts={accountBalances}
+          subscriptions={subscriptions}
+          today={today}
           requestFor={pendingRequest?.personName ?? null}
+          holderSuggestion={displayName}
           onBack={h.leaveMyAccounts}
-          onSave={h.saveMyAccount}
-          onSetDefault={h.setDefaultMyAccount}
-          onDelete={h.deleteMyAccount}
+          onSave={h.saveAccountDetails}
+          onDelete={h.deleteAccountAsked}
           scrollOffset={scrollOffsets.current.myAccounts}
           onScrollOffsetChange={(offset) => saveScrollOffset("myAccounts", offset)}
         />
@@ -3693,6 +4090,7 @@ export function IOMoneyApp() {
 
       <MemoTabBar key={`tabbar-${language}`} tab={tab} setTab={switchMainTab} bottomInset={insets.bottom} onAdd={h.toggleAddChooser} addOpen={addChooserOpen} />
       <BackdropBlurLayer />
+      {frameMeterShown ? <FrameMeter tab={tab} /> : null}
       <MemoTransactionDetailsModal
         transaction={selectedTransaction}
         onClose={h.closeTransactionDetails}
@@ -3730,7 +4128,7 @@ export function IOMoneyApp() {
         counterparties={counterparties}
         categories={pickableCategories}
         accounts={pickableAccountNames}
-        locked={Boolean(editingDebt && editingDebt.paymentCount > 0)}
+        locked={Boolean(editingDebt && editingDebt.paymentCount > 0) || Boolean(debtDraft?.split?.edit?.members.some((member) => member.paid > 0))}
         debts={debts}
         focusAmount={debtFormFocusAmount}
         resetKey={debtFormKey}
@@ -3835,6 +4233,18 @@ export function IOMoneyApp() {
       />
       <SubscriptionCancelSheet subscription={findSubscription(cancelSubscriptionId)} busy={busy} onConfirm={h.confirmCancelSubscription} onClose={() => setCancelSubscriptionId(null)} />
       <SubscriptionDueSheet
+        subscription={findSubscription(confirmBillId)}
+        confirming
+        today={today}
+        accounts={pickableAccountNames}
+        busy={busy}
+        rates={estimateRates}
+        onRecord={(amount, account) => void h.answerBillConfirm(amount, account)}
+        onSkip={() => void h.answerBillConfirm(null, "")}
+        onEnded={() => setConfirmBillId(null)}
+        onClose={() => setConfirmBillId(null)}
+      />
+      <SubscriptionDueSheet
         subscription={findSubscription(dueSubscriptionId)}
         today={today}
         accounts={pickableAccountNames}
@@ -3908,6 +4318,7 @@ export function IOMoneyApp() {
         }}
       />
     </SafeAreaView>
+    </PullRefreshProvider>
   );
 }
 

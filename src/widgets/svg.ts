@@ -65,7 +65,32 @@ const HEADWEAR: Record<MascotOutfit, string> = {
     <path d="M-10 -0.5 L-17 -17 M10 -0.5 L17 -17" stroke="#6A57E0" stroke-width="1.8" stroke-linecap="round"/>
     <path d="M-22 5.5 Q0 -9 22 5.5" stroke="#6A57E0" stroke-width="3.6" stroke-linecap="round" fill="none"/>
     <circle cx="-17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="-17" cy="-18" r="3.4" fill="#F5C25A"/>
-    <circle cx="17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="17" cy="-18" r="3.4" fill="#F5C25A"/></g>`
+    <circle cx="17" cy="-18" r="5.4" fill="#FFE39A" opacity="0.45"/><circle cx="17" cy="-18" r="3.4" fill="#F5C25A"/></g>`,
+  cottoncandy: `<g transform="translate(78 34) rotate(18)">
+    <path d="M0 0 Q-14 -13 -19 -3 Q-17 7 0 0 Z" fill="#F06292"/><path d="M0 0 Q14 -13 19 -3 Q17 7 0 0 Z" fill="#F06292"/>
+    <path d="M-2 -1 Q-11 -8 -14 -3 M2 -1 Q11 -8 14 -3" stroke="#FFB6D2" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    <path d="M-2 2 L-7 12 L-3 11 Z M2 2 L7 12 L3 11 Z" fill="#C2185B"/><circle cx="0" cy="0" r="3.6" fill="#C2185B"/></g>`,
+  nationalday: `<g transform="translate(62 32) rotate(-6)">
+    <path d="M-27 1 Q0 -27 0 -27 Q0 -27 27 1 Q0 7 -27 1 Z" fill="#EBCF94" stroke="#B9944E" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M-17 -8 Q0 -5 17 -8 M-9 -16 Q0 -14 9 -16" stroke="#B9944E" stroke-width="0.8" fill="none" opacity="0.7"/>
+    <path d="M-27 1 Q0 7 27 1" stroke="#9C7A3A" stroke-width="1.2" fill="none"/></g>`,
+  vault: `<g transform="translate(80 32) rotate(-35)">
+    <circle cx="-10" cy="0" r="5.6" fill="none" stroke="#D9A92E" stroke-width="3"/>
+    <path d="M-4.6 0 L14 0" stroke="#D9A92E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M8 0 L8 5 M12.5 0 L12.5 3.6" stroke="#D9A92E" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-2 -5 L2 5 L5 -4 Z" fill="#0B6670"/></g>`,
+  zen: `<g transform="translate(80 32) rotate(18)">
+    <path d="M0 6 L0 -16" stroke="#7FA36E" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M0 -12 Q10 -18 18 -14 Q9 -10 0 -12 Z" fill="#6E9A5B"/><path d="M0 -4 Q-9 -12 -17 -9 Q-9 -4 0 -4 Z" fill="#86AE72"/>
+    <path d="M0 -12 Q4 -22 11 -24 Q6 -16 0 -12 Z" fill="#4E7444"/></g>`,
+  autumn: `<g transform="translate(80 33) rotate(20)">
+    <path d="M0 4 L0 1 L-7 2 L-6 -2 L-11 -5 L-7 -6 L-8 -11 L-3.5 -8.5 L0 -14 L3.5 -8.5 L8 -11 L7 -6 L11 -5 L6 -2 L7 2 L0 1 Z" fill="#E0662A" stroke-linejoin="round"/>
+    <ellipse cx="-12" cy="6" rx="3.4" ry="4.2" fill="#B8743A"/><path d="M-16 3.6 Q-12 0 -8 3.6 Z" fill="#6B4226"/></g>`,
+  lanterns: `<g transform="translate(76 26) rotate(12)">
+    <path d="M-8 -6 L10 -6" stroke="#3A3550" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="6" cy="6" r="10" fill="#FFF3C8" opacity="0.35"/>
+    <ellipse cx="6" cy="5" rx="5.4" ry="6.2" fill="#F2A33A"/><ellipse cx="5.4" cy="4.4" rx="2.8" ry="3.4" fill="#FFE7A8"/>
+    <rect x="3.6" y="-2.4" width="4.8" height="1.8" rx="0.7" fill="#3A3550"/><rect x="3.6" y="10.6" width="4.8" height="1.8" rx="0.7" fill="#3A3550"/></g>`
 };
 
 /** Coine's head and shoulders (no limbs), dressed for the theme. */

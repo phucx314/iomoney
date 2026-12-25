@@ -70,7 +70,7 @@ const SAMPLE = "00020101021138570010A0000007270127000697040301130011012345678020
     const lan = (await db.listCounterparties()).find((p) => p.name === "Lan");
     await qr.addPaymentQrCode(lan.uid, { payload: 'a,"b"\nc', bankId: "momo", accountNumber: "0912345678", accountName: "LAN, TRAN", label: "Ví" });
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const rows = csv.parseCsv(text);
     assert.ok(rows.every((r) => r.length === rows[0].length));
     const parsed = csv.parseIOMoneyCsv(text);

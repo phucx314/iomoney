@@ -2,6 +2,234 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.48.0 · 2026-12-22
+
+- New theme: National Day (2/9), with red flags and gold stars, lotus ponds, doves and fireworks.
+  - Theme mới: Quốc khánh 2/9, có cờ đỏ sao vàng, đầm sen, bồ câu và pháo hoa.
+- Themes now unlock through challenges. Classic and Jungle are always open; Beach, Desert, Cotton Candy and Cosmos need a bronze badge, Black & Gold any gold badge.
+  - Theme giờ mở bằng thử thách. Mặc định và Rừng nhiệt đới luôn mở; Biển, Sa mạc, Kẹo bông và Vũ trụ cần huy hiệu Đồng, Đen & Vàng cần một huy hiệu Vàng.
+- Keep it: an unlocked theme locks again after 30 days without finishing a challenge of its kind (warned 7 days ahead); one new finish opens it again. Badges are kept forever.
+  - Duy trì: theme đã mở sẽ khoá lại sau 30 ngày không hoàn thành thử thách cùng loại (báo trước 7 ngày); hoàn thành 1 lần là mở lại. Huy hiệu giữ mãi.
+- Event themes (Christmas, Tet, National Day) open 25 days before the event; each challenge finished meanwhile keeps the theme 7 more days, up to 28.
+  - Theme sự kiện (Giáng sinh, Tết, Quốc khánh) mở từ 25 ngày trước sự kiện; mỗi thử thách hoàn thành trong lúc đó giữ theme thêm 7 ngày, tối đa 28.
+
+## 2.47.0 · 2026-12-22
+
+- Four reward themes: Treasure Vault, Zen Garden, Autumn Sky and Lantern Path. Each unlocks with the silver badge of one challenge kind.
+  - Bốn theme phần thưởng: Kho báu, Vườn thiền, Trời thu và Đường đèn lồng. Mỗi theme mở khoá bằng huy hiệu Bạc của một loại thử thách.
+- Badges now show bronze, silver and gold metal colours, and the Cotton Candy night moon now draws.
+  - Huy hiệu giờ có màu đồng, bạc, vàng thật; trăng đêm của Kẹo bông đã hiện.
+
+## 2.46.0 · 2026-12-22
+
+- New: spending challenges. Pick a spending cap, no-spend days, cut-down or daily-logging challenge (up to 3 at once) and follow its progress in Planning and on Home.
+  - Mới: thử thách chi tiêu. Chọn giới hạn chi, ngày không chi, cắt giảm hoặc ghi chép mỗi ngày (tối đa 3 cùng lúc) và theo dõi tiến độ trong Kế hoạch và trên Trang chủ.
+- Finished challenges earn bronze, silver and gold badges, and future reward themes unlock with them.
+  - Hoàn thành thử thách để nhận huy hiệu đồng, bạc, vàng; các theme phần thưởng sau này sẽ mở khoá bằng chúng.
+
+## 2.45.0 · 2026-12-22
+
+- New theme: Cotton Candy, a pastel pink sky with drifting clouds and falling sugar sprinkles, plus a plum night version.
+  - Theme mới: Kẹo bông, bầu trời hồng pastel với mây trôi và cốm đường rơi, kèm bản đêm màu mận.
+
+## 2.44.1 · 2026-12-22
+
+- Tab bar: the selected tab is now the widest and shows its full label; the others share the rest and slide aside on a switch.
+  - Thanh tab: tab đang chọn giờ rộng nhất và hiện đủ chữ; các tab còn lại chia phần còn lại và trượt sang khi chuyển.
+
+## 2.44.0 · 2026-12-22
+
+- Tab bar items are equal width again: long labels fade at the ends and the selected one scrolls; very narrow items show only the icon.
+  - Các mục thanh tab lại rộng bằng nhau: chữ dài mờ hai đầu và tab đang chọn chạy chữ; ô quá hẹp chỉ hiện icon.
+- New Debts icon: a banknote with a two-way arrow.
+  - Icon Nợ mới: tờ tiền với mũi tên hai chiều.
+
+## 2.43.2 · 2026-12-22
+
+- Switching back to a scrolled Home no longer redraws the whole page. Long-press What's new in Settings to show a frame meter for tab switches (off by default).
+  - Quay lại Trang chủ đã cuộn không còn vẽ lại cả trang. Nhấn giữ Có gì mới trong Cài đặt để bật đồng hồ đo khung hình khi chuyển tab (mặc định tắt).
+
+## 2.43.1 · 2026-12-22
+
+- Smoother switch to Home: its artwork stays drawn while you are on another tab, and the moving pieces no longer redraw the whole picture when they start or stop.
+  - Chuyển về Trang chủ mượt hơn: tranh trang trí vẫn được giữ khi bạn ở tab khác, và các mảnh chuyển động không còn vẽ lại cả bức tranh khi bắt đầu hay dừng.
+
+## 2.43.0 · 2026-12-22
+
+- Pull down to refresh on Home, Ledger, Debts, Contacts and Notes: reloads everything from your device, no internet needed.
+  - Kéo xuống để làm mới ở Trang chủ, Thu chi, Nợ, Danh bạ và Ghi chú: đọc lại toàn bộ dữ liệu trong máy, không cần mạng.
+
+## 2.42.3 · 2026-12-19
+
+- Smoother tab switching: Debts, Contacts and Notes stay ready after the first visit and keep your search and filters.
+  - Chuyển tab mượt hơn: Nợ, Danh bạ và Ghi chú được giữ sẵn sau lần mở đầu, giữ nguyên ô tìm và bộ lọc.
+
+## 2.42.2 · 2026-12-19
+
+- Empty messages in cards (person debts, contacts, backups, planning) now have even spacing instead of touching the card edges.
+  - Các dòng báo trống trong thẻ (nợ của một người, danh bạ, sao lưu, kế hoạch) giờ có khoảng cách đều, không còn sát viền thẻ.
+
+## 2.42.1 · 2026-12-19
+
+- Going back to Home is much smoother: the page stays ready instead of being rebuilt, and its leaves and snow start moving once the switch is done.
+  - Quay về Trang chủ mượt hơn nhiều: trang được giữ sẵn thay vì dựng lại, và lá/tuyết bắt đầu bay sau khi chuyển tab xong.
+
+## 2.42.0 · 2026-12-19
+
+- Every category picker now has a search box: type without accents to find a category, or create a new one straight from the search.
+  - Mọi chỗ chọn danh mục đều có ô tìm kiếm: gõ không dấu vẫn ra, và tạo danh mục mới ngay từ ô tìm.
+
+## 2.41.9 · 2026-12-19
+
+- The Ledger tab is now called Thu chi in Vietnamese, the tab bar animates smoothly without waiting for the new screen, and Vietnamese accent marks are no longer clipped.
+  - Tab Sổ đổi tên thành Thu chi, thanh tab chuyển mượt mà không phải chờ màn mới, và dấu tiếng Việt không còn bị cắt.
+- Debt payment rows in the ledger use the note as their title instead of repeating the badge, show one icon badge, and money collected is labelled Debt collected.
+  - Dòng trả nợ trong Thu chi lấy ghi chú làm tiêu đề thay vì lặp lại nhãn, icon chỉ còn một huy hiệu, và khoản thu được ghi nhãn Thu nợ.
+- The payment form calls its note Payment note (optional), and the Ledger view in the middle is now Giao dịch in Vietnamese.
+  - Form trả nợ ghi rõ Ghi chú lần trả (không bắt buộc), và kiểu xem ở giữa màn Thu chi đổi thành Giao dịch.
+
+## 2.41.8 · 2026-12-19
+
+- The bottom tab bar gives the selected tab room for its name and slides the highlight smoothly when you switch tabs.
+  - Thanh tab dưới cùng giãn rộng tab đang chọn cho vừa tên, và nền chọn trượt mượt khi bạn đổi tab.
+
+## 2.41.7 · 2026-12-19
+
+- When the Debts list is filtered, a person’s Pay all, Collect all, Remind and account buttons act only on the debts shown in that row.
+  - Khi lọc danh sách Nợ, các nút Trả hết, Thu hết, Nhắc và tài khoản trên dòng một người chỉ áp dụng cho các khoản đang hiện trong dòng đó.
+
+## 2.41.6 · 2026-12-18
+
+- The debt form now asks plainly whether money goes through your account now, with answers that match who owes whom.
+  - Form nợ giờ hỏi rõ lúc này có tiền đi qua tài khoản của bạn không, với câu trả lời theo đúng chiều ai nợ ai.
+
+## 2.41.5 · 2026-12-17
+
+- With amounts hidden, the Home calendar shows each day’s amount again; only the totals above it stay hidden.
+  - Khi ẩn số tiền, lịch ở Trang chủ hiện lại số tiền từng ngày; chỉ các số tổng phía trên vẫn được che.
+
+## 2.41.4 · 2026-12-17
+
+- With amounts hidden, nothing on Home shows money any more: the ? and info buttons are gone, open breakdowns close, and the due-soon cards, charts, insights and calendar are masked too.
+  - Khi ẩn số tiền, Trang chủ không còn lộ tiền ở đâu: nút ? và nút thông tin được ẩn, bảng chi tiết đang mở tự đóng, thẻ sắp đến hạn, biểu đồ, nhận định và lịch cũng được che.
+
+## 2.41.3 · 2026-12-17
+
+- A new split debt starts on They owe me, with the direction switch at the top of the form, so the category is ready without digging.
+  - Khoản chia nợ mới mở sẵn ở Họ nợ tôi, nút đổi chiều nợ nằm ngay đầu form, nên danh mục có sẵn mà không phải tìm.
+
+## 2.41.2 · 2026-12-16
+
+- The split debt form shows its category again, right under the note, suggested from what you type; when no category applies it says why.
+  - Form chia nợ hiện lại danh mục ngay dưới ghi chú, gợi ý theo những gì bạn gõ; khi không cần danh mục thì ghi rõ lý do.
+
+## 2.41.1 · 2026-12-16
+
+- A bill marked paid from its reminder now waits on Home with Record expense or ×, and ? next to Remind me explains when reminders arrive.
+  - Hoá đơn bấm Đã đóng từ thông báo giờ chờ ở Trang chủ với nút Ghi chi tiêu hoặc ×, và dấu ? cạnh Nhắc tôi giải thích khi nào nhắc hiện ra.
+
+## 2.41.0 · 2026-12-16
+
+- Bills: add electricity, water, rent or internet as a bill with a due day, and IOMoney reminds you before and on the day, then daily until it is paid.
+  - Hoá đơn: thêm tiền điện, nước, nhà hay mạng dưới dạng hoá đơn có ngày đến hạn, IOMoney sẽ nhắc trước và đúng ngày, rồi nhắc mỗi ngày cho tới khi đóng.
+- Bills due soon show on Home; tap Paid there or on the reminder, and confirm the amount when you are ready.
+  - Hoá đơn sắp đến hạn hiện ở Trang chủ; bấm Đã đóng ở đó hoặc ngay trên thông báo, rồi xác nhận số tiền khi tiện.
+
+## 2.40.0 · 2026-12-16
+
+- The split debt form is shorter: total, note and people first; direction, account and date fold into one line you can open.
+  - Form chia nợ gọn hơn: tổng tiền, ghi chú và người lên trước; chiều nợ, tài khoản và ngày gộp thành một dòng, chạm để mở.
+- In a split, your share now gets a suggested category from the note, like when adding a transaction.
+  - Khi chia nợ, phần của bạn giờ được gợi ý danh mục theo ghi chú, giống lúc nhập giao dịch.
+
+## 2.39.3 · 2026-12-16
+
+- Saving a subscription with no price or 0 now says why, right under the price field, and jumps to it.
+  - Lưu gói đăng ký khi chưa nhập giá hoặc giá bằng 0 giờ báo lý do ngay dưới ô giá và nhảy tới ô đó.
+
+## 2.39.2 · 2026-12-15
+
+- On a contact, the amount owed no longer breaks mid-number: it sits on its own line with Remind and Request with QR below.
+  - Ở trang liên hệ, số tiền nợ không còn bị gãy giữa số: nó nằm trên một dòng riêng, nút Nhắc nợ và QR nhận tiền ở bên dưới.
+
+## 2.39.1 · 2026-12-15
+
+- Selecting debts is clearer: the whole card tints evenly, a check replaces the avatar, × clears the selection and the red button says how many debts it deletes.
+  - Chọn nhiều khoản nợ rõ hơn: cả thẻ tô đều, dấu ✓ thay ảnh đại diện, × để bỏ chọn và nút đỏ ghi rõ xóa bao nhiêu khoản nợ.
+
+## 2.39.0 · 2026-12-15
+
+- Ledger and Debts hide the search, tabs and filter while you scroll down and bring them back when you scroll up a little; Debts also gets the Top button.
+  - Sổ và Nợ ẩn ô tìm kiếm, tab và bộ lọc khi bạn cuộn xuống, cuộn lên một đoạn là hiện lại; màn Nợ cũng có nút Lên đầu.
+
+## 2.38.0 · 2026-12-15
+
+- Edit group on a split debt opens the whole split at once: change the total, shares, people or note, and every debt updates together; one undo reverts it.
+  - Sửa nhóm trên một khoản chia nợ mở cả khoản chia cùng lúc: đổi tổng tiền, phần chia, người hay ghi chú thì mọi khoản nợ cập nhật cùng nhau; một lần hoàn tác là trả lại như cũ.
+- Saved split groups can be renamed or deleted from Manage next to Groups in the debt form.
+  - Nhóm chia nợ đã lưu đổi tên hoặc xoá được từ nút Quản lý cạnh Nhóm trong form nợ.
+- In a split debt, tap the arrow on a person to see their payments as a branch under them.
+  - Trong khoản chia nợ, chạm mũi tên ở từng người để xem các lần trả của họ thành nhánh bên dưới.
+- Each person in Debts by person now has one row of actions: the most useful one, + for a new debt, and ⋯ for everything else.
+  - Mỗi người trong Nợ theo người giờ chỉ còn một hàng nút: nút hợp nhất với họ, + để thêm khoản nợ, và ⋯ cho mọi thao tác khác.
+
+## 2.37.2 · 2026-12-14
+
+- A split debt opened in Debts by debt now shows its people as a thread too, matching Debts by person; tap the line to fold it.
+  - Khoản chia nợ khi mở ở Nợ theo khoản giờ cũng hiện danh sách người dạng cây, giống Nợ theo người; chạm vào đường để thu gọn.
+
+## 2.37.1 · 2026-12-14
+
+- Debts by person now read as a thread: thin lines join each person to their debts and each debt to its payments, and tapping a line folds that branch.
+  - Nợ theo người giờ hiện dạng cây: đường mảnh nối mỗi người với các khoản nợ và mỗi khoản với các lần trả, chạm vào đường để thu gọn nhánh đó.
+
+## 2.37.0 · 2026-12-14
+
+- Split a debt between several people: pick everyone at once, split evenly or set each part, include yourself or not. Each person gets their own debt, and Debts by debt shows the group as one row with who has paid. Save the people as a group to pick them again next time.
+  - Chia nợ cho nhiều người: chọn mọi người một lần, chia đều hoặc nhập riêng từng phần, tính cả bạn hay không. Mỗi người có khoản nợ riêng, còn Nợ theo khoản gộp cả nhóm thành một dòng kèm số người đã trả. Lưu những người này thành nhóm để lần sau chọn lại nhanh.
+
+## 2.36.3 · 2026-12-14
+
+- Debts by person: the debts under an opened person are now compact rows led by their note, with the settle button tucked inside each one.
+  - Nợ theo người: các khoản nợ khi mở một người giờ là dòng gọn, lấy ghi chú làm tiêu đề, nút tất toán nằm trong từng khoản.
+
+## 2.36.2 · 2026-12-14
+
+- New subscription icons now show up in Update icon pack within minutes of being added, instead of up to half a day later.
+  - Icon gói đăng ký mới giờ tải được trong Cập nhật bộ icon chỉ vài phút sau khi thêm, thay vì phải chờ tới nửa ngày.
+
+## 2.36.1 · 2026-12-14
+
+- Update icon pack now always gets the newest icons instead of an old copy kept on the phone, and the pack it downloads always matches the update it found.
+  - Cập nhật bộ icon giờ luôn lấy icon mới nhất thay vì bản cũ lưu trên máy, và bộ icon tải về luôn khớp với bản cập nhật tìm thấy.
+
+## 2.36.0 · 2026-12-14
+
+- Receiving accounts now live in Accounts & cards: any bank or wallet account can be switched on to receive money, with its QR and holder name. Your old receiving accounts are moved over once, after a backup, and anything unclear is marked for you to check.
+  - Tài khoản nhận tiền giờ nằm trong Tài khoản & thẻ: tài khoản ngân hàng hay ví nào cũng bật được "Dùng để nhận tiền", kèm mã QR và tên chủ tài khoản. Tài khoản nhận tiền cũ được chuyển sang một lần sau khi sao lưu, chỗ nào không chắc sẽ được đánh dấu để bạn xem.
+
+## 2.35.4 · 2026-12-13
+
+- Adding an account now refuses a payment QR that carries a set amount or a transfer note, and asks for the account's receiving QR instead.
+  - Khi thêm tài khoản, app không nhận mã QR thanh toán có sẵn số tiền hoặc nội dung chuyển khoản, và nhắc bạn quét mã nhận tiền của tài khoản.
+
+## 2.35.3 · 2026-12-13
+
+- The This month button now sits right beside the month switcher as a small round button, and the empty row at the bottom of the card is gone.
+  - Nút "Tháng này" giờ là nút tròn nhỏ ngay cạnh ô chuyển tháng, và hàng trống ở đáy thẻ đã được bỏ.
+
+## 2.35.2 · 2026-12-13
+
+- The Home subscriptions card is calmer: one monthly total, a small stack of plan icons, and the next renewal below, highlighted when it is close.
+  - Thẻ Gói đăng ký ở Trang chủ gọn hơn: một con số tổng mỗi tháng, chồng icon gói nhỏ, và lần gia hạn tới ở dưới, nổi bật khi sắp tới hạn.
+
+## 2.35.1 · 2026-12-13
+
+- The Totals | Calendar switch shows words, then folds into a narrow pair of round icons.
+  - Nút Số liệu | Lịch hiện chữ, rồi thu gọn thành hai icon tròn nhỏ gọn.
+- The Home subscriptions card puts the monthly amount on its own line, with the renewal line using the full width.
+  - Thẻ Gói đăng ký ở Trang chủ để số tiền mỗi tháng một dòng riêng, dòng gia hạn dùng hết chiều ngang.
+
 ## 2.35.0 · 2026-12-13
 
 - E-wallets can be linked to your bank accounts and cards: quick picks when moving money, a "Paid from" choice when recording spending, and warnings when a linked card is expiring or locked.

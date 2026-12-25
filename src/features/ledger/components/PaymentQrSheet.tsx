@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { dropCameraPicture, pickQrFromPhotos, PictureRead, QrScannerUnavailableError, readCameraPicture, readCopiedAccount } from "../../../application/paymentQr";
 import { canReadText } from "../../../application/textReader";
 import type { PaymentQrDraft } from "../../../data/paymentQrRepository";
+import { accountQrs, OneOffQr } from "../../../domain/accountFromQr";
 import { AccountChoice, AccountTextRead, foundSomething } from "../../../domain/accountText";
 import { BANKS, findBank } from "../../../domain/banks";
 import { PaymentQrCode } from "../../../domain/types";
@@ -33,6 +34,8 @@ import {
 } from "../../../shared/components";
 import { formatVnd } from "../../../shared/format";
 import { makeStyles } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 import { ActionOption } from "./BulkActionsToolbar";
 import { bankLeading, BankMark } from "./BankMark";
 import { FoundAccountsPicker } from "./FoundAccountsPicker";
@@ -51,8 +54,6 @@ type PaymentQrSheetProps = {
   code: PaymentQrCode | null;
   onClose: () => void;
   onSave: SaveQr;
-  /** One of the user's own accounts (Settings): `holderName` is the profile name, and the messages speak of "your accounts". */
-  own?: boolean;
 };
 
 const OTHER = "";
@@ -61,6 +62,12 @@ const BANK_OPTIONS = [...BANKS.map((bank) => bank.id), OTHER];
 const NOT_CHOSEN = "?";
 const bankLabel = (id: string) => (id === NOT_CHOSEN ? t("Choose a bank or wallet") : findBank(id)?.shortName ?? t("Other"));
 
+/** Why a scanned or picked code made for one payment is not added as an account. */
+export const oneOffQrProblem = (reason: OneOffQr) =>
+  reason === "amount"
+    ? t("This is a payment QR with a set amount, not an account QR: scan the account's receiving QR instead.")
+    : t("This is a payment QR with a transfer note, not an account QR: scan the account's receiving QR instead.");
+
 /**
  * Adds a payment QR: read from a photo or with the camera, check what it says, save. A VietQR
  * names its bank and account exactly, so those are not editable; other codes let the user choose
@@ -68,7 +75,7 @@ const bankLabel = (id: string) => (id === NOT_CHOSEN ? t("Choose a bank or walle
  * bank and number are shown once more before saving, since a typo would pay someone else. A picture
  * without a usable QR, or copied text, fills the typed form with what its text seems to say.
  */
-export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave, own = false }: PaymentQrSheetProps) {
+export function PaymentQrSheet({ visible, personName, holderName, code, onClose, onSave }: PaymentQrSheetProps) {
   const common = useCommonStyles();
   const styles = useStyles();
   const [draft, setDraft] = useState<PaymentQrDraft | null>(null);
@@ -210,9 +217,15 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       );
       return;
     }
+    // A code made for one payment is not added; the sheet stays as it was.
+    const { usable: accounts, blocked } = accountQrs(usable);
+    if (accounts.length === 0 && blocked) {
+      setProblem(oneOffQrProblem(blocked));
+      return;
+    }
     setProblem("");
-    if (usable.length === 1) startDraft(usable[0]);
-    else setChoices(usable);
+    if (accounts.length === 1) startDraft(accounts[0]);
+    else setChoices(accounts);
   };
 
   const fromPhotos = async () => {
@@ -259,9 +272,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
       result === "typed"
         ? t("You typed this account for {{name}} before. Replace it with the scanned code?", { name: personName })
         : result === "exists"
-          ? own
-            ? t("This account or QR code is already one of your receiving accounts.")
-            : t("This account or QR code is already saved for {{name}}.", { name: personName })
+          ? t("This account or QR code is already saved for {{name}}.", { name: personName })
           : t("Could not save the QR code.")
     );
   };
@@ -292,7 +303,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         label={t("Account holder")}
         value={item.accountName}
         onChangeText={(accountName) => change({ accountName })}
-        hint={prefilledHolder && item.accountName === prefilledHolder ? (own ? t("Taken from your profile, please check it.") : t("Taken from your contacts, please check it.")) : undefined}
+        hint={prefilledHolder && item.accountName === prefilledHolder ? t("Taken from your contacts, please check it.") : undefined}
       />
       <Field label={t("Label")} value={item.label} onChangeText={(label) => change({ label })} placeholder={t("Optional, e.g. salary account")} />
     </>
@@ -327,7 +338,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
         ) : undefined
       }
     >
-      {problem ? <Text style={[common.hint, styles.problem]}>{problem}</Text> : null}
+      {problem ? <Text style={[common.hint, styles.hintProblem]}>{problem}</Text> : null}
 
       {picking && found ? (
         <FoundAccountsPicker read={found} from={readFrom} bankId={pickBank} onBankChange={setPickBank} onPick={pickFound} onNone={noneFound} />
@@ -394,7 +405,7 @@ export function PaymentQrSheet({ visible, personName, holderName, code, onClose,
             label={bankLabel}
             leading={bankLeading}
           />
-          {showErrors && !bankChosen ? <Text style={[common.hint, styles.problem]}>{t("Choose the bank or wallet first.")}</Text> : null}
+          {showErrors && !bankChosen ? <Text style={[common.hint, styles.hintProblem]}>{t("Choose the bank or wallet first.")}</Text> : null}
           <Field
             label={findBank(draft.bankId)?.kind === "bank" ? t("Account number (not a card number)") : t("Account or phone number")}
             value={draft.accountNumber}
@@ -557,6 +568,8 @@ const useStyles = makeStyles((t) => {
   const f = type.fontFamily;
   return {
     problem: { color: c.danger, marginBottom: space.sm },
+    // The same under a common.hint, keeping its room for Vietnamese marks.
+    hintProblem: { color: c.danger, ...markMargins(type.size.label, HINT_LINE, { bottom: space.sm }) },
     stack: { gap: space.sm },
     // Buttons flex in rows by default; in this column they size to their content.
     stackButton: { flex: 0, flexBasis: "auto" },

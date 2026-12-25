@@ -35,6 +35,8 @@ import {
   useFieldFocus
 } from "../../../shared/components";
 import { makeStyles, useTheme } from "../../../theme";
+import { markMargins } from "../../../shared/markRoom";
+import { HINT_LINE } from "../../../shared/ui/common";
 import { t, useI18n } from "../../../i18n";
 
 /** Rows drawn at once: hundreds of people or contacts in one go would lag. */
@@ -167,7 +169,7 @@ export function ContactsScreen({
 
   return (
     <View style={common.content}>
-      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled">
+      <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange} keyboardShouldPersistTaps="handled" pullToRefresh>
         <SearchBox
           value={query}
           onChangeText={(text) => {
@@ -207,7 +209,7 @@ export function ContactsScreen({
 
         <SectionHeader title={t("Everyone")} subtitle={t("{{count}} people", { count: book.length })} />
         <Card style={common.rowsCard}>
-          {book.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
+          {book.length === 0 ? <Text style={common.rowsCardNote}>{query.trim() ? t("No one matches this search.") : t("No contacts yet. Add one, or import from your phone.")}</Text> : null}
           <ShowMoreList
             items={book}
             first={PEOPLE_BATCH}
@@ -419,7 +421,7 @@ function ContactImportModal({
         placeholder={t("Search contacts")}
       />
       <Card style={common.rowsCard}>
-        {visible.length === 0 ? <Text style={[common.muted, common.rowsCardRow]}>{t("No contacts to show.")}</Text> : null}
+        {visible.length === 0 ? <Text style={common.rowsCardNote}>{t("No contacts to show.")}</Text> : null}
         <ShowMoreList
           items={visible}
           first={IMPORT_BATCH}
@@ -524,7 +526,8 @@ const useStyles = makeStyles((t) => ({
   personText: { flex: 1, minHeight: 40, justifyContent: "center" },
   // The amount sits on the name's first line, wherever the name is.
   personTop: { flexDirection: "row", alignItems: "flex-start", gap: t.space.md },
-  privacy: { marginTop: 0, paddingBottom: t.space.md },
+  // Its bottom padding is room enough for the marks: no negative bottom margin from common.hint.
+  privacy: { ...markMargins(t.typography.size.label, HINT_LINE, { top: 0 }), paddingBottom: t.space.md, marginBottom: 0 },
   // 16 + 2 centres the first line on the name's 19dp line box.
   personNet: { maxWidth: 130, marginTop: 2, textAlign: "right", fontSize: t.typography.size.label, lineHeight: 16, includeFontPadding: false, fontFamily: t.typography.fontFamily.bold },
   template: {

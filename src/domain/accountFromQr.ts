@@ -19,18 +19,45 @@ export type QrAccountFill = {
   last4: string;
   /** The bank's own name: the list adds "••1234" after it, so it is not repeated here. */
   suggestedName: string;
-  /** The QR as a receiving account (payload and holder name as read), or null when it cannot be paid into again (a QR for one fixed amount). */
+  /** The QR as a receiving account (payload and holder name as read), or null when it names no account number (a wallet link). */
   receiving: NonNullable<ReturnType<typeof paymentQrDraft>> | null;
 };
 
 export { accountLast4 };
 
+/** Why a read code was made for one payment rather than being an account's own QR. */
+export type OneOffQr = "amount" | "note";
+
+/**
+ * A VietQR with a fixed amount (field 54) or a transfer note (62/08) was made for one payment, so
+ * no account is added from it. Wallet codes and plain account QRs give null.
+ */
+export function oneOffQr(code: ParsedQr): OneOffQr | null {
+  if (code.kind !== "vietqr") return null;
+  if (code.amount) return "amount";
+  return code.note ? "note" : null;
+}
+
+/**
+ * The codes a new account can come from, without those made for one payment; `blocked` says why
+ * one was left out (a fixed amount first), to tell the user when no other code is left.
+ */
+export function accountQrs(codes: ParsedQr[]): { usable: ParsedQr[]; blocked: OneOffQr | null } {
+  const reasons = codes.map(oneOffQr);
+  return {
+    usable: codes.filter((_, index) => !reasons[index]),
+    blocked: reasons.includes("amount") ? "amount" : reasons.includes("note") ? "note" : null
+  };
+}
+
 /**
  * What a read QR fills, or null when it is not an account of a bank or wallet the app knows: a
- * damaged code, a code that is not for payments, or a bank that is not in the list.
+ * damaged code, a code that is not for payments, a code for one payment (oneOffQr), or a bank that
+ * is not in the list.
  */
 export function accountFromQr(code: ParsedQr): QrAccountFill | null {
   if (code.kind !== "vietqr" && code.kind !== "wallet") return null;
+  if (oneOffQr(code)) return null;
   // A MoMo or ZaloPay wallet paid through a bank's VietQR is the wallet, not that bank.
   const wallet = code.kind === "vietqr" && code.walletLabel ? matchBankByName(code.walletLabel) : null;
   const bank = wallet ?? findBank(code.bankId);

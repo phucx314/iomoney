@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, useAnimatedStyle, ZoomIn, ZoomOut, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { csvDateToKey, monthKeyFromDate } from "../../../data/csv";
 import { CashflowTrendPoint, CategorySummary, DebtSummary, MonthlySummary, PeriodFilter, Transaction } from "../../../domain/types";
 import {
@@ -25,7 +25,7 @@ import { DIMMED_OPACITY, PRESSED_OPACITY, SELECTED_FILL, SWITCH_DURATION_MS } fr
 import { FrostedFill } from "../../../shared/ui/frosted";
 import { HeroModeSwitch } from "../components/HeroModeSwitch";
 import { useAfterFirstFrame } from "../../../shared/ui/deferred";
-import { addDaysToCsvDate, pickerDateToCsvDate } from "../../../shared/date";
+import { addDaysToCsvDate } from "../../../shared/date";
 import { compactVnd, periodChipLabel, formatSignedNumber, formatSignedVnd, maskAmount, monthLabel } from "../../../shared/format";
 import { makeStyles, mixColor, useTheme, withAlpha } from "../../../theme";
 import { DashboardGraphs } from "../components/DashboardGraphs";
@@ -86,8 +86,16 @@ type DashboardScreenProps = {
   onOpenBackup: () => void;
   /** The subscriptions card (SubscriptionsCard), drawn above Debts. */
   subscriptionsCard?: ReactNode;
+  /** The spending challenges card (ChallengesCard), drawn after the subscriptions. */
+  challengesCard?: ReactNode;
+  /** Where Home opens scrolled to, read when it is built (it keeps its own scroll after that). */
   scrollOffset: number;
   onScrollOffsetChange: (offset: number) => void;
+  /**
+   * Today's date, from the app's last render. Home stays mounted while other tabs show; a new
+   * day changes this, so Home draws "due soon" and "this month" again (it reads the date itself).
+   */
+  today: string;
 };
 
 const DEFAULT_DASHBOARD_PERIOD: PeriodFilter = { mode: "month", month: "all" };
@@ -95,8 +103,13 @@ const DUE_SOON_DAYS = 14;
 /** Month arrows: 44dp wide in the 32dp pill, so these make a 48dp square (outward and up/down only: inward is the month). */
 const PREV_SLOP = { top: 8, bottom: 8, left: 4 };
 const NEXT_SLOP = { top: 8, bottom: 8, right: 4 };
-/** The 32dp "This month" chip, 48dp tall to the touch. */
-const CHIP_SLOP = { top: 8, bottom: 8 };
+/**
+ * The 32dp "This month" button, 44dp to the touch: up/down and outward only (right). Its left edge
+ * stays clear of the next-month arrow's slop, so a missed arrow tap does not jump.
+ */
+const TODAY_SLOP = { top: 6, bottom: 6, right: 12 };
+/** Its pop in and out. */
+const TODAY_POP_MS = 160;
 
 const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
@@ -133,16 +146,8 @@ const useStyles = makeStyles((t) => {
     // No overflow clip (FrostedFill rounds itself): the arrows' slop reaches past the pill's edge.
     monthChip: { flexDirection: "row", alignItems: "center", minHeight: 32, borderRadius: radius.round, flexShrink: 1 },
     monthArrow: { width: 44, height: 32, alignItems: "center", justifyContent: "center" },
-    thisMonthChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-end",
-      gap: space.xs,
-      minHeight: 32,
-      paddingHorizontal: space.md,
-      borderRadius: radius.round,
-      marginRight: space.xs
-    },
+    // Beside the month pill with a clear gap (the row's gap plus this), so it is not taken for the arrow.
+    todayButton: { marginLeft: space.sm },
     monthText: { flexShrink: 1, color: c.onHero, fontSize: type.size.label + 1, fontFamily: f.bold, textAlign: "center", minWidth: 64 },
     /**
      * The calendar mode's chips and month, closer to the hero's edge than its top row (space.md
@@ -206,6 +211,7 @@ export function DashboardScreen({
   backupUnhealthy,
   onOpenBackup,
   subscriptionsCard,
+  challengesCard,
   scrollOffset,
   onScrollOffsetChange,
   amountsHidden
@@ -215,12 +221,22 @@ export function DashboardScreen({
   const theme = useTheme();
   const { colors, artwork: art } = theme;
   const [heroSize, setHeroSize] = useState({ width: 0, height: 0 });
+  // The saved offset is read once, when Home is built: it stays mounted between visits and keeps
+  // its own scroll (the prop is left out of the memo's comparison in IOMoneyApp).
+  const [restoredOffset] = useState(scrollOffset);
   // Opened near the top: the charts and Recent wait one frame. Scrolled down: all at once, so the saved offset lands.
-  const belowFoldReady = useAfterFirstFrame(scrollOffset < 200);
+  const belowFoldReady = useAfterFirstFrame(restoredOffset < 200);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [incomeBreakdownOpen, setIncomeBreakdownOpen] = useState(false);
   const [netBreakdownOpen, setNetBreakdownOpen] = useState(false);
   const [netFormulaOpen, setNetFormulaOpen] = useState(false);
+  // The breakdown sheets show the amounts: hiding them closes a sheet that is open.
+  useEffect(() => {
+    if (!amountsHidden) return;
+    setIncomeBreakdownOpen(false);
+    setNetBreakdownOpen(false);
+    setNetFormulaOpen(false);
+  }, [amountsHidden]);
   const [draftPeriod, setDraftPeriod] = useState<PeriodFilter>(period);
   // Short in the chip (compactRangeLabel); the filter sheet and the Ledger keep the full dates.
   const periodSummary = periodChipLabel(period, true);
@@ -237,9 +253,11 @@ export function DashboardScreen({
       { owedToMe: 0, iOwe: 0 }
     );
   }, [debts, period]);
+  // Read on each render; the `today` prop makes a new day re-render Home, which stays mounted.
+  const today = calendarToday();
   // Due within two weeks, or already overdue: what the user has to pay / can ask for soon.
   const dueSoon = useMemo(() => {
-    const limit = csvDateToKey(addDaysToCsvDate(pickerDateToCsvDate(new Date()), DUE_SOON_DAYS));
+    const limit = csvDateToKey(addDaysToCsvDate(today.date, DUE_SOON_DAYS));
     return debts.reduce(
       (acc, debt) => {
         if (debt.remainingAmount <= 0 || !debt.dueDate || csvDateToKey(debt.dueDate) > limit) return acc;
@@ -254,7 +272,7 @@ export function DashboardScreen({
       },
       { pay: 0, payCount: 0, collect: 0, collectCount: 0 }
     );
-  }, [debts]);
+  }, [debts, today.date]);
   const openFilters = () => {
     setDraftPeriod(period);
     setFiltersOpen(true);
@@ -283,7 +301,7 @@ export function DashboardScreen({
   /** -1: as tall as the content. */
   const heroHeight = useSharedValue(-1);
   // Released with an explicit "auto": a key dropped from an animated style keeps its last value, which
-  // pinned the card at the switch's height (a 6-week month or the "This month" chip got cut off).
+  // pinned the card at the switch's height (a 6-week month got cut off).
   const heroHeightStyle = useAnimatedStyle(() => ({ height: heroHeight.value < 0 ? "auto" : heroHeight.value }));
   useEffect(() => () => {
     if (releaseTimer.current) clearTimeout(releaseTimer.current);
@@ -305,7 +323,7 @@ export function DashboardScreen({
   };
   const onHeroContentLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    setHeroSize({ width, height });
+    setHeroSize((current) => (current.width === width && current.height === height ? current : { width, height }));
     const from = contentHeight.current;
     contentHeight.current = height;
     if (!resizing.current) return;
@@ -318,10 +336,14 @@ export function DashboardScreen({
       if (finished) heroHeight.value = -1;
     });
   };
+  // Only a new size or theme draws the art again (see the art's box below).
+  const heroArt = useMemo(() => <art.HeroArt width={heroSize.width} height={heroSize.height} />, [art, heroSize]);
   const switchFade = switched.current && !reduceMotion ? FadeIn.duration(SWITCH_DURATION_MS).delay(SWITCH_DURATION_MS / 5) : undefined;
   // Read only in calendar mode; the period's summary is not used there.
   const calendar = useMonthCalendar(calendarMonth, calendarMode, summary, calendarFlow);
-  const thisMonth = calendarToday().month;
+  const thisMonth = today.month;
+  // Back to this month: beside the month pill, only when another month is shown.
+  const showToday = calendarMode && calendarMonth !== thisMonth;
   /**
    * Calendar mode's small Net / Income / Expense chip, the calendar month's totals: a tap shows only
    * that flow on the calendar (again, or Net: both), held down it opens the Ledger on that month.
@@ -354,13 +376,15 @@ export function DashboardScreen({
   };
 
   return (
-    <ScrollScreen scrollOffset={scrollOffset} onScrollOffsetChange={onScrollOffsetChange}>
+    <ScrollScreen scrollOffset={restoredOffset} onScrollOffsetChange={onScrollOffsetChange} pullToRefresh>
       {/* The card's height is animated on a view switch; the gradient and art fill it at any height. */}
       <Animated.View style={[styles.hero, { backgroundColor: heroSolid }, heroHeightStyle]}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {heroSize.width > 0 ? (
           <View style={styles.heroArt} pointerEvents="none">
-            <art.HeroArt width={heroSize.width} height={heroSize.height} />
+            {/* Memoized: any render of an Svg element makes Android's react-native-svg draw the
+                whole art again in software, on the UI thread. */}
+            {heroArt}
           </View>
         ) : null}
         <View style={styles.heroGradient} onLayout={onHeroContentLayout}>
@@ -397,8 +421,27 @@ export function DashboardScreen({
             ) : null}
               </>
             )}
+            {showToday ? (
+              <Animated.View
+                style={styles.todayButton}
+                entering={reduceMotion ? undefined : ZoomIn.duration(TODAY_POP_MS)}
+                exiting={reduceMotion ? undefined : ZoomOut.duration(TODAY_POP_MS)}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("This month")}
+                  hitSlop={TODAY_SLOP}
+                  style={({ pressed }) => [styles.resetChip, pressed && styles.pressed]}
+                  onPress={() => onCalendarMonthChange(thisMonth)}
+                >
+                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                  <Icon name="calendar-today" size={16} color={colors.onHero} />
+                </Pressable>
+              </Animated.View>
+            ) : null}
             {/* Only what the hero shows: the period stays as it is (hidden, not reset, in calendar mode). */}
-            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} />
+            {/* With the "This month" button out, the row has no room for the switch's words. */}
+            <HeroModeSwitch mode={heroMode} onChange={switchHeroMode} solidBase={heroSolid} iconsOnly={showToday} />
           </View>
           {calendarMode ? (
             <Animated.View key="calendar" entering={switchFade} style={styles.calendarBlock}>
@@ -408,16 +451,6 @@ export function DashboardScreen({
                 {miniFlow("expense", t("Expense"), -calendar.expense)}
               </View>
               <HeroCalendar month={calendarMonth} calendar={calendar} flow={calendarFlow} solidBase={heroSolid} onOpenDay={onOpenDay} />
-              {/* Back to this month: under the calendar, far from the arrows, only when another month is shown. */}
-              {calendarMonth !== thisMonth ? (
-                <Pressable accessibilityRole="button" hitSlop={CHIP_SLOP} style={({ pressed }) => [styles.thisMonthChip, pressed && styles.pressed]} onPress={() => onCalendarMonthChange(thisMonth)}>
-                  <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-                  <Icon name="calendar" size={15} color={colors.onHero} />
-                  <Text style={styles.periodText} numberOfLines={1}>
-                    {t("This month")}
-                  </Text>
-                </Pressable>
-              ) : null}
             </Animated.View>
           ) : (
             <Animated.View key="totals" entering={switchFade} style={styles.totalsBlock}>
@@ -434,20 +467,25 @@ export function DashboardScreen({
                 {shown(formatSignedNumber(net))}
               </Text>
             </Pressable>
-            <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
-              <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
-              <Icon name="help" size={16} color={colors.onHero} />
-            </Pressable>
+            {/* Opens the amounts: not there while they are hidden. */}
+            {amountsHidden ? null : (
+              <Pressable accessibilityLabel={t("Show net breakdown")} style={styles.heroHelp} onPress={() => setNetBreakdownOpen(true)}>
+                <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} />
+                <Icon name="help" size={16} color={colors.onHero} />
+              </Pressable>
+            )}
           </View>
           <View style={styles.heroFlows}>
-            <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={() => setIncomeBreakdownOpen(true)}>
+            <Pressable style={styles.flowChip} onPress={onOpenIncome} onLongPress={amountsHidden ? undefined : () => setIncomeBreakdownOpen(true)}>
               <FrostedFill tint={colors.heroFrosted} solidBase={heroSolid} radius={theme.radius.lg} />
               <View style={styles.flowChipHeader}>
                 <Icon name="arrow-down-circle" size={15} color={colors.onHero} />
                 <Text style={styles.flowLabel}>{t("Income")}</Text>
-                <Pressable accessibilityLabel={t("Show income breakdown")} hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
-                  <Icon name="info" size={14} color={colors.onHeroMuted} />
-                </Pressable>
+                {amountsHidden ? null : (
+                  <Pressable accessibilityLabel={t("Show income breakdown")} hitSlop={8} onPress={() => setIncomeBreakdownOpen(true)}>
+                    <Icon name="info" size={14} color={colors.onHeroMuted} />
+                  </Pressable>
+                )}
               </View>
               <FitText
                 text={shown(formatSignedNumber(summary?.totalInflow ?? 0))}
@@ -510,6 +548,7 @@ export function DashboardScreen({
       ) : null}
 
       {subscriptionsCard}
+      {challengesCard}
 
       <SectionHeader title={t("Debts")} actionText={t("Open")} actionIcon="chevron-right" onAction={() => onOpenDebts()} />
       <MetricGrid>
@@ -520,8 +559,8 @@ export function DashboardScreen({
         <>
           <Text style={styles.debtFlowTitle}>{t("Due in the next {{count}} days or overdue", { count: DUE_SOON_DAYS })}</Text>
           <MetricGrid>
-            <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" onPress={() => onOpenDebts("i_owe_them")} />
-            <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" onPress={() => onOpenDebts("they_owe_me")} />
+            <Metric label={t("To pay soon ({{count}})", { count: dueSoon.payCount })} value={-dueSoon.pay} icon="calendar" tone="debtPayable" masked={amountsHidden} onPress={() => onOpenDebts("i_owe_them")} />
+            <Metric label={t("To collect soon ({{count}})", { count: dueSoon.collectCount })} value={dueSoon.collect} icon="calendar" tone="debtReceivable" masked={amountsHidden} onPress={() => onOpenDebts("they_owe_me")} />
           </MetricGrid>
         </>
       ) : null}
@@ -545,6 +584,7 @@ export function DashboardScreen({
             summary={summary}
             onOpenCashflow={onOpenCashflow}
             onOpenCategories={onOpenCategories}
+            masked={amountsHidden}
           />
 
           <SectionHeader title={t("Recent")} actionText={t("All")} actionIcon="list" onAction={onOpenTransactions} />

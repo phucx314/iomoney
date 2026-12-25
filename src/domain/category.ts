@@ -2,6 +2,7 @@ import { i18n, Language, t, tk } from "../i18n";
 import { normalizeName } from "./people";
 import { IconName, isIconName } from "../shared/icons/glyphs";
 import { ReportGroup, Transaction, TransactionFilter } from "./types";
+import { searchMatches } from "../shared/search";
 
 /**
  * Categories every user starts with (new users, and existing users for the ones they do not
@@ -141,6 +142,14 @@ export function isBuiltInCategory(name: string | null | undefined) {
 }
 
 /** The name to show: built-in categories in the app's language (or `language`), anything else exactly as stored. */
+/**
+ * Whether a category is what the user is searching for: its label as shown (in Vietnamese, say) or
+ * its stored name, without marks ("an ngoai" and "eating" both find "Eating out" / "Ăn ngoài").
+ */
+export function categoryMatches(query: string, name: string) {
+  return searchMatches(query, categoryLabel(name), name);
+}
+
 export function categoryLabel(name: string | null | undefined, language?: Language): string {
   if (!name) return "";
   const clean = name.trim();
@@ -275,7 +284,7 @@ const CATEGORY_ICON_RULES: Array<{ keys: string[]; icon: AppIcon }> = [
   { keys: ["entertainment", "game", "movie", "music"], icon: "game-controller" },
   { keys: ["travel", "flight", "hotel"], icon: "airplane" },
   { keys: ["gift", "donation", "support", "cho", "tang"], icon: "gift" },
-  { keys: ["debt", "loan", "borrow", "lend", "lent", "vay", "no"], icon: "people" },
+  { keys: ["debt", "loan", "borrow", "lend", "lent", "vay", "no"], icon: "debt" },
   { keys: ["fee", "bank", "card", "wallet"], icon: "card" },
   { keys: ["work", "business", "office"], icon: "briefcase" }
 ];

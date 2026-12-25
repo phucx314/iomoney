@@ -3,6 +3,7 @@ import { readPaymentQrUsage } from "../domain/paymentQrUsage";
 import type { MyAccountRecord } from "./myAccountsRepository";
 import type { ShareDebtRecord, SubscriptionMemberRecord, SubscriptionPaymentRecord, SubscriptionRecord } from "./subscriptionRepository";
 import type { AccountDetailRecord } from "./accountRepository";
+import type { ChallengeRecord, RewardRecord } from "./challengeRepository";
 import type { PaymentQrRecord } from "./paymentQrRepository";
 import { CategoryMetadata, Counterparty, CounterpartyType, CsvTransaction, Debt, DebtDirection, DebtKind, DebtPayment, NativeCsvTransaction, Transaction } from "../domain/types";
 
@@ -33,9 +34,11 @@ const HEADER = [
  * digits and expiry, and its status, keyed by the account's name (never a full card number).
  * Since 2.35 a bank account's or e-wallet's full `accountNumber` is in that JSON too; files without
  * it still import (the number already on the phone stays), so the version stays 10.
+ * Since 2.45 also "challenge" and "reward_unlocked" rows the same way: spending challenges and the
+ * rewards they unlocked (older versions leave them out).
  * Photos are not in the CSV.
  */
-const IOMONEY_SCHEMA_VERSION = "10";
+const IOMONEY_SCHEMA_VERSION = "11";
 
 /** True when a native CSV version string is `min` or newer ("6" >= 5). */
 const atLeast = (version: string, min: number) => Number(version) >= min;
@@ -154,7 +157,9 @@ const IOMONEY_V8_HEADER = [
 
 const IOMONEY_V9_HEADER = [...IOMONEY_V8_HEADER, "payment_qr_source"];
 
-const IOMONEY_HEADER = [...IOMONEY_V9_HEADER, "payment_qr_usage"];
+const IOMONEY_V10_HEADER = [...IOMONEY_V9_HEADER, "payment_qr_usage"];
+
+const IOMONEY_HEADER = [...IOMONEY_V10_HEADER, "debt_group_id"];
 
 const IOMONEY_COLUMN = IOMONEY_HEADER.reduce<Record<string, number>>((acc, name, index) => {
   acc[name] = index;
@@ -271,11 +276,12 @@ export function toMoneyLoverCsv(transactions: Transaction[]): string {
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
 }
 
-/** Which native CSV version a file is ("1".."10"), or null when it is not an IOMoney native CSV. */
+/** Which native CSV version a file is ("1".."11"), or null when it is not an IOMoney native CSV. */
 export function iomoneyCsvVersion(text: string): string | null {
   const firstLine = (parseCsv(text)[0] ?? []).map((cell) => cell.trim());
   const same = (header: string[]) => firstLine.length === header.length && header.every((name, index) => firstLine[index] === name);
-  if (same(IOMONEY_HEADER)) return "10";
+  if (same(IOMONEY_HEADER)) return "11";
+  if (same(IOMONEY_V10_HEADER)) return "10";
   if (same(IOMONEY_V9_HEADER)) return "9";
   if (same(IOMONEY_V8_HEADER)) return "8";
   if (same(IOMONEY_V7_HEADER)) return "7";
@@ -301,14 +307,21 @@ export function parseIOMoneyCsv(text: string): {
   subscriptionMembers: SubscriptionMemberRecord[];
   subscriptionShares: ShareDebtRecord[];
   accountDetails: AccountDetailRecord[];
+  challenges: ChallengeRecord[];
+  rewards: RewardRecord[];
   invalidRows: Array<{ row: number; reason: string }>;
 } {
   const rows = parseCsv(text);
   const invalidRows: Array<{ row: number; reason: string }> = [];
-  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], subscriptions: [], subscriptionPayments: [], subscriptionMembers: [], subscriptionShares: [], accountDetails: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
+  if (rows.length === 0) return { rows: [], categoryMetadata: [], counterparties: [], debts: [], debtPayments: [], paymentQr: [], myAccounts: [], subscriptions: [], subscriptionPayments: [], subscriptionMembers: [], subscriptionShares: [], accountDetails: [], challenges: [], rewards: [], invalidRows: [{ row: 1, reason: "empty csv" }] };
 
   const header = rows[0].map((cell) => cell.trim());
-  const validV10Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV11Header = header.length === IOMONEY_HEADER.length && IOMONEY_HEADER.every((name, index) => header[index] === name);
+  const validV10Header = header.length === IOMONEY_V10_HEADER.length && IOMONEY_V10_HEADER.every((name, index) => header[index] === name);
+  // Account details, subscriptions and my payment codes came with version 10.
+  const recordVersion = validV11Header ? "11" : validV10Header ? "10" : null;
+  const recordLength = validV11Header ? IOMONEY_HEADER.length : IOMONEY_V10_HEADER.length;
+  const isRecordRow = (cells: string[]) => recordVersion !== null && cells.length === recordLength && cells[0] === recordVersion;
   const validV9Header = header.length === IOMONEY_V9_HEADER.length && IOMONEY_V9_HEADER.every((name, index) => header[index] === name);
   const validV8Header = header.length === IOMONEY_V8_HEADER.length && IOMONEY_V8_HEADER.every((name, index) => header[index] === name);
   const validV7Header = header.length === IOMONEY_V7_HEADER.length && IOMONEY_V7_HEADER.every((name, index) => header[index] === name);
@@ -318,7 +331,7 @@ export function parseIOMoneyCsv(text: string): {
   const validV3Header = header.length === IOMONEY_V3_HEADER.length && IOMONEY_V3_HEADER.every((name, index) => header[index] === name);
   const validV2Header = header.length === IOMONEY_V2_HEADER.length && IOMONEY_V2_HEADER.every((name, index) => header[index] === name);
   const validV1Header = header.length === IOMONEY_V1_HEADER.length && IOMONEY_V1_HEADER.every((name, index) => header[index] === name);
-  if (!validV10Header && !validV9Header && !validV8Header && !validV7Header && !validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
+  if (!validV11Header && !validV10Header && !validV9Header && !validV8Header && !validV7Header && !validV6Header && !validV5Header && !validV4Header && !validV3Header && !validV2Header && !validV1Header) {
     return {
       rows: [],
       categoryMetadata: [],
@@ -332,6 +345,8 @@ export function parseIOMoneyCsv(text: string): {
       subscriptionMembers: [],
       subscriptionShares: [],
       accountDetails: [],
+      challenges: [],
+      rewards: [],
       invalidRows: [{ row: 1, reason: `expected IOMoney header: ${IOMONEY_HEADER.join(",")}` }]
     };
   }
@@ -348,13 +363,20 @@ export function parseIOMoneyCsv(text: string): {
   const subscriptionMembers: SubscriptionMemberRecord[] = [];
   const subscriptionShares: ShareDebtRecord[] = [];
   const accountDetails: AccountDetailRecord[] = [];
+  const challenges: ChallengeRecord[] = [];
+  const rewards: RewardRecord[] = [];
   rows.slice(1).forEach((cells, index) => {
     const rowNo = index + 2;
-    if (validV10Header && cells[1] === "account_detail" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") {
+    if (cells[1] === "account_detail" && isRecordRow(cells)) {
       parseJsonRecordRow(cells, rowNo, accountDetails, invalidRows);
       return;
     }
-    if (validV10Header && cells[1].startsWith("subscription") && cells.length === IOMONEY_HEADER.length && cells[0] === "10") {
+    if ((cells[1] === "challenge" || cells[1] === "reward_unlocked") && isRecordRow(cells)) {
+      if (cells[1] === "challenge") parseJsonRecordRow(cells, rowNo, challenges, invalidRows);
+      else parseJsonRecordRow(cells, rowNo, rewards, invalidRows);
+      return;
+    }
+    if (cells[1].startsWith("subscription") && isRecordRow(cells)) {
       if (cells[1] === "subscription") parseJsonRecordRow(cells, rowNo, subscriptions, invalidRows);
       else if (cells[1] === "subscription_payment") parseJsonRecordRow(cells, rowNo, subscriptionPayments, invalidRows);
       else if (cells[1] === "subscription_member") parseJsonRecordRow(cells, rowNo, subscriptionMembers, invalidRows);
@@ -362,10 +384,11 @@ export function parseIOMoneyCsv(text: string): {
       else invalidRows.push({ row: rowNo, reason: `unsupported record_type ${cells[1]}` });
       return;
     }
-    if (validV10Header && cells[1] === "my_payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseMyAccountRow(cells, rowNo, myAccounts, invalidRows);
-    else     if (validV10Header && cells[1] === "payment_qr" && cells.length === IOMONEY_HEADER.length && cells[0] === "10") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    if (cells[1] === "my_payment_qr" && isRecordRow(cells)) parseMyAccountRow(cells, rowNo, myAccounts, invalidRows);
+    else if (cells[1] === "payment_qr" && isRecordRow(cells)) parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV9Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V9_HEADER.length && cells[0] === "9") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
     else if (validV8Header && cells[1] === "payment_qr" && cells.length === IOMONEY_V8_HEADER.length && cells[0] === "8") parseIOMoneyPaymentQrRow(cells, rowNo, paymentQr, invalidRows);
+    else if (validV11Header) parseIOMoneyV4Row(cells, rowNo, "11", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV10Header) parseIOMoneyV4Row(cells, rowNo, "10", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV9Header) parseIOMoneyV4Row(cells, rowNo, "9", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
     else if (validV8Header) parseIOMoneyV4Row(cells, rowNo, "8", parsed, categoryMetadata, counterparties, debts, debtPayments, invalidRows);
@@ -378,7 +401,7 @@ export function parseIOMoneyCsv(text: string): {
     else parseIOMoneyTransactionRow(cells, rowNo, 0, "1", parsed, invalidRows);
   });
 
-  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, subscriptionMembers, subscriptionShares, accountDetails, invalidRows };
+  return { rows: parsed, categoryMetadata, counterparties, debts, debtPayments, paymentQr, myAccounts, subscriptions, subscriptionPayments, subscriptionMembers, subscriptionShares, accountDetails, challenges, rewards, invalidRows };
 }
 
 export function toIOMoneyCsv(
@@ -390,7 +413,8 @@ export function toIOMoneyCsv(
   paymentQr: PaymentQrRecord[] = [],
   myAccounts: MyAccountRecord[] = [],
   subscriptionData: { subscriptions: SubscriptionRecord[]; payments: SubscriptionPaymentRecord[]; members?: SubscriptionMemberRecord[]; shares?: ShareDebtRecord[] } = { subscriptions: [], payments: [] },
-  accountDetails: AccountDetailRecord[] = []
+  accountDetails: AccountDetailRecord[] = [],
+  challengeData: { challenges: ChallengeRecord[]; rewards: RewardRecord[] } = { challenges: [], rewards: [] }
 ): string {
   const rows: string[][] = [
     IOMONEY_HEADER,
@@ -498,7 +522,9 @@ export function toIOMoneyCsv(
       "",
       "",
       debt.amountUncertain ? "True" : "False",
-      ""
+      "",
+      ...emptyCells(IOMONEY_COLUMN.debt_group_id - IOMONEY_V7_HEADER.length),
+      debt.groupId ?? ""
     ]),
     ...debtPayments.map((payment) => [
       IOMONEY_SCHEMA_VERSION,
@@ -560,7 +586,9 @@ export function toIOMoneyCsv(
     ...subscriptionData.payments.map((item) => jsonRecordRow("subscription_payment", item.uid, item)),
     ...(subscriptionData.members ?? []).map((item) => jsonRecordRow("subscription_member", item.uid, item)),
     ...(subscriptionData.shares ?? []).map((item) => jsonRecordRow("subscription_share", item.uid, item)),
-    ...accountDetails.map((item) => jsonRecordRow("account_detail", item.uid, item))
+    ...accountDetails.map((item) => jsonRecordRow("account_detail", item.uid, item)),
+    ...challengeData.challenges.map((item) => jsonRecordRow("challenge", item.uid, item)),
+    ...challengeData.rewards.map((item) => jsonRecordRow("reward_unlocked", item.uid, item))
     // Every record row has as many cells as the header.
   ].map((row) => [...row, ...emptyCells(IOMONEY_HEADER.length - row.length)]);
   return `\uFEFF${rows.map((row) => row.map(csvEscape).join(",")).join("\r\n")}\r\n`;
@@ -645,7 +673,7 @@ function parseIOMoneyV3Row(
 function parseIOMoneyV4Row(
   cells: string[],
   rowNo: number,
-  version: "4" | "5" | "6" | "7" | "8" | "9" | "10",
+  version: "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11",
   parsed: NativeCsvTransaction[],
   categoryMetadata: CategoryMetadata[],
   counterparties: Array<Omit<Counterparty, "id">>,
@@ -654,7 +682,7 @@ function parseIOMoneyV4Row(
   invalidRows: Array<{ row: number; reason: string }>
 ) {
   const expected =
-    version === "10" ? IOMONEY_HEADER.length : version === "9" ? IOMONEY_V9_HEADER.length : version === "8" ? IOMONEY_V8_HEADER.length : version === "7" ? IOMONEY_V7_HEADER.length : version === "6" ? IOMONEY_V6_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
+    version === "11" ? IOMONEY_HEADER.length : version === "10" ? IOMONEY_V10_HEADER.length : version === "9" ? IOMONEY_V9_HEADER.length : version === "8" ? IOMONEY_V8_HEADER.length : version === "7" ? IOMONEY_V7_HEADER.length : version === "6" ? IOMONEY_V6_HEADER.length : version === "5" ? IOMONEY_V5_HEADER.length : IOMONEY_V4_HEADER.length;
   if (cells.length !== expected) {
     invalidRows.push({ row: rowNo, reason: `expected ${expected} columns, got ${cells.length}` });
     return;
@@ -713,7 +741,9 @@ function parseIOMoneyTransactionRow(
                     ? IOMONEY_V8_HEADER.length
                     : schemaVersion === "9"
                       ? IOMONEY_V9_HEADER.length
-                      : IOMONEY_HEADER.length;
+                      : schemaVersion === "10"
+                        ? IOMONEY_V10_HEADER.length
+                        : IOMONEY_HEADER.length;
   if (cells.length !== expectedLength) {
     invalidRows.push({ row: rowNo, reason: `expected ${expectedLength} columns, got ${cells.length}` });
     return;
@@ -872,6 +902,7 @@ function parseIOMoneyDebtRow(
     category: kind === "deferred" ? cells[IOMONEY_COLUMN.debt_category] : null,
     account: kind === "cash" ? (atLeast(version, 5) ? cells[IOMONEY_COLUMN.debt_account] : "") || "Cash" : null,
     amountUncertain,
+    groupId: atLeast(version, 11) ? cells[IOMONEY_COLUMN.debt_group_id] || "" : "",
     date: cells[IOMONEY_COLUMN.debt_start_date],
     dueDate: cells[IOMONEY_COLUMN.debt_due_date] || "",
     note: cells[IOMONEY_COLUMN.debt_note] || "",

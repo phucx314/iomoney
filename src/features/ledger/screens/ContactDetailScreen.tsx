@@ -13,6 +13,7 @@ import {
   Card,
   CounterpartyIcon,
   Field,
+  FitText,
   Icon,
   IconButton,
   IconName,
@@ -25,9 +26,10 @@ import {
   ShowMoreList,
   useCommonStyles
 } from "../../../shared/components";
-import { daysBetweenCsvDates, pickerDateToCsvDate } from "../../../shared/date";
+import { daysBetweenCsvDates, pickerDateToCsvDate, shortCsvDate as shortDate } from "../../../shared/date";
 import { approx, formatVnd, formatVndMaybe } from "../../../shared/format";
 import { makeStyles, mixColor, softTint, useTheme } from "../../../theme";
+import { markRoom } from "../../../shared/markRoom";
 import { ActionOption } from "../components/BulkActionsToolbar";
 import { PaymentQrList, PaymentQrListHandle } from "../components/PaymentQr";
 import type { SaveQrResult } from "../components/PaymentQrSheet";
@@ -205,8 +207,14 @@ export function ContactDetailScreen({
         {open.length > 0 ? (
           <Card style={[styles.netCard, { backgroundColor: softTint(theme, netColor, undefined, 0.7) }]}>
             <View style={styles.netTexts}>
-              {/* Deeper than the amounts below: it sits on its own tint. */}
-              <Text style={[styles.net, { color: theme.dark ? netColor : mixColor(netColor, colors.text, 0.62) }]}>{netText}</Text>
+              {/* Deeper than the amounts below: it sits on its own tint. One line on the card's full width,
+                  a little smaller when it must, so an amount never breaks inside the number. */}
+              <FitText
+                text={netText}
+                size={theme.typography.size.title}
+                minSize={theme.typography.size.body}
+                style={[styles.net, { color: theme.dark ? netColor : mixColor(netColor, colors.text, 0.62) }]}
+              />
               {owed > 0 && offset > 0 ? (
                 <Text style={styles.netMeta}>
                   {t("They owe {{amount}}", { amount: approx(formatVnd(owed), unsure("they_owe_me")) })}
@@ -218,15 +226,15 @@ export function ContactDetailScreen({
             </View>
             {canRemind(person.id, debts) ? (
               <View style={styles.netActions}>
-                <PrimaryButton compact icon="bell" text={t("Remind to pay")} onPress={() => onRemind(person)} />
-                <SecondaryButton compact icon="qr" text={t("Request with QR")} onPress={() => onRequestQr(person, personRequestAmount(mine))} />
+                <PrimaryButton compact icon="bell" text={t("Remind to pay")} style={styles.netAction} onPress={() => onRemind(person)} />
+                <SecondaryButton compact icon="qr" text={t("Request with QR")} style={styles.netAction} onPress={() => onRequestQr(person, personRequestAmount(mine))} />
               </View>
             ) : null}
           </Card>
         ) : null}
         <Card style={[common.rowsCard, open.length > 0 && common.spaced]}>
           {open.length === 0 ? (
-            <Text style={[common.muted, common.rowsCardRow]}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text>
+            <Text style={common.rowsCardNote}>{settledCount > 0 ? t("No open debts. {{count}} settled.", { count: settledCount }) : t("No debts with this person yet.")}</Text>
           ) : null}
           <ShowMoreList
             key={person.id}
@@ -426,11 +434,6 @@ export function ContactDetailScreen({
   );
 }
 
-/** "10/12" in the current year, so it fits beside the amount; otherwise the whole date. */
-function shortDate(date: string, today: string) {
-  return date.slice(6) === today.slice(6) ? date.slice(0, 5) : date;
-}
-
 function HeroAction({ icon, text, label, onPress }: { icon: IconName; text: string; label: string; onPress: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -505,7 +508,12 @@ const useStyles = makeStyles((t) => {
   const { colors: c, space, radius, typography: type } = t;
   const f = type.fontFamily;
   // Fixed line boxes without Android's font padding, as in common.ts.
-  const line = (fontSize: number, ratio = 1.35) => ({ fontSize, lineHeight: Math.round(fontSize * ratio), includeFontPadding: false });
+  const line = (fontSize: number, ratio = 1.35, margin?: { top?: number }) => ({
+    fontSize,
+    lineHeight: Math.round(fontSize * ratio),
+    includeFontPadding: false,
+    ...markRoom(fontSize, Math.round(fontSize * ratio), margin)
+  });
   return {
     hero: { flexDirection: "row", alignItems: "center", gap: space.md },
     name: { color: c.text, ...line(type.size.title + 1), fontFamily: f.extraBold },
@@ -527,12 +535,15 @@ const useStyles = makeStyles((t) => {
     note: { flexDirection: "row", gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: c.surfaceSoft },
     noteIcon: { marginTop: 1 },
     noteText: { flex: 1, color: c.subtle, ...line(type.size.label + 1), fontFamily: f.medium },
-    // With large text the button moves under the total.
-    netCard: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" },
-    netTexts: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+    // The total and its lines take the card's full width; Remind / Request with QR go on a row under
+    // them (side by side, wrapping with large text), so they never squeeze the amount.
+    netCard: { gap: space.md },
+    netTexts: { alignSelf: "stretch" },
     netActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    // Each fills its share of the row: side by side when both fit, full width each when they wrap.
+    netAction: { flexGrow: 1 },
     net: { ...line(type.size.title, 1.4), fontFamily: f.extraBold },
-    netMeta: { color: c.subtle, ...line(type.size.label), fontFamily: f.medium, marginTop: 2 },
+    netMeta: { color: c.subtle, ...line(type.size.label, undefined, { top: 2 }), fontFamily: f.medium },
     // Leading dot or avatar at the top, level with the title (amount on the title line); the
     // call / text buttons stay centred on the row (rowButtons).
     row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },

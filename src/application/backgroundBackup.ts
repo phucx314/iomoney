@@ -6,14 +6,18 @@ import { AUTO_BACKUP_SETTINGS, runAutoBackupIfDue } from "../data/autoBackup";
 import { getSetting } from "../data/db";
 import { loadSavedLanguage } from "../i18n";
 import { runSubscriptionReminders, subscriptionRemindersOn } from "./subscriptionReminders";
+import { hasBills, runBillUpkeep } from "./billReminders";
 
 /**
  * Background work: Android WorkManager wakes the app roughly every 12 hours (no exact alarm; the
  * system decides). It covers days the app is never opened:
  * - the daily backup's fallback (same rules: once per local day, skipped when nothing changed,
  *   locked against a run already in progress; the main trigger is opening the app);
- * - subscription reminders, when turned on (subscriptionReminders.ts).
- * The task is registered while either one is on.
+ * - subscription reminders, when turned on (subscriptionReminders.ts);
+ * - bills: "Mark paid" pressed on their notices closes those due dates, a payment found in the
+ *   ledger closes its due date too, and the next reminders are handed to the phone's alarms again
+ *   (billReminders.ts; the alarms themselves need no background run).
+ * The task is registered while any of them is on.
  */
 export const AUTO_BACKUP_TASK = "iomoney-auto-backup";
 
@@ -30,11 +34,15 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
       () => true,
       () => false
     );
+    const bills = await runBillUpkeep().then(
+      () => true,
+      () => false
+    );
     const reminders = await runSubscriptionReminders().then(
       () => true,
       () => false
     );
-    return backup && reminders ? BackgroundTask.BackgroundTaskResult.Success : BackgroundTask.BackgroundTaskResult.Failed;
+    return backup && reminders && bills ? BackgroundTask.BackgroundTaskResult.Success : BackgroundTask.BackgroundTaskResult.Failed;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
   } finally {
@@ -45,10 +53,10 @@ TaskManager.defineTask(AUTO_BACKUP_TASK, async () => {
 /** Minutes between background runs at the least (the system may wait longer). */
 const BACKGROUND_INTERVAL_MINUTES = 12 * 60;
 
-/** Registers the task while the daily backup (`enabled`) or subscription reminders are on; unregisters it when both are off. */
+/** Registers the task while the daily backup (`enabled`) or subscription reminders are on, or there are bills; unregisters it otherwise. */
 export async function syncBackgroundBackup(enabled: boolean) {
   try {
-    const needed = enabled || (await subscriptionRemindersOn());
+    const needed = enabled || (await subscriptionRemindersOn()) || (await hasBills());
     const registered = await TaskManager.isTaskRegisteredAsync(AUTO_BACKUP_TASK);
     if (needed && !registered) await BackgroundTask.registerTaskAsync(AUTO_BACKUP_TASK, { minimumInterval: BACKGROUND_INTERVAL_MINUTES });
     if (!needed && registered) await BackgroundTask.unregisterTaskAsync(AUTO_BACKUP_TASK);

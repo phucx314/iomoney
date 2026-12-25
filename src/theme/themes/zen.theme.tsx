@@ -1,0 +1,227 @@
+import { zenArtwork } from "../art/zen";
+import { baseRadius, baseSizing, baseSpace, baseTypography, bricolageFonts, softShadows } from "../base";
+import type { ThemeDefinition } from "../types";
+
+/**
+ * Zen Garden, a reward for days without spending: raked sand around mossy stones, a small
+ * pine, a still pond whose ripples widen, mist and a dragonfly that drift past. Ink indigo is
+ * the action color, moss the highlight. Every text color reads at 4.5:1 or more on its
+ * surfaces (placeholders excepted).
+ */
+const zenTheme: ThemeDefinition = {
+  id: "zen",
+  name: "Zen Garden",
+  description: "Raked sand, mossy stones, a still pond and drifting mist.",
+  order: 91,
+  fonts: bricolageFonts,
+  typography: baseTypography,
+  space: baseSpace,
+  radius: baseRadius,
+  sizing: baseSizing,
+  shadows: softShadows,
+  icon: { strokeWidth: 1.7, leafAccent: true },
+  artwork: zenArtwork,
+  mascotOutfit: "zen",
+  // A reward: locked in the picker until three No-spend days challenges are completed (the silver badge).
+  unlockedBy: { kind: "no_spend", tier: "silver" },
+  palettes: {
+    light: {
+      colors: {
+        shell: "#F4F2EA",
+        background: "#F4F2EA",
+        surface: "#FBFAF5",
+        surfaceRaised: "#FFFFFF",
+        surfaceSoft: "#ECE9DE",
+        surfaceSunken: "#E5E1D3",
+        control: "#E8E5D9",
+        controlStrong: "#D2CDBA",
+        border: "#E0DCCD",
+        borderStrong: "#C6C0AA",
+        divider: "#EDEAE0",
+
+        text: "#24271F",
+        muted: "#585C4F",
+        subtle: "#3C4034",
+        placeholder: "#8C8E80",
+
+        accent: "#3E4C7C",
+        accentStrong: "#2C3860",
+        accentSoft: "#E2E5F1",
+        onAccent: "#FFFFFF",
+        highlight: "#4A672B",
+        highlightSoft: "#E4EDD8",
+        onHighlight: "#FFFFFF",
+
+        income: "#1C6843",
+        incomeSoft: "#DCEFE3",
+        expense: "#A3361D",
+        expenseSoft: "#F8E1DA",
+        neutral: "#3C4034",
+        neutralSoft: "#E8E5D9",
+        warning: "#805008",
+        warningSoft: "#F5EAD3",
+        debtReceivable: "#1F5F8A",
+        debtReceivableSoft: "#DCE9F3",
+        debtPayable: "#6E4A8E",
+        debtPayableSoft: "#ECE4F3",
+        danger: "#A3361D",
+        dangerSoft: "#F8E1DA",
+        dangerText: "#8C2D18",
+        sync: "#2B6F8F",
+        syncSoft: "#DCEDF4",
+        onSignal: "#FFFFFF",
+
+        selection: "#E2E5F1",
+        segmentTrack: "#E8E5D9",
+        segmentActive: "#3E4C7C",
+        onSegmentActive: "#FFFFFF",
+
+        heroStart: "#26382B",
+        heroEnd: "#3F5A44",
+        onHero: "#F7F5EC",
+        onHeroMuted: "rgba(247, 245, 236, 0.82)",
+        heroChip: "rgba(247, 245, 236, 0.16)",
+        onHeroPositive: "#BFF0CF",
+        onHeroNegative: "#FFD1C4",
+
+        tabBar: "rgba(251, 250, 245, 0.97)",
+        tabBarBorder: "#DCD8C8",
+        tabActive: "#3E4C7C",
+        tabActiveBackground: "#E2E5F1",
+        tabInactive: "#666A5C",
+
+        overlay: "rgba(36, 39, 31, 0.36)",
+        confirmOverlay: "rgba(36, 39, 31, 0.44)",
+        floatingSurface: "rgba(255, 255, 255, 0.97)",
+        floatingBorder: "rgba(170, 165, 140, 0.5)",
+        bottomCueStart: "rgba(251, 250, 245, 0)",
+        bottomCueEnd: "#FBFAF5",
+        categoryStroke: "#FBFAF5",
+        shadow: "#2E3328",
+        frosted: "rgba(244, 242, 234, 0.55)",
+        heroFrosted: "rgba(14, 26, 16, 0.3)",
+        blurBackdrop: "rgba(36, 39, 31, 0.2)"
+      },
+      categoryPalette: ["#3E4C7C", "#4A672B", "#1C6843", "#1F5F8A", "#B5562A", "#805008", "#A3361D", "#6E4A8E", "#2E8C8C", "#7A6E5A"],
+      art: {
+        leafDeep: "#2F4A2C",
+        leaf: "#6E9A5B",
+        leafLight: "#86AE72",
+        leafPale: "#E8E5DA",
+        vein: "#FFFFFF",
+        frond: "#DDE5D6",
+        fern: "#8FAE86",
+        moss: "#7FA36E",
+        flower: "#C8553D",
+        flowerAlt: "#F1E6D0",
+        flowerCenter: "#FFF6D8",
+        stem: "#6B5A48",
+        pot: "#A4A497",
+        potShade: "#74746A",
+        ground: "#E4DBC5",
+        backdropOpacity: 0.8,
+        heroOpacity: 0.9
+      }
+    },
+    dark: {
+      colors: {
+        shell: "#101410",
+        background: "#101410",
+        surface: "#171C17",
+        surfaceRaised: "#1C221C",
+        surfaceSoft: "#1E241D",
+        surfaceSunken: "#121612",
+        control: "#252C24",
+        controlStrong: "#36402F",
+        border: "#283026",
+        borderStrong: "#3A4536",
+        divider: "#1F261E",
+
+        text: "#EEF1E8",
+        muted: "#A6AE9C",
+        subtle: "#CED6C4",
+        placeholder: "#727A69",
+
+        accent: "#AEB9F0",
+        accentStrong: "#CAD2F8",
+        accentSoft: "#262C47",
+        onAccent: "#141A36",
+        highlight: "#A8D08A",
+        highlightSoft: "#24331C",
+        onHighlight: "#142410",
+
+        income: "#7ED9A6",
+        incomeSoft: "#163626",
+        expense: "#FF957C",
+        expenseSoft: "#44221B",
+        neutral: "#CED6C4",
+        neutralSoft: "#252C24",
+        warning: "#F2C065",
+        warningSoft: "#3D3016",
+        debtReceivable: "#7CC0EC",
+        debtReceivableSoft: "#15304A",
+        debtPayable: "#CFA8F5",
+        debtPayableSoft: "#322449",
+        danger: "#FF957C",
+        dangerSoft: "#44221B",
+        dangerText: "#FFC6B6",
+        sync: "#6CC3E0",
+        syncSoft: "#123441",
+        onSignal: "#FFFFFF",
+
+        selection: "#262C47",
+        segmentTrack: "#1E241D",
+        segmentActive: "#AEB9F0",
+        onSegmentActive: "#141A36",
+
+        heroStart: "#18261B",
+        heroEnd: "#2C4231",
+        onHero: "#F3F1E6",
+        onHeroMuted: "rgba(243, 241, 230, 0.76)",
+        heroChip: "rgba(243, 241, 230, 0.1)",
+        onHeroPositive: "#A9EDC4",
+        onHeroNegative: "#FFBBA8",
+
+        tabBar: "rgba(23, 28, 23, 0.97)",
+        tabBarBorder: "#2A3328",
+        tabActive: "#AEB9F0",
+        tabActiveBackground: "#262C47",
+        tabInactive: "#8E9785",
+
+        overlay: "rgba(4, 7, 4, 0.66)",
+        confirmOverlay: "rgba(4, 7, 4, 0.72)",
+        floatingSurface: "rgba(28, 34, 28, 0.97)",
+        floatingBorder: "rgba(90, 110, 85, 0.5)",
+        bottomCueStart: "rgba(23, 28, 23, 0)",
+        bottomCueEnd: "#171C17",
+        categoryStroke: "#171C17",
+        shadow: "#000000",
+        frosted: "rgba(23, 28, 23, 0.55)",
+        heroFrosted: "rgba(6, 14, 8, 0.32)",
+        blurBackdrop: "rgba(4, 7, 4, 0.4)"
+      },
+      categoryPalette: ["#AEB9F0", "#A8D08A", "#7ED9A6", "#7CC0EC", "#FF9E6E", "#F2C065", "#FF957C", "#CFA8F5", "#6FD0CC", "#C9BFA6"],
+      art: {
+        leafDeep: "#1E3020",
+        leaf: "#4F7444",
+        leafLight: "#8DB27C",
+        leafPale: "#1D241C",
+        vein: "#E8EEDC",
+        frond: "#1A231B",
+        fern: "#5C7A54",
+        moss: "#4A6B40",
+        flower: "#B04A35",
+        flowerAlt: "#5E5A4C",
+        flowerCenter: "#FFF1B0",
+        stem: "#5A4B3C",
+        pot: "#6E7066",
+        potShade: "#4A4C44",
+        ground: "#2E3328",
+        backdropOpacity: 0.9,
+        heroOpacity: 0.8
+      }
+    }
+  }
+};
+
+export default zenTheme;

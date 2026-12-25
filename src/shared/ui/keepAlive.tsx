@@ -1,12 +1,31 @@
-import { memo, ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, memo, ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Keyboard, LayoutChangeEvent, StyleSheet, View } from "react-native";
 
 /** Far below the screen: a parked page keeps its size but is out of sight (and, on Android, detached). */
 const PARKED_OFFSET = 30000;
 
+const PageShownContext = createContext(true);
+
+/**
+ * False while the page around it is parked by KeptScreen (another tab shows), true otherwise. A
+ * kept page is not rebuilt when it shows again, so what used to happen on mount (a sheet closed,
+ * a label shown for a moment) can follow this instead.
+ */
+export function usePageShown() {
+  return useContext(PageShownContext);
+}
+
 type KeptScreenProps = {
   /** Shown and interactive when true; parked off screen when false. */
   active: boolean;
+  /**
+   * Android: keep the page's views attached while parked (no removeClippedSubviews). For a page
+   * with large Svg art (Home): react-native-svg throws its drawing away when its view is detached
+   * and draws it again in software, on the UI thread, when it next shows, which was the first
+   * frames of the tab bar's slide. Parked, it is still off screen and not drawn there; it keeps
+   * its drawings in memory.
+   */
+  stayAttached?: boolean;
   children: ReactNode;
 };
 
@@ -31,14 +50,21 @@ type KeptScreenProps = {
  * turning clipping off then only put back views that had a size, and the new ones stayed
  * detached: an empty gap where the Filter button should be. With the inner view, new views are
  * inserted inside it (a plain view), and only the inner view, laid out long before, is clipped.
+ *
+ * No pointerEvents switch: a parked page is off screen, so touches cannot reach it anyway, and on
+ * web switching that inherited style restyled every element of the page on each show and hide.
  */
 export const KeptScreen = memo(
-  function KeptScreen({ active, children }: KeptScreenProps) {
+  function KeptScreen({ active, stayAttached, children }: KeptScreenProps) {
     const [height, setHeight] = useState<number | null>(null);
     // Read by the layout handler, which stays attached: on web a view only reports its size if
     // it had the handler when it mounted, and a page built ahead mounts parked.
     const activeRef = useRef(active);
     activeRef.current = active;
+    // The page as it last showed. Parking renders it again unchanged, so React skips the page and
+    // only what reads usePageShown updates (a page that is not memoized would render in full).
+    const shownPage = useRef(children);
+    if (active) shownPage.current = children;
     const wasActive = useRef(active);
     useEffect(() => {
       // Leaving the page: a focused field in it (the search box) would keep the keyboard open.
@@ -55,13 +81,12 @@ export const KeptScreen = memo(
           const next = event.nativeEvent.layout.height;
           setHeight((current) => (current === next ? current : next));
         }}
-        pointerEvents={active ? "auto" : "none"}
-        removeClippedSubviews={!active}
+        removeClippedSubviews={!active && !stayAttached}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
       >
         <View collapsable={false} style={styles.page}>
-          {children}
+          <PageShownContext.Provider value={active}>{shownPage.current}</PageShownContext.Provider>
         </View>
       </View>
     );

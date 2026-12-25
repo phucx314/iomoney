@@ -28,7 +28,7 @@ const liveTx = () => h.raw().prepare("SELECT note, amount, date FROM transaction
     const tables = h.raw().prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
     assert.ok(tables.includes("subscriptions") && tables.includes("subscription_payments"));
     await assert.rejects(() => sr.createSubscription(draft({ name: " " })), /name/i);
-    await assert.rejects(() => sr.createSubscription(draft({ amount: 0 })), /price/i);
+    await assert.rejects(() => sr.createSubscription(draft({ amount: 0 })), /amount above 0/i);
     await assert.rejects(() => sr.createSubscription(draft({ nextRenewal: "31/02/2026" })), /renewal/i);
     await assert.rejects(() => sr.createSubscription(draft({ trial: true, trialEnd: "" })), /trial/i);
   });
@@ -136,7 +136,7 @@ const liveTx = () => h.raw().prepare("SELECT note, amount, date FROM transaction
     const before = await sr.allSubscriptionsForExport();
     const paidBefore = await sr.allSubscriptionPaymentsForExport();
     const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
+    assert.equal(csv.iomoneyCsvVersion(text), "11");
     const parsed = csv.parseIOMoneyCsv(text);
     assert.deepEqual(parsed.invalidRows, []);
     assert.deepEqual(parsed.subscriptions.map((item) => item.uid).sort(), before.map((item) => item.uid).sort());
@@ -155,7 +155,7 @@ const liveTx = () => h.raw().prepare("SELECT note, amount, date FROM transaction
     await sr.importSubscriptions(parsed.subscriptions, parsed.subscriptionPayments);
     assert.equal((await sr.allSubscriptionPaymentsForExport()).length, paidBefore.length);
     // A file from before 2.29 has no such rows.
-    const old = csv.parseIOMoneyCsv(text.split("\r\n").filter((line) => !/^10,subscription/.test(line)).join("\r\n"));
+    const old = csv.parseIOMoneyCsv(text.split("\r\n").filter((line) => !/^11,subscription/.test(line)).join("\r\n"));
     assert.deepEqual([old.subscriptions, old.subscriptionPayments], [[], []]);
   });
 })();

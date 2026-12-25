@@ -19,6 +19,8 @@ const beachTheme: ThemeDefinition = {
   shadows: softShadows,
   icon: { strokeWidth: 1.9, leafAccent: true, flourish: "shell" },
   artwork: beachArtwork,
+  // A reward: locked in the picker until a Spending cap challenge is completed (the bronze badge).
+  unlockedBy: { kind: "cap", tier: "bronze" },
   mascotOutfit: "beach",
   palettes: {
     light: {

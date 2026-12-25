@@ -8,8 +8,7 @@ const db = require(path.join(BUILD, "data/db.js"));
 const me = require(path.join(BUILD, "data/myAccountsRepository.js"));
 const qr = require(path.join(BUILD, "data/paymentQrRepository.js"));
 const c = require(path.join(BUILD, "data/contactsRepository.js"));
-const csv = require(path.join(BUILD, "data/csv.js"));
-const nativeBackup = require(path.join(BUILD, "data/nativeBackup.js"));
+const ar = require(path.join(BUILD, "data/accountRepository.js"));
 const v = require(path.join(BUILD, "domain/vietqr.js"));
 const r = require(path.join(BUILD, "domain/requestQr.js"));
 async function test(name, fn) {
@@ -116,96 +115,19 @@ const userVersion = () => h.raw().prepare("PRAGMA user_version").get().user_vers
     assert.deepEqual(await me.listMyAccounts(), []);
   });
 
-  let firstId = 0;
-  let secondId = 0;
-  await test("add: typed accounts are cleaned and get their QR; the first is the default; the same account twice is refused", async () => {
-    firstId = await me.addMyAccount(typed("mb", "0123 456.789", " Phuc ", "Luong"));
-    secondId = await me.addMyAccount({ ...v.paymentQrDraft(v.parsePaymentQr(v.buildVietQr("970436", "1122334455"))), accountName: "PHUC" });
-    const list = await me.listMyAccounts();
-    assert.deepEqual(list.map((a) => [a.accountNumber, a.isDefault, a.source]), [["0123456789", true, "typed"], ["1122334455", false, "scan"]]);
-    assert.equal(list[0].accountName, "Phuc");
-    assert.equal(list[0].payload, v.buildVietQr("970422", "0123456789"));
-    await assert.rejects(() => me.addMyAccount(typed("mb", "0123456789")), (e) => e instanceof me.MyAccountExistsError);
-    // Scanning the typed account's own QR is the same account too.
-    await assert.rejects(() => me.addMyAccount(v.paymentQrDraft(v.parsePaymentQr(v.buildVietQr("970422", "0123456789")))), (e) => e instanceof me.MyAccountExistsError);
-    await assert.rejects(() => me.addMyAccount(typed("mb", "not a number!")), /nothing to save/);
-    assert.equal((await me.listMyAccounts()).length, 2);
-  });
-
-  await test("my accounts never show up among people's codes, and a person's code is not one of mine", async () => {
+  await test("my receiving accounts never show up among people's codes, and a person's code is not one of mine", async () => {
+    await ar.saveAccountDetails(null, { name: "MB", kind: "bank", issuer: "", bankId: "mb", accountNumber: "0123456789", last4: "", expiry: "", status: "active" }, undefined, {
+      on: true,
+      scanned: "",
+      holderName: "Phuc",
+      isDefault: false
+    });
     const id = await c.createPerson({ name: "Lan", phone: "", email: "", note: "" });
     const lan = (await db.listCounterparties()).find((p) => p.id === id);
     // The same number may be saved for a person: the two lists are apart.
     await qr.addPaymentQrCode(lan.uid, typed("mb", "0123456789"));
     assert.deepEqual((await qr.listPaymentQrCodes()).map((code) => code.counterpartyUid), [lan.uid]);
-    assert.equal((await me.listMyAccounts()).length, 2);
-  });
-
-  await test("edit: a typed account's QR follows the new number; a scanned QR keeps its account", async () => {
-    await me.updateMyAccount(firstId, { bankId: "acb", accountNumber: "5566778899", accountName: "Phuc", label: "" });
-    let first = (await me.listMyAccounts()).find((a) => a.id === firstId);
-    assert.equal(first.payload, v.buildVietQr("970416", "5566778899"));
-    await me.updateMyAccount(secondId, { bankId: "mb", accountNumber: "999", accountName: "PHUC", label: "Spending" });
-    const second = (await me.listMyAccounts()).find((a) => a.id === secondId);
-    assert.deepEqual([second.bankId, second.accountNumber, second.label], ["vietcombank", "1122334455", "Spending"]);
-    await assert.rejects(() => me.updateMyAccount(firstId, { bankId: "vietcombank", accountNumber: "1122334455", accountName: "", label: "" }), (e) => e instanceof me.MyAccountExistsError);
-    first = (await me.listMyAccounts()).find((a) => a.id === firstId);
-    assert.equal(first.accountNumber, "5566778899");
-  });
-
-  await test("one default at a time; delete goes to Trash and Undo brings it back without a second default", async () => {
-    assert.equal(await me.setDefaultMyAccount(secondId), firstId);
-    let list = await me.listMyAccounts();
-    assert.deepEqual(list.map((a) => a.isDefault), [false, true]);
-    await me.deleteMyAccount(secondId);
-    list = await me.listMyAccounts();
-    assert.deepEqual(list.map((a) => a.id), [firstId]);
-    // No default left: the first QR-able account is used.
-    assert.equal(r.defaultMyAccount(list).id, firstId);
-    assert.equal(h.raw().prepare("SELECT COUNT(*) AS n FROM my_payment_accounts WHERE id = ? AND deleted_at IS NOT NULL").get(secondId).n, 1);
-    await me.setDefaultMyAccount(firstId);
-    await me.restoreMyAccount(secondId);
-    list = await me.listMyAccounts();
-    assert.deepEqual(list.map((a) => [a.id, a.isDefault]), [[firstId, true], [secondId, false]]);
-  });
-
-  await test("backup: my accounts go into the CSV and come back; old files leave them alone", async () => {
-    const before = await me.listMyAccounts();
-    const { csv: text } = await nativeBackup.buildNativeCsv();
-    assert.equal(csv.iomoneyCsvVersion(text), "10");
-    const parsed = csv.parseIOMoneyCsv(text);
-    assert.deepEqual(parsed.invalidRows, []);
-    assert.deepEqual(parsed.myAccounts.map((a) => [a.uid, a.accountNumber, a.isDefault]), before.map((a) => [a.uid, a.accountNumber, a.isDefault]));
-    // Not mixed into people's codes.
-    assert.ok(parsed.paymentQr.every((code) => code.counterpartyUid !== ""));
-
-    // A fresh phone restores them, default included.
-    h.freshDb();
-    await db.initDb();
-    const sqlite = await require(path.join(BUILD, "data/database.js")).database();
-    await me.importMyAccountsInside(sqlite, parsed.myAccounts, true);
-    const restored = await me.listMyAccounts();
-    assert.deepEqual(restored.map((a) => [a.uid, a.bankId, a.accountNumber, a.accountName, a.label, a.isDefault]), before.map((a) => [a.uid, a.bankId, a.accountNumber, a.accountName, a.label, a.isDefault]));
-    // Importing the same file again adds nothing.
-    await me.importMyAccounts(parsed.myAccounts);
-    assert.equal((await me.listMyAccounts()).length, before.length);
-    // A file from before 2.28 has no such rows.
-    const old = csv.parseIOMoneyCsv(text.split("\r\n").filter((line) => !line.includes(",my_payment_qr,")).join("\r\n"));
-    assert.deepEqual(old.myAccounts, []);
-  });
-
-  await test("a file's default wins over the one here; an account already here under another uid is not added twice", async () => {
-    const sqlite = await require(path.join(BUILD, "data/database.js")).database();
-    const here = (await me.listMyAccounts())[0];
-    const extra = await me.addMyAccount(typed("bidv", "3344556677"));
-    await me.setDefaultMyAccount(extra);
-    const now = new Date(Date.now() + 1000).toISOString();
-    await me.importMyAccountsInside(sqlite, [
-      { ...here, isDefault: true, updatedAt: now },
-      { uid: "me-other", label: "", payload: "", source: "typed", bankId: "bidv", accountNumber: "3344556677", accountName: "", isDefault: false, sortOrder: 9, createdAt: now, updatedAt: now }
-    ]);
-    const list = await me.listMyAccounts();
-    assert.deepEqual(list.filter((a) => a.isDefault).map((a) => a.uid), [here.uid]);
-    assert.equal(list.filter((a) => a.accountNumber === "3344556677").length, 1);
+    const mine = await me.listMyAccounts();
+    assert.deepEqual(mine.map((a) => [a.label, a.accountNumber, a.accountName, a.payload, a.isDefault]), [["MB", "0123456789", "Phuc", v.buildVietQr("970422", "0123456789"), true]]);
   });
 })();
