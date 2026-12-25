@@ -1044,10 +1044,20 @@ a.ds-callout, button.ds-callout { text-align: left; text-decoration: none; color
 @keyframes ds-top-in { from { transform: translateY(10px) scale(.92); opacity: 0; } }
 
 /* ---------- Selection bar ---------- */
-.ds-selection-bar { min-height: 52px; padding: 0 var(--ds-space-xs); display: flex; align-items: center; gap: var(--ds-space-sm); border-radius: var(--ds-radius-round); background: var(--ds-accent-soft); }
-.ds-selection-bar > .ds-icon-btn--plain { width: 40px; height: 40px; color: var(--ds-accent); }
-.ds-selection-bar > .ds-icon-btn--plain .ds-icon { width: 18px; height: 18px; }
-.ds-selection-bar__count { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 800 var(--ds-text-body)/20px var(--ds-font-sans); color: var(--ds-accent); }
+/* Never wider than its place: the count keeps its words (it never shrinks); Delete's label shrinks
+   with an ellipsis, and below 320 wide Delete shows its icon only (its name stays in aria-label). */
+.ds-selection-bar { container: ds-selection-bar / inline-size; }
+.ds-selection-bar__inner { min-height: 52px; padding: 0 var(--ds-space-xs); display: flex; align-items: center; gap: var(--ds-space-sm); border-radius: var(--ds-radius-round); background: var(--ds-accent-soft); }
+.ds-selection-bar__inner > * { flex-shrink: 0; }
+.ds-selection-bar__inner > .ds-btn { flex: 0 1 auto; min-width: 40px; }
+.ds-selection-bar__inner > .ds-btn .ds-btn__label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container ds-selection-bar (max-width: 319px) {
+  .ds-selection-bar__inner > .ds-btn { width: 40px; min-height: 40px; padding: 0; }
+  .ds-selection-bar__inner > .ds-btn .ds-btn__label { display: none; }
+}
+.ds-selection-bar__inner > .ds-icon-btn--plain { width: 40px; height: 40px; color: var(--ds-accent); }
+.ds-selection-bar__inner > .ds-icon-btn--plain .ds-icon { width: 18px; height: 18px; }
+.ds-selection-bar__count { flex: 1 0 auto; white-space: nowrap; font: 800 var(--ds-text-body)/20px var(--ds-font-sans); color: var(--ds-accent); }
 .ds-icon-btn--surface { background: var(--ds-surface); color: var(--ds-accent); }
 
 /* ---------- Threaded list ---------- */

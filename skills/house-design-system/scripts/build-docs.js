@@ -80,7 +80,7 @@ const COLOR_GROUPS = [
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
 function table(head, rows) {
-  return `<table class="docs-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  return `<div class="docs-table-wrap"><table class="docs-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function componentPage(s) {
   const frame = s.demoHeight ? ` style="height:${s.demoHeight}px"` : "";
@@ -300,6 +300,8 @@ body { display: grid; grid-template-columns: 272px 1fr; min-height: 100vh; }
 .docs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
 .docs-two .ds-callout { margin-top: 20px; }
 .docs-two .ds-callout__text + .ds-callout__text { margin-top: 6px; }
+/* Wide tables scroll inside their own box on narrow screens, never the whole page. */
+.docs-table-wrap { max-width: 100%; overflow-x: auto; border-radius: 16px; }
 .docs-table { width: 100%; border-collapse: collapse; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: 16px; overflow: hidden; font-size: 14px; }
 .docs-table th { text-align: left; padding: 10px 14px; background: var(--ds-surface-soft); font: 700 12px/16px var(--ds-font-sans); color: var(--ds-subtle); }
 .docs-table td { padding: 10px 14px; border-top: 1px solid var(--ds-divider); vertical-align: top; color: var(--ds-text); line-height: 20px; }
@@ -470,8 +472,8 @@ ${paletteCore}
     pill.innerHTML = '<span class="ds-pill ds-pill--' + tone + '">' + label + "</span>";
     sum.innerHTML = '<span class="ds-pill ds-pill--' + tone + '">' + label + "</span>";
     notes.textContent = generated.notes.join(" ");
-    box.innerHTML = '<table class="docs-table"><thead><tr><th>Scheme</th><th>Pair</th><th>Ratio</th><th>Min</th></tr></thead><tbody>' + generated.checks.map((r) =>
-      "<tr><td>" + r.scheme + '</td><td><span class="docs-chk" style="background:' + r.bg + ";color:" + r.fg + '">Aa</span>' + r.name + '</td><td><b style="color:var(--ds-' + (r.pass ? "positive" : "negative") + ')">' + r.ratio + "</b></td><td>" + r.min + "</td></tr>").join("") + "</tbody></table>";
+    box.innerHTML = '<div class="docs-table-wrap"><table class="docs-table"><thead><tr><th>Scheme</th><th>Pair</th><th>Ratio</th><th>Min</th></tr></thead><tbody>' + generated.checks.map((r) =>
+      "<tr><td>" + r.scheme + '</td><td><span class="docs-chk" style="background:' + r.bg + ";color:" + r.fg + '">Aa</span>' + r.name + '</td><td><b style="color:var(--ds-' + (r.pass ? "positive" : "negative") + ')">' + r.ratio + "</b></td><td>" + r.min + "</td></tr>").join("") + "</tbody></table></div>";
   }
   hexIn.addEventListener("change", () => setBrand(hexIn.value.trim()));
   colorIn.addEventListener("input", () => setBrand(colorIn.value));

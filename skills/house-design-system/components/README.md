@@ -115,6 +115,7 @@ Each page lists these under "Not from the reference app". In short:
 - **App launcher row:** Focus ring and the error toast.
 - **Copy button:** Focus outline, error toast and the "Copied" announcement.
 - **Help button:** Focus ring and focus return on the web.
+- **Selection bar:** The narrow bar rule (Delete shrinks, then icon only below 320). In the app the count can ellipsize and Delete never shrinks; at 360 it never needs to.
 - **Number field:** Generic name and the unit-toggle use (the reference app only uses it for signed values).
 - **Select:** Loading state; placeholder style for an empty choice. Clearing the search with the field's clear button (the app's search box has one; the dropdown keeps it). "Search and create" names: the app's category sheet says "Search categories" / "Create a new category".
 - **Date field:** Time and datetime modes (the app only picks dates).
