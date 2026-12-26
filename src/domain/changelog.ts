@@ -9,6 +9,13 @@ export type ChangelogEntry = { version: string; date: string; items: ChangelogIt
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.48.1",
+    date: "2026-12-26",
+    items: [
+      { en: "Opening the app now shows Coine on IOMoney's own background, light or dark, instead of a grey placeholder grid.", vi: "Mở app giờ hiện Coine trên nền riêng của IOMoney, có cả sáng và tối, thay cho hình lưới xám mẫu." },
+    ]
+  },
+  {
     version: "2.48.0",
     date: "2026-12-22",
     items: [

@@ -2,6 +2,11 @@
 
 Generated from `src/domain/changelog.ts` by `node scripts/changelog-md.js`; edit that file, not this one.
 
+## 2.48.1 · 2026-12-26
+
+- Opening the app now shows Coine on IOMoney's own background, light or dark, instead of a grey placeholder grid.
+  - Mở app giờ hiện Coine trên nền riêng của IOMoney, có cả sáng và tối, thay cho hình lưới xám mẫu.
+
 ## 2.48.0 · 2026-12-22
 
 - New theme: National Day (2/9), with red flags and gold stars, lotus ponds, doves and fireworks.
