@@ -5,7 +5,7 @@ const { AndroidConfig, XML, withAndroidColors, withAndroidColorsNight, withAndro
 /**
  * IOMoney's Android splash, in place of the Expo template's (a white screen with a grey grid and
  * circle). The splash shows before any JS runs, so it follows the phone's light or dark mode,
- * never the theme picked in the app: the classic theme's background (#F8FAFC light, #0B1120
+ * never the theme picked in the app: the background of Jungle, which the loading page starts in (#F2F5EC light, #0B1611
  * dark) with Coine in the middle.
  *
  * - Android 12 and later (values-v31): the system splash, with Coine as its icon. The system
@@ -21,8 +21,8 @@ const { AndroidConfig, XML, withAndroidColors, withAndroidColorsNight, withAndro
  */
 
 const COLOR = "iomoney_splash_background";
-const LIGHT = "#F8FAFC";
-const DARK = "#0B1120";
+const LIGHT = "#F2F5EC";
+const DARK = "#0B1611";
 const LOGO = "iomoney_splash_logo";
 const BACKGROUND = "iomoney_splash";
 const SPLASH_THEME = { name: "Theme.App.SplashScreen", parent: "AppTheme" };

@@ -47,8 +47,8 @@ test("splash plugin: the background color, light and dark, set once however ofte
     const colors = once.resources.color.filter((color) => color.$.name === COLOR);
     assert.deepEqual(colors.map((color) => color._), [value]);
   }
-  assert.equal(LIGHT, "#F8FAFC");
-  assert.equal(DARK, "#0B1120");
+  assert.equal(LIGHT, "#F2F5EC");
+  assert.equal(DARK, "#0B1611");
 });
 
 test("splash plugin: writes the drawables and values-v31, the same files on a second run", async () => {
