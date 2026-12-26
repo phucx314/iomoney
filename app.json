@@ -115,6 +115,7 @@
         }
       ],
       "./modules/text-reader/app.plugin",
+      "./modules/splash/app.plugin",
       "expo-background-task",
       [
         "expo-camera",

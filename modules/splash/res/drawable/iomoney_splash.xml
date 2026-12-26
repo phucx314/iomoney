@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash window before Android 12: the classic background with Coine centred (modules/splash). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/iomoney_splash_background"/>
+  <item>
+    <bitmap android:gravity="center" android:src="@drawable/iomoney_splash_logo"/>
+  </item>
+</layer-list>
